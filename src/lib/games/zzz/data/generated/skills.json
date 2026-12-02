@@ -3,7 +3,7 @@
     "source": "https://github.com/frzyc/genshin-optimizer/blob/master/libs/zzz/stats/src/allStat_gen.json",
     "license": "MIT, Copyright (c) 2020 frzyc",
     "extractedBy": "src/scripts/zzz/extractSkills.mjs",
-    "extractedOn": "2026-10-27",
+    "extractedOn": "2026-12-02",
     "note": "Skill hits as [percent of ATK at level 1, growth per level]. Personal, non-commercial use."
   },
   "agents": {
@@ -1459,9 +1459,53 @@
         { "key": "EyeOfTheStorm", "category": "special", "hits": [[52.1, 4.8], [52.1, 4.8], [208.4, 19]] },
         { "key": "ChainAttackGaleBurialGreatHammer", "category": "chain", "hits": [[902.2, 82.1]] },
         { "key": "UltimateRequiemForTheNightBurial", "category": "chain", "hits": [[2131.5, 193.8]] },
-        { "key": "AssistMoreOvertime", "category": "assist", "hits": [[39, 3.6], [611.6, 55.6]] },
+        { "key": "AssistMoreOvertime", "category": "assist", "hits": [[39, 3.6]] },
         { "key": "QuickAssistAtYourService", "category": "assist", "hits": [[100.8, 9.2]] },
         { "key": "AssistFollowUpMidnightCode", "category": "assist", "hits": [[611.6, 55.6]] }
+      ]
+    },
+    "1631": {
+      "name": "Severian",
+      "skills": [
+        {
+          "key": "BasicAttackSwiftEdge",
+          "category": "basic",
+          "hits": [[65.4, 6], [106.6, 9.7], [178, 16.2], [241.6, 22], [338.2, 30.8]]
+        },
+        { "key": "BasicAttackRagingWhirlwind", "category": "basic", "hits": [[338.2, 30.8]] },
+        { "key": "BasicAttackAzureWindsShadowhunt", "category": "basic", "hits": [[2027.7, 184.4]] },
+        { "key": "DashAttackSheerAssault", "category": "dodge", "hits": [[107.4, 9.8]] },
+        { "key": "DodgeCounterFatalEnd", "category": "dodge", "hits": [[306.9, 27.9]] },
+        { "key": "SpecialAttackGaleRend", "category": "special", "hits": [[58.4, 5.4]] },
+        { "key": "EXSpecialAttackSwiftwindRupture", "category": "special", "hits": [[566, 51.5], [409.2, 37.2]] },
+        { "key": "ChainAttackColdbladeReap", "category": "chain", "hits": [[871.4, 79.3]] },
+        { "key": "UltimateAnnihilatingWindstorm", "category": "chain", "hits": [[2676.4, 243.4]] },
+        { "key": "QuickAssistFieldOrders", "category": "assist", "hits": [[64.2, 5.9]] },
+        { "key": "AssistFollowUpFightForceWithForce", "category": "assist", "hits": [[364.7, 33.2]] },
+        { "key": "EntrySkillClearOut", "category": "assist", "hits": [[154.1, 14.1]] }
+      ]
+    },
+    "1641": {
+      "name": "Phoenix",
+      "skills": [
+        {
+          "key": "BasicAttackSeverLife",
+          "category": "basic",
+          "hits": [[15.6, 1.5], [67.7, 6.2], [178.1, 16.2], [389.2, 35.4]]
+        },
+        { "key": "BasicAttackPurifyingFlame", "category": "basic", "hits": [[547.3, 49.8]] },
+        { "key": "BasicAttackMeltdown", "category": "basic", "hits": [[178.1, 16.2]] },
+        { "key": "DashAttackLunge", "category": "dodge", "hits": [[104, 9.5]] },
+        { "key": "DodgeCounterTwinPassageOfKarmicFire", "category": "dodge", "hits": [[296.2, 27]] },
+        { "key": "SpecialAttackFireSweep", "category": "special", "hits": [[45.6, 4.2]] },
+        { "key": "EXSpecialAttackBlazingSlash", "category": "special", "hits": [[380.5, 34.6]] },
+        { "key": "EXSpecialAttackDazzlingFlare", "category": "special", "hits": [[457.6, 41.6]] },
+        { "key": "EXSpecialAttackFallingSun", "category": "special", "hits": [[623, 56.7]] },
+        { "key": "ChainAttackLastMinuteSalvation", "category": "chain", "hits": [[882.7, 80.3]] },
+        { "key": "UltimatePerpetualResurrection", "category": "chain", "hits": [[1813.9, 164.9]] },
+        { "key": "SoulSearchingBlaze", "category": "chain", "hits": [[95.5, 8.7]] },
+        { "key": "QuickAssistEmergencyAid", "category": "assist", "hits": [[95.4, 8.7]] },
+        { "key": "AssistFollowUpRegenerationTherapy", "category": "assist", "hits": [[426.5, 38.8]] }
       ]
     }
   }

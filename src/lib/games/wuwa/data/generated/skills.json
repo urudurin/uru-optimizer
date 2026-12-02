@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/3.7",
+    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/3.8",
     "files": [
       "BinData/role/roleinfo.json",
       "BinData/skill/skill.json",
@@ -10,7 +10,7 @@
       "Textmaps/en/multi_text/MultiText.json"
     ],
     "extractedBy": "src/scripts/wuwa/extractSkills.mjs",
-    "extractedOn": "2026-10-27",
+    "extractedOn": "2026-12-02",
     "note": "Skill damage lines with terms [counts as, scaling stat, percent at skill levels 1-10]. Personal, non-commercial use."
   },
   "characters": {
@@ -2818,6 +2818,85 @@
           "label": "Emerald Storm: Finale Damage",
           "section": "forte",
           "terms": [["heavy", "atk", [359.4, 388.87, 418.35, 459.61, 489.07, 522.96, 570.12, 617.27, 664.42, 714.55]]]
+        }
+      ]
+    },
+    "lily": {
+      "hits": [
+        {
+          "label": "Basic Attack Stage 1 DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [32, 34.63, 37.25, 40.93, 43.55, 46.57, 50.77, 54.96, 59.16, 63.62]]]
+        },
+        {
+          "label": "Basic Attack Stage 2 DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [58.64, 63.48, 68.28, 75, 79.8, 85.36, 93.04, 100.72, 108.44, 116.6]]]
+        },
+        {
+          "label": "Basic Attack Stage 3 DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [48, 51.94, 55.88, 61.39, 65.32, 69.85, 76.15, 82.44, 88.74, 95.43]]]
+        },
+        {
+          "label": "Basic Attack Stage 4 DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [77.36, 83.72, 90.08, 98.96, 105.28, 112.6, 122.72, 132.88, 143.04, 153.8]]]
+        },
+        {
+          "label": "Plunging Attack DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [57.6, 62.33, 67.05, 73.66, 78.39, 83.82, 91.38, 98.93, 106.49, 114.52]]]
+        },
+        {
+          "label": "Dodge Counter DMG",
+          "section": "normal",
+          "terms": [["basic", "atk", [120, 129.84, 139.68, 153.46, 163.3, 174.62, 190.36, 206.1, 221.85, 238.58]]]
+        },
+        {
+          "label": "Resonance Skill - Reverie Blend DMG",
+          "section": "skill",
+          "terms": [["skill", "atk", [80, 86.56, 93.12, 102.31, 108.87, 116.41, 126.91, 137.4, 147.9, 159.05]]]
+        },
+        {
+          "label": "Resonance Skill - Nightmare Blend DMG",
+          "section": "skill",
+          "terms": [["skill", "atk", [80, 86.56, 93.12, 102.31, 108.87, 116.41, 126.91, 137.4, 147.9, 159.05]]]
+        },
+        {
+          "label": "Dreambind Continuous DMG",
+          "section": "liberation",
+          "terms": [["liberation", "atk", [10, 10.82, 11.64, 12.79, 13.61, 14.56, 15.87, 17.18, 18.49, 19.89]]]
+        },
+        {
+          "label": "Intro Skill - First Bloom DMG",
+          "section": "intro",
+          "terms": [["intro", "atk", [109.36, 118.36, 127.32, 139.88, 148.84, 159.16, 173.48, 187.84, 202.2, 217.44]]]
+        },
+        {
+          "label": "Intro Skill - Eternal Bloom DMG",
+          "section": "intro",
+          "terms": [["intro", "hp", [18.16, 19.65, 21.14, 23.22, 24.71, 26.42, 28.8, 31.18, 33.57, 36.1]]]
+        },
+        {
+          "label": "Heavy Attack - Woven Fairytale DMG",
+          "section": "forte",
+          "terms": [["heavy", "atk", [250, 270.6, 291, 319.8, 340.2, 363.8, 396.6, 429.4, 462.2, 497.2]]]
+        },
+        {
+          "label": "Heavy Attack - Woven Phantasm DMG",
+          "section": "forte",
+          "terms": [["heavy", "atk", [250.01, 270.71, 291.18, 319.7, 340.4, 363.86, 396.75, 429.41, 462.3, 497.03]]]
+        },
+        {
+          "label": "Heavy Attack - Fairytale's Finale DMG",
+          "section": "forte",
+          "terms": [["heavy", "hp", [18, 19.48, 20.96, 23.02, 24.5, 26.2, 28.56, 30.92, 33.28, 35.79]]]
+        },
+        {
+          "label": "Heavy Attack - Phantasm's End DMG",
+          "section": "forte",
+          "terms": [["heavy", "hp", [18, 19.48, 20.96, 23.02, 24.5, 26.2, 28.56, 30.92, 33.28, 35.79]]]
         }
       ]
     },

@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/3.7",
+    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/3.8",
     "files": [
       "BinData/phantom/phantomitem.json",
       "BinData/phantom/phantomskill.json",
@@ -8,7 +8,7 @@
       "Textmaps/en/multi_text/MultiText.json"
     ],
     "extractedBy": "src/scripts/wuwa/extractEchoSkills.mjs",
-    "extractedOn": "2026-10-30",
+    "extractedOn": "2026-12-02",
     "note": "Echo Skill damage hits at the highest rank: multiplier (percent), scaling stat and element. Personal, non-commercial use."
   },
   "echoes": {

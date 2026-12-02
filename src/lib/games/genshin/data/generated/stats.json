@@ -3,7 +3,7 @@
     "source": "https://github.com/frzyc/genshin-optimizer/blob/master/libs/gi/stats/src/allStat_gen.json",
     "license": "MIT, Copyright (c) 2020 frzyc",
     "extractedBy": "src/scripts/genshin/extractStats.mjs",
-    "extractedOn": "2026-10-26",
+    "extractedOn": "2026-12-02",
     "note": "Character and weapon base stats, level curves, ascension and always-on refinement bonuses. Percents as shown in game. Personal, non-commercial use."
   },
   "curves": {
@@ -3796,6 +3796,32 @@
       },
       "base": {}
     },
+    "Mitya": {
+      "rarity": 5,
+      "hp": { "base": 905.654, "curve": "GROW_CURVE_HP_S5" },
+      "atk": { "base": 20.482, "curve": "GROW_CURVE_ATTACK_S5" },
+      "def": { "base": 61.6249, "curve": "GROW_CURVE_HP_S5" },
+      "ascension": {
+        "hp": [0, 776.5164, 1328.2517, 2063.899, 2615.6343, 3167.3696, 3719.105],
+        "def": [0, 52.839, 90.3825, 140.4405, 177.984, 215.5275, 253.071],
+        "atk": [0, 17.56018, 30.03715, 46.67311, 59.15008, 71.62705, 84.10402],
+        "critDmg": [0, 0, 9.6, 19.2, 19.2, 28.8, 38.4]
+      },
+      "base": { "elementalMastery": 100 }
+    },
+    "Valeriy": {
+      "rarity": 4,
+      "hp": { "base": 838.8477, "curve": "GROW_CURVE_HP_S4" },
+      "atk": { "base": 21.3696, "curve": "GROW_CURVE_ATTACK_S4" },
+      "def": { "base": 58.94175, "curve": "GROW_CURVE_HP_S4" },
+      "ascension": {
+        "hp": [0, 626.6622, 1071.9221, 1665.6022, 2110.862, 2556.122, 3001.382],
+        "def": [0, 44.0325, 75.31875, 117.03375, 148.32, 179.60625, 210.8925],
+        "atk": [0, 15.96456, 27.3078, 42.43212, 53.77536, 65.1186, 76.46184],
+        "atkPct": [0, 0, 6, 12, 12, 18, 24]
+      },
+      "base": {}
+    },
     "Vodyanitsa": {
       "rarity": 5,
       "hp": { "base": 1153.5172, "curve": "GROW_CURVE_HP_S5" },
@@ -5268,6 +5294,13 @@
       "sub": { "stat": "hpPct", "base": 14.4, "curve": "GROW_CURVE_CRITICAL_301" },
       "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
       "refinement": { "healingBonus": [0, 4, 5, 6, 7, 8] }
+    },
+    "StarsealedEdict": {
+      "rarity": 5,
+      "atk": { "base": 44.3358, "curve": "GROW_CURVE_ATTACK_304" },
+      "sub": { "stat": "critDmg", "base": 19.2, "curve": "GROW_CURVE_CRITICAL_301" },
+      "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
+      "refinement": { "critDmg": [0, 24, 30, 36, 42, 48] }
     },
     "HuntersBow": {
       "rarity": 1,
