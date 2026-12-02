@@ -11,10 +11,14 @@ import { Phainon } from 'lib/conditionals/character/1400/Phainon'
 import { TheHerta } from 'lib/conditionals/character/1400/TheHerta'
 import { Ashveil } from 'lib/conditionals/character/1500/Ashveil'
 import { Evanescia } from 'lib/conditionals/character/1500/Evanescia'
-import type { ComboState } from 'lib/optimization/combo/comboTypes'
+import type {
+  ComboNumberConditional,
+  ComboState,
+} from 'lib/optimization/combo/comboTypes'
 import { AbilityTriggeredStackPreprocessor } from 'lib/optimization/rotation/preprocessor/utils/abilityTriggeredStackPreprocessor'
 import {
   AbilityPreprocessorBase,
+  getComboPartitionValue,
   setComboBooleanCategoryCharacterActivation,
   setComboNumberCategoryCharacterActivation,
 } from 'lib/optimization/rotation/preprocessor/utils/preprocessUtils'

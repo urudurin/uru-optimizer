@@ -7,6 +7,7 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { SavedSessionKeys } from 'lib/constants/constantsSession'
+import { DISCORD_INVITE_URL } from 'lib/constants/constantsUi'
 import { useGameStore } from 'lib/games/gameStore'
 import { GameSwitcher } from 'lib/games/GameSwitcher'
 import {
@@ -70,7 +71,7 @@ export function LayoutHeader() {
           <GameSwitcher />
           {/* fribbels' Discord is for the HSR optimizer only, so it isn't shown for the other games */}
           {!home && activeGame === 'hsr' && (
-            <a href='https://discord.gg/rDmB4Un7qg' target='_blank' rel='noreferrer'>
+            <a href={DISCORD_INVITE_URL} target='_blank' rel='noreferrer'>
               <img src={Assets.getDiscord()} style={{ height: 32, borderRadius: 5, display: 'block' }} />
             </a>
           )}

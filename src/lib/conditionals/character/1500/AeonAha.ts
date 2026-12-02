@@ -1,4 +1,5 @@
 import i18next from 'i18next'
+import { Evanescia } from 'lib/conditionals/character/1500/Evanescia'
 import { Pearl } from 'lib/conditionals/character/1500/Pearl'
 import { SilverWolfLv999 } from 'lib/conditionals/character/1500/SilverWolfLv999'
 import {
@@ -14,6 +15,7 @@ import {
 import { HitDefinitionBuilder } from 'lib/conditionals/hitDefinitionBuilder'
 import { MushyShroomysAdventures } from 'lib/conditionals/lightcone/4star/MushyShroomysAdventures'
 import { UponTheFirstEchoOfAha } from 'lib/conditionals/lightcone/5star/UponTheFirstEchoOfAha'
+import { WhenSheDecidedToSee } from 'lib/conditionals/lightcone/5star/WhenSheDecidedToSee'
 import {
   ConditionalActivation,
   ConditionalType,
@@ -380,7 +382,7 @@ if (
 }
 
 const simulation = (): SimulationMetadata => ({
-  leaderboardEnabled: false,
+  leaderboardEnabled: true,
   parts: {
     [Parts.Body]: [
       Stats.CR,
@@ -429,6 +431,7 @@ const simulation = (): SimulationMetadata => ({
     ...SPREAD_RELICS_4P_GENERAL_CONDITIONALS,
   ],
   ornamentSets: [
+    Sets.PunklordeStageZero,
     Sets.GodsMomentOfJoy,
     ...SPREAD_ORNAMENTS_2P_GENERAL_CONDITIONALS,
     ...SPREAD_ORNAMENTS_2P_SUPPORT,
@@ -451,6 +454,22 @@ const simulation = (): SimulationMetadata => ({
       lightCone: Pearl.defaultLightCone,
       characterEidolon: 0,
       lightConeSuperimposition: 1,
+    },
+  ],
+  leaderboardTeams: [
+    {
+      teammates: [
+        { characterId: Evanescia.id, lightCones: [Evanescia.defaultLightCone] },
+        { characterId: Yaoguang.id, lightCones: [MushyShroomysAdventures.id, WhenSheDecidedToSee.id] },
+        { characterId: Pearl.id, lightCones: [Pearl.defaultLightCone] },
+      ],
+    },
+    {
+      teammates: [
+        { characterId: SilverWolfLv999.id, lightCones: [SilverWolfLv999.defaultLightCone] },
+        { characterId: Yaoguang.id, lightCones: [MushyShroomysAdventures.id, WhenSheDecidedToSee.id] },
+        { characterId: Pearl.id, lightCones: [Pearl.defaultLightCone] },
+      ],
     },
   ],
 })
@@ -486,18 +505,24 @@ const scoring = (): ScoringMetadata => ({
   sortOption: SortOption.ELATION_SKILL,
   hiddenColumns: [SortOption.FUA, SortOption.DOT],
   simulation: simulation(),
+  eidolonImage: 6,
 })
 
 const display = {
   imageCenter: {
-    x: 817,
-    y: 1033,
+    x: 820,
+    y: 1045,
     z: 1.28,
+  },
+  spineCenter: {
+    x: 860,
+    y: 1010,
+    z: 1.41,
   },
   showcaseColor: '#b9b3ff',
   showcaseScoringOrder: [
-    ScoringType.SUBSTAT_SCORE,
     ScoringType.DPS_SCORE,
+    ScoringType.SUBSTAT_SCORE,
     ScoringType.NONE,
   ],
 }
