@@ -295,7 +295,7 @@ function migrateSaves() {
 // Each rotation line's share of a build's damage, for the build analysis
 function genshinBreakdown(setup: DamageSetup, stats: Partial<Record<GenshinStatKey, number>>): DamagePart[] {
   return splitDamage(
-    rotationLines(setup.characterId, setup.element, setup.rotation, setup.teamReactions, setup.teamHits),
+    rotationLines(setup.characterId, setup.element, setup.rotation, setup.teamReactions, setup.teamHits, setup.fixedHits),
     (line) => rotationDamage(stats, { ...setup, rotation: singleLineRotation(setup.rotation, line) }),
   )
 }

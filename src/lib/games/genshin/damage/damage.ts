@@ -79,7 +79,20 @@ export type TalentHit = {
 // Lunar and Stellar damage dealt directly by talents: the reaction it counts as, its factor and the RES it uses
 // Flat DMG added to each hit of some elements, for at most a number of hits in the rotation
 // categories: only hits of these kinds, by their DMG Bonus stat (Yun Jin's Normal Attacks); no elements then means any
-export type HitFlat = { flat: number, triggers: number, elements: DamageElement[], categories?: GenshinStatKey[] }
+// group: only the largest of a group counts (Song of Days Past on the wearer and a teammate)
+export type HitFlat = { flat: number, triggers: number, elements: DamageElement[], categories?: GenshinStatKey[], group?: string }
+
+// Damage of a set amount that no stat, CRIT or DEF changes, only the enemy's RES to its element (Ocean-Hued Clam's foams)
+export type FixedHit = { key: string, label: string, damage: number, element: DamageElement }
+
+// Two lists of flat DMG together, keeping the largest of each group
+export function joinHitFlats(own: HitFlat[], team: HitFlat[]): HitFlat[] {
+  const all = [...own, ...team]
+  return all.filter((entry, i) =>
+    entry.group === undefined
+    || !all.some((other, j) => other.group === entry.group && (other.flat > entry.flat || (other.flat === entry.flat && j < i)))
+  )
+}
 
 export type SpecialKind = 'lunarcharged' | 'lunarbloom' | 'lunarcrystallize' | 'stellarconduct' | 'stellarswirl'
 const SPECIAL: Record<SpecialKind, { pattern: RegExp, factor: number, resist?: DamageElement }> = {
@@ -264,6 +277,8 @@ export type Rotation = {
   polestar?: { active: boolean, hits: number },
   // Only this line counts, for the damage breakdown: leaves out the other teammates' hits (DamageSetup.teamHits)
   only?: string,
+  // With only: the whole rotation's counts, which flat DMG with a hit limit is shared out over
+  all?: Record<string, number>,
 }
 
 export type DamageSetup = {
@@ -281,6 +296,7 @@ export type DamageSetup = {
   // The element of the lines that take a teammate's (partyElement)
   partyElement?: Element,
   teamHits?: TeamHit[],
+  fixedHits?: FixedHit[],
   // The Lunar and Stellar kinds the team can trigger (teamReactions); missing means every kind
   teamReactions?: SpecialKind[],
   // Base DMG increase per Lunar or Stellar kind from teammates' passives (team/teamBuffs.ts), in percent. The character's
@@ -1270,7 +1286,10 @@ export type PreparedDamage = {
   // The Base DMG increase per Lunar or Stellar kind: from teammates, and the character's own passive
   baseBonus: Partial<Record<SpecialKind, number>>,
   elevation: Partial<Record<SpecialKind, number>>,
-  hitFlats: HitFlat[],
+  // hits: how many of the rotation's hits it can reach
+  hitFlats: (HitFlat & { hits: number })[],
+  // Damage no stat changes, RES included (DamageSetup.fixedHits)
+  fixed: number,
   ownBenediction?: Benediction,
 }
 
@@ -1372,13 +1391,14 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   // Hits per group, for Aggravate and Spread's flat damage on each
   const hitCounts = new Map<string, number>()
   const hitBuffs = setup.hitBuffs ?? []
+  const allCounts = rotation.all ?? rotation.counts
   const reactionBonus = (key: ReactionBonusKey) => (setup.reactionBonus?.[key] ?? 0) / 100
   // Added terms with a hit limit are shared out over every hit they reach
   const addShares = hitBuffs.map((buff, index) => {
     if (buff.addHits === undefined) return 1
     const hits = characterHits(setup.characterId).reduce(
       (sum, hit) =>
-        sum + (!hit.special && reachingBuffs(hitBuffs, hit, rotation.infusion).includes(index) ? Math.max(0, rotation.counts[hit.key] ?? 0) * hit.times : 0),
+        sum + (!hit.special && reachingBuffs(hitBuffs, hit, rotation.infusion).includes(index) ? Math.max(0, allCounts[hit.key] ?? 0) * hit.times : 0),
       0,
     )
     return hits > 0 ? Math.min(1, buff.addHits / hits) : 0
@@ -1462,6 +1482,21 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     if (hit.count <= 0 || (rotation.only !== undefined && rotation.only !== hit.key)) continue
     groups.push({ ...groupOf([`${element ?? 'Physical'}||`, new Map([['atk', hit.count * hit.atk]])]), flat: hit.count * hit.flat, hits: 0 })
   }
+  // How many hits of the rotation each flat DMG can land on
+  const flatHits = (setup.hitFlats ?? []).map(({ elements, categories }) =>
+    characterHits(setup.characterId).reduce((sum, hit) => {
+      const count = allCounts[hit.key] ?? 0
+      if (count <= 0 || hit.special) return sum
+      const typeStat = CATEGORY_DMG[hit.category]
+      const hitElement = elementOfHit(hit, element, setup.partyElement, isInfused(hitBuffs, hit, rotation.infusion))
+      return sum + (flatReaches({ elements, categories }, hitElement, typeStat) ? count * hit.times : 0)
+    }, 0)
+  )
+  const fixed = (setup.fixedHits ?? []).reduce((sum, hit) => {
+    if (rotation.only !== undefined && rotation.only !== hit.key) return sum
+    const shred = (debuffs.resShred[hit.element] ?? 0) + (debuffs.resShred.all ?? 0)
+    return sum + hit.damage * resMultiplier((enemy.res - shred) / 100)
+  }, 0)
   const characterFactor = setup.characterLevel + 100
   const defWithIgnore = (ignore: number) =>
     characterFactor
@@ -1530,7 +1565,8 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     special: specialGroups,
     baseBonus: setup.baseBonus ?? {},
     elevation: setup.elevation ?? {},
-    hitFlats: setup.hitFlats ?? [],
+    hitFlats: (setup.hitFlats ?? []).map((flat, i) => ({ ...flat, hits: flatHits[i] })),
+    fixed,
     ownBenediction: BENEDICTIONS[setup.characterId],
     specialFlat: setup.specialFlat ?? {},
     specialFlatHits: setup.specialFlatHits ?? {},
@@ -1543,6 +1579,11 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   }
 }
 
+const flatReaches = ({ elements, categories }: Pick<HitFlat, 'elements' | 'categories'>, element: DamageElement, typeStat: GenshinStatKey | undefined) =>
+  categories
+    ? !!typeStat && categories.includes(typeStat) && (elements.length === 0 || elements.includes(element))
+    : elements.includes(element)
+
 // The rotation's damage from final stats; get reads a stat (a record or the optimizer's vectors)
 export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStatKey) => number): number {
   const critRate = get('critRate')
@@ -1550,14 +1591,10 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
   const allDmg = get('allDmg')
   let total = 0
   // Flat DMG per hit from teammates, spread over the hits of its elements, at most its trigger count of them
-  const flatShares = prepared.hitFlats.map(({ flat, triggers, elements, categories }) => {
-    const reaches = (group: ElementTerms) =>
-      categories
-        ? !!group.typeStat && categories.includes(group.typeStat) && (elements.length === 0 || elements.includes(group.element))
-        : elements.includes(group.element)
-    const hits = prepared.groups.reduce((sum, group) => sum + (reaches(group) ? group.hits : 0), 0)
-    return { reaches, share: hits > 0 ? flat * Math.min(1, triggers / hits) : 0 }
-  })
+  const flatShares = prepared.hitFlats.map((entry) => ({
+    reaches: (group: ElementTerms) => flatReaches(entry, group.element, group.typeStat),
+    share: entry.hits > 0 ? entry.flat * Math.min(1, entry.triggers / entry.hits) : 0,
+  }))
   // Reaction DMG Bonus that grows with the build's stats
   const bonusFor = (key: ReactionBonusKey) =>
     prepared.bonusFromStat.reduce((sum, bonus) => sum + (bonus.keys.includes(key) ? fromStat(bonus, get) / 100 : 0), 0)
@@ -1663,7 +1700,7 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
         * critFor(group.kind, group.critFromAtk, group.critDmg) * elevated(group.kind)
     }
   }
-  return total * prepared.def + transformative
+  return total * prepared.def + transformative + prepared.fixed
 }
 
 export function rotationDamage(stats: Partial<Record<GenshinStatKey, number>>, setup: DamageSetup): number {
@@ -1687,6 +1724,7 @@ export function rotationLines(
   rotation: Rotation,
   team?: SpecialKind[],
   teamHits: TeamHit[] = [],
+  fixedHits: FixedHit[] = [],
 ): DamageLine[] {
   return [
     ...characterHits(characterId).map((hit) => ({
@@ -1697,10 +1735,11 @@ export function rotationLines(
     })),
     ...transformativeLines(element, team).map((line) => ({ key: line.key, label: line.label, group: 'Reactions', count: rotation.counts[line.key] ?? 0 })),
     ...teamHits.map((hit) => ({ key: hit.key, label: hit.label, group: 'Teammates', count: hit.count })),
+    ...fixedHits.map((hit) => ({ key: hit.key, label: hit.label, group: 'Artifact set', count: 1 })),
   ]
 }
 
 // The rotation with only one line in it
 export function singleLineRotation(rotation: Rotation, line: DamageLine): Rotation {
-  return { ...rotation, counts: { [line.key]: line.count }, only: line.key }
+  return { ...rotation, counts: { [line.key]: line.count }, only: line.key, all: rotation.counts }
 }

@@ -1,6 +1,8 @@
 import {
+  type FixedHit,
   HEXEREI,
   type HitBuff,
+  type HitFlat,
   type OwnSpecialFlat,
   type ReactionFromStat,
   type SpecialKind,
@@ -8,8 +10,16 @@ import {
   type TransformativeReaction,
 } from 'lib/games/genshin/damage/damage'
 import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
+import { healing } from 'lib/games/genshin/data/healers'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
-import { cinderCityBonus } from 'lib/games/genshin/team/buffHelpers'
+import {
+  cinderCityBonus,
+  SONG_HITS,
+  SONG_LABEL,
+  SONG_TOGGLE,
+  songFlat,
+  songHealing,
+} from 'lib/games/genshin/team/buffHelpers'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import { ownShares } from 'lib/games/genshin/team/ownShare'
 import {
@@ -38,7 +48,8 @@ type Stats = Partial<Record<GenshinStatKey, number>>
 export type EffectToggle =
   // offByDefault: starts off (the default rotation doesn't use it)
   | { kind: 'switch', label: string, offByDefault?: boolean }
-  | { kind: 'stacks', label: string, max: number }
+  // start: where it begins, when that isn't the most
+  | { kind: 'stacks', label: string, max: number, start?: (character: GenshinCharacter) => number }
 
 export type ReactionBonusKey =
   | 'vaporize'
@@ -69,6 +80,7 @@ export type CombatContext = {
   // Hexerei characters in the party, the character included
   hexerei: number,
   party: CombatParty,
+  onField: boolean,
 }
 
 // The party, the character included: its elements, Moonsign level and the Lunar and Stellar kinds it can trigger
@@ -85,6 +97,9 @@ export type CombatEffect = {
   // Talent levels the kit adds in combat (Lohen's High Spirits), unless the rotation sets its own levels
   talentBoost?: (context: CombatContext) => Partial<TalentLevels>,
   hits?: (context: CombatContext) => HitBuff[],
+  // Flat DMG on some of the character's hits, and damage no stat changes (damage/damage.ts)
+  hitFlats?: (context: CombatContext) => HitFlat[],
+  fixedHits?: (context: CombatContext) => FixedHit[],
   // Elevation of Lunar or Stellar kinds, in percent (damage/damage.ts DamageSetup.elevation)
   elevation?: (context: CombatContext) => Partial<Record<SpecialKind, number>>,
   // CRIT Rate and CRIT DMG for Lunar or Stellar kinds only, in percent (Silverdawn)
@@ -191,6 +206,50 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     toggle: { kind: 'switch', label: 'After the Skill' },
     premod: ({ character, hexerei }): Stats =>
       character.element && HEXEREI.has(character.id) ? { [ELEMENT_DMG_STAT[character.element]]: hexerei >= 2 ? 40 : 20 } : {},
+    confidence: 'sourced',
+  }],
+  // Foams the healing fills, 90% of it as Physical DMG; the wearer's own damage, so teammates get nothing
+  OceanHuedClam: [{
+    id: 'ocean-hued-clam-4pc',
+    label:
+      'Sea-Dyed Foam deals 90% of the healing it recorded, only lowered by Physical RES. Up to 30,000 HP a foam, one every 3.5s; starts at our estimate of five foams with 20,000 each for a healer',
+    toggle: {
+      kind: 'stacks',
+      label: 'Healing recorded in the rotation (thousand HP)',
+      max: 180,
+      start: (character) => ({ full: 100, minor: 15, none: 0 })[healing(character) ?? 'none'],
+    },
+    fixedHits: ({ setting }) => [{ key: 'set:ocean-hued-clam', label: 'Sea-Dyed Foam', damage: 900 * stacks(setting), element: 'Physical' }],
+    confidence: 'unverified',
+  }],
+  SongOfDaysPast: [{
+    id: 'song-of-days-past-4pc-self',
+    label: `${SONG_LABEL} (the wearer too, on the field)`,
+    toggle: { kind: 'stacks', label: SONG_TOGGLE, max: 15, start: songHealing },
+    hitFlats: ({ setting, onField }) => (onField ? [{ ...SONG_HITS, flat: songFlat(stacks(setting)), elements: [] }] : []),
+    confidence: 'unverified',
+  }],
+  VourukashasGlow: [
+    {
+      id: 'vourukasha-4pc',
+      label: 'Elemental Skill and Burst DMG +10%',
+      premod: () => ({ skillDmg: 10, burstDmg: 10 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'vourukasha-4pc-stacks',
+      label: 'Elemental Skill and Burst DMG +8% more per hit taken in the last 5s, up to 5',
+      // Dehya takes the party's damage herself; our estimate
+      toggle: { kind: 'stacks', label: 'Hits taken', max: 5, start: ({ id }) => (id === 'Dehya' ? 3 : 0) },
+      premod: ({ setting }) => ({ skillDmg: 8 * stacks(setting), burstDmg: 8 * stacks(setting) }),
+      confidence: 'sourced',
+    },
+  ],
+  BloodstainedChivalry: [{
+    id: 'bloodstained-chivalry-4pc',
+    label: 'Charged Attack DMG +50% for 10s after defeating an opponent',
+    toggle: { kind: 'switch', label: 'After a defeat', offByDefault: true },
+    premod: () => ({ chargedDmg: 50 }),
     confidence: 'sourced',
   }],
   EmpyreanSojourn: [{
@@ -2015,6 +2074,8 @@ export type CombatSetup = {
   // Hexerei characters in the party (damage/damage.ts hexereiCount), for Hexerei effects
   hexerei?: number,
   party?: CombatParty,
+  // Whether the character is on the field (left out: yes)
+  onField?: boolean,
 }
 
 export type AppliedEffect = { effect: CombatEffect, sourceName: string, setting: BuffSetting, counted: boolean }
@@ -2028,6 +2089,8 @@ export type ResolvedCombat = {
   debuffs: { defShred: number, defIgnore: number, resShred: Partial<Record<Element | 'Physical' | 'all', number>> },
   talentBoost: TalentLevels,
   hitBuffs: HitBuff[],
+  hitFlats: HitFlat[],
+  fixedHits: FixedHit[],
   elevation: Partial<Record<SpecialKind, number>>,
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
   specialFlatPerAtk: Partial<Record<SpecialKind, OwnSpecialFlat>>,
@@ -2038,8 +2101,8 @@ export type ResolvedCombat = {
   reactionsFromStat: ReactionFromStat[],
 }
 
-export function defaultEffectSetting(effect: CombatEffect): BuffSetting {
-  if (effect.toggle?.kind === 'stacks') return effect.toggle.max
+export function defaultEffectSetting(effect: CombatEffect, character: GenshinCharacter): BuffSetting {
+  if (effect.toggle?.kind === 'stacks') return effect.toggle.start?.(character) ?? effect.toggle.max
   return !effect.toggle?.offByDefault
 }
 
@@ -2066,6 +2129,8 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     debuffs: { defShred: 0, defIgnore: 0, resShred: {} },
     talentBoost: { auto: 0, skill: 0, burst: 0 },
     hitBuffs: [],
+    hitFlats: [],
+    fixedHits: [],
     elevation: {},
     specialCrit: {},
     specialFlatPerAtk: {},
@@ -2076,7 +2141,7 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     reactionsFromStat: [],
   }
   for (const { effect, sourceName } of candidates) {
-    const setting = combat.settings[effect.id] ?? defaultEffectSetting(effect)
+    const setting = combat.settings[effect.id] ?? defaultEffectSetting(effect, character)
     const counted = on(setting) && !(effect.toggle?.kind === 'stacks' && stacks(setting) === 0)
     resolved.applied.push({ effect, sourceName, setting, counted })
     if (!counted) continue
@@ -2086,6 +2151,7 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
       refinement: character.weapon?.refinement ?? 1,
       hexerei: combat.hexerei ?? 0,
       party: combat.party ?? { elements: character.element ? [character.element] : [], moonsign: 0, reactions: [] },
+      onField: combat.onField ?? true,
     }
     for (const [stat, value] of Object.entries(effect.premod?.(context) ?? {}) as [GenshinStatKey, number][]) {
       resolved.premod[stat] = (resolved.premod[stat] ?? 0) + value
@@ -2096,6 +2162,8 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
       resolved.reactions[reaction] = (resolved.reactions[reaction] ?? 0) + value
     }
     resolved.hitBuffs.push(...(effect.hits?.(context) ?? []))
+    resolved.hitFlats.push(...(effect.hitFlats?.(context) ?? []))
+    resolved.fixedHits.push(...(effect.fixedHits?.(context) ?? []))
     for (const [key, value] of Object.entries(effect.reactionsPerEm?.(context) ?? {}) as [ReactionBonusKey, number][]) {
       resolved.reactionsPerEm[key] = (resolved.reactionsPerEm[key] ?? 0) + value
     }

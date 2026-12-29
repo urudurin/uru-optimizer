@@ -141,7 +141,7 @@ export function settingKey(buff: TeamBuff, giverId?: string): string {
 export function defaultSetting(buff: TeamBuff, giver: GenshinCharacter | undefined, receiver: GenshinCharacter): BuffSetting {
   const toggle = buff.toggle
   if (!toggle || toggle.kind === 'switch') return !toggle?.offByDefault
-  if (toggle.kind === 'stacks') return giver ? toggle.max(giver) : 0
+  if (toggle.kind === 'stacks') return giver ? toggle.start?.(giver) ?? toggle.max(giver) : 0
   return receiver.element && toggle.options.includes(receiver.element) ? receiver.element : toggle.options[0]
 }
 
@@ -330,7 +330,13 @@ export function teamBuffsFor(
     if (entry.stat === 'hitFlat') {
       const triggers = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : Infinity)
       if (entry.value > 0 && triggers > 0) {
-        hitFlats.push({ flat: entry.value, triggers, elements: entry.buff.flatElements ?? [], categories: entry.buff.flatCategories })
+        hitFlats.push({
+          flat: entry.value,
+          triggers,
+          elements: entry.buff.flatElements ?? [],
+          categories: entry.buff.flatCategories,
+          group: entry.buff.nonStacking,
+        })
       }
       continue
     }

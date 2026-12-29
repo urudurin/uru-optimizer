@@ -147,7 +147,7 @@ describe('the characters added in December', () => {
   })
 
   it('adds up the breakdown with a teammate\'s hits in it', () => {
-    const setup = { ...setupFor(character('Bennett'), [character('Nicole')]).damageSetup, hitFlats: [] }
+    const setup = setupFor(character('Bennett'), [character('Nicole')]).damageSetup
     const lines = rotationLines('Bennett', 'Pyro', setup.rotation, setup.teamReactions, setup.teamHits)
     const parts = lines.filter((entry) => entry.count > 0)
       .map((entry) => rotationDamage(stats, { ...setup, rotation: singleLineRotation(setup.rotation, entry) }))

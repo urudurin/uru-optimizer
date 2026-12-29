@@ -103,6 +103,7 @@ describe('every kit', () => {
           const context = {
             character: open,
             refinement: 1,
+            onField: true,
             setting: effect.toggle?.kind === 'stacks' ? effect.toggle.max : true,
             hexerei: 4,
             party: { elements: ['Pyro', 'Hydro', 'Electro', 'Cryo'] as Element[], moonsign: 2, reactions: [...reactions] },

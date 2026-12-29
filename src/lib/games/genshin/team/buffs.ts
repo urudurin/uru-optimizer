@@ -16,6 +16,7 @@ import {
   NICOLE_PROJECTION,
   type SpecialKind,
 } from 'lib/games/genshin/damage/damage'
+import { healing } from 'lib/games/genshin/data/healers'
 import {
   ascensionOf,
   burstLevel,
@@ -25,6 +26,11 @@ import {
   onlyFor,
   receiverElement,
   skillLevel,
+  SONG_HITS,
+  SONG_LABEL,
+  SONG_TOGGLE,
+  songFlat,
+  songHealing,
 } from 'lib/games/genshin/team/buffHelpers'
 import { MORE_BUFFS } from 'lib/games/genshin/team/moreBuffs'
 import {
@@ -54,8 +60,8 @@ export type BuffTarget =
 export type BuffToggle =
   // offByDefault: starts off (it depends on something the page can't tell, like who is a Moonsign character)
   | { kind: 'switch', label: string, offByDefault?: boolean }
-  // A count from 0 to max (Fanfare points)
-  | { kind: 'stacks', label: string, max: (giver: GenshinCharacter) => number, step: number }
+  // A count from 0 to max (Fanfare points), beginning at max unless start says otherwise
+  | { kind: 'stacks', label: string, max: (giver: GenshinCharacter) => number, step: number, start?: (giver: GenshinCharacter) => number }
   // Which element, for swirl and crystallize effects
   | { kind: 'element', label: string, options: Element[] }
 
@@ -1918,6 +1924,22 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       toggle: { kind: 'switch', label: 'After the wearer triggers a reaction' },
       nonStacking: 'instructor',
       confidence: 'sourced',
+    },
+  ],
+  SongOfDaysPast: [
+    {
+      id: 'song-of-days-past-4pc',
+      label: `Song of Days Past 4-piece: ${SONG_LABEL}`,
+      target: 'active',
+      stage: 'premod',
+      stat: 'hitFlat',
+      flatCategories: SONG_HITS.categories,
+      flatTriggers: SONG_HITS.triggers,
+      value: ({ setting, giver }) => (typeof setting === 'number' && healing(giver) ? songFlat(setting) : 0),
+      blockedBy: ({ giver }) => (healing(giver) ? 'No healing recorded' : `${giver.name} doesn't heal`),
+      toggle: { kind: 'stacks', label: SONG_TOGGLE, max: () => 15, step: 1, start: songHealing },
+      nonStacking: SONG_HITS.group,
+      confidence: 'unverified',
     },
   ],
   TenacityOfTheMillelith: [
