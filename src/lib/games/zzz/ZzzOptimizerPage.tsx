@@ -145,7 +145,6 @@ import {
   countCombinations,
   filterPools,
   type MainStatSlot,
-  MAX_COMBINATIONS,
   type OptimizerBuild,
   type OptimizerFilters,
   type OptimizerOutcome,
@@ -333,7 +332,7 @@ const ZZZ_PAGE_KIND: OptimizerPageKind<AgentData, Disc, ZzzOptimizerSettings, Di
   settingsKey: SETTINGS_KEY,
   gearNoun: 'discs',
   description:
-    'Searches every combination of your discs and ranks them by rotation damage or the stat you pick. Rotation damage uses the Damage row; set minimums (such as Energy Regen) for anything else the agent needs.',
+    'Finds the best combinations of your discs, ranked by rotation damage or the stat you pick. Rotation damage uses the Damage row; set minimums (such as Energy Regen) for anything else the agent needs.',
   importText: 'The optimizer searches every combination of the discs you own for the best build.',
   loadSample: () => useZzzStore.getState().importParsed(zzzSampleData(), 'replace'),
   migrateSaves,
@@ -568,12 +567,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
 
   const best: OptimizerBuild | undefined = outcome?.ok ? outcome.builds[selected] : undefined
   const resultColumns = resultColumnsFor(agent, sortBy, thenBy)
-  const canSearch = combinations > 0 && combinations <= MAX_COMBINATIONS
+  const canSearch = combinations > 0
   const searchHint = emptySlots.length > 0
     ? `None of your discs fit slot ${emptySlots.join(', ')} with these filters`
-    : combinations > MAX_COMBINATIONS
-    ? `${formatNumber(combinations)} combinations, narrow the filters first`
-    : 'Every combination is checked.'
+    : 'Most combinations are ruled out without being checked one by one.'
   const agentBuild = builds.find((b) => b.agentId === agent.id)
   // The settings on the page now, for the build analysis: the agent's current discs, and the picked build again
   const wEngine = W_ENGINES[loadout.wEngineId]
@@ -969,7 +966,13 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       combinations: combinations,
       hint: { text: searchHint, warn: !canSearch },
       canStart: canSearch,
-      results: outcome?.ok ? { count: outcome.builds.length, seconds: (result?.ms ?? 0) / 1000 } : undefined,
+      results: outcome?.ok
+        ? {
+          count: outcome.builds.length,
+          seconds: (result?.ms ?? 0) / 1000,
+          note: outcome.truncated ? 'Stopped at its limit: best found, maybe not the best.' : undefined,
+        }
+        : undefined,
       equip: best ? { label: `build #${selected + 1}`, onEquip: equipBuild, equipped: isWorn } : undefined,
       onStart: run,
       pin: best ? { label: `#${selected + 1} · ${rankText(best)}`, cells: pinnedCells(analysisRows) } : undefined,
@@ -984,9 +987,12 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       failure: outcome && !outcome.ok ? outcome.reason : undefined,
       results: outcome?.ok
         ? {
-          description: `${formatNumber(outcome.matched)} of ${
-            formatNumber(outcome.combinations)
-          } combinations meet the filters, showing the best ${outcome.builds.length}`,
+          description: `The best ${outcome.builds.length} of ${formatNumber(outcome.combinations)} combinations, ${
+            formatNumber(outcome.visited)
+          } partial and full builds checked`,
+          warning: outcome.truncated
+            ? 'The search stopped at its limit, so these are the best builds found, maybe not the best possible. Pick a set or main stats to search everything.'
+            : undefined,
           causes: noResultCauses,
           grid: outcome.builds.length === 0 ? undefined : {
             gridKey: `${outcome.builds.length}${sortBy}`,

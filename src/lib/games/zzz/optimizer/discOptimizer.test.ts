@@ -1,3 +1,5 @@
+import { compareValues } from 'lib/games/shared/ranking'
+import { seededRandom } from 'lib/games/shared/sampleData'
 import {
   DEFAULT_ENEMY,
   NO_DEBUFFS,
@@ -11,12 +13,18 @@ import {
   HAILSTORM_SHRINE,
   SEVERED_INNOCENCE,
 } from 'lib/games/zzz/data/wEngines'
+import {
+  FIXED_MAIN_STAT_BY_SLOT,
+  MAIN_STATS_BY_SLOT,
+} from 'lib/games/zzz/discStats'
 import { parseZzzBuildsExport } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   countCombinations,
   filterPools,
-  MAX_COMBINATIONS,
+  type MainStatSlot,
+  mergeDiscOutcomes,
   optimizeDiscs,
+  type OptimizerOutcome,
   type OptimizerRequest,
 } from 'lib/games/zzz/optimizer/discOptimizer'
 import {
@@ -30,6 +38,7 @@ import {
   type Disc,
   ZzzStats,
 } from 'lib/games/zzz/types'
+import { sMainValue } from 'lib/games/zzz/ui/discKind'
 import {
   describe,
   expect,
@@ -88,7 +97,6 @@ describe('optimizeDiscs', () => {
 
       const expected = bruteForce(request).slice(0, 10).map((r) => r.display[sortBy])
       expect(outcome.builds.map((b) => b.display[sortBy])).toEqual(expected)
-      expect(outcome.matched).toBe(729)
     }
   })
 
@@ -187,7 +195,6 @@ describe('optimizeDiscs', () => {
     if (!outcome.ok) throw new Error(outcome.reason)
 
     const expected = bruteForce(request, (combo) => setCount(combo, 'shadow-harmony') >= 4 && setCount(combo, 'woodpecker-electro') >= 2)
-    expect(outcome.matched).toBe(expected.length)
     expect(outcome.builds.length).toBeGreaterThan(0)
     for (const build of outcome.builds) {
       expect(setCount(build.discs, 'shadow-harmony')).toBeGreaterThanOrEqual(4)
@@ -198,7 +205,7 @@ describe('optimizeDiscs', () => {
 
   it('returns nothing when a required set has no discs', () => {
     const outcome = optimizeDiscs(makeRequest({ filters: { mainStats: {}, excludeEquippedByOthers: false, fourPieceSet: 'swing-jazz' } }))
-    expect(outcome).toEqual({ ok: true, builds: [], combinations: 729, matched: 0 })
+    expect(outcome).toEqual({ ok: true, builds: [], combinations: 729, visited: 0, truncated: false })
   })
 
   it('filters main stats for slots 4 to 6', () => {
@@ -217,7 +224,6 @@ describe('optimizeDiscs', () => {
     if (!outcome.ok) throw new Error(outcome.reason)
 
     const expected = bruteForce(request, (_, stats) => stats.critRate >= 60)
-    expect(outcome.matched).toBe(expected.length)
     expect(outcome.builds.every((b) => b.display.critRate >= 60)).toBe(true)
     expect(outcome.builds[0].display.atk).toBe(expected[0].display.atk)
   })
@@ -231,15 +237,87 @@ describe('optimizeDiscs', () => {
     expect(pools.flat().some((disc) => disc.equippedBy === MIYABI.id)).toBe(true)
   })
 
-  it('explains empty slots and searches that are too large', () => {
+  it('explains empty slots', () => {
     expect(optimizeDiscs(makeRequest({ filters: { mainStats: { 5: ['Energy Regen'] }, excludeEquippedByOthers: false } }))).toEqual({
       ok: false,
       reason: 'No discs left for slot 5 with these filters',
     })
-
-    const many = Array.from({ length: 6 * 30 }, (_, i) => ({ ...discs[0], id: `x${i}`, slot: ((i % 6) + 1) as Disc['slot'] }))
-    expect(30 ** 6).toBeGreaterThan(MAX_COMBINATIONS)
-    const outcome = optimizeDiscs(makeRequest({ discs: many }))
-    expect(outcome.ok).toBe(false)
   })
+})
+
+// Made-up discs from sets whose bonuses matter, so every mix of 4-pieces, 2-pieces and free slots comes up
+function randomDiscs(seed: number, perSlot: number, setIds: string[]): Disc[] {
+  const random = seededRandom(seed)
+  const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)]
+  const subs = [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG, ZzzStats.ATK_P, ZzzStats.ATK, ZzzStats.PEN, ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.HP_P]
+  return ([1, 2, 3, 4, 5, 6] as const).flatMap((slot) =>
+    Array.from({ length: perSlot }, (_, i): Disc => {
+      const stat = slot <= 3 ? FIXED_MAIN_STAT_BY_SLOT[slot]! : pick(MAIN_STATS_BY_SLOT[slot as MainStatSlot])
+      const setId = pick(setIds)
+      return {
+        id: `${slot}-${i}`,
+        slot,
+        setId,
+        setName: setId,
+        rarity: 'S',
+        level: 15,
+        main: { stat, value: sMainValue(stat, 15)! },
+        substats: subs.filter((sub) => sub !== stat).sort(() => random() - 0.5).slice(0, 4).map((sub) => ({ stat: sub, rolls: 1 + Math.floor(random() * 4) })),
+        locked: false,
+      }
+    })
+  )
+}
+
+describe('optimizeDiscs against checking every combination, on random discs', () => {
+  const conditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true }
+  const damage = { multiplier: 1000, anomalyMultiplier: 800, agentLevel: 60, enemy: { ...DEFAULT_ENEMY, def: 900 }, debuffs: NO_DEBUFFS }
+  const sets = ['branch-blade-song', 'woodpecker-electro', 'puffer-electro', 'swing-jazz', 'chaos-jazz']
+  const cases: [string, Partial<OptimizerRequest>][] = [
+    ['damage', { sortBy: 'damage', damage }],
+    ['a stat with tie-breakers', { sortBy: 'critRate', thenBy: ['atk', 'critDmg'] }],
+    ['a required 4-piece', { sortBy: 'damage', damage, filters: { mainStats: {}, excludeEquippedByOthers: false, fourPieceSet: 'woodpecker-electro' } }],
+    ['a required 2-piece', { sortBy: 'damage', damage, filters: { mainStats: {}, excludeEquippedByOthers: false, twoPieceSet: 'branch-blade-song' } }],
+    ['stat limits', { sortBy: 'damage', damage, minStats: { anomalyProficiency: 270 }, maxStats: { critRate: 60 } }],
+    ['a threshold from a teammate', {
+      sortBy: 'damage',
+      damage,
+      teamEffects: [
+        { stat: ZzzStats.ATK_P, value: 40, source: 'Test', confidence: 'unverified', minStat: { stat: 'critRate', atLeast: 55 } },
+        { stat: ZzzStats.CRIT_DMG, value: 0, source: 'Test', confidence: 'unverified', fromStat: { stat: 'anomalyProficiency', above: 250, per: 1, max: 60 } },
+      ],
+    }],
+  ]
+
+  for (const [name, overrides] of cases) {
+    it(name, () => {
+      for (const seed of [1, 2, 3]) {
+        const request = makeRequest({ agent: MIYABI, wEngine: HAILSTORM_SHRINE, conditions, discs: randomDiscs(seed, 5, sets), limit: 5, ...overrides })
+        const { fourPieceSet, twoPieceSet } = request.filters
+        const keys = [request.sortBy, ...(request.thenBy ?? [])]
+        const expected = allCombinations(filterPools(request))
+          .filter((combo) => (!fourPieceSet || setCount(combo, fourPieceSet) >= 4) && (!twoPieceSet || setCount(combo, twoPieceSet) >= 2))
+          .map((combo) => computeStats({ ...request, discs: combo }).stats)
+          .filter((stats) =>
+            Object.entries(request.minStats).every(([key, min]) => stats[key as keyof FinalStats] >= min)
+            && Object.entries(request.maxStats ?? {}).every(([key, max]) => stats[key as keyof FinalStats] <= max)
+          )
+          .map((stats) => keys.map((key) => Math.round((key === 'damage' ? rotationDamage(stats, damage) : stats[key]) * 1e6) / 1e6))
+          .sort((a, b) => compareValues(b, a))
+          .slice(0, 5)
+        const found = (outcome: OptimizerOutcome) => {
+          if (!outcome.ok) throw new Error(outcome.reason)
+          expect(outcome.truncated).toBe(false)
+          return outcome.builds.map(({ discs: worn }) => {
+            const { stats } = computeStats({ ...request, discs: worn })
+            return keys.map((key) => expect.closeTo(key === 'damage' ? rotationDamage(stats, damage) : stats[key], 5))
+          })
+        }
+        expect(expected).toEqual(found(optimizeDiscs(request)))
+        // Split across workers
+        const parts = [0, 1, 2].map((index) => optimizeDiscs({ ...request, partition: { index, count: 3 } }))
+        expect(expected).toEqual(found(mergeDiscOutcomes(parts, request)))
+      }
+    }, 30_000)
+  }
 })
