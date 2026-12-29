@@ -185,6 +185,10 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
     const engineKey = text(raw.wengineKey) || text(listed?.key)
     const wEngineId = engineIds.get(nameKey(engineKey))
     if (engineKey && !wEngineId) unknown.engines.add(engineKey)
+    // Levels are only in the list
+    const levelled = wEngineId && listed && engineIds.get(nameKey(text(listed.key))) === wEngineId ? listed : undefined
+    const wEngineLevel = whole(levelled?.level)
+    const wEngineModification = whole(levelled?.modification)
     const level = whole(raw.level) ?? agent.level
     const core = whole(raw.core)
     const promotion = whole(raw.promotion)
@@ -202,6 +206,8 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
       mindscapeLevel: whole(raw.mindscape) ?? 0,
       ...(wEngineId ? { wEngineId } : {}),
       wEngineRefinement: whole(raw.wenginePhase) ?? whole(listed?.phase) ?? 1,
+      ...(wEngineLevel !== undefined ? { wEngineLevel } : {}),
+      ...(wEngineModification !== undefined ? { wEngineModification } : {}),
       discIds: worn.get(agentId) ?? {},
     })
   }

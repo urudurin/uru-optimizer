@@ -16,7 +16,7 @@ import {
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { getPreset } from 'lib/games/zzz/data/presets'
-import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
+import { wEngineAtBuild } from 'lib/games/zzz/data/wEngineLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { zzzScoreInputs } from 'lib/games/zzz/optimizer/analysis'
 import {
@@ -71,7 +71,7 @@ export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], rost
   const setup = zzzDamageSetup(agent, settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(worn) }, true, roster)
   const inputs = zzzScoreInputs({
     agent,
-    wEngine: build.wEngineId ? W_ENGINES[build.wEngineId] : undefined,
+    wEngine: wEngineAtBuild(build),
     wEngineRefinement: refinement,
     coreSkillLevel: buildCoreSkill(build),
     conditions: settings.conditions,

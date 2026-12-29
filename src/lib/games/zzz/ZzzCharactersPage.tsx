@@ -41,6 +41,10 @@ import {
   useZzzImages,
   type ZzzImages,
 } from 'lib/games/zzz/data/images'
+import {
+  buildWEngineLevel,
+  wEngineAtBuild,
+} from 'lib/games/zzz/data/wEngineLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
@@ -226,7 +230,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   )
 
   const agent = resolved.ok ? resolved.build.agent : undefined
-  const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
+  const wEngine = wEngineAtBuild(build)
   const art = images.agents[entry.agentId]
   const display = computed ? toDisplayStats(computed.stats) : undefined
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
@@ -270,7 +274,12 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
           name={agent.name}
           accent={art?.accent}
           portrait={art?.portrait}
-          weapon={wEngine && { image: images.wEngines[wEngine.id], name: wEngine.name, meta: `${wEngine.rarity}-rank · R${build.wEngineRefinement}` }}
+          weapon={wEngine
+            && {
+              image: images.wEngines[wEngine.id],
+              name: wEngine.name,
+              meta: `${wEngine.rarity}-rank · Lv ${buildWEngineLevel(build)} · R${build.wEngineRefinement}`,
+            }}
           info={
             <>
               <div>

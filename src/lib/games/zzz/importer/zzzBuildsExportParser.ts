@@ -47,6 +47,9 @@ export type ImportedBuild = {
   mindscapeLevel: number,
   wEngineId?: string,
   wEngineRefinement: number,
+  // Missing counts as level 60, fully modified (data/wEngineLevels.ts)
+  wEngineLevel?: number,
+  wEngineModification?: number,
   discIds: Partial<Record<DiscSlot, string>>,
 }
 

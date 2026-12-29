@@ -129,6 +129,11 @@ import {
 } from 'lib/games/zzz/data/presets'
 import { zzzSampleData } from 'lib/games/zzz/data/sampleData'
 import { SETS } from 'lib/games/zzz/data/sets'
+import {
+  buildWEngineLevel,
+  MAX_W_ENGINE_LEVEL,
+  wEngineAtBuild,
+} from 'lib/games/zzz/data/wEngineLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
@@ -409,6 +414,14 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     // builds is a new list once Enka's data loads, which this needs
     [character, builds, coreSkillLevel],
   )
+  // The agent's own W-Engine counts at its level, any other at level 60
+  const wEngineSource = {
+    wEngineId: loadout.wEngineId || undefined,
+    ...(ownBuild && ownBuild.wEngineId === loadout.wEngineId
+      ? { wEngineLevel: ownBuild.wEngineLevel, wEngineModification: ownBuild.wEngineModification }
+      : {}),
+  }
+  const wEngine = wEngineAtBuild(wEngineSource)
   const setLoadout = fieldSetter(updateSettings, 'loadout')
   const setCoreSkill = fieldSetter(updateSettings, 'coreSkill')
   const setConditions = fieldSetter(updateSettings, 'conditions')
@@ -567,7 +580,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       agentId: agent.id,
       agentLevel: agent.level,
       agentBase: agent.base,
-      wEngineId: loadout.wEngineId || undefined,
+      ...wEngineSource,
       wEngineRefinement: Number(loadout.refinement),
       coreSkillLevel,
       conditions,
@@ -591,7 +604,6 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     : 'Most combinations are ruled out without being checked one by one.'
   const agentBuild = builds.find((b) => b.agentId === agent.id)
   // The settings on the page now, for the build analysis: the agent's current discs, and the picked build again
-  const wEngine = W_ENGINES[loadout.wEngineId]
   const computeInput = wEngine || !loadout.wEngineId
     ? { agent, wEngine, wEngineRefinement: Number(loadout.refinement), coreSkillLevel, conditions, teamEffects: combatEffects }
     : undefined
@@ -735,6 +747,9 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                 value={loadout.wEngineId || null}
                 onChange={(value) => setLoadout((prev) => ({ ...prev, wEngineId: value ?? '' }))}
               />
+              {wEngine && buildWEngineLevel(wEngineSource) < MAX_W_ENGINE_LEVEL && (
+                <Text size='xs' c='dimmed'>{`Level ${buildWEngineLevel(wEngineSource)}, as in ${agent.name}'s build (change it on the Agents page)`}</Text>
+              )}
               <RankButtons
                 label='Refinement'
                 prefix='R'
@@ -923,7 +938,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               notice={teamResult.missing.length > 0 ? `No stat screen for ${teamResult.missing.join(', ')}: save a build for them first` : undefined}
               description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
               emptyText='Pick teammates to see what they give. Covers the squad buffs of 33 agents (Astra Yao, Caesar, Ju Fufu, Lighter, Lucia, Yuzuha, Zhao and more), squad 4-pieces (Swing Jazz, Astral Voice, Moonlight Lullaby, King of the Summit, Bunny in Wonderland) and 20 squad-buffing W-Engines.'
-              footnote="Givers are taken at skill level 12 and Core Skill F (saved builds don't record those). W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage; Daze isn't counted."
+              footnote="Givers' stats use their own level and Core Skill, but their buffs are taken at skill level 12 and Core Skill F. W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage; Daze isn't counted."
               onTeammates={(ids) => setTeammates(ids)}
               onSetting={(key, value) => setTeamSettings((prev) => ({ ...prev, [key]: value }))}
             />
@@ -1074,7 +1089,12 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               name={agent.name}
               accent={images.agents[agent.id]?.accent}
               portrait={images.agents[agent.id]?.portrait}
-              weapon={wEngine && { image: images.wEngines[wEngine.id], name: wEngine.name, meta: `${wEngine.rarity}-rank · R${loadout.refinement}` }}
+              weapon={wEngine
+                && {
+                  image: images.wEngines[wEngine.id],
+                  name: wEngine.name,
+                  meta: `${wEngine.rarity}-rank · Lv ${buildWEngineLevel(wEngineSource)} · R${loadout.refinement}`,
+                }}
               heading={
                 <Group gap={6} mt={4}>
                   <Badge size='sm' variant='light' color={elementColor(agent.element)}>{agent.element}</Badge>

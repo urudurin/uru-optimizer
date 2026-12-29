@@ -7,7 +7,7 @@ import type {
   AgentData,
   WEngineData,
 } from 'lib/games/zzz/data/dataTypes'
-import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
+import { wEngineAtBuild } from 'lib/games/zzz/data/wEngineLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import type { Disc } from 'lib/games/zzz/types'
 
@@ -36,7 +36,7 @@ export function resolveBuild(build: ImportedBuild, allDiscs: Disc[]): ResolveRes
   if (!known) return { ok: false, reason: `No data for agent "${build.name}" (id ${build.agentId}) yet` }
   const agent = agentAtBuild(known, build)
 
-  const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
+  const wEngine = wEngineAtBuild(build)
   if (build.wEngineId && !wEngine) return { ok: false, reason: `No data for W-Engine id ${build.wEngineId} yet` }
 
   const notes: string[] = []

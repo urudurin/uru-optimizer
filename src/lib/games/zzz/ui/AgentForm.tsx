@@ -12,6 +12,10 @@ import {
   MAX_CORE_SKILL,
 } from 'lib/games/zzz/data/agentLevels'
 import type { ZzzImages } from 'lib/games/zzz/data/images'
+import {
+  buildWEngineLevel,
+  MAX_W_ENGINE_LEVEL,
+} from 'lib/games/zzz/data/wEngineLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { ZzzWEngineSelect } from 'lib/games/zzz/ui/pickers'
 import { useState } from 'react'
@@ -59,12 +63,24 @@ export function AgentForm({ initial, images, submitLabel, onSubmit, onCancel }: 
         onChange={(value) => update({ mindscapeLevel: Number(value ?? 0) })}
         data={range(0, 6).map((value) => ({ value, label: `M${value}` }))}
       />
+      <ZzzWEngineSelect
+        size='xs'
+        images={images}
+        value={build.wEngineId ?? null}
+        // Another W-Engine starts at level 60
+        onChange={(value) =>
+          update({ wEngineId: value ?? undefined, ...(value === build.wEngineId ? {} : { wEngineLevel: undefined, wEngineModification: undefined }) })}
+      />
       <Group grow gap={8}>
-        <ZzzWEngineSelect
+        <NumberInput
           size='xs'
-          images={images}
-          value={build.wEngineId ?? null}
-          onChange={(value) => update({ wEngineId: value ?? undefined })}
+          label='W-Engine level'
+          min={0}
+          max={MAX_W_ENGINE_LEVEL}
+          allowDecimal={false}
+          disabled={!build.wEngineId}
+          value={buildWEngineLevel(build)}
+          onChange={(value) => update({ wEngineLevel: Number(value) || 0, wEngineModification: undefined })}
         />
         <Select
           size='xs'

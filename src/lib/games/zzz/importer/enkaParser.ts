@@ -211,6 +211,8 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
     }
 
     const weapon = isRecord(raw.Weapon) ? raw.Weapon : undefined
+    const wEngineLevel = asNumber(weapon?.Level)
+    const wEngineModification = asNumber(weapon?.BreakLevel)
     const core = asNumber(raw.CoreSkillEnhancement)
     const promotion = asNumber(raw.PromotionLevel)
     builds.push({
@@ -227,6 +229,8 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
       mindscapeLevel: asNumber(raw.TalentLevel) ?? 0,
       wEngineId: weapon?.Id !== undefined ? String(weapon.Id) : undefined,
       wEngineRefinement: asNumber(weapon?.UpgradeLevel) ?? 1,
+      ...(wEngineLevel !== undefined ? { wEngineLevel } : {}),
+      ...(wEngineModification !== undefined ? { wEngineModification } : {}),
       discIds,
     })
   }

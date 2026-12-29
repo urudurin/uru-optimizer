@@ -123,6 +123,9 @@ function fourPieceSets(discs: Disc[]): string[] {
   return [...counts].filter(([, count]) => count >= 4).map(([setId]) => setId)
 }
 
+// A W-Engine that isn't the build's own counts at level 60
+const FULL_W_ENGINE = { wEngineLevel: undefined, wEngineModification: undefined }
+
 export function zzzTeamBuffsFor(
   receiverId: string,
   setup: ZzzTeamSetup,
@@ -141,7 +144,15 @@ export function zzzTeamBuffsFor(
     const override = setup.overrides?.[id]
     // The override's Mindscape and W-Engine, as if saved in their build
     const shown = saved && resolveTeammate({ rank: saved.mindscapeLevel, weaponId: saved.wEngineId, refinement: saved.wEngineRefinement ?? 1 }, override)
-    const build = saved && shown ? { ...saved, mindscapeLevel: shown.rank, wEngineId: shown.weaponId, wEngineRefinement: shown.refinement } : saved
+    const build = saved && shown
+      ? {
+        ...saved,
+        mindscapeLevel: shown.rank,
+        wEngineId: shown.weaponId,
+        wEngineRefinement: shown.refinement,
+        ...(shown.weaponId === saved.wEngineId ? {} : FULL_W_ENGINE),
+      }
+      : saved
     const member = squadMember(id, build?.mindscapeLevel ?? 0)
     const resolved = build ? resolveBuild(build, data.discs) : undefined
     if (!member || !resolved?.ok) {

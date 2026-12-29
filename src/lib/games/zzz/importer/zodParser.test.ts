@@ -70,11 +70,11 @@ describe('ZOD import', () => {
   it('takes the W-Engine from the list when the agent has none, and scales A-rank main stats', () => {
     const input = file([disc(1, '5', 'atk_', { rarity: 'A', level: 12, substats: [] })], {
       characters: [{ key: 'Miyabi', level: 60, core: 6 }],
-      wengines: [{ key: 'HailstormShrine', phase: 2, location: 'Miyabi' }],
+      wengines: [{ key: 'HailstormShrine', level: 20, modification: 1, phase: 2, location: 'Miyabi' }],
     })
     const { discs, builds } = parseZod(input, empty)
     expect(discs[0].main.value).toBe(20)
-    expect(builds[0]).toMatchObject({ wEngineId: '14109', wEngineRefinement: 2 })
+    expect(builds[0]).toMatchObject({ wEngineId: '14109', wEngineRefinement: 2, wEngineLevel: 20, wEngineModification: 1 })
   })
 
   it('keeps saved ids for the same disc and build, once each', () => {

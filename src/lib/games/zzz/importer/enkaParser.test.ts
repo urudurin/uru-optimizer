@@ -39,7 +39,7 @@ const miyabi = {
   TalentLevel: 2,
   CoreSkillEnhancement: 4,
   PromotionLevel: 6,
-  Weapon: { Id: 14109, UpgradeLevel: 1 },
+  Weapon: { Id: 14109, UpgradeLevel: 1, Level: 50, BreakLevel: 4 },
   EquippedList: [
     equipment(101, 1, prop(11103, 550), [prop(13103, 15), prop(20103, 240, 3), prop(13102, 480), prop(21103, 480, 3)]),
     equipment(104, 4, prop(20101 + 2, 600), [prop(12102, 300, 2)]),
@@ -71,6 +71,8 @@ describe('parseEnkaZzz', () => {
       mindscapeLevel: 2,
       wEngineId: '14109',
       wEngineRefinement: 1,
+      wEngineLevel: 50,
+      wEngineModification: 4,
       discIds: { 1: 'enka-101', 4: 'enka-104' },
     }])
     expect(result.discs[0]).toEqual({

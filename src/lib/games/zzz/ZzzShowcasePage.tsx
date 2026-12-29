@@ -14,7 +14,10 @@ import {
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { useZzzImages } from 'lib/games/zzz/data/images'
-import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
+import {
+  buildWEngineLevel,
+  wEngineAtBuild,
+} from 'lib/games/zzz/data/wEngineLevels'
 import {
   enkaProfilePageUrl,
   fetchEnkaZzzProfile,
@@ -73,13 +76,13 @@ export function ZzzShowcasePage() {
           const agent = known && agentAtBuild(known, build)
           const worn = Object.values(build.discIds).flatMap((id) => parsed.discs.find((d) => d.id === id) ?? [])
           const weights = agent ? zzzBuildWeights(build, worn, { builds: squad, discs }) : {}
-          const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
+          const wEngine = wEngineAtBuild(build)
           return (
             <Panel
               key={build.id}
               title={build.name}
               description={`Lv ${build.level} · Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]} · M${build.mindscapeLevel} · ${
-                wEngine ? `${wEngine.name} R${build.wEngineRefinement ?? 1}` : 'No W-Engine'
+                wEngine ? `${wEngine.name} Lv ${buildWEngineLevel(build)} R${build.wEngineRefinement ?? 1}` : 'No W-Engine'
               }`}
             >
               {agent

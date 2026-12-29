@@ -2,6 +2,7 @@ import type { ProgressMessage } from 'lib/games/shared/progress'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { AgentBaseStats } from 'lib/games/zzz/data/dataTypes'
 import { loadZzzGameData } from 'lib/games/zzz/data/enkaGameData'
+import { wEngineAtBuild } from 'lib/games/zzz/data/wEngineLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import {
   optimizeDiscs,
@@ -21,16 +22,19 @@ export type DiscWorkerRequest = Omit<OptimizerRequest, 'agent' | 'wEngine'> & {
   agentLevel: number,
   agentBase: AgentBaseStats,
   wEngineId?: string,
+  // Level 60 when missing (data/wEngineLevels.ts)
+  wEngineLevel?: number,
+  wEngineModification?: number,
 }
 export type ZzzDiscWorkerInput = DiscWorkerRequest & BaseWorkerInput
 export type DiscWorkerResponse = { outcome: OptimizerOutcome, ms: number }
 
 export async function zzzDiscSearchWorker(e: MessageEvent<ZzzDiscWorkerInput>) {
   const started = performance.now()
-  const { workerType: _, agentId, agentLevel, agentBase, wEngineId, ...rest } = e.data
+  const { workerType: _, agentId, agentLevel, agentBase, wEngineId, wEngineLevel, wEngineModification, ...rest } = e.data
   if (!AGENTS[agentId] || (wEngineId && !W_ENGINES[wEngineId])) await loadZzzGameData()
   const agent = AGENTS[agentId]
-  const wEngine = wEngineId ? W_ENGINES[wEngineId] : undefined
+  const wEngine = wEngineAtBuild({ wEngineId, wEngineLevel, wEngineModification })
   let outcome: OptimizerOutcome
   try {
     outcome = agent && (wEngine || !wEngineId)

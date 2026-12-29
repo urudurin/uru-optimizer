@@ -19,7 +19,10 @@ import {
   zzzMetadata,
 } from 'lib/games/zzz/data/metadata'
 import { SETS } from 'lib/games/zzz/data/sets'
-import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
+import {
+  buildWEngineLevel,
+  wEngineAtBuild,
+} from 'lib/games/zzz/data/wEngineLevels'
 import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
 import {
   ZZZ_SCORE_PARAMS,
@@ -117,14 +120,15 @@ export function ZzzBenchmarksPage() {
     const own = worn.length === 6
     const pieces = own ? worn : plainDiscs(metadata)
     const refinement = build.wEngineRefinement ?? 1
-    const level = `level ${agent.level}, Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]}`
+    const engine = build.wEngineId ? `the saved W-Engine at level ${buildWEngineLevel(build)}` : 'no W-Engine'
+    const level = `agent level ${agent.level}, Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]}`
     const setup = zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(pieces) }, true, {
       builds: roster,
       discs,
     })
     const input = {
       agent,
-      wEngine: build.wEngineId ? W_ENGINES[build.wEngineId] : undefined,
+      wEngine: wEngineAtBuild(build),
       wEngineRefinement: refinement,
       coreSkillLevel: buildCoreSkill(build),
       conditions: scoring.settings.conditions,
@@ -141,8 +145,8 @@ export function ZzzBenchmarksPage() {
       slots: chosen.map((d) => `Slot ${d.slot}`),
       sets: describeSets(chosen),
       basis: own
-        ? `${agent.name}'s worn discs and W-Engine${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}, ${level}.`
-        : `A plain build (nothing worn): six +15 S-rank discs, ${build.wEngineId ? 'the saved W-Engine' : 'no W-Engine'}, ${level}.`,
+        ? `${agent.name}'s worn discs and ${engine}${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}, ${level}.`
+        : `A plain build (nothing worn): six +15 S-rank discs, ${engine}, ${level}.`,
       ...(own ? { current: { damage: inputs.input.score({}), score: zzzDamageScore(input, setup.damageSetup, variants) } } : {}),
     }
   }, [key, roster, discs])
