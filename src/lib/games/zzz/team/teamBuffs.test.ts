@@ -10,8 +10,13 @@ import {
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   computeStats,
+  type FinalStats,
   statScreenConditions,
 } from 'lib/games/zzz/stats/computeStats'
+import {
+  AGENT_BUFFS,
+  W_ENGINE_TEAM_BUFFS,
+} from 'lib/games/zzz/team/buffs'
 import { zzzTeamBuffsFor } from 'lib/games/zzz/team/teamBuffs'
 import {
   type Disc,
@@ -210,6 +215,48 @@ describe('zzzTeamBuffsFor', () => {
       delete AGENTS[LIGHTER]
       delete AGENTS[ROXY]
     }
+  })
+  it('Robin: Rousing Aria for everyone, Rhythmic Resonance ATK for Stun agents only', () => {
+    const ROBIN = '1661'
+    const NORMA = '1571'
+    AGENTS[ROBIN] = { ...MIYABI, id: ROBIN, name: 'Robin', element: 'Ether', specialty: 'Defense' }
+    AGENTS[NORMA] = { ...MIYABI, id: NORMA, name: 'Norma', element: 'Fire', specialty: 'Stun' }
+    try {
+      const squad = [...builds, build(ROBIN, 'Robin'), build(NORMA, 'Norma')]
+      const setup = { teammates: [ROBIN], settings: {} }
+      const forMiyabi = zzzTeamBuffsFor(MIYABI.id, setup, { builds: squad, discs })
+      expect(forMiyabi.effects.map(({ stat, value }) => ({ stat, value }))).toEqual([{ stat: ZzzStats.ELEMENT_DMG, value: 20 }])
+      expect(forMiyabi.applied.find((a) => a.buff.id === 'robin-rhythmic-resonance')?.reason).toBe('Only for Stun agents')
+
+      const forNorma = zzzTeamBuffsFor(NORMA, setup, { builds: squad, discs })
+      expect(forNorma.effects.find((e) => e.stat === ZzzStats.ATK)?.value).toBe(800)
+
+      const off = zzzTeamBuffsFor(MIYABI.id, { ...setup, settings: { [`${ROBIN}:robin-rousing-aria`]: false } }, { builds: squad, discs })
+      expect(off.effects).toEqual([])
+    } finally {
+      delete AGENTS[ROBIN]
+      delete AGENTS[NORMA]
+    }
+  })
+  it('Robin: Guardian Aria from her HP, Mindscape 6 Sharp DMG for Armorers and her W-Engine', () => {
+    const aria = AGENT_BUFFS['1661'].find((buff) => buff.id === 'robin-guardian-aria')!
+    const beat = AGENT_BUFFS['1661'].find((buff) => buff.id === 'robin-accent-beat')!
+    const sharp = AGENT_BUFFS['1661'].find((buff) => buff.id === 'robin-m6')!
+    const starsong = W_ENGINE_TEAM_BUFFS['14166']
+    const robin = { agentId: '1661', name: 'Robin', element: 'Ether', specialty: 'Defense', mindscape: 6 }
+    const context = (hp: number, specialty: string) => ({
+      giver: robin,
+      giverStats: { hp } as FinalStats,
+      receiver: { ...robin, agentId: 'x', specialty },
+      squad: [],
+      refinement: 5,
+      setting: true,
+    })
+    expect([15000, 21000, 26000, 30000].map((hp) => aria.value(context(hp, 'Armorer')))).toEqual([0, 400, 800, 800])
+    expect(beat.value(context(26000, 'Armorer'))).toBe(200)
+    expect(sharp.value(context(26000, 'Armorer'))).toBe(15)
+    expect(sharp.value(context(26000, 'Attack'))).toBe(0)
+    expect(starsong.map((buff) => buff.value({ ...context(0, 'Armorer'), setting: buff.toggle?.kind === 'stacks' ? 2 : true }))).toEqual([24, 27.2])
   })
   it('Pan Yinhu\'s Sheer Force reaches a Rupture agent\'s stat calculator', () => {
     const PAN = '1421'

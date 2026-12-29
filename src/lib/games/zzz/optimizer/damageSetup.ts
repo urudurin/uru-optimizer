@@ -137,7 +137,7 @@ export function zzzDamageSetup(
       flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
       critRateFromCritDmg: kit.critRateFromCritDmg,
       sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
-      sharpDmg: kit.sharpDmg,
+      sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
       ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
       agentLevel: agent.level,
       enemy: {

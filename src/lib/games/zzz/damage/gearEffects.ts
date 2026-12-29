@@ -43,6 +43,17 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
       ],
     },
   ],
+  'monument-of-the-star': [{
+    pieces: 4,
+    effects: [{
+      id: 'monument-of-the-star-4',
+      label: 'Monument of the Star 4pc: Fire Sharp DMG ignores 20% of the enemy\'s DEF',
+      specialty: 'Armorer',
+      element: 'Fire',
+      defIgnore: () => 20,
+      confidence: 'sourced',
+    }],
+  }],
   'notes-from-the-chained': [{
     pieces: 4,
     effects: [{
@@ -274,14 +285,23 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
   '14105': (r) => [sheerEffect('krakens-cradle', 'Kraken\'s Cradle', 'Ice', at([6, 7, 8, 9, 10], r), 3)],
   '14147': (r) => [sheerEffect('wrathful-vajra', 'Wrathful Vajra', 'Fire', at([9, 10.35, 11.7, 13.05, 14.4], r), 2)],
   '14153': (r) => [sheerEffect('starlight-rider-faceplate', 'Starlight Rider Faceplate', 'Physical', at([10, 11.5, 13, 14.5, 16], r), 2)],
-  '14160': () => [{
+  '14160': (r) => [{
     id: 'dragonfire-mirage-sharp',
-    label: 'Dragonfire Mirage: Fire Sharp DMG +10% after an EX Special or entering combat (R1; higher refinements not known yet)',
+    label: `Dragonfire Mirage: Fire Sharp DMG +${at([10, 11.5, 13, 14.5, 16], r)}% after an EX Special or entering combat`,
     specialty: 'Armorer',
     element: 'Fire',
     toggle: { kind: 'switch', label: 'After an EX Special' },
-    sharpDmg: () => 10,
-    confidence: 'unverified',
+    sharpDmg: () => at([10, 11.5, 13, 14.5, 16], r),
+    confidence: 'sourced',
+  }],
+  '14165': (r) => [{
+    id: 'requiem-araneae-disorder',
+    label: `Requiem Araneae: Disorder DMG +${at([15, 17, 20, 22, 24], r)}% (a multiplier of its own) at 3 stacks`,
+    specialty: 'Anomaly',
+    element: 'Electric',
+    toggle: { kind: 'switch', label: '3 stacks' },
+    anomalies: () => ({ disorder: { buff: at([15, 17, 20, 22, 24], r) } }),
+    confidence: 'sourced',
   }],
   '14161': (r) => [{
     id: 'crimson-thirst-sharp',

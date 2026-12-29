@@ -59,10 +59,10 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [96, 105, 115, 125, 135], note: 'Anomaly Proficiency' },
     { stat: ZzzStats.ELEMENT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad DMG after Refringe' },
   ]),
-  // Dragonfire Mirage (Sunbringer's): R1 from the user's screenshot; R2-R5 not known yet, so R1 values at every refinement
+  // Dragonfire Mirage (Sunbringer's): R1 matches the user's screenshot
   '14160': passive('Dragonfire Mirage', 'Armorer', [
-    { stat: ZzzStats.CRIT_RATE, values: [20, 20, 20, 20, 20], note: 'CRIT Rate' },
-    { stat: ZzzStats.ELEMENT_DMG, values: [20, 20, 20, 20, 20], note: 'Fire DMG after an EX Special or entering combat', element: 'Fire' },
+    { stat: ZzzStats.CRIT_RATE, values: [20, 22, 24, 26, 28], note: 'CRIT Rate' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [20, 23, 26, 29, 32], note: 'Fire DMG after an EX Special or entering combat', element: 'Fire' },
   ]),
   '14161': passive('Crimson Thirst', 'Armorer', [
     { stat: ZzzStats.CRIT_RATE, values: [25, 27.5, 30, 32.5, 35], note: 'CRIT Rate' },
@@ -75,6 +75,13 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   '14164': passive('Plume of Rebirth', 'Anomaly', [
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [90, 99, 108, 117, 126], note: 'Anomaly Proficiency' },
     { stat: ZzzStats.ELEMENT_DMG, values: [40, 44, 48, 52, 56], note: 'Fire DMG after an anomaly CRIT', element: 'Fire' },
+  ]),
+  '14165': passive('Requiem Araneae', 'Anomaly', [
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: times([30, 35, 39, 44, 48], 3), note: '3 Electric EX Special stacks', element: 'Electric' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [35, 40.3, 45.5, 50.8, 56], note: 'at 3 stacks', element: 'Electric' },
+  ]),
+  '14166': passive('Iridescent Starsong', 'Defense', [
+    { stat: ZzzStats.ELEMENT_DMG, values: times([8.5, 9.8, 11, 12.3, 13.6], 2), note: 'squad DMG, 2 Aftershocks' },
   ]),
 
   // B-rank

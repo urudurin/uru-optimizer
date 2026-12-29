@@ -17,6 +17,7 @@ import { parseImportedZzzPresets } from 'lib/games/zzz/data/importedPresets'
 import {
   type BuildPreset,
   getPreset,
+  PRESETS,
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
@@ -26,6 +27,7 @@ import {
   slugifySetName,
 } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { STAT_ROWS } from 'lib/games/zzz/statLabels'
+import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import {
   type MainStatSlot,
   ZzzStats,
@@ -53,7 +55,7 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
     characterId: agent.id,
     stats: weights,
     parts: preset.mainStats,
-    sortOption: agentHits(agent.id).length > 0 ? 'damage' : 'critDmg',
+    sortOption: zzzDefaultRank(agent.id),
     rotation,
     ...(preset.sets.length > 0
       ? {
@@ -75,9 +77,11 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
   return metadata
 }
 
-// The default rank for an agent id (the optimizer's defaults run before agent data may be loaded)
-export function zzzDefaultRank(agentId: string): 'damage' | 'critDmg' {
-  return agentHits(agentId).length > 0 ? 'damage' : 'critDmg'
+// The default rank for an agent id (the optimizer's defaults run before agent data may be loaded): a buffer's own stat
+// (Robin: HP), rotation damage with skill data, else what the agent's own preset ranks by, else CRIT DMG
+export function zzzDefaultRank(agentId: string): 'damage' | keyof FinalStats {
+  const preset = PRESETS[agentId]
+  return agentHits(agentId).length > 0 && !preset?.buffer ? 'damage' : (preset?.rankBy ?? 'critDmg')
 }
 
 const STAT_LABEL_VALUES = new Set<string>(Object.values(ZzzStats))

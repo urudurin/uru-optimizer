@@ -404,6 +404,32 @@ describe('ZZZ damage', () => {
     expect(rotationAnomaly(ARIA, 'Ether', { counts: { 'anomaly:corruption': 1 }, skillLevel: 12 }, [], stunned).anomalyMultiplier).toBe(1250 + 375)
   })
 
+  it('Robin: skills that grow with level, Aftershocks and Seismic Chorus HP damage', () => {
+    const ROBIN = '1661'
+    const hits = agentHits(ROBIN)
+    const chorus = hits.find((hit) => hit.skill === 'EXSpecialAttackSeismicChorus')!
+    expect(chorus).toMatchObject({ kind: 'exSpecial', aftershock: true })
+    expect(chorus.base + 11 * chorus.growth).toBeCloseTo(1036.1, 6)
+    expect(hits.find((hit) => hit.skill === 'UltimateStellarConcerto')?.aftershock).toBe(false)
+    expect(resolveZzzCombat(ROBIN, 0, {}).flatHp).toEqual({ EXSpecialAttackSeismicChorus: 140 })
+    const m6 = resolveZzzCombat(ROBIN, 6, {})
+    expect(m6.flatHp).toEqual({ EXSpecialAttackSeismicChorus: 280 })
+    expect(m6.kindCritRate).toEqual({ EXSpecialAttackSeismicChorus: 100 })
+    expect([m6.defIgnore, m6.resIgnore]).toEqual([20, 15])
+  })
+
+  it('the 3.4 W-Engines and disc sets', () => {
+    const none = { wEngineId: '', refinement: 1, sets: [], specialty: 'Armorer', element: 'Fire' }
+    expect(resolveZzzCombat(MIYABI.id, 0, {}, { ...none, wEngineId: '14160', refinement: 5 }).sharpDmg).toBe(16)
+    const requiem = { ...none, wEngineId: '14165', specialty: 'Anomaly', element: 'Electric' }
+    const plain = resolveZzzCombat(MIYABI.id, 0, {}, { ...requiem, wEngineId: '' }).anomalyBonus.disorder?.buff ?? 0
+    expect((resolveZzzCombat(MIYABI.id, 0, {}, requiem).anomalyBonus.disorder?.buff ?? 0) - plain).toBe(15)
+    const monument = { ...none, sets: [{ setId: 'monument-of-the-star', pieces: 4 as const }] }
+    const before = resolveZzzCombat(MIYABI.id, 0, {}, none).defIgnore
+    expect(resolveZzzCombat(MIYABI.id, 0, {}, monument).defIgnore - before).toBe(20)
+    expect(resolveZzzCombat(MIYABI.id, 0, {}, { ...monument, element: 'Ice' }).defIgnore).toBe(before)
+  })
+
   it('Sunbringer: screenshot skills at level 12, her own default rotation, Emberburst and her kit', () => {
     const SUNBRINGER = '1601'
     const hits = agentHits(SUNBRINGER)

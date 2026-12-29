@@ -67,6 +67,8 @@ export type ZzzTeamResult = {
   sheerDmg: number,
   // Laceration DMG for Armorer agents (Roxy), in percent
   lacerationDmg: number,
+  // Sharp DMG Bonus from the squad (Robin's Mindscape 6), in percent
+  sharpDmg: number,
   // Bonuses to the receiver's anomalies (Remielle's Refringe)
   anomalyBonus: AnomalyBonuses,
   applied: ZzzAppliedBuff[],
@@ -80,6 +82,7 @@ export const NO_TEAM: ZzzTeamResult = {
   kindBonus: {},
   sheerDmg: 0,
   lacerationDmg: 0,
+  sharpDmg: 0,
   anomalyBonus: {},
   applied: [],
   missing: [],
@@ -107,6 +110,7 @@ export function isDebuff(stat: string): stat is EnemyDebuffKey {
 
 function isHitBonus(stat: string): stat is HitBonusKey {
   return stat === 'aftershockDmg' || stat === 'sheerDmg' || stat === 'anomalyBuff' || stat === 'chainDmg' || stat === 'ultDmg' || stat === 'lacerationDmg'
+    || stat === 'sharpDmg'
 }
 
 function fourPieceSets(discs: Disc[]): string[] {
@@ -202,6 +206,7 @@ export function zzzTeamBuffsFor(
   for (const a of applied) if (a.counted && a.buff.stat === 'ultDmg') kindBonus.ult = (kindBonus.ult ?? 0) + a.value
   const sheerDmg = applied.filter((a) => a.counted && a.buff.stat === 'sheerDmg').reduce((sum, a) => sum + a.value, 0)
   const lacerationDmg = applied.filter((a) => a.counted && a.buff.stat === 'lacerationDmg').reduce((sum, a) => sum + a.value, 0)
+  const sharpDmg = applied.filter((a) => a.counted && a.buff.stat === 'sharpDmg').reduce((sum, a) => sum + a.value, 0)
   const effects: StatEffect[] = applied.filter((a) => a.counted).flatMap((a) => (isDebuff(a.buff.stat) || isHitBonus(a.buff.stat) ? [] : [{
     stat: a.buff.stat,
     value: a.value,
@@ -210,5 +215,5 @@ export function zzzTeamBuffsFor(
   }]))
   const anomalyBuff = applied.filter((a) => a.counted && a.buff.stat === 'anomalyBuff').reduce((sum, a) => sum + a.value, 0)
   const anomalyBonus: AnomalyBonuses = anomalyBuff > 0 ? { anomaly: { buff: anomalyBuff } } : {}
-  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, anomalyBonus, applied, missing }
+  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, sharpDmg, anomalyBonus, applied, missing }
 }

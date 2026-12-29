@@ -1471,6 +1471,52 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
+  // Robin (the user's screenshots). Her skills' multipliers aren't known yet, so she has no hits to rank by
+  '1661': [
+    {
+      id: 'robin-rousing-aria',
+      label: 'Core Skill: Rousing Aria, DMG +20% for 20s after gaining Harmonic Shield',
+      toggle: { kind: 'switch', label: 'Harmonic Shield gained' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      confidence: 'confirmed',
+    },
+    {
+      id: 'robin-seismic-chorus-hp',
+      label: 'EX Special: Seismic Chorus adds 140% of her HP as DMG (skill level 12; doubled at Mindscape 6)',
+      flatHp: ({ mindscape }) => ({ EXSpecialAttackSeismicChorus: (44 + 8 * 12) * (mindscape >= 6 ? 2 : 1) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m1',
+      label: 'Mindscape 1: ignores 20% of the enemy\'s DEF after spending Accent Beat',
+      minMindscape: 1,
+      toggle: { kind: 'switch', label: 'Accent Beat spent' },
+      defIgnore: () => 20,
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m2',
+      label: 'Mindscape 2: ignores 15% of the enemy\'s RES after an Aftershock',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'After an Aftershock' },
+      resIgnore: () => 15,
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m4',
+      label: 'Mindscape 4: DMG +10%',
+      minMindscape: 4,
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m6',
+      label: 'Mindscape 6: Seismic Chorus always CRITs',
+      minMindscape: 6,
+      kindCritRate: () => ({ EXSpecialAttackSeismicChorus: 100 }),
+      confidence: 'sourced',
+    },
+  ],
   // Severian
   '1631': [
     {

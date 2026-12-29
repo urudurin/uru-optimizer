@@ -29,6 +29,8 @@ export type BuildPreset = {
   // What to look for in substats, best first. Shown as advice, not used by the search
   substatPriority: ZzzStatsValues[],
   rankBy: keyof FinalStats,
+  // The optimizer starts on rankBy even with skill data: a buffer, whose own damage isn't the point
+  buffer?: boolean,
   // Breaks ties in rankBy, compared in order
   thenBy: (keyof FinalStats)[],
   notes: string,
@@ -109,6 +111,24 @@ export const PRESETS: Record<string, BuildPreset> = {
     source: 'Your own build',
     confidence: 'unverified',
     reviewed: '2026-10-25',
+  },
+  // Robin: a buffer, so what her Core Skill scales on rather than damage
+  '1661': {
+    sets: [],
+    mainStats: {
+      4: [ZzzStats.HP_P],
+      5: [ZzzStats.HP_P],
+      6: [ZzzStats.HP_P, ZzzStats.ENERGY_REGEN],
+    },
+    substatPriority: [ZzzStats.HP_P, ZzzStats.HP],
+    rankBy: 'hp',
+    buffer: true,
+    thenBy: ['energyRegen'],
+    notes:
+      'Guardian Aria gives the squad DEF from her Max HP on the stat screen, up to 26,000. HP past that only adds to her own Seismic Chorus, so go for Energy Regen then',
+    source: 'Our own, from her in-game skill text',
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
   },
 }
 

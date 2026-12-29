@@ -31,6 +31,23 @@ const GO_SETS: Record<string, SetData> = {
     fourPiece: [inCombat('Astral Voice', ZzzStats.ELEMENT_DMG, 24, '3 Astral stacks')],
     fourPieceModeled: true,
   },
+  // These two from genshin-optimizer's 3.4 update (pull request 3366, not merged yet)
+  'bloodwing-nocturne': {
+    id: 'bloodwing-nocturne',
+    name: 'Bloodwing Nocturne',
+    twoPiece: twoPiece('Bloodwing Nocturne', ZzzStats.ENERGY_REGEN, 20),
+    // Its squad Sharp DMG needs a Stun wearer; team/buffs.ts
+    fourPiece: [inCombat('Bloodwing Nocturne', ZzzStats.CRIT_DMG, 30, 'CRIT DMG')],
+    fourPieceModeled: true,
+  },
+  'monument-of-the-star': {
+    id: 'monument-of-the-star',
+    name: 'Monument of the Star',
+    twoPiece: twoPiece('Monument of the Star', ZzzStats.DEF_P, 16),
+    // Its Fire Sharp DEF ignore is in damage/gearEffects.ts
+    fourPiece: [inCombat('Monument of the Star', ZzzStats.CRIT_RATE, 12, 'CRIT Rate')],
+    fourPieceModeled: true,
+  },
   'bunny-in-wonderland': {
     id: 'bunny-in-wonderland',
     name: 'Bunny in Wonderland',

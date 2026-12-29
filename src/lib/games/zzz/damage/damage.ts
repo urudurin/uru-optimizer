@@ -656,6 +656,8 @@ const AFTERSHOCK_HITS: Record<string, string[]> = {
   '1411': ['BasicAttackHardCandyShot:0'],
   // Lucia
   '1451': ['SpecialAttackSymphonyOfTheReaperStorm:2'],
+  // Robin
+  '1661': ['SpecialAttackSongsInHarmony:0', 'EXSpecialAttackSeismicChorus:0', 'AssistFollowUpPerfectRhythm:0'],
 }
 
 type SkillEntry = { key: string, category: string, hits: number[][], label?: string }
@@ -675,11 +677,27 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // core_dmg at Core Skill F)
   '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], label: 'Core Skill: Sear' }],
 }
-// Agents genshin-optimizer has no data for yet: every skill from the in-game Stats pages at skill level 12 (the user's
-// screenshots), so they don't change with the rotation's skill level. Unlike EXTRA_SKILLS they count as the agent's
-// own skills; DEFAULT_COUNTS gives their default rotation
+// Agents missing from data/generated/skills.json. Unlike EXTRA_SKILLS these count as the agent's own skills
 const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
-  // Sunbringer (Dec 12 2026). Maim: per Gash stack a heavy attack consumes (up to 3); its kind is Basic Attack
+  // Robin (Dec 29 2026): [level 1, growth per level] from genshin-optimizer's 3.4 update (pull request 3366, MIT, not merged
+  // yet); extractSkills.mjs brings her in once it is, then drop these
+  '1661': [
+    { key: 'BasicAttackGentleNotes', category: 'basic', hits: [[37.5, 3.5], [44, 4], [115.2, 10.5]], label: 'Basic Attack: Gentle Notes' },
+    { key: 'DashAttackMusicalFeatherstep', category: 'dodge', hits: [[126.1, 11.5]], label: 'Dash Attack: Musical Featherstep' },
+    { key: 'DodgeCounterTwinklingRhythm', category: 'dodge', hits: [[331.2, 30.2]], label: 'Dodge Counter: Twinkling Rhythm' },
+    { key: 'SpecialAttackAllVoicesSingWithMe', category: 'special', hits: [[169.2, 15.4]], label: 'Special Attack: All Voices Sing With Me' },
+    { key: 'SpecialAttackSongsInHarmony', category: 'special', hits: [[140, 12.8]], label: 'Special Attack: Songs in Harmony' },
+    { key: 'EXSpecialAttackSeismicChorus', category: 'special', hits: [[518, 47.1]], label: 'EX Special Attack: Seismic Chorus' },
+    { key: 'ChainAttackBoomingBeat', category: 'chain', hits: [[689.3, 62.7]], label: 'Chain Attack: Booming Beat' },
+    { key: 'UltimateStellarConcerto', category: 'chain', hits: [[2282.1, 207.5]], label: 'Ultimate: Stellar Concerto' },
+    { key: 'EntrySkillMomentOfStarglow', category: 'assist', hits: [[1484, 135]], label: 'Entry Skill: Moment of Starglow' },
+    { key: 'QuickAssistLastMinuteEntrance', category: 'assist', hits: [[37.4, 3.4]], label: 'Quick Assist: Last-Minute Entrance' },
+    { key: 'AssistFollowUpShiningAid', category: 'assist', hits: [[459.3, 41.8]], label: 'Assist Follow-Up: Shining Aid' },
+    { key: 'CounterAssistNeverendingHarmony', category: 'assist', hits: [[1211.7, 110.2]], label: 'Counter Assist: Neverending Harmony' },
+    { key: 'AssistFollowUpPerfectRhythm', category: 'assist', hits: [[159, 14.5]], label: 'Assist Follow-Up: Perfect Rhythm' },
+  ],
+  // Sunbringer (Dec 12 2026): the in-game Stats pages at skill level 12 (the user's screenshots), so they don't change with
+  // the rotation's skill level. DEFAULT_COUNTS gives the default rotation. Maim: per Gash stack a heavy attack consumes (up to 3); its kind is Basic Attack
   '1601': [
     { key: 'BasicAttackThornbreak', category: 'basic', hits: [[166.7, 0], [190.7, 0], [340.7, 0], [621.9, 0]], label: 'Basic Attack: Thornbreak' },
     { key: 'BasicAttackFlagbearer', category: 'basic', hits: [[107.4, 0], [194.9, 0], [250.1, 0], [325.1, 0]], label: 'Basic Attack: Flagbearer' },

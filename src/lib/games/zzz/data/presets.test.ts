@@ -1,4 +1,5 @@
 import { AGENTS } from 'lib/games/zzz/data/agents'
+import { zzzDefaultRank } from 'lib/games/zzz/data/metadata'
 import {
   type BuildPreset,
   getPreset,
@@ -16,8 +17,14 @@ import {
 } from 'vitest'
 
 describe('presets', () => {
-  it('has a preset for every agent with data', () => {
-    expect(Object.keys(PRESETS).sort()).toEqual(Object.keys(AGENTS).sort())
+  it('has a preset for every agent with hand-written data', () => {
+    expect(Object.keys(PRESETS)).toEqual(expect.arrayContaining(Object.keys(AGENTS)))
+  })
+
+  it('ranks agents without skill data by their preset (Robin: HP), CRIT DMG without one', () => {
+    expect(zzzDefaultRank('1661')).toBe('hp')
+    expect(zzzDefaultRank('1431')).toBe('damage')
+    expect(zzzDefaultRank('no such agent')).toBe('critDmg')
   })
 
   it('only uses sets that have set data', () => {

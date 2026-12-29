@@ -60,7 +60,8 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // anomalyBuff: a multiplier of its own on the receiver's attribute anomalies (Remielle's Refringe), in percent
 // chainDmg / ultDmg: Chain Attack and Ultimate DMG Bonus (Ju Fufu's Tiger's Roar)
 // lacerationDmg: Laceration DMG for Armorer agents' Sharp hits (Roxy's Contamination)
-export type HitBonusKey = 'aftershockDmg' | 'sheerDmg' | 'anomalyBuff' | 'chainDmg' | 'ultDmg' | 'lacerationDmg'
+// sharpDmg: Sharp DMG Bonus, its own multiplier on Armorer agents' hits (Robin's Mindscape 6)
+export type HitBonusKey = 'aftershockDmg' | 'sheerDmg' | 'anomalyBuff' | 'chainDmg' | 'ultDmg' | 'lacerationDmg' | 'sharpDmg'
 
 export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   aftershockDmg: 'Aftershock DMG',
@@ -69,6 +70,7 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   chainDmg: 'Chain Attack DMG',
   ultDmg: 'Ultimate DMG',
   lacerationDmg: 'Laceration DMG',
+  sharpDmg: 'Sharp DMG',
 }
 
 export type ZzzTeamBuff = {
@@ -116,6 +118,9 @@ const remielleQualifies = (c: ZzzBuffContext) =>
   c.squad.some((m) => m !== c.giver && (m.specialty === 'Anomaly' || (c.giver.faction !== undefined && m.faction === c.giver.faction)))
 
 // By agent id
+// Robin's Guardian Aria at skill level 12: (44 + 3 x level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
+const guardianAriaDef = (hp: number) => Math.min(800, 80 * Math.max(0, hp - 16000) / 1000)
+
 export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Astra Yao: Idyllic Cadenza after her EX Special or Chain Attack
   '1311': [
@@ -707,6 +712,71 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       confidence: 'sourced',
     },
   ],
+  // Robin: her Core Skill and Additional Ability at Core Skill level 7 from the user's screenshots; Guardian Aria's amount
+  // (skill level 12) and the Mindscapes from genshin-optimizer's 3.4 update
+  '1661': [
+    {
+      id: 'robin-rousing-aria',
+      label: 'Core Skill: Rousing Aria, DMG +20% for 20s after gaining Harmonic Shield',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'Harmonic Shield gained' },
+      value: (c) => (switchOn(c) ? 20 : 0),
+      confidence: 'confirmed',
+    },
+    {
+      id: 'robin-rhythmic-resonance',
+      label: 'Additional Ability: Stun agents\' ATK +80, and +12 per level of hers (800 at level 60)',
+      stat: ZzzStats.ATK,
+      value: (c) => (c.receiver.specialty === 'Stun' ? 800 : 0),
+      blockedBy: (c) => (c.receiver.specialty === 'Stun' ? undefined : 'Only for Stun agents'),
+      confidence: 'confirmed',
+    },
+    {
+      id: 'robin-guardian-aria',
+      label: 'Special: Guardian Aria, DEF +80 per 1,000 of her HP above 16,000 (800 at 26,000)',
+      stat: ZzzStats.DEF,
+      toggle: { kind: 'switch', label: 'Backstage Concerto' },
+      value: (c) => (switchOn(c) ? guardianAriaDef(c.giverStats.hp) : 0),
+      blockedBy: (c) => (c.giverStats.hp <= 16000 ? 'She needs more than 16,000 HP' : undefined),
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-accent-beat',
+      label: 'Core Skill: Accent Beat, 25% more DEF from Guardian Aria',
+      stat: ZzzStats.DEF,
+      toggle: { kind: 'switch', label: 'Accent Beat spent' },
+      value: (c) => (switchOn(c) ? 0.25 * guardianAriaDef(c.giverStats.hp) : 0),
+      blockedBy: (c) => (c.giverStats.hp <= 16000 ? 'She needs more than 16,000 HP' : undefined),
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m1',
+      label: 'Mindscape 1: the squad ignores 20% of the enemy\'s DEF after she spends Accent Beat',
+      stat: 'defShred',
+      toggle: { kind: 'switch', label: 'Accent Beat spent' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 1 ? 20 : 0),
+      blockedBy: (c) => (c.giver.mindscape < 1 ? 'Needs Mindscape 1' : undefined),
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m2',
+      label: 'Mindscape 2: the squad ignores 15% of the enemy\'s RES after her Aftershock',
+      stat: 'resShred',
+      toggle: { kind: 'switch', label: 'After her Aftershock' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 2 ? 15 : 0),
+      blockedBy: (c) => (c.giver.mindscape < 2 ? 'Needs Mindscape 2' : undefined),
+      confidence: 'sourced',
+    },
+    {
+      id: 'robin-m6',
+      label: 'Mindscape 6: Sharp DMG +15% with Guardian Aria',
+      stat: 'sharpDmg',
+      toggle: { kind: 'switch', label: 'Backstage Concerto' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 6 && c.receiver.specialty === 'Armorer' ? 15 : 0),
+      blockedBy: (c) => (c.receiver.specialty !== 'Armorer' ? 'Only for Armorer agents' : c.giver.mindscape < 6 ? 'Needs Mindscape 6' : undefined),
+      confidence: 'sourced',
+    },
+  ],
   // Seed: her Direct Strike partner
   '1461': [
     {
@@ -869,6 +939,23 @@ export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
     toggle: { kind: 'switch', label: '3 stacks' },
     value: (c) => (switchOn(c) ? 10 : 0),
     nonStacking: 'yunkui-tales',
+    confidence: 'sourced',
+  }],
+  'bloodwing-nocturne': [{
+    id: 'bloodwing-nocturne',
+    label: 'Bloodwing Nocturne 4-piece: Sharp DMG after a Stun agent\'s EX Special or Chain Attack (50%+ CRIT Rate)',
+    stat: 'sharpDmg',
+    toggle: { kind: 'switch', label: 'After their EX Special or Chain Attack' },
+    value: (c) => (switchOn(c) && c.giver.specialty === 'Stun' && c.giverStats.critRate >= 50 && c.receiver.specialty === 'Armorer' ? 8 : 0),
+    blockedBy: (c) =>
+      c.receiver.specialty !== 'Armorer'
+        ? 'Only for Armorer agents'
+        : c.giver.specialty !== 'Stun'
+        ? 'Only when a Stun agent wears it'
+        : c.giverStats.critRate < 50
+        ? 'They need 50% CRIT Rate'
+        : undefined,
+    nonStacking: 'bloodwing-nocturne',
     confidence: 'sourced',
   }],
   'bunny-in-wonderland': [{
@@ -1062,5 +1149,16 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: after('After a Wind EX Special'),
       values: [20, 23, 26, 29, 32],
     },
+  ]),
+  // Robin's
+  '14166': engineBuffs('Iridescent Starsong', 'Defense', [
+    {
+      id: 'laceration',
+      label: 'Laceration DMG after giving a Shield',
+      stat: 'lacerationDmg',
+      toggle: after('Shield given'),
+      values: [15, 17.3, 19.5, 21.8, 24],
+    },
+    { id: 'dmg', label: 'DMG Bonus per Aftershock', stat: ZzzStats.ELEMENT_DMG, toggle: stacks('Aftershocks', 2), values: [8.5, 9.8, 11, 12.3, 13.6] },
   ]),
 }
