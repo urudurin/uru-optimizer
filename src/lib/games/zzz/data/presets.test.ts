@@ -36,6 +36,12 @@ describe('presets', () => {
     }
   })
 
+  it('has a build with sets for the December agents, and ranks Sunna by the ATK she shares', () => {
+    for (const id of ['1651', '1491', '1591', '1521', '1541', '1531']) expect(PRESETS[id]?.sets.length, id).toBeGreaterThan(0)
+    expect(zzzDefaultRank('1491')).toBe('atk')
+    expect(zzzDefaultRank('1651')).toBe('damage')
+  })
+
   it('only uses main stats each slot can roll', () => {
     for (const [agentId, preset] of Object.entries(PRESETS)) {
       for (const slot of [4, 5, 6] as MainStatSlot[]) {

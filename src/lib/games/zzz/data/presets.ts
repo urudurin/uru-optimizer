@@ -46,6 +46,11 @@ export const REVIEW_INTERVAL_DAYS = 21
 
 const CRIT_SUBS = [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG]
 
+// Every 4-piece, 2-piece and main stat compared by our own rotation damage at benchmark substats, with the agent's own S-rank
+// W-Engine and no squad (Dec 29 2026), leaving out sets whose condition the agent can't meet alone (Fanged Metal without
+// Assault, Astral Voice, Hormone Punk's half uptime, Shining Aria's stunned enemy)
+const OWN_SWEEP = 'Our own, from comparing sets and main stats with the damage calculator and the skill text'
+
 export const PRESETS: Record<string, BuildPreset> = {
   // Miyabi
   '1091': {
@@ -127,6 +132,108 @@ export const PRESETS: Record<string, BuildPreset> = {
     notes:
       'Guardian Aria gives the squad DEF from her Max HP on the stat screen, up to 26,000. HP past that only adds to her own Seismic Chorus, so go for Energy Regen then',
     source: 'Our own, from her in-game skill text',
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Kafka
+  '1651': {
+    sets: [{ fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' }, { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' }],
+    mainStats: {
+      4: [ZzzStats.ANOMALY_PROFICIENCY],
+      5: [ZzzStats.ELEMENT_DMG],
+      6: [ZzzStats.ATK_P, ZzzStats.ANOMALY_MASTERY],
+    },
+    substatPriority: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P, ZzzStats.PEN],
+    rankBy: 'anomalyProficiency',
+    thenBy: ['atk'],
+    notes:
+      'Her Disorder grows with ATK and Anomaly Proficiency. Slot 6 ATK% is about 8% ahead for a fixed rotation, but Anomaly Mastery builds Shock faster, which the numbers don\'t count. Chaos Jazz\'s 4-piece is close behind',
+    source: OWN_SWEEP,
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Sunna: a buffer, so the ATK her Core Skill shares rather than damage
+  '1491': {
+    sets: [{ fourPiece: 'moonlight-lullaby', twoPiece: 'astral-voice' }, { fourPiece: 'astral-voice', twoPiece: 'moonlight-lullaby' }],
+    mainStats: {
+      4: [ZzzStats.ATK_P],
+      5: [ZzzStats.ATK_P],
+      6: [ZzzStats.ATK_P, ZzzStats.ENERGY_REGEN],
+    },
+    substatPriority: [ZzzStats.ATK_P, ZzzStats.ATK],
+    rankBy: 'atk',
+    buffer: true,
+    thenBy: ['energyRegen'],
+    notes:
+      'She gives the squad 30% of her stat screen ATK, up to 3,500 ATK. Past that go for Energy Regen. Don\'t wear the 4-piece another support in the squad already has. Moonlight Lullaby needs an EX Special or Ultimate, Astral Voice a Quick Assist',
+    source: 'Our own, from her skill text and the stat calculator',
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Sigrid
+  '1591': {
+    sets: [{ fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }, { fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }],
+    mainStats: {
+      4: [ZzzStats.CRIT_DMG, ZzzStats.ATK_P, ZzzStats.CRIT_RATE],
+      5: [ZzzStats.ELEMENT_DMG],
+      6: [ZzzStats.ATK_P],
+    },
+    substatPriority: [ZzzStats.CRIT_DMG, ZzzStats.ATK_P, ZzzStats.CRIT_RATE],
+    rankBy: 'critDmg',
+    thenBy: ['atk', 'critRate'],
+    notes:
+      'Her Core Skill gives 66% CRIT Rate in Aerial Patrol Spear, about 85% before substats, so CRIT DMG or ATK% beats CRIT Rate in slot 4. Stop at 100% in combat',
+    source: OWN_SWEEP,
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Cissia
+  '1521': {
+    sets: [{ fourPiece: 'thunder-metal', twoPiece: 'dawns-bloom' }, { fourPiece: 'dawns-bloom', twoPiece: 'thunder-metal' }],
+    mainStats: {
+      4: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG],
+      5: [ZzzStats.ELEMENT_DMG, ZzzStats.ATK_P],
+      6: [ZzzStats.ATK_P, ZzzStats.ENERGY_REGEN],
+    },
+    substatPriority: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG, ZzzStats.ATK_P],
+    rankBy: 'critDmg',
+    thenBy: ['critRate', 'atk'],
+    notes:
+      'Her two sets are within 1%: Thunder Metal needs a Shocked enemy, Dawn\'s Bloom an EX Special or Ultimate. Slot 6 Energy Regen costs her about 11% but raises the DEF her squad\'s Electric DMG ignores (most at 3.68)',
+    source: OWN_SWEEP,
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Promeia
+  '1541': {
+    sets: [{ fourPiece: 'notes-from-the-chained', twoPiece: 'phaethons-melody' }, { fourPiece: 'feathered-fate', twoPiece: 'phaethons-melody' }],
+    mainStats: {
+      4: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P],
+      5: [ZzzStats.ELEMENT_DMG, ZzzStats.ATK_P],
+      6: [ZzzStats.ANOMALY_MASTERY],
+    },
+    substatPriority: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P, ZzzStats.PEN],
+    rankBy: 'anomalyMastery',
+    thenBy: ['anomalyProficiency', 'atk'],
+    notes:
+      'Anomaly Mastery above 150 raises her Anomaly Proficiency and the squad\'s Abloom DMG, so slot 6 is Anomaly Mastery. Notes From the Chained counts after a Freeze',
+    source: OWN_SWEEP,
+    confidence: 'unverified',
+    reviewed: '2026-12-29',
+  },
+  // Starlight Billy
+  '1531': {
+    sets: [{ fourPiece: 'yunkui-tales', twoPiece: 'fanged-metal' }],
+    mainStats: {
+      4: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG],
+      5: [ZzzStats.ELEMENT_DMG],
+      6: [ZzzStats.HP_P],
+    },
+    substatPriority: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG, ZzzStats.HP_P],
+    rankBy: 'sheerForce',
+    thenBy: ['critDmg', 'critRate'],
+    notes: 'His Sheer Force grows with max HP. Fanged Metal\'s 4-piece does about 4% more, but only while he or a squad member keeps causing Assault',
+    source: OWN_SWEEP,
     confidence: 'unverified',
     reviewed: '2026-12-29',
   },
