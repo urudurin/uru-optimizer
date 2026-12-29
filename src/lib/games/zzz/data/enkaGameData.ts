@@ -94,7 +94,7 @@ export function agentBaseStats(entry: AvatarEntry, level = AGENT_LEVEL): AgentBa
   }
 }
 
-const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1 }
+const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1, '1531': 0.1 }
 
 export function agentFromEnka(id: string, entry: AvatarEntry, name: string): AgentData {
   const specialty = (entry.ProfessionType ?? 'Attack') as Specialty

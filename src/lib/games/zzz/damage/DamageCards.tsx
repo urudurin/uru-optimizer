@@ -27,8 +27,8 @@ import {
   HIT_CATEGORY_LABELS,
   hitKey,
   hitMultiplier,
-  polarityFlatPerAp,
-  polarityHasFlat,
+  polarityFlat,
+  polarityShareOf,
   type Rotation,
   rotationAnomalyMultiplier,
   rotationMultiplier,
@@ -40,14 +40,18 @@ import {
 // An anomaly line's multiplier as the card shows it; Abloom's grows with Anomaly Proficiency (Anomaly Mastery for Aria),
 // Polarity Disorder's with Anomaly Proficiency
 function anomalyText(agentId: string, element: string, hit: AnomalyHit, rotation: Rotation): string {
+  if (hit.kind === 'polarity') {
+    const share = polarityShareOf(agentId, hit) * anomalyMultiplier(agentId, element, 'disorder', rotation.disorderAfter)
+    const flat = polarityFlat(agentId, hit, rotation.skillLevel)
+    return flat ? `${share.toFixed(1)}% + ${Number(flat.toFixed(2))} x AP` : `${share.toFixed(1)}%`
+  }
   if (hit.share) return `${abloomShareMultiplier(hit).toFixed(1)}%`
   if (hit.kind === 'abloom') {
     return abloomScalesWithMastery(agentId)
       ? `${(ariaAbloomPerAm(hit.attribute ?? element) * 10).toFixed(2)}% / 10 AM`
       : `${(abloomPerAp(hit.attribute ?? element) * 10).toFixed(2)}% / 10 AP`
   }
-  const multiplier = `${anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute).toFixed(1)}%`
-  return hit.kind === 'polarity' && polarityHasFlat(agentId) ? `${multiplier} + ${polarityFlatPerAp(rotation.skillLevel)} x AP` : multiplier
+  return `${anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute).toFixed(1)}%`
 }
 
 export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {

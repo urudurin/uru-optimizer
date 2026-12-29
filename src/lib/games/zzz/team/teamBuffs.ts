@@ -110,7 +110,7 @@ export function isDebuff(stat: string): stat is EnemyDebuffKey {
 
 function isHitBonus(stat: string): stat is HitBonusKey {
   return stat === 'aftershockDmg' || stat === 'sheerDmg' || stat === 'anomalyBuff' || stat === 'chainDmg' || stat === 'ultDmg' || stat === 'lacerationDmg'
-    || stat === 'sharpDmg'
+    || stat === 'sharpDmg' || stat === 'disorderBuff' || stat === 'disorderStun' || stat === 'abloomBuff' || stat === 'abloomDefIgnore'
 }
 
 function fourPieceSets(discs: Disc[]): string[] {
@@ -213,7 +213,13 @@ export function zzzTeamBuffsFor(
     source: `${a.sourceName}: ${a.buff.label}`,
     confidence: a.buff.confidence,
   }]))
-  const anomalyBuff = applied.filter((a) => a.counted && a.buff.stat === 'anomalyBuff').reduce((sum, a) => sum + a.value, 0)
-  const anomalyBonus: AnomalyBonuses = anomalyBuff > 0 ? { anomaly: { buff: anomalyBuff } } : {}
+  const total = (stat: HitBonusKey) => applied.filter((a) => a.counted && a.buff.stat === stat).reduce((sum, a) => sum + a.value, 0)
+  const [anomalyBuff, disorderBuff, disorderStun] = [total('anomalyBuff'), total('disorderBuff'), total('disorderStun')]
+  const [abloomBuff, abloomDefIgnore] = [total('abloomBuff'), total('abloomDefIgnore')]
+  const anomalyBonus: AnomalyBonuses = {
+    ...(anomalyBuff > 0 ? { anomaly: { buff: anomalyBuff } } : {}),
+    ...(disorderBuff > 0 || disorderStun > 0 ? { disorder: { buff: disorderBuff, stun: disorderStun } } : {}),
+    ...(abloomBuff > 0 || abloomDefIgnore > 0 ? { abloom: { buff: abloomBuff, defIgnore: abloomDefIgnore } } : {}),
+  }
   return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, sharpDmg, anomalyBonus, applied, missing }
 }

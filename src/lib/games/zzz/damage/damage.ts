@@ -152,7 +152,19 @@ export type DamageSetup = {
   // Hits with DEF ignore (Ye Shunguang's Mindscape 2: EX Special and Ultimate), CRIT DMG (Pyrois' Mirage: Ultimate) or
   // CRIT Rate (Harumasa: Ultimate) of their own, in percent, one group per set of values; these hits are left out of
   // multiplier and bonusMultiplier too
-  hitGroups?: { multiplier: number, bonusMultiplier: number, defIgnore: number, critDmg: number, critRate: number, resIgnore: number }[],
+  hitGroups?: {
+    multiplier: number,
+    bonusMultiplier: number,
+    defIgnore: number,
+    critDmg: number,
+    critRate: number,
+    resIgnore: number,
+    penRatio?: number,
+    sheerDmg?: number,
+  }[],
+  // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
+  // bracket at most max
+  defIgnoreFromStat?: DefIgnoreFromStat,
   // Flat additional DMG from HP on some hits (Lucia's Harmony, Zhao's charged hits): sum of count x percent of HP, added
   // to the hits' base before DMG Bonus, CRIT and DEF (GO flat_dmg)
   flatHp?: number,
@@ -168,11 +180,19 @@ export type DamageSetup = {
   // damage (Yanagi's Polarity Disorder); the Bonus parts are their anomaly-only DMG Bonus like anomalyBonusMultiplier
   anomalyPerAp?: { atk: number, atkBonus: number, flat: number, flatBonus: number },
   // Anomaly damage that grows with Anomaly Mastery instead (Aria's Abloom), in percent of ATK per point of it
-  anomalyPerAm?: { atk: number, atkBonus: number },
+  anomalyPerAm?: { atk: number, atkBonus: number, above?: number },
+  // Anomalies with DEF ignore, RES ignore or a stun multiplier of their own (Kafka's Disorder, Promeia's Abloom), in percent, one group
+  // per set of values; these are left out of the anomaly fields above. stun: the points Disorder gets on an enemy that isn't stunned,
+  // and at least 100% + this on one that is
+  anomalyGroups?: (AnomalyPart & { defIgnore: number, resIgnore: number, stun: number })[],
   agentLevel: number,
   enemy: EnemySettings,
   debuffs: EnemyDebuffs,
 }
+
+export type AnomalyPart = Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm'>
+
+export type DefIgnoreFromStat = { stat: keyof FinalStats, base: number, above: number, per: number, max: number, scale: number }
 
 // critRatePerAm: CRIT Rate per point of Anomaly Mastery above critRateAmAbove (Phoenix's Sear)
 export type AnomalyCrit = {
@@ -186,10 +206,12 @@ export type AnomalyCrit = {
 }
 
 // DEF multiplier, with DEF ignore of some hits added to the team's shred (GO: DEF x (1 - DEF shred - DEF ignore))
-function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>, defIgnore = 0): number {
+function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>, defIgnore = 0, penRatio = 0): number {
   const factor = levelFactor(setup.agentLevel)
-  const shred = Math.min(100, setup.debuffs.defShred + defIgnore) / 100
-  const effectiveDef = Math.max(0, setup.enemy.def * (1 - shred) * (1 - stats.penRatio / 100) - stats.pen)
+  const from = setup.defIgnoreFromStat
+  const fromStat = from ? from.scale * Math.min(from.max, from.base + from.per * Math.max(0, stats[from.stat] - from.above)) : 0
+  const shred = Math.min(100, setup.debuffs.defShred + defIgnore + fromStat) / 100
+  const effectiveDef = Math.max(0, setup.enemy.def * (1 - shred) * (1 - Math.min(100, stats.penRatio + penRatio) / 100) - stats.pen)
   return factor / (factor + effectiveDef)
 }
 
@@ -240,14 +262,17 @@ function skillDamage(
   // Flat CRIT DMG and CRIT Rate for these hits only, in percent
   critDmg = 0,
   critRate = 0,
+  // PEN Ratio and Sheer DMG Bonus for these hits only, in percent
+  penRatio = 0,
+  sheerDmg = 0,
 ): number {
   if (multiplier === 0 && bonusMultiplier === 0) return 0
   const hits = (multiplier * f.dmgBonus + bonusMultiplier) / 100
   const rate = critRate ? Math.min(100, Math.max(0, stats.critRate + critRate)) / 100 : f.critRate
   const crit = 1 + rate * (f.critDmg + (critDmgFromCritDmg * stats.critDmg + critDmg) / 100)
-  const def = defIgnore ? defMultiplier(stats, setup, defIgnore) : f.def
+  const def = defIgnore || penRatio ? defMultiplier(stats, setup, defIgnore, penRatio) : f.def
   // Rupture agents' skill hits are Sheer damage: Sheer Force instead of ATK, and no DEF multiplier
-  if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + (setup.sheerDmg ?? 0) / 100)
+  if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + ((setup.sheerDmg ?? 0) + sheerDmg) / 100)
   if (setup.scaling === 'sharp') {
     const critRate = Math.max(0, stats.critRate + (setup.critRateFromCritDmg ?? 0) * stats.critDmg) / 100
     const laceration = (setup.lacerationDmg ?? 150) / 100
@@ -255,6 +280,24 @@ function skillDamage(
       * (1 + (setup.sharpDmg ?? 0) / 100)
   }
   return stats.atk * def * hits * crit
+}
+
+// The anomalies of one part of the rotation, before RES, DMG taken and Stun
+function anomalyDamage(stats: FinalStats, setup: DamageSetup, f: Factors, part: AnomalyPart, def: number): number {
+  let hits = (part.anomalyMultiplier ?? 0) * f.dmgBonus + (part.anomalyBonusMultiplier ?? 0)
+  for (const crit of part.anomalyCrits ?? []) {
+    const fromAm = crit.critRatePerAm * Math.max(0, stats.anomalyMastery - crit.critRateAmAbove)
+    const rate = Math.min(1, Math.max(0, crit.critRate + crit.critRatePerAp * stats.anomalyProficiency + fromAm) / 100)
+    hits += (crit.multiplier * f.dmgBonus + crit.bonusMultiplier) * rate * crit.critDmg / 100
+  }
+  const ap = stats.anomalyProficiency
+  const perAp = part.anomalyPerAp
+  if (perAp) hits += (perAp.atk * f.dmgBonus + perAp.atkBonus) * ap
+  const perAm = part.anomalyPerAm
+  if (perAm) hits += (perAm.atk * f.dmgBonus + perAm.atkBonus) * Math.max(0, stats.anomalyMastery - (perAm.above ?? 0))
+  const flat = perAp ? (perAp.flat * f.dmgBonus + perAp.flatBonus) * ap : 0
+  if (hits === 0 && flat === 0) return 0
+  return (stats.atk * hits / 100 + flat) * def * (ap / 100) * anomalyLevelMultiplier(setup.agentLevel)
 }
 
 // Average damage of the whole rotation (crits counted at their rate; anomalies crit only with a kit that says so)
@@ -269,28 +312,32 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
     + (setup.hitGroups ?? []).reduce(
       (sum, group) =>
         sum
-        + skillDamage(stats, setup, f, group.multiplier, group.bonusMultiplier, 0, group.defIgnore, group.critDmg, group.critRate)
+        + skillDamage(
+            stats,
+            setup,
+            f,
+            group.multiplier,
+            group.bonusMultiplier,
+            0,
+            group.defIgnore,
+            group.critDmg,
+            group.critRate,
+            group.penRatio,
+            group.sheerDmg,
+          )
           // RES ignore of these hits only, on top of the shared RES multiplier
           * (group.resIgnore && f.res > 0 ? (f.res + group.resIgnore / 100) / f.res : 1),
       0,
     )
     + (setup.flatHp ? stats.hp * setup.flatHp / 100 * f.dmgBonus * f.crit * f.def : 0)
-  let anomalyHits = (setup.anomalyMultiplier ?? 0) * f.dmgBonus + (setup.anomalyBonusMultiplier ?? 0)
-  for (const crit of setup.anomalyCrits ?? []) {
-    const fromAm = crit.critRatePerAm * Math.max(0, stats.anomalyMastery - crit.critRateAmAbove)
-    const rate = Math.min(1, Math.max(0, crit.critRate + crit.critRatePerAp * stats.anomalyProficiency + fromAm) / 100)
-    anomalyHits += (crit.multiplier * f.dmgBonus + crit.bonusMultiplier) * rate * crit.critDmg / 100
-  }
-  const ap = stats.anomalyProficiency
-  const perAp = setup.anomalyPerAp
-  if (perAp) anomalyHits += (perAp.atk * f.dmgBonus + perAp.atkBonus) * ap
-  const perAm = setup.anomalyPerAm
-  if (perAm) anomalyHits += (perAm.atk * f.dmgBonus + perAm.atkBonus) * stats.anomalyMastery
-  const flat = perAp ? (perAp.flat * f.dmgBonus + perAp.flatBonus) * ap : 0
-  const anomaly = anomalyHits === 0 && flat === 0
-    ? 0
-    : (stats.atk * anomalyHits / 100 + flat) * f.def * (ap / 100) * anomalyLevelMultiplier(setup.agentLevel)
-  return shared * (standard * f.direct + anomaly)
+  const anomaly = anomalyDamage(stats, setup, f, setup, f.def)
+  const special = (setup.anomalyGroups ?? []).reduce((sum, group) => {
+    const def = group.defIgnore ? defMultiplier(stats, setup, group.defIgnore) : f.def
+    const usesStun = setup.enemy.stunned || !!setup.veilVulnerabilityCap
+    const stun = group.stun ? Math.max(usesStun ? f.stun : 1, 1 + group.stun / 100) : f.stun
+    return sum + anomalyDamage(stats, setup, f, group, def) * (f.res + group.resIgnore / 100) * f.dmgTaken * stun
+  }, 0)
+  return shared * (standard * f.direct + anomaly) + special
 }
 
 // Attribute Anomaly
@@ -349,6 +396,8 @@ const YANAGI_ID = '1221'
 const ARIA_ID = '1501'
 const VELINA_ID = '1561'
 const PHOENIX_ID = '1641'
+const PROMEIA_ID = '1541'
+const KAFKA_ID = '1651'
 
 // Vivian's Abloom (GO's Vivian sheet and util.ts abloomDmgInst): an anomaly's single-hit multiplier (GO's
 // anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, at Core Skill F. Its
@@ -415,8 +464,29 @@ export function polarityFlatPerAp(skillLevel: number): number {
 }
 
 // attribute: the anomaly a Vortex comes from
-// share: an Abloom worth a fixed share of the attribute's anomaly (Velina's)
-export type AnomalyHit = { key: string, kind: AnomalyKind, label: string, attribute?: string, share?: number }
+// share: an Abloom worth a fixed share of the attribute's anomaly (Velina's), or a Polarity Disorder's share of Disorder (Kafka's)
+// flat: a Polarity Disorder's flat damage per point of Anomaly Proficiency, [at skill level 0, growth per level]
+export type AnomalyHit = { key: string, kind: AnomalyKind, label: string, attribute?: string, share?: number, flat?: [number, number] }
+
+// Kafka's special Disorders (in-game text at Core Skill level 7): shares of her Shock's Disorder plus Anomaly Proficiency, the
+// same shape as Yanagi's. Lightning Surge counts as Disorder DMG; its bounces to other enemies aren't counted
+const KAFKA_DISORDER: AnomalyHit[] = [
+  { key: 'anomaly:polarity:echo', kind: 'polarity', label: 'Polarity Disorder (Discordant Echo, 25%)', share: 0.25, flat: [14.2, 1.15] },
+  { key: 'anomaly:polarity:ultimate', kind: 'polarity', label: 'Polarity Disorder (Ultimate, 25%)', share: 0.25, flat: [14.2, 1.15] },
+  { key: 'anomaly:surge:recitative', kind: 'polarity', label: 'Lightning Surge (Recitative, 15%)', share: 0.15, flat: [10.4, 0.8] },
+  { key: 'anomaly:surge:torture', kind: 'polarity', label: 'Lightning Surge (Torture 4th hit, 1%)', share: 0.01, flat: [1.1, 0.1] },
+  { key: 'anomaly:surge:core', kind: 'polarity', label: 'Lightning Surge (Core Skill, 3%, once per 10s)', share: 0.03, flat: [4.6, 0] },
+  { key: 'anomaly:surge:chain', kind: 'polarity', label: 'Lightning Surge (Mindscape 4, 60%, once per Stun)', share: 0.6, flat: [0, 0] },
+]
+
+// Promeia's Abloom (in-game text at Core Skill level 7): shares of the anomaly on the target, taken as her own Shatter. On another
+// attribute's anomaly the share is of that one, which isn't modelled
+const PROMEIA_ABLOOM: AnomalyHit[] = [
+  { key: 'anomaly:abloom:trial', kind: 'abloom', label: 'Abloom (Merciless Judgment, 635%)', attribute: 'Ice', share: 6.35 },
+  { key: 'anomaly:abloom:chain', kind: 'abloom', label: 'Abloom (Chain Attack, 100%)', attribute: 'Ice', share: 1 },
+  { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate, 250%)', attribute: 'Ice', share: 2.5 },
+  { key: 'anomaly:abloom:special', kind: 'abloom', label: 'Abloom (Mindscape 6, 200%, once per 15s)', attribute: 'Ice', share: 2 },
+]
 
 // Velina's Abloom (in-game text at Core Skill level 7, the user's screenshots): a fixed share of a Windswept, 1250% of
 // ATK. Condensed and Sweeping Cyclone explosions on an enemy with Windswept (Core Skill), and her Ultimate's heavy
@@ -467,6 +537,8 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
     ...vortex.map((attribute): AnomalyHit => ({ key: `anomaly:vortex:${attribute}`, kind: 'vortex', label: `Vortex (${attribute})`, attribute })),
     ...(agentId === VELINA_ID ? VELINA_ABLOOM : []),
     ...(agentId === PHOENIX_ID ? PHOENIX_ABLOOM : []),
+    ...(agentId === PROMEIA_ID ? PROMEIA_ABLOOM : []),
+    ...(agentId === KAFKA_ID ? KAFKA_DISORDER : []),
     ...(agentId === VIVIAN_ID || agentId === ARIA_ID
       ? Object.keys(ABLOOM).map((attribute): AnomalyHit => ({ key: `anomaly:abloom:${attribute}`, kind: 'abloom', label: `Abloom (${attribute})`, attribute }))
       : []),
@@ -492,9 +564,16 @@ export function anomalyMultiplier(agentId: string, element: string, kind: Anomal
 // goes on the multiplier (Disorder's, which Vortex gets too), and an anomaly that can CRIT has a CRIT Rate (plus per
 // point of Anomaly Proficiency) and CRIT DMG. addPerSecondLeft adds to Disorder's multiplier per second the anomaly
 // had left of 10 (Alice). 'anomaly' is every attribute anomaly and Abloom (not Disorder, Polarity Disorder or Vortex)
+// buffPerAm / buffAmAbove: a buff per point of Anomaly Mastery above a value (Promeia). defIgnore, resIgnore and stun
+// (DamageSetup.anomalyGroups) are in percent. A bonus can also go by a line's own key ('anomaly:surge:recitative')
 export type AnomalyBonus = {
   dmg?: number,
   buff?: number,
+  buffPerAm?: number,
+  buffAmAbove?: number,
+  defIgnore?: number,
+  resIgnore?: number,
+  stun?: number,
   add?: number,
   addPerSecondLeft?: number,
   critRate?: number,
@@ -503,7 +582,7 @@ export type AnomalyBonus = {
   critRateAmAbove?: number,
   critDmg?: number,
 }
-export type AnomalyBonuses = Partial<Record<AnomalyKind | 'anomaly', AnomalyBonus>>
+export type AnomalyBonuses = Partial<Record<AnomalyKind | 'anomaly' | `anomaly:${string}`, AnomalyBonus>>
 
 export function addAnomalyBonuses(into: AnomalyBonuses, from: AnomalyBonuses): AnomalyBonuses {
   for (const [key, bonus] of Object.entries(from) as [keyof AnomalyBonuses, AnomalyBonus][]) {
@@ -514,10 +593,10 @@ export function addAnomalyBonuses(into: AnomalyBonuses, from: AnomalyBonuses): A
   return into
 }
 
-function bonusFor(kind: AnomalyKind, bonuses: AnomalyBonuses): AnomalyBonus {
+function bonusFor(hit: AnomalyHit, bonuses: AnomalyBonuses): AnomalyBonus {
   // Polarity Disorder is a Disorder
-  if (kind === 'polarity') return bonusFor('disorder', bonuses)
-  const parts = [bonuses[kind], kind === 'disorder' || kind === 'vortex' ? undefined : bonuses.anomaly]
+  const kind = hit.kind === 'polarity' ? 'disorder' : hit.kind
+  const parts = [bonuses[kind], kind === 'disorder' || kind === 'vortex' ? undefined : bonuses.anomaly, bonuses[hit.key as `anomaly:${string}`]]
   const total: AnomalyBonus = {}
   for (const part of parts) {
     for (const [field, value] of Object.entries(part ?? {}) as [keyof AnomalyBonus, number][]) total[field] = (total[field] ?? 0) + value
@@ -535,17 +614,52 @@ export function rotationAnomaly(
   rotation: Rotation,
   teamElements: string[] = [],
   bonuses: AnomalyBonuses = {},
-): Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm'> {
+): AnomalyPart & Pick<DamageSetup, 'anomalyGroups'> {
+  const groups = new Map<string, { bonus: AnomalyBonus, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[] }>([['0|0|0', { bonus: {}, hits: [] }]])
+  for (const hit of anomalyHits(agentId, element, teamElements)) {
+    if (!rotation.counts[hit.key]) continue
+    const bonus = bonusFor(hit, bonuses)
+    const key = `${bonus.defIgnore ?? 0}|${bonus.resIgnore ?? 0}|${bonus.stun ?? 0}`
+    const group = groups.get(key)
+    if (group) group.hits.push({ hit, bonus })
+    else groups.set(key, { bonus, hits: [{ hit, bonus }] })
+  }
+  const [plain, ...special] = [...groups.values()]
+  return {
+    ...anomalyPart(agentId, element, rotation, plain.hits),
+    ...(special.length > 0
+      ? {
+        anomalyGroups: special.map(({ bonus, hits }) => ({
+          ...anomalyPart(agentId, element, rotation, hits),
+          defIgnore: bonus.defIgnore ?? 0,
+          resIgnore: bonus.resIgnore ?? 0,
+          stun: bonus.stun ?? 0,
+        })),
+      }
+      : {}),
+  }
+}
+
+// A Polarity Disorder's flat damage per point of Anomaly Proficiency at a skill level
+export function polarityFlat(agentId: string, hit: AnomalyHit, skillLevel: number): number {
+  if (hit.flat) return hit.flat[0] + hit.flat[1] * skillLevel
+  return polarityHasFlat(agentId) ? polarityFlatPerAp(skillLevel) : 0
+}
+
+// A Polarity Disorder's share of the agent's Disorder
+export function polarityShareOf(agentId: string, hit: AnomalyHit): number {
+  return hit.share ?? polarityShare(agentId)
+}
+
+function anomalyPart(agentId: string, element: string, rotation: Rotation, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[]): AnomalyPart {
   let multiplier = 0
   let bonusMultiplier = 0
   const crits: AnomalyCrit[] = []
   const perAp = { atk: 0, atkBonus: 0, flat: 0, flatBonus: 0 }
-  const perAm = { atk: 0, atkBonus: 0 }
+  const perAm: { atk: number, atkBonus: number, above?: number } = { atk: 0, atkBonus: 0 }
   const secondsLeft = Math.max(0, 10 - (rotation.disorderAfter ?? 0))
-  for (const hit of anomalyHits(agentId, element, teamElements)) {
+  for (const { hit, bonus } of hits) {
     const count = rotation.counts[hit.key] ?? 0
-    if (!count) continue
-    const bonus = bonusFor(hit.kind, bonuses)
     const buff = 1 + (bonus.buff ?? 0) / 100
     const add = (bonus.add ?? 0) + (hit.kind === 'disorder' || hit.kind === 'polarity' ? (bonus.addPerSecondLeft ?? 0) * secondsLeft : 0)
     if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share) {
@@ -559,13 +673,24 @@ export function rotationAnomaly(
       perAp.atkBonus += count * abloomPerAp(hit.attribute ?? element) * buff * (bonus.dmg ?? 0) / 100
       continue
     }
-    if (hit.kind === 'polarity' && polarityHasFlat(agentId)) {
-      perAp.flat += count * polarityFlatPerAp(rotation.skillLevel) * buff
-      perAp.flatBonus += count * polarityFlatPerAp(rotation.skillLevel) * buff * (bonus.dmg ?? 0) / 100
+    if (hit.kind === 'polarity') {
+      const flat = count * polarityFlat(agentId, hit, rotation.skillLevel) * buff
+      perAp.flat += flat
+      perAp.flatBonus += flat * (bonus.dmg ?? 0) / 100
     }
-    const total = count * ((hit.share ? abloomShareMultiplier(hit) : anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute))
-      + (hit.kind === 'polarity' ? polarityShare(agentId) : 1) * add)
-      * buff
+    const share = hit.kind === 'polarity' ? polarityShareOf(agentId, hit) : 1
+    const base = hit.kind === 'polarity'
+      ? share * anomalyMultiplier(agentId, element, 'disorder', rotation.disorderAfter)
+      : hit.share
+      ? abloomShareMultiplier(hit)
+      : anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute)
+    const unbuffed = count * (base + share * add)
+    const total = unbuffed * buff
+    if (bonus.buffPerAm) {
+      perAm.atk += unbuffed * bonus.buffPerAm / 100
+      perAm.atkBonus += unbuffed * bonus.buffPerAm / 100 * (bonus.dmg ?? 0) / 100
+      perAm.above = bonus.buffAmAbove ?? 0
+    }
     multiplier += total
     bonusMultiplier += total * (bonus.dmg ?? 0) / 100
     if (bonus.critDmg) {
@@ -679,6 +804,26 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
 }
 // Agents missing from data/generated/skills.json. Unlike EXTRA_SKILLS these count as the agent's own skills
 const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
+  // Kafka (Dec 29 2026): from the same pull request as Robin; pingwinekZ/zenless-optimizer-0delay (MIT) has the same numbers
+  '1651': [
+    {
+      key: 'BasicAttackTorture',
+      category: 'basic',
+      hits: [[70.1, 6.4], [86.8, 7.9], [156.9, 14.3], [408.3, 37.2]],
+    },
+    { key: 'BasicAttackDiscordantEcho', category: 'basic', hits: [[1073.4, 97.6]], label: 'Basic Attack: Discordant Echo' },
+    { key: 'DashAttackPlunder', category: 'dodge', hits: [[100.4, 9.2]], label: 'Dash Attack: Plunder' },
+    { key: 'DodgeCounterEphemeral', category: 'dodge', hits: [[325.1, 29.6]], label: 'Dodge Counter: Ephemeral' },
+    { key: 'SpecialAttackNocturneHunt', category: 'special', hits: [[32.7, 3]], label: 'Special Attack: Nocturne Hunt' },
+    { key: 'SpecialAttackNocturneHuntDelirium', category: 'special', hits: [[102.7, 9.4]], label: 'Special Attack: Nocturne Hunt - Delirium' },
+    // 1: a round, 2: the final round
+    { key: 'EXSpecialAttackNocturneHuntRecitative', category: 'special', hits: [[419, 38.1], [142.9, 13]] },
+    { key: 'EXSpecialAttackNocturneHuntAria', category: 'special', hits: [[238.1, 21.7], [139.4, 12.7]] },
+    { key: 'ChainAttackMoonlightConcerto', category: 'chain', hits: [[1069.5, 97.3]], label: 'Chain Attack: Moonlight Concerto' },
+    { key: 'UltimateRequiemForYesterday', category: 'chain', hits: [[1995.1, 181.4]], label: 'Ultimate: Requiem for Yesterday' },
+    { key: 'QuickAssistCaress', category: 'assist', hits: [[71.2, 6.5]], label: 'Quick Assist: Caress' },
+    { key: 'AssistFollowUpMonologue', category: 'assist', hits: [[433.2, 39.4]], label: 'Assist Follow-Up: Monologue' },
+  ],
   // Robin (Dec 29 2026): [level 1, growth per level] from genshin-optimizer's 3.4 update (pull request 3366, MIT, not merged
   // yet); extractSkills.mjs brings her in once it is, then drop these
   '1661': [
@@ -750,6 +895,64 @@ export const SCREENSHOT_SKILL_KEYS: Record<string, string[]> = Object.fromEntrie
 
 // Default rotations for agents whose skills don't follow the usual pattern, as hit keys
 const DEFAULT_COUNTS: Record<string, Record<string, number>> = {
+  // Kafka, Sigrid, Cissia and Starlight Billy: skill counts after ZztIsolation/zzz_calculator's default targets (MIT); Kafka's Chain
+  // Attack and Ultimate, Cissia's Basic Attacks and Promeia are our own estimates
+  // Kafka: one Hunter's Overture of three Recitatives into Discordant Echo, then a Chain Attack and the Ultimate
+  '1651': {
+    'SpecialAttackNocturneHuntDelirium:0': 1,
+    'EXSpecialAttackNocturneHuntRecitative:0': 2,
+    'EXSpecialAttackNocturneHuntRecitative:1': 1,
+    'BasicAttackDiscordantEcho:0': 1,
+    'ChainAttackMoonlightConcerto:0': 1,
+    'UltimateRequiemForYesterday:0': 1,
+    'anomaly:surge:recitative': 3,
+    'anomaly:polarity:echo': 1,
+    'anomaly:polarity:ultimate': 1,
+  },
+  // Sigrid: two full Converging Spear strings and one more 3rd stage
+  '1591': {
+    'BasicAttackConvergingSpear1stStage:0': 2,
+    'BasicAttackConvergingSpear2ndStage:0': 2,
+    'BasicAttackConvergingSpear3rdStage:0': 3,
+    'EXSpecialAttackShatteredJade:0': 2,
+    'ChainAttackEncroachingIce:0': 2,
+    'UltimateFrozenHeavens:0': 1,
+  },
+  // Cissia: 12 Corrode Bones from the Venom of two Venomous Bites (3 extra strikes), a Tongue Flick string, a Chain and an Ultimate
+  '1521': {
+    'BasicAttackTongueFlick:0': 1,
+    'BasicAttackTongueFlick:1': 1,
+    'BasicAttackTongueFlick:2': 1,
+    'BasicAttackTongueFlick:3': 1,
+    'BasicAttackSerpentsKiss:0': 2,
+    'CorrodeBone:0': 12,
+    'EXSpecialAttackVenomousBite:0': 2,
+    'EXSpecialAttackVenomousBite:1': 3,
+    'ChainAttackGangOperation:0': 1,
+    'UltimateOphidiophobia:0': 1,
+  },
+  // Promeia: the two Trials by Cold she enters with, on an enemy with her own Ice anomaly
+  '1541': {
+    'EXSpecialAttackExecutionGlacialDeath:0': 1,
+    'SpecialAttackExecutionLayeredFrost:0': 1,
+    'SpecialAttackExecutionLayeredFrost:1': 1,
+    'EXSpecialAttackExecutionMercilessJudgment:0': 2,
+    'ChainAttackHangingJudgment:0': 1,
+    'UltimateGlaciatingImpalement:0': 1,
+    'anomaly:shatter': 1,
+    'anomaly:abloom:trial': 2,
+    'anomaly:abloom:chain': 1,
+    'anomaly:abloom:ultimate': 1,
+  },
+  // Starlight Billy: Full-Throttle Starlight before and during the stun
+  '1531': {
+    'BasicAttackFullThrottleStarlight:0': 2,
+    'SpecialAttackDriveSuppression:0': 1,
+    'EXSpecialAttackCoolWheelie:0': 1,
+    'EXSpecialAttackRockingFootwork:0': 1,
+    'ChainAttackKnightsSwagger:0': 2,
+    'UltimateStarlightKnightFlyingKick:0': 1,
+  },
   // Sunbringer: one Wishfire loop. Both Basic Attack strings, Gathering Blades (120 Wishfire = 3 Gash, so 3 Maim), its
   // Chain Teeth and Flag Order EX Specials, both Modified EX Specials, a Chain Attack and both Ultimates
   '1601': {
@@ -837,8 +1040,9 @@ export function scopedValue(values: HitScoped, hit: SkillHit): number {
 }
 
 // A hit's multiplier times its scale (GO mv_mult_: Hugo's Totalize, Ellen's Mindscape 6), 1 when it has none
-function scaledMultiplier(hit: SkillHit, skillLevel: number, scale: HitScoped): number {
-  return hitMultiplier(hit, skillLevel) * (scopedValue(scale, hit) || 1)
+// add: points on its multiplier (Cissia's Corrode Bone, Sigrid's Mindscape 6), scaled too
+function scaledMultiplier(hit: SkillHit, skillLevel: number, scale: HitScoped, add: HitScoped): number {
+  return (hitMultiplier(hit, skillLevel) + scopedValue(add, hit)) * (scopedValue(scale, hit) || 1)
 }
 
 // Sum of count x percent of HP over the rotation, for DamageSetup.flatHp
@@ -856,17 +1060,18 @@ export function rotationBonusMultiplier(
   skillBonus: Record<string, number>,
   only: HitFilter = () => true,
   scale: HitScoped = {},
+  add: HitScoped = {},
 ): number {
   return agentHits(agentId).filter(only).reduce((sum, hit) => {
     const bonus = (kindBonus[hit.kind] ?? 0) + (hit.aftershock ? kindBonus.aftershock ?? 0 : 0) + (skillBonus[hit.skill] ?? 0)
       + (skillBonus[hitKey(hit)] ?? 0)
-    return sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale) * bonus / 100
+    return sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale, add) * bonus / 100
   }, 0)
 }
 
-export function rotationMultiplier(agentId: string, rotation: Rotation, only: HitFilter = () => true, scale: HitScoped = {}): number {
+export function rotationMultiplier(agentId: string, rotation: Rotation, only: HitFilter = () => true, scale: HitScoped = {}, add: HitScoped = {}): number {
   return agentHits(agentId).filter(only).reduce(
-    (sum, hit) => sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale),
+    (sum, hit) => sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale, add),
     0,
   )
 }
@@ -881,35 +1086,52 @@ export function rotationSkills(
   aftershock: { critDmgFromCritDmg: number, defIgnore: number } = { critDmgFromCritDmg: 0, defIgnore: 0 },
   // DEF ignore (Ye Shunguang's Mindscape 2), CRIT DMG (Pyrois' Mirage) and CRIT Rate for some hits only, in percent
   // and RES ignore and multiplier scale (GO mv_mult_) for some hits only
-  scoped: { defIgnore?: HitScoped, critDmg?: HitScoped, critRate?: HitScoped, resIgnore?: HitScoped, scale?: HitScoped } = {},
+  // penRatio, sheerDmg: PEN Ratio and Sheer DMG Bonus for some hits only; add: points on their multiplier
+  scoped: {
+    defIgnore?: HitScoped,
+    critDmg?: HitScoped,
+    critRate?: HitScoped,
+    resIgnore?: HitScoped,
+    penRatio?: HitScoped,
+    sheerDmg?: HitScoped,
+    scale?: HitScoped,
+    add?: HitScoped,
+  } = {},
 ): Pick<DamageSetup, 'multiplier' | 'bonusMultiplier' | 'aftershock' | 'hitGroups'> {
   const ownAftershock = !!aftershock.critDmgFromCritDmg || !!aftershock.defIgnore
   const inAftershock: HitFilter = (hit) => ownAftershock && hit.aftershock
   // Hits in the Aftershock group keep its values; the rest go by their kind's
   const groupOf = (hit: SkillHit) =>
     inAftershock(hit)
-      ? { defIgnore: 0, critDmg: 0, critRate: 0, resIgnore: 0 }
+      ? { defIgnore: 0, critDmg: 0, critRate: 0, resIgnore: 0, penRatio: 0, sheerDmg: 0 }
       : {
         defIgnore: scopedValue(scoped.defIgnore ?? {}, hit),
         critDmg: scopedValue(scoped.critDmg ?? {}, hit),
         critRate: scopedValue(scoped.critRate ?? {}, hit),
         resIgnore: scopedValue(scoped.resIgnore ?? {}, hit),
+        penRatio: scopedValue(scoped.penRatio ?? {}, hit),
+        sheerDmg: scopedValue(scoped.sheerDmg ?? {}, hit),
       }
   const groupKey = (hit: SkillHit) => {
-    const { defIgnore, critDmg, critRate, resIgnore } = groupOf(hit)
-    return defIgnore > 0 || critDmg > 0 || critRate > 0 || resIgnore > 0 ? `${defIgnore}|${critDmg}|${critRate}|${resIgnore}` : ''
+    const values = Object.values(groupOf(hit))
+    return values.some((value) => value > 0) ? values.join('|') : ''
   }
+  const groupValues = (hit: SkillHit) => {
+    const { penRatio, sheerDmg, ...values } = groupOf(hit)
+    return { ...values, ...(penRatio ? { penRatio } : {}), ...(sheerDmg ? { sheerDmg } : {}) }
+  }
+  const add = scoped.add ?? {}
   const scale = scoped.scale ?? {}
   const groups = [...new Map(agentHits(agentId).filter((hit) => groupKey(hit) !== '').map((hit) => [groupKey(hit), hit])).entries()]
   const plain: HitFilter = (hit) => !inAftershock(hit) && groupKey(hit) === ''
   return {
-    multiplier: rotationMultiplier(agentId, rotation, plain, scale),
-    bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, plain, scale),
+    multiplier: rotationMultiplier(agentId, rotation, plain, scale, add),
+    bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, plain, scale, add),
     ...(ownAftershock
       ? {
         aftershock: {
-          multiplier: rotationMultiplier(agentId, rotation, inAftershock, scale),
-          bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, inAftershock, scale),
+          multiplier: rotationMultiplier(agentId, rotation, inAftershock, scale, add),
+          bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, inAftershock, scale, add),
           ...aftershock,
         },
       }
@@ -919,9 +1141,9 @@ export function rotationSkills(
         hitGroups: groups.map(([key, first]) => {
           const inGroup: HitFilter = (hit) => groupKey(hit) === key
           return {
-            multiplier: rotationMultiplier(agentId, rotation, inGroup, scale),
-            bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, inGroup, scale),
-            ...groupOf(first),
+            multiplier: rotationMultiplier(agentId, rotation, inGroup, scale, add),
+            bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, inGroup, scale, add),
+            ...groupValues(first),
           }
         }),
       }

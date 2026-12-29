@@ -1,6 +1,7 @@
 import {
   addAnomalyBonuses,
   type AnomalyBonuses,
+  type DefIgnoreFromStat,
   type HitScoped,
   type KindBonus,
   SCREENSHOT_SKILL_KEYS,
@@ -44,6 +45,8 @@ export type ZzzCombatEffect = {
   id: string,
   label: string,
   toggle?: ZzzEffectToggle,
+  // A switch that starts off, for states the squad has to bring (Contamination)
+  offByDefault?: boolean,
   // Mindscape it needs
   minMindscape?: number,
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
@@ -71,6 +74,12 @@ export type ZzzCombatEffect = {
   kindResIgnore?: (context: ZzzCombatContext) => HitScoped,
   hitScale?: (context: ZzzCombatContext) => HitScoped,
   flatHp?: (context: ZzzCombatContext) => HitScoped,
+  // PEN Ratio and Sheer DMG Bonus for some hits only, and points added to their multiplier, in percent
+  kindPenRatio?: (context: ZzzCombatContext) => HitScoped,
+  kindSheerDmg?: (context: ZzzCombatContext) => HitScoped,
+  hitAdd?: (context: ZzzCombatContext) => HitScoped,
+  // DEF ignore that grows with a stat (DamageSetup.defIgnoreFromStat); one per agent
+  defIgnoreFromStat?: (context: ZzzCombatContext) => DefIgnoreFromStat,
   // The enemy takes more DMG, in percent (added to the team's)
   dmgTaken?: (context: ZzzCombatContext) => number,
   // Ether Veil vulnerability cap in percent (DamageSetup.veilVulnerabilityCap); the largest one counts
@@ -125,6 +134,10 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
   }
   return scale
 }
+
+// Sigrid's Converging Spear stages, and the hits her Core Skill calls Unbridled Spear attacks
+const SIGRID_CONVERGING = ['BasicAttackConvergingSpear1stStage', 'BasicAttackConvergingSpear2ndStage', 'BasicAttackConvergingSpear3rdStage']
+const SIGRID_UNBRIDLED = ['BasicAttackFrostTippedSpear:3', 'exSpecial', 'assistFollowUp', 'chain', 'ult', 'dodgeCounter']
 
 // By agent id
 export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
@@ -522,6 +535,354 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     }],
     confidence: 'confirmed',
   }],
+  // Kafka, Sunna, Sigrid, Cissia, Promeia and Starlight Billy (Dec 29 2026): the in-game text and numbers at Core Skill level 7 in
+  // pingwinekZ/zenless-optimizer-0delay, compared with ZztIsolation/zzz_calculator (both MIT); not checked in game. Where the first
+  // project's own formula differs from the text, the text wins
+  // Kafka: her Disorders and Lightning Surges are rotation lines (damage.ts KAFKA_DISORDER). Not counted: Anomaly Buildup, Surge bounces
+  '1651': [
+    {
+      id: 'kafka-core-ap',
+      label: 'Core Skill: Anomaly Proficiency +90',
+      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 90 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-core-stun',
+      label: 'Core Skill: squad Disorder DMG gets a +35% stun multiplier on an enemy that isn\'t stunned, and at least 135% on one that is',
+      anomalies: () => ({ disorder: { stun: 35 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-ability-shock',
+      label: 'Additional Ability: her Shock lasts 3s longer (3 more ticks, also in Disorder), with another Support or Anomaly agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      anomalies: () => ({ shock: { add: 3 * 125 }, disorder: { add: 3 * 125 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-ability-mastery',
+      label: 'Additional Ability: Anomaly Mastery +10 per 0.12 Energy Regen above 1.2 (up to 140)',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stats: () => [{ stat: ZzzStats.ANOMALY_MASTERY_FLAT, value: 0, fromStat: { stat: 'energyRegen', above: 1.2, per: 10 / 0.12, max: 140 } }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-m1-disorder',
+      label: 'Mindscape 1: squad Disorder DMG +25% (a multiplier of its own); her Lightning Surge ignores 15% RES',
+      minMindscape: 1,
+      anomalies: () => ({
+        'disorder': { buff: 25 },
+        'anomaly:surge:recitative': { resIgnore: 15 },
+        'anomaly:surge:torture': { resIgnore: 15 },
+        'anomaly:surge:core': { resIgnore: 15 },
+        'anomaly:surge:chain': { resIgnore: 15 },
+      }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-m2-overture',
+      label: 'Mindscape 2: Anomaly Proficiency +35 and DMG +25% in Hunter\'s Overture and for 20s after',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'Hunter\'s Overture' },
+      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 35 }, { stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-m6-recitative',
+      label: 'Mindscape 6: Recitative and its Lightning Surge ignore 30% DEF',
+      minMindscape: 6,
+      kindDefIgnore: () => ({ EXSpecialAttackNocturneHuntRecitative: 30 }),
+      anomalies: () => ({ 'anomaly:surge:recitative': { defIgnore: 30 } }),
+      confidence: 'sourced',
+    },
+  ],
+  // Sunna: what she gives the squad is in team/buffs.ts too. Not counted: Cat's Gaze, whose hits come from the squad's Attack and
+  // Anomaly agents
+  '1491': [
+    {
+      id: 'sunna-core-atk',
+      label: 'Core Skill: Angelic Chord-ination, squad ATK +30% of her initial ATK (up to 1,050 at 3,500 ATK)',
+      toggle: { kind: 'switch', label: 'Angelic Chord-ination' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.3, max: 1050 } }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-veil-atk',
+      label: 'EX Special: squad ATK +50 in Ether Veil: Delusion Reprise',
+      toggle: { kind: 'switch', label: 'Delusion Reprise' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 50 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-ability-stun',
+      label: 'Additional Ability: the enemy\'s stun multiplier +30%, with another Attack agent or member of her faction in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stunBonus: () => 30,
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m1-def',
+      label: 'Mindscape 1: the enemy\'s DEF -7% per Cat\'s Gaze (up to 3 stacks)',
+      minMindscape: 1,
+      toggle: { kind: 'stacks', label: 'Cat\'s Gaze stacks', max: 3 },
+      defIgnore: ({ setting }) => 7 * Number(setting),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m2-atk',
+      label: 'Mindscape 2: squad ATK +10% while she is in an Ether Veil',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'Ether Veil' },
+      stats: () => [{ stat: ZzzStats.ATK_P, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m4-dmg',
+      label: 'Mindscape 4: squad DMG +18% after her Ultimate',
+      minMindscape: 4,
+      toggle: { kind: 'switch', label: 'After her Ultimate' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 18 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m6-crit',
+      label: 'Mindscape 6: Focused Creation!, her hits always CRIT and CRIT DMG +0.03% per point of her initial ATK (up to 105%)',
+      minMindscape: 6,
+      toggle: { kind: 'switch', label: 'Focused Creation!' },
+      stats: () => [
+        { stat: ZzzStats.CRIT_RATE, value: 100 },
+        { stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.03, max: 105 } },
+      ],
+      confidence: 'sourced',
+    },
+  ],
+  // Sigrid. Her Dash Attack is Physical but counts as Ice here. Not counted: Mindscape 1's extra 100% ATK on some Converging Spears
+  '1591': [
+    {
+      id: 'sigrid-core-crit',
+      label: 'Core Skill: CRIT Rate +66% in Aerial Patrol Spear',
+      toggle: { kind: 'switch', label: 'Aerial Patrol Spear' },
+      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 66 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-core-stun',
+      label: 'Core Skill: +20% stun multiplier for her DMG on a stunned enemy in Aerial Patrol Spear',
+      toggle: { kind: 'switch', label: 'Aerial Patrol Spear' },
+      stunBonus: () => 20,
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-tempered',
+      label: 'Chain Attack: Tempered, Converging Spear DMG +20%',
+      toggle: { kind: 'switch', label: 'After a Chain Attack' },
+      skills: () => Object.fromEntries(SIGRID_CONVERGING.map((key) => [key, 20])),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-ability-atk',
+      label: 'Additional Ability: ATK +840 (at level 60), with another Support or Stun agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 840 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-ability-contamination',
+      label: 'Additional Ability: DMG +15% on an enemy with Contamination, with another Support or Stun agent in the squad',
+      toggle: { kind: 'switch', label: 'Enemy has Contamination' },
+      offByDefault: true,
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 15 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-m1-atk',
+      label: 'Mindscape 1: ATK +25%',
+      minMindscape: 1,
+      stats: () => [{ stat: ZzzStats.ATK_P, value: 25 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-m2-pen',
+      label: 'Mindscape 2: Unbridled Spear and Converging Spear hits get PEN Ratio +24%',
+      minMindscape: 2,
+      kindPenRatio: () => Object.fromEntries([...SIGRID_UNBRIDLED, ...SIGRID_CONVERGING].map((key) => [key, 24])),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-m4-dmg',
+      label: 'Mindscape 4: DMG +18% after gaining Aerial Patrol Spear',
+      minMindscape: 4,
+      toggle: { kind: 'switch', label: 'Aerial Patrol Spear' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 18 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrid-m6-converging',
+      label: 'Mindscape 6: Converging Spear stages 1 / 2 / 3 add 80% / 90% / 100% of ATK',
+      minMindscape: 6,
+      hitAdd: () => Object.fromEntries(SIGRID_CONVERGING.map((key, i) => [key, 80 + 10 * i])),
+      confidence: 'sourced',
+    },
+  ],
+  // Cissia: squad buffs in team/buffs.ts too. Not counted: Daze; the extra Corrode Bones of Mindscapes 1, 2, 4 and 6 are counts to
+  // set in the rotation
+  '1521': [
+    {
+      id: 'cissia-core-def',
+      label: 'Core Skill: with Venom, squad Electric DMG ignores 6% DEF, +1% per 0.12 Energy Regen above 1.4 (up to 25%; x1.4 at Mindscape 1)',
+      toggle: { kind: 'switch', label: 'Venom' },
+      defIgnoreFromStat: ({ mindscape }) => ({ stat: 'energyRegen', base: 6, above: 1.4, per: 1 / 0.12, max: 25, scale: mindscape >= 1 ? 1.4 : 1 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-core-corrode',
+      label: 'Core Skill: Corrode Bone adds 335% of ATK',
+      hitAdd: () => ({ CorrodeBone: 335 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-corrode-crit',
+      label: 'Basic Attack: CRIT Rate +6% per Corrode Bone (up to 3 stacks)',
+      toggle: { kind: 'stacks', label: 'Corrode Bones', max: 3 },
+      stats: ({ setting }) => [{ stat: ZzzStats.CRIT_RATE, value: 6 * Number(setting) }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-veil-crit-dmg',
+      label: 'Ultimate: squad CRIT DMG +5% in Ether Veil: Cold-Blooded',
+      toggle: { kind: 'switch', label: 'Cold-Blooded' },
+      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 5 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-ability-crit-dmg',
+      label: 'Additional Ability: with Venom, squad CRIT DMG +40% and hers 10% more, with another Stun or Electric agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 50 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m1-res',
+      label: 'Mindscape 1: squad ignores 5% Electric RES, Corrode Bone 10% more',
+      minMindscape: 1,
+      resIgnore: () => 5,
+      kindResIgnore: () => ({ CorrodeBone: 10 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m2-kiss',
+      label: 'Mindscape 2: Serpent\'s Kiss DMG +35%',
+      minMindscape: 2,
+      skills: () => ({ BasicAttackSerpentsKiss: 35 }),
+      confidence: 'sourced',
+    },
+  ],
+  // Promeia: her Abloom is rotation lines (damage.ts PROMEIA_ABLOOM), squad buffs in team/buffs.ts too. Not counted: Anomaly Buildup
+  '1541': [
+    {
+      id: 'promeia-core-ap',
+      label: 'Core Skill: Anomaly Proficiency +1.5 and squad Abloom DMG +0.35% (a multiplier of its own) per point of Anomaly Mastery above 150',
+      stats: () => [
+        { stat: ZzzStats.ANOMALY_PROFICIENCY, value: 0, fromStat: { stat: 'anomalyMastery', above: 150, per: 1.5, max: Number.POSITIVE_INFINITY } },
+      ],
+      anomalies: () => ({ abloom: { buffPerAm: 0.35, buffAmAbove: 150 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'promeia-ability-frostbite',
+      label: 'Additional Ability: Frostbite lasts 3s longer (3 more ticks of 7.5% in Disorder), with another Anomaly or Support agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      anomalies: () => ({ disorder: { add: 3 * 7.5 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'promeia-ability-guilt',
+      label: 'Additional Ability: Presumption of Guilt, squad Abloom ignores 40% DEF (60% at Mindscape 1)',
+      toggle: { kind: 'switch', label: 'Presumption of Guilt' },
+      anomalies: ({ mindscape }) => ({ abloom: { defIgnore: mindscape >= 1 ? 60 : 40 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'promeia-m2-ap',
+      label: 'Mindscape 2: Anomaly Proficiency +40, and Merciless Judgment\'s Abloom 635% -> 755%',
+      minMindscape: 2,
+      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 40 }],
+      anomalies: () => ({ 'anomaly:abloom:trial': { add: 1.2 * 500 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'promeia-m6-res',
+      label: 'Mindscape 6: her attribute anomalies, Abloom and Disorder ignore 15% RES',
+      minMindscape: 6,
+      anomalies: () => ({ anomaly: { resIgnore: 15 }, disorder: { resIgnore: 15 } }),
+      confidence: 'sourced',
+    },
+  ],
+  // Starlight Billy: Sheer Force from HP is in data/enkaGameData.ts
+  '1531': [
+    {
+      id: 'starlight-billy-core-crit-dmg',
+      label: 'Core Skill: CRIT DMG +90% after Drive Suppression',
+      toggle: { kind: 'switch', label: 'After Drive Suppression' },
+      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 90 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-ability',
+      label:
+        'Additional Ability: Starlight, Chain Attack, Ultimate, EX Special and Full-Throttle Starlight DMG +20% per stack, with a Stun, Defense or Support agent in the squad',
+      toggle: { kind: 'stacks', label: 'Starlight stacks', max: 2 },
+      kinds: ({ setting }) => ({ chain: 20 * Number(setting), ult: 20 * Number(setting), exSpecial: 20 * Number(setting) }),
+      skills: ({ setting }) => ({ BasicAttackFullThrottleStarlight: 20 * Number(setting) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m1-res',
+      label: 'Mindscape 1: ignores 18% Physical RES after an EX Special',
+      minMindscape: 1,
+      toggle: { kind: 'switch', label: 'After an EX Special' },
+      resIgnore: () => 18,
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m2-dmg',
+      label: 'Mindscape 2: Full-Throttle Starlight, Cool Wheelie and Ultimate DMG +50%',
+      minMindscape: 2,
+      skills: () => ({ BasicAttackFullThrottleStarlight: 50, EXSpecialAttackCoolWheelie: 50, UltimateStarlightKnightFlyingKick: 50 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m2-turbo',
+      label: 'Mindscape 2: Turbocharged, Cool Wheelie CRIT DMG +50%',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'Turbocharged' },
+      kindCritDmg: () => ({ EXSpecialAttackCoolWheelie: 50 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m4-crit-dmg',
+      label: 'Mindscape 4: CRIT DMG +8% per Drive Suppression (up to 2 stacks)',
+      minMindscape: 4,
+      toggle: { kind: 'stacks', label: 'Drive Suppressions', max: 2 },
+      stats: ({ setting }) => [{ stat: ZzzStats.CRIT_DMG, value: 8 * Number(setting) }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m6-sheer',
+      label: 'Mindscape 6: Ultimate and Full-Throttle Starlight Sheer DMG +18%',
+      minMindscape: 6,
+      kindSheerDmg: () => ({ BasicAttackFullThrottleStarlight: 18, ult: 18 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'starlight-billy-m6-brilliant',
+      label: 'Mindscape 6: Brilliant Starlight, Ultimate and Full-Throttle Starlight add 100% of Sheer Force per stack used (up to 2)',
+      minMindscape: 6,
+      toggle: { kind: 'stacks', label: 'Stacks used per hit', max: 2 },
+      hitAdd: ({ setting }) => ({ BasicAttackFullThrottleStarlight: 100 * Number(setting), ult: 100 * Number(setting) }),
+      confidence: 'sourced',
+    },
+  ],
   // From here to Claret: genshin-optimizer's ZZZ sheets (MIT, Oct 26 2026), Core Skill F, read by hand. Not counted:
   // Daze, Anomaly Buildup, Energy, shields, Dialyn's additional DMG from a teammate's stats, and stacks GO counts per hit
   // Anby
@@ -1906,6 +2267,10 @@ export type ZzzResolvedCombat = {
   kindResIgnore: HitScoped,
   hitScale: HitScoped,
   flatHp: HitScoped,
+  kindPenRatio: HitScoped,
+  kindSheerDmg: HitScoped,
+  hitAdd: HitScoped,
+  defIgnoreFromStat?: DefIgnoreFromStat,
   dmgTaken: number,
   veilVulnerabilityCap: number,
   sheerDmg: number,
@@ -1913,7 +2278,7 @@ export type ZzzResolvedCombat = {
 }
 
 export function defaultEffectSetting(effect: ZzzCombatEffect): boolean | number {
-  return effect.toggle?.kind === 'stacks' ? effect.toggle.max : true
+  return effect.toggle?.kind === 'stacks' ? effect.toggle.max : !effect.offByDefault
 }
 
 // The gear the rotation is worked out with: the W-Engine picked for the search and the sets the set filter picks
@@ -1971,6 +2336,9 @@ export function resolveZzzCombat(
     kindResIgnore: {},
     hitScale: {},
     flatHp: {},
+    kindPenRatio: {},
+    kindSheerDmg: {},
+    hitAdd: {},
     dmgTaken: 0,
     veilVulnerabilityCap: 0,
     sheerDmg: 0,
@@ -2014,6 +2382,10 @@ export function resolveZzzCombat(
     addScoped(resolved.kindResIgnore, effect.kindResIgnore?.(context))
     addScoped(resolved.hitScale, effect.hitScale?.(context))
     addScoped(resolved.flatHp, effect.flatHp?.(context))
+    addScoped(resolved.kindPenRatio, effect.kindPenRatio?.(context))
+    addScoped(resolved.kindSheerDmg, effect.kindSheerDmg?.(context))
+    addScoped(resolved.hitAdd, effect.hitAdd?.(context))
+    resolved.defIgnoreFromStat = effect.defIgnoreFromStat?.(context) ?? resolved.defIgnoreFromStat
     resolved.dmgTaken += effect.dmgTaken?.(context) ?? 0
     resolved.veilVulnerabilityCap = Math.max(resolved.veilVulnerabilityCap, effect.veilVulnerabilityCap?.(context) ?? 0)
     resolved.sheerDmg += effect.sheerDmg?.(context) ?? 0

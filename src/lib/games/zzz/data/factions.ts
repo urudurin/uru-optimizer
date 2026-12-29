@@ -17,6 +17,7 @@ export type Faction =
   | 'SonsOfCalydon'
   | 'SpookShack'
   | 'StarsOfLyra'
+  | 'UnknownRealm'
   | 'VictoriaHousekeepingCo'
   | 'YunkuiSummit'
 
@@ -83,4 +84,5 @@ export const FACTIONS: Record<string, Faction> = {
   '1621': 'RoscaeliferExternalStrategyDepartment', // Roxy
   '1631': 'CriminalInvestigationSpecialResponseTeam', // Severian
   '1641': 'KrampusComplianceAuthority', // Phoenix
+  '1651': 'UnknownRealm', // Kafka
 }

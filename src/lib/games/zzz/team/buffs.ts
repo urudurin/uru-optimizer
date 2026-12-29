@@ -15,7 +15,7 @@ import {
 // multiplier in ZZZ. Teammates' W-Engines (W_ENGINE_TEAM_BUFFS) count at the refinement in their saved build, and
 // Aftershock DMG goes to rotation damage only. Not yet: Daze, Anomaly buildup,
 // buffs a character gives only themselves, and agents whose genshin-optimizer sheets are still templates
-// (Nangong Yu, Norma, Velina, Sunna). Saved builds don't record skill or Core Skill levels, so every giver is taken at
+// (Velina). Saved builds don't record skill or Core Skill levels, so every giver is taken at
 // skill level 12 and Core Skill F; Mindscape comes from their saved build.
 
 export type ZzzBuffToggle =
@@ -61,7 +61,20 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // chainDmg / ultDmg: Chain Attack and Ultimate DMG Bonus (Ju Fufu's Tiger's Roar)
 // lacerationDmg: Laceration DMG for Armorer agents' Sharp hits (Roxy's Contamination)
 // sharpDmg: Sharp DMG Bonus, its own multiplier on Armorer agents' hits (Robin's Mindscape 6)
-export type HitBonusKey = 'aftershockDmg' | 'sheerDmg' | 'anomalyBuff' | 'chainDmg' | 'ultDmg' | 'lacerationDmg' | 'sharpDmg'
+// disorderBuff / abloomBuff: multipliers of their own on Disorder (Kafka) and Abloom (Promeia); disorderStun: Disorder's special
+// stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only
+export type HitBonusKey =
+  | 'aftershockDmg'
+  | 'sheerDmg'
+  | 'anomalyBuff'
+  | 'chainDmg'
+  | 'ultDmg'
+  | 'lacerationDmg'
+  | 'sharpDmg'
+  | 'disorderBuff'
+  | 'disorderStun'
+  | 'abloomBuff'
+  | 'abloomDefIgnore'
 
 export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   aftershockDmg: 'Aftershock DMG',
@@ -71,6 +84,10 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   ultDmg: 'Ultimate DMG',
   lacerationDmg: 'Laceration DMG',
   sharpDmg: 'Sharp DMG',
+  disorderBuff: 'Disorder DMG',
+  disorderStun: 'Disorder stun multiplier',
+  abloomBuff: 'Abloom DMG',
+  abloomDefIgnore: 'Abloom DEF ignore',
 }
 
 export type ZzzTeamBuff = {
@@ -116,6 +133,11 @@ const roxyQualifies = (c: ZzzBuffContext) => c.squad.some((m) => ['Attack', 'Rup
 // Remielle's Additional Ability: another Anomaly agent, or someone of her faction, in the squad
 const remielleQualifies = (c: ZzzBuffContext) =>
   c.squad.some((m) => m !== c.giver && (m.specialty === 'Anomaly' || (c.giver.faction !== undefined && m.faction === c.giver.faction)))
+
+const others = (c: ZzzBuffContext) => c.squad.filter((m) => m.agentId !== c.giver.agentId)
+const sunnaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Attack' || m.faction === 'AngelsOfDelusion')
+const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
+const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
 
 // By agent id
 // Robin's Guardian Aria at skill level 12: (44 + 3 x level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
@@ -709,6 +731,139 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'switch', label: 'Her hits landed' },
       value: (c) => (switchOn(c) && c.giver.mindscape >= 1 ? 15 : 0),
       blockedBy: needsMindscape(1),
+      confidence: 'sourced',
+    },
+  ],
+  // Kafka, Sunna, Cissia and Promeia: the same text as their kits (damage/combatEffects.ts), not checked in game
+  // Kafka
+  '1651': [
+    {
+      id: 'kafka-disorder-stun',
+      label: 'Core Skill: Disorder DMG gets a +35% stun multiplier on an enemy that isn\'t stunned, and at least 135% on one that is',
+      stat: 'disorderStun',
+      value: (c) => 35,
+      confidence: 'sourced',
+    },
+    {
+      id: 'kafka-m1-disorder',
+      label: 'Mindscape 1: Disorder DMG +25% (a multiplier of its own)',
+      stat: 'disorderBuff',
+      value: (c) => (c.giver.mindscape >= 1 ? 25 : 0),
+      blockedBy: needsMindscape(1),
+      confidence: 'sourced',
+    },
+  ],
+  // Sunna. Cat's Gaze's additional DMG isn't counted
+  '1491': [
+    {
+      id: 'sunna-atk',
+      label: 'Core Skill: Angelic Chord-ination, ATK +30% of her initial ATK (up to 1,050)',
+      stat: ZzzStats.ATK,
+      toggle: { kind: 'switch', label: 'Angelic Chord-ination' },
+      value: (c) => (switchOn(c) ? Math.min(1050, 0.3 * c.giverStats.atk) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-veil-atk',
+      label: 'EX Special: ATK +50 in Ether Veil: Delusion Reprise',
+      stat: ZzzStats.ATK,
+      toggle: { kind: 'switch', label: 'Delusion Reprise' },
+      value: (c) => (switchOn(c) ? 50 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-stun',
+      label: 'Additional Ability: the enemy\'s stun multiplier +30%, with another Attack agent or member of her faction',
+      stat: 'stunBonus',
+      toggle: { kind: 'switch', label: 'Delusion Reprise' },
+      value: (c) => (switchOn(c) && sunnaQualifies(c) ? 30 : 0),
+      blockedBy: (c) => (sunnaQualifies(c) ? undefined : 'Needs another Attack agent or Angels of Delusion member'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m1-def',
+      label: 'Mindscape 1: the enemy\'s DEF -7% per Cat\'s Gaze (up to 3 stacks)',
+      stat: 'defShred',
+      toggle: { kind: 'stacks', label: 'Cat\'s Gaze stacks', max: () => 3 },
+      value: (c) => (c.giver.mindscape >= 1 ? 7 * Number(c.setting) : 0),
+      blockedBy: needsMindscape(1),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m2-atk',
+      label: 'Mindscape 2: ATK +10% while she is in an Ether Veil',
+      stat: ZzzStats.ATK_P,
+      toggle: { kind: 'switch', label: 'Ether Veil' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 2 ? 10 : 0),
+      blockedBy: needsMindscape(2),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m4-dmg',
+      label: 'Mindscape 4: DMG +18% after her Ultimate',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'After her Ultimate' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 4 ? 18 : 0),
+      blockedBy: needsMindscape(4),
+      confidence: 'sourced',
+    },
+  ],
+  // Cissia
+  '1521': [
+    {
+      id: 'cissia-def',
+      label: 'Core Skill: with Venom, Electric DMG ignores 6% DEF, +1% per 0.12 of her Energy Regen above 1.4 (up to 25%; x1.4 at Mindscape 1)',
+      stat: 'defShred',
+      element: 'Electric',
+      toggle: { kind: 'switch', label: 'Venom' },
+      value: (c) => (switchOn(c)
+        ? Math.min(25, 6 + Math.max(0, c.giverStats.energyRegen - 1.4) / 0.12) * (c.giver.mindscape >= 1 ? 1.4 : 1)
+        : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-crit-dmg',
+      label: 'Additional Ability: with Venom, CRIT DMG +40%, with another Stun or Electric agent',
+      stat: ZzzStats.CRIT_DMG,
+      toggle: { kind: 'switch', label: 'Venom' },
+      value: (c) => (switchOn(c) && cissiaQualifies(c) ? 40 : 0),
+      blockedBy: (c) => (cissiaQualifies(c) ? undefined : 'Needs another Stun or Electric agent'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-veil-crit-dmg',
+      label: 'Ultimate: CRIT DMG +5% in Ether Veil: Cold-Blooded',
+      stat: ZzzStats.CRIT_DMG,
+      toggle: { kind: 'switch', label: 'Cold-Blooded' },
+      value: (c) => (switchOn(c) ? 5 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m1-res',
+      label: 'Mindscape 1: ignores 5% Electric RES',
+      stat: 'resShred',
+      element: 'Electric',
+      value: (c) => (c.giver.mindscape >= 1 ? 5 : 0),
+      blockedBy: needsMindscape(1),
+      confidence: 'sourced',
+    },
+  ],
+  // Promeia
+  '1541': [
+    {
+      id: 'promeia-abloom',
+      label: 'Core Skill: Abloom DMG +0.35% per point of her Anomaly Mastery above 150 (a multiplier of its own)',
+      stat: 'abloomBuff',
+      value: (c) => 0.35 * Math.max(0, c.giverStats.anomalyMastery - 150),
+      confidence: 'sourced',
+    },
+    {
+      id: 'promeia-guilt',
+      label: 'Additional Ability: Presumption of Guilt, Abloom ignores 40% DEF (60% at Mindscape 1), with another Anomaly or Support agent',
+      stat: 'abloomDefIgnore',
+      toggle: { kind: 'switch', label: 'Presumption of Guilt' },
+      value: (c) => (switchOn(c) && promeiaQualifies(c) ? (c.giver.mindscape >= 1 ? 60 : 40) : 0),
+      blockedBy: (c) => (promeiaQualifies(c) ? undefined : 'Needs another Anomaly or Support agent'),
       confidence: 'sourced',
     },
   ],

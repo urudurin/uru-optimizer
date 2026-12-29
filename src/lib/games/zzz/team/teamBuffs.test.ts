@@ -118,6 +118,42 @@ describe('zzzTeamBuffsFor', () => {
     expect(buffed.critDmg - alone.critDmg).toBe(25)
   })
 
+  it('Kafka, Sunna, Cissia and Promeia: Disorder, ATK, Electric DEF ignore and Abloom for the squad', () => {
+    const add = (id: string, element: string, specialty: 'Support' | 'Attack' | 'Anomaly') => {
+      AGENTS[id] = { ...MIYABI, id, name: id, element, specialty }
+    }
+    add('1651', 'Electric', 'Anomaly')
+    add('1491', 'Physical', 'Support')
+    add('1521', 'Electric', 'Attack')
+    add('1541', 'Ice', 'Anomaly')
+    try {
+      const all = ['1651', '1491', '1521', '1541'].map((id) => build(id, id, 1))
+      const squad = (receiver: string, teammates: string[]) => zzzTeamBuffsFor(receiver, { teammates, settings: {} }, { builds: [...builds, ...all], discs })
+      const initial =
+        computeStats({ agent: MIYABI, wEngine: HAILSTORM_SHRINE, wEngineRefinement: 1, coreSkillLevel: 6, discs: [], conditions: statScreenConditions() }).stats
+
+      expect(squad(MIYABI.id, ['1651']).anomalyBonus.disorder).toMatchObject({ buff: 25, stun: 35 })
+
+      // Miyabi is an Anomaly agent: no stun multiplier until an Attack agent joins
+      const sunna = squad(MIYABI.id, ['1491'])
+      expect(sunna.applied.find((a) => a.buff.id === 'sunna-atk')?.value).toBeCloseTo(Math.min(1050, 0.3 * initial.atk), 6)
+      expect(sunna.debuffs).toMatchObject({ defShred: 21, stunBonus: 0 })
+      expect(squad(MIYABI.id, ['1491', '1521']).debuffs.stunBonus).toBe(30)
+
+      const cissia = squad('1651', ['1521'])
+      const ignore = Math.min(25, 6 + Math.max(0, initial.energyRegen - 1.4) / 0.12) * 1.4
+      expect(cissia.debuffs.defShred).toBeCloseTo(ignore, 6)
+      expect(cissia.debuffs.resShred).toBe(5)
+      expect(squad(MIYABI.id, ['1521']).debuffs).toMatchObject({ defShred: 0, resShred: 0 })
+
+      const promeia = squad(MIYABI.id, ['1541']).anomalyBonus.abloom
+      expect(promeia?.defIgnore).toBe(60)
+      expect(promeia?.buff).toBeCloseTo(0.35 * Math.max(0, initial.anomalyMastery - 150), 6)
+    } finally {
+      for (const id of ['1651', '1491', '1521', '1541']) delete AGENTS[id]
+    }
+  })
+
   it('Remielle: squad ATK by Anomaly agents in the squad, and Refringe on the receiver\'s anomalies', () => {
     const REMIELLE = '1581'
     AGENTS[REMIELLE] = { ...MIYABI, id: REMIELLE, name: 'Remielle', element: 'Lumiflux', specialty: 'Anomaly' }
