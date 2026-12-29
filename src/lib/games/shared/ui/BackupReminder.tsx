@@ -20,15 +20,15 @@ export function BackupReminder({ game, hasData, onSave }: { game: string, hasDat
   const { due, daysSince } = backupReminder(game, hasData, new Date())
   if (!due || hidden) return null
 
-  const when = daysSince === undefined ? t('Never') : t('DaysAgo', { days: daysSince })
+  const when = daysSince === undefined ? t(($) => $.Never) : t(($) => $.DaysAgo, { days: daysSince })
   return (
     <Alert color='yellow' variant='light' icon={<IconDeviceFloppy size={18} />} mb='md'>
       <Group justify='space-between' gap='sm'>
         <Text size='sm'>
-          {`${when} ${t('BrowserOnly')}`}
+          {`${when} ${t(($) => $.BrowserOnly)}`}
         </Text>
         <Group gap='xs'>
-          <Button size='xs' variant='light' onClick={onSave}>{t('Save')}</Button>
+          <Button size='xs' variant='light' onClick={onSave}>{t(($) => $.Save)}</Button>
           <Button
             size='xs'
             variant='subtle'
@@ -38,7 +38,7 @@ export function BackupReminder({ game, hasData, onSave }: { game: string, hasDat
               setHidden(true)
             }}
           >
-            {t('Later')}
+            {t(($) => $.Later)}
           </Button>
         </Group>
       </Group>

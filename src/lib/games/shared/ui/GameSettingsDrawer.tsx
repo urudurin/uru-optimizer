@@ -30,28 +30,28 @@ export function GameSettingsDrawer({ game, gearNoun, opened, onClose }: {
   const settings = useGameSettings(game)
   const { t } = useTranslation('games', { keyPrefix: 'Settings' })
   const { t: tGear } = useTranslation('games', { keyPrefix: 'Gear' })
-  const gear = tGear(gearNoun as never)
+  const gear = tGear(($) => $[gearNoun as 'discs'])
   const options: SettingOption[] = [
     {
       key: 'equipBehavior',
-      label: t('EquipBehavior.Label', { gear }),
-      help: game === 'wuwa' ? t('EquipBehavior.HelpWuwa') : t('EquipBehavior.Help'),
+      label: t(($) => $.EquipBehavior.Label, { gear }),
+      help: game === 'wuwa' ? t(($) => $.EquipBehavior.HelpWuwa) : t(($) => $.EquipBehavior.Help),
       options: [
-        { value: 'replace', label: t('EquipBehavior.Replace', { gear }) },
-        { value: 'swap', label: t('EquipBehavior.Swap', { gear }) },
+        { value: 'replace', label: t(($) => $.EquipBehavior.Replace, { gear }) },
+        { value: 'swap', label: t(($) => $.EquipBehavior.Swap, { gear }) },
       ],
     },
     {
       key: 'analysisPosition',
-      label: t('AnalysisPosition.Label'),
+      label: t(($) => $.AnalysisPosition.Label),
       options: [
-        { value: 'below', label: t('AnalysisPosition.Below') },
-        { value: 'above', label: t('AnalysisPosition.Above') },
+        { value: 'below', label: t(($) => $.AnalysisPosition.Below) },
+        { value: 'above', label: t(($) => $.AnalysisPosition.Above) },
       ],
     },
   ]
   return (
-    <Drawer opened={opened} onClose={onClose} position='right' title={t('Title')} size={900}>
+    <Drawer opened={opened} onClose={onClose} position='right' title={t(($) => $.Title)} size={900}>
       <Flex direction='column' gap={10}>
         {options.map((option) => (
           <div key={option.key}>
@@ -65,7 +65,7 @@ export function GameSettingsDrawer({ game, gearNoun, opened, onClose }: {
             {option.help && <Text size='xs' c='dimmed' mt={4}>{option.help}</Text>}
           </div>
         ))}
-        <Text size='xs' c='dimmed' mt='sm'>{t('Kept')}</Text>
+        <Text size='xs' c='dimmed' mt='sm'>{t(($) => $.Kept)}</Text>
       </Flex>
     </Drawer>
   )

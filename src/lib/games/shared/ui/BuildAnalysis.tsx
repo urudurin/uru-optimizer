@@ -92,19 +92,19 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
 
   return (
     <Panel
-      title={t('Title')}
-      description={t('Description', { build: buildLabel })}
+      title={t(($) => $.Title)}
+      description={t(($) => $.Description, { build: buildLabel })}
     >
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing='lg'>
         <div>
-          <Text size='sm' fw={600} mb={6}>{t('Compared')}</Text>
+          <Text size='sm' fw={600} mb={6}>{t(($) => $.Compared)}</Text>
           <Table verticalSpacing={4} horizontalSpacing='xs'>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>{t('Stat')}</Table.Th>
-                <Table.Th ta='right'>{t('Now')}</Table.Th>
-                <Table.Th ta='right'>{t('Build')}</Table.Th>
-                <Table.Th ta='right'>{t('Change')}</Table.Th>
+                <Table.Th>{t(($) => $.Stat)}</Table.Th>
+                <Table.Th ta='right'>{t(($) => $.Now)}</Table.Th>
+                <Table.Th ta='right'>{t(($) => $.Build)}</Table.Th>
+                <Table.Th ta='right'>{t(($) => $.Change)}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
@@ -126,19 +126,19 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
               ))}
             </Table.Tbody>
           </Table>
-          {!hasCurrent && <Text size='xs' c='dimmed' mt={6}>{t('NoCurrent')}</Text>}
+          {!hasCurrent && <Text size='xs' c='dimmed' mt={6}>{t(($) => $.NoCurrent)}</Text>}
         </div>
 
         <div>
-          <Text size='sm' fw={600}>{t('Upgrades')}</Text>
-          <Text size='xs' c='dimmed' mb={8}>{t('UpgradesHelp', { score: scoreLabel })}</Text>
+          <Text size='sm' fw={600}>{t(($) => $.Upgrades)}</Text>
+          <Text size='xs' c='dimmed' mb={8}>{t(($) => $.UpgradesHelp, { score: scoreLabel })}</Text>
           {helpful.length === 0
-            ? <Text size='xs' c='dimmed'>{t('NoUpgrade', { score: scoreLabel })}</Text>
+            ? <Text size='xs' c='dimmed'>{t(($) => $.NoUpgrade, { score: scoreLabel })}</Text>
             : (
               <Table className={tableClasses.upgradeTable} verticalSpacing={4}>
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th className={tableClasses.substatHeader}>{t('Substat')}</Table.Th>
+                    <Table.Th className={tableClasses.substatHeader}>{t(($) => $.Substat)}</Table.Th>
                     <Table.Th className={tableClasses.columnHeader}>Δ %</Table.Th>
                     <Table.Th className={tableClasses.columnHeader} title={scoreLabel}>Δ</Table.Th>
                   </Table.Tr>
@@ -163,12 +163,12 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
             )}
           {teammateUpgrades && teammateUpgrades.ranked.bySet.length > 0 && (
             <>
-              <Text size='sm' fw={600} mt='md'>{t('TeammateUpgrades')}</Text>
-              <Text size='xs' c='dimmed' mb={8}>{t('TeammateUpgradesHelp')}</Text>
+              <Text size='sm' fw={600} mt='md'>{t(($) => $.TeammateUpgrades)}</Text>
+              <Text size='xs' c='dimmed' mb={8}>{t(($) => $.TeammateUpgradesHelp)}</Text>
               <Table className={tableClasses.upgradeTable} verticalSpacing={4}>
                 <Table.Thead>
                   <Table.Tr>
-                    <Table.Th className={tableClasses.substatHeader}>{t('Set')}</Table.Th>
+                    <Table.Th className={tableClasses.substatHeader}>{t(($) => $.Set)}</Table.Th>
                     <Table.Th className={tableClasses.columnHeader}>Δ %</Table.Th>
                     <Table.Th className={tableClasses.columnHeader} title={scoreLabel}>Δ</Table.Th>
                   </Table.Tr>
@@ -179,9 +179,9 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
                       <Table.Td className={tableClasses.centeredCell}>
                         <Text size='xs' span>
                           {showSwaps
-                            ? t('Swap', {
+                            ? t(($) => $.Swap, {
                               teammate: row.teammateName,
-                              from: row.from ? teammateUpgrades.setName(row.from) : t('NoSet'),
+                              from: row.from ? teammateUpgrades.setName(row.from) : t(($) => $.NoSet),
                               to: teammateUpgrades.setName(row.to),
                             })
                             : teammateUpgrades.setName(row.to)}
@@ -205,7 +205,7 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
                   mt={4}
                   onClick={() => setShowSwaps(!showSwaps)}
                 >
-                  {showSwaps ? t('TeammateUpgrades') : t('AllSwaps', { count: teammateUpgrades.ranked.swaps.length })}
+                  {showSwaps ? t(($) => $.TeammateUpgrades) : t(($) => $.AllSwaps, { count: teammateUpgrades.ranked.swaps.length })}
                 </Button>
               )}
             </>

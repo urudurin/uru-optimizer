@@ -50,7 +50,7 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
   if (members.length === 0) return null
   const edited = members.some((member) => overrides[member.id])
   return (
-    <FormCard title={t('Title')} size='normal' description={t('Description')}>
+    <FormCard title={t(($) => $.Title)} size='normal' description={t(($) => $.Description)}>
       <Stack gap='sm'>
         {members.map((member) => {
           const shown = resolveTeammate(member.roster, overrides[member.id])
@@ -60,7 +60,7 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
             <Stack key={member.id} gap={4}>
               <Group gap={6}>
                 <Text size='xs' fw={600}>{member.name}</Text>
-                {overrides[member.id] && <Badge size='xs' variant='light'>{t('Changed')}</Badge>}
+                {overrides[member.id] && <Badge size='xs' variant='light'>{t(($) => $.Changed)}</Badge>}
               </Group>
               <Group gap='xs' wrap='nowrap'>
                 <Select
@@ -76,7 +76,7 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
                   size='xs'
                   style={{ flex: 1, minWidth: 0 }}
                   aria-label={`${member.name} ${weaponLabel}`}
-                  placeholder={t('NoWeapon', { weapon: weaponLabel })}
+                  placeholder={t(($) => $.NoWeapon, { weapon: weaponLabel })}
                   searchable
                   allowDeselect={false}
                   value={shown.weaponId ?? null}
@@ -102,7 +102,7 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
                   allowDeselect={false}
                   value={shown.fourPiece ?? NO_SET}
                   onChange={(value) => value !== null && update('fourPiece', value)}
-                  data={[{ value: NO_SET, label: t(fullSets ? 'NoFullSet' : 'NoFourPiece') }, ...member.sets]}
+                  data={[{ value: NO_SET, label: fullSets ? t(($) => $.NoFullSet) : t(($) => $.NoFourPiece) }, ...member.sets]}
                 />
               )}
             </Stack>
@@ -110,7 +110,7 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
         })}
         <Group justify='flex-end'>
           <Button size='xs' variant='default' leftSection={<IconRefresh size={14} />} disabled={!edited} onClick={() => onChange({})}>
-            {t('Sync')}
+            {t(($) => $.Sync)}
           </Button>
         </Group>
       </Stack>

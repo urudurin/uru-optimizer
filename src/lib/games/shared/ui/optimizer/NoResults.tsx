@@ -25,17 +25,17 @@ export function NoResults({ heading, causes, gearNoun }: {
   const blocking = causes.some((cause) => cause.blocking)
   return (
     <Stack gap='xs'>
-      {heading && <Text size='sm' fw={600}>{t('NothingMatched')}</Text>}
+      {heading && <Text size='sm' fw={600}>{t(($) => $.NothingMatched)}</Text>}
       {causes.length === 0
-        ? <Text size='xs' c='dimmed'>{t('NoFilters', { gear: tGear(gearNoun as never) })}</Text>
+        ? <Text size='xs' c='dimmed'>{t(($) => $.NoFilters, { gear: tGear(($) => $[gearNoun as 'discs']) })}</Text>
         : (
           <>
-            <Text size='xs' c='dimmed'>{blocking ? t('BlockingHelp') : t('Help')}</Text>
+            <Text size='xs' c='dimmed'>{blocking ? t(($) => $.BlockingHelp) : t(($) => $.Help)}</Text>
             {causes.map((cause) => (
               <Group key={cause.key} justify='space-between' wrap='nowrap' gap='sm'>
                 <Group gap={6} wrap='nowrap' style={{ minWidth: 0 }}>
                   <Text size='xs' truncate>{cause.label}</Text>
-                  {cause.blocking && <Badge size='xs' color='red' variant='light'>{t('Blocking')}</Badge>}
+                  {cause.blocking && <Badge size='xs' color='red' variant='light'>{t(($) => $.Blocking)}</Badge>}
                 </Group>
                 <Button
                   size='compact-xs'
@@ -64,9 +64,14 @@ export function NoBuildPanel({ causes, gearNoun, empty }: {
 }) {
   const { t } = useTranslation('games', { keyPrefix: 'NoResults' })
   const { t: tGear } = useTranslation('games', { keyPrefix: 'Gear' })
-  const gear = tGear(gearNoun as never)
+  const gear = tGear(($) => $[gearNoun as 'discs'])
   return (
-    <Panel title={empty === 'slot' ? t('NoFullBuild') : t('NoLoadout')} description={empty === 'slot' ? t('SlotEmpty', { gear }) : t('PoolEmpty', { gear })}>
+    <Panel
+      title={empty === 'slot' ? t(($) => $.NoFullBuild) : t(($) => $.NoLoadout)}
+      description={empty === 'slot'
+        ? t(($) => $.SlotEmpty, { gear })
+        : t(($) => $.PoolEmpty, { gear })}
+    >
       <NoResults causes={causes} gearNoun={gearNoun} />
     </Panel>
   )

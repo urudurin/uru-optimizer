@@ -13,6 +13,7 @@ import {
   OpenCloseIDs,
   useOpenClose,
 } from 'lib/hooks/useOpenClose'
+import classes from 'lib/overlays/drawers/SettingsDrawer.module.css'
 import { SaveState } from 'lib/state/saveState'
 import { useGlobalStore } from 'lib/stores/app/appStore'
 import {
@@ -31,14 +32,15 @@ const SelectOptionWordWrap = (props: React.ComponentPropsWithoutRef<'span'>) => 
 // One setting: its label and a select with word-wrapped options (also used by the games' Settings drawer)
 export function SettingRow({ label, ...selectProps }: { label: ReactNode } & SelectProps) {
   return (
-    <Flex justify='space-between' align='center'>
+    <div className={classes.settingRow}>
       <div>{label}</div>
       <Select
-        style={{ width: 500 }}
+        className={classes.settingSelect}
+        aria-label={typeof label === 'string' ? label : undefined}
         renderOption={({ option }) => <SelectOptionWordWrap>{option.label}</SelectOptionWordWrap>}
         {...selectProps}
       />
-    </Flex>
+    </div>
   )
 }
 
@@ -48,7 +50,7 @@ export function SettingsDrawer() {
 
   return (
     <Drawer
-      title={t('Title')} /* 'Settings' */
+      title={t(($) => $.Title)}
       position='right'
       onClose={closeSettingsDrawer}
       opened={isOpenSettingsDrawer}
@@ -91,7 +93,7 @@ function SettingsDrawerContent() {
         .map((option) => (
           <SettingRow
             key={option}
-            label={t(`${option}.Label`)}
+            label={t(($) => $[option].Label)}
             data={optionsMap[option]}
             {...settingsForm.getInputProps(option)}
           />

@@ -14,10 +14,9 @@ import {
 import { SelectCardGrid } from 'lib/ui/selectors/SelectCardGrid'
 import gridClasses from 'lib/ui/selectors/SelectCardGrid.module.css'
 import {
+  CARD_PICKER_CLASS_NAMES,
   CHARACTER_MODAL_STYLES,
-  LC_CARD_IMAGE_HEIGHT,
   LC_CARD_IMAGE_WIDTH,
-  LC_CARD_IMAGE_X_OFFSET,
   LC_CARD_IMAGE_Y_OFFSET,
   LC_MODAL_STYLES,
   OVERLAY_SCROLLBAR_OPTIONS,
@@ -136,7 +135,15 @@ export function CardSelect({ label, value, options, onChange, filters = [], titl
         styles={{ input: { cursor: disabled ? undefined : 'pointer', textOverflow: 'ellipsis' } }}
       />
 
-      <Modal opened={isOpen} onClose={close} centered size='90%' styles={wide ? CHARACTER_MODAL_STYLES : LC_MODAL_STYLES} title={title}>
+      <Modal
+        opened={isOpen}
+        onClose={close}
+        centered
+        size='90%'
+        classNames={CARD_PICKER_CLASS_NAMES}
+        styles={wide ? CHARACTER_MODAL_STYLES : LC_MODAL_STYLES}
+        title={title}
+      >
         {isOpen && (
           <div className={gridClasses.modalContent}>
             <Flex gap={12} wrap='wrap'>
@@ -171,9 +178,7 @@ export function CardSelect({ label, value, options, onChange, filters = [], titl
                     options={shown}
                     onSelect={pick}
                     getImageSrc={(id) => images.get(id) ?? NO_IMAGE}
-                    cardImageHeight={LC_CARD_IMAGE_HEIGHT}
                     imageWidth={LC_CARD_IMAGE_WIDTH}
-                    imageXOffset={LC_CARD_IMAGE_X_OFFSET}
                     imageYOffset={LC_CARD_IMAGE_Y_OFFSET}
                     textRows={2}
                   />

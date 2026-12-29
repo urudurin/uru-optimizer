@@ -5,12 +5,10 @@ import {
 import { parseLeaderboardBuildScoreCacheValue } from 'leaderboard/cache/leaderboardBuildScoreCacheValue'
 import { isEligibleRaw } from 'leaderboard/ingest/eligibility'
 import type { EligibleConverted } from 'leaderboard/ingest/eligibility'
-import { parseExport } from 'leaderboard/ingest/exportParser'
+import { ingestExport } from 'leaderboard/ingest/exportIngest'
+import { PreFilterCollector } from 'leaderboard/ingest/preFilter'
 import { extractPreFilterSubstats } from 'leaderboard/ingest/preFilterExtractor'
-import {
-  buildProfilePayloadIndex,
-  diffProfilePayloads,
-} from 'leaderboard/ingest/profileDiff'
+import { diffProfilePayloads } from 'leaderboard/ingest/profileDiff'
 import {
   buildPrivateRankedOutput,
   readProfilePayloadIndex,
@@ -26,6 +24,7 @@ import {
 } from 'leaderboard/scoring/scoringVariants'
 import { LeaderboardConfigType } from 'leaderboard/shared/configTypeMapping'
 import type { EidolonTierValue } from 'leaderboard/shared/eidolonConfig'
+import type { LeaderboardExportInput } from 'leaderboard/shared/exportResolution'
 import {
   deleteFile,
   ensureDirectory,
@@ -52,11 +51,11 @@ import {
   type LeaderboardEntryData,
   type LeaderboardScoreWorkerRuntimeConfig,
   type LeaderboardScoringCandidate,
-  type ParsedProfile,
   type PrivateBoard,
   type PrivateBoardCompleteness,
   type PrivateRankedEntry,
   type PrivateRankedOutput,
+  type ProfilePayloadIndex,
   type PublicCharacterData,
 } from 'leaderboard/shared/types'
 import {
@@ -74,6 +73,7 @@ import {
 import type { PreviewRelics } from 'lib/characterPreview/characterPreviewController'
 import { Acheron } from 'lib/conditionals/character/1300/Acheron'
 import { Sunday } from 'lib/conditionals/character/1300/Sunday'
+import { Hyacine } from 'lib/conditionals/character/1400/Hyacine'
 import { TrailblazerHarmonyCaelus } from 'lib/conditionals/character/8000/TrailblazerHarmony'
 import { MemoriesOfThePast } from 'lib/conditionals/lightcone/4star/MemoriesOfThePast'
 import {
@@ -209,13 +209,12 @@ function readBuildScoreCacheRow(dbPath: string, key: string): { value: string } 
   `).get(key)
 }
 
-function parsedProfile(uid: string, payloadHash: string, fetchedAt = 1): ParsedProfile {
-  return {
-    uid,
-    fetchedAt,
-    payloadHash,
-    characters: [],
+function makePayloadIndex(entries: [uid: string, payloadHash: string][]): ProfilePayloadIndex {
+  const profiles: ProfilePayloadIndex['profiles'] = {}
+  for (const [uid, payloadHash] of entries) {
+    profiles[uid] = { uid, fetchedAt: 1, payloadHash }
   }
+  return { profiles }
 }
 
 function makeEntryData(score: number): LeaderboardEntryData {
@@ -375,92 +374,109 @@ function makeScoringVariantCandidate(): LeaderboardScoringCandidate {
 }
 
 describe('leaderboard script contracts', () => {
-  test('parseExport reads Dynamo gzip rows and skips non-profile or malformed rows', () => {
-    const exportPath = tempGzipPath('leaderboard-export')
-    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  describe('export ingest', () => {
+    Metadata.initialize()
 
-    try {
-      const validRow = JSON.stringify({
+    function exportRow(uid: string, sk = 'U'): string {
+      return JSON.stringify({
         Item: {
-          pk: { S: sampleUid },
-          sk: { S: 'U' },
+          pk: { S: uid },
+          sk: { S: sk },
           t: { N: String(sampleFetchedAt) },
           d: { B: compressedProfileSampleBase64 },
         },
       })
-      const skippedRow = JSON.stringify({
-        Item: {
-          pk: { S: 'ignored' },
-          sk: { S: 'PROFILE' },
-          t: { N: String(sampleFetchedAt) },
-          d: { B: compressedProfileSampleBase64 },
-        },
-      })
+    }
 
-      writeGzipTextFile(exportPath, [validRow, skippedRow, '{not-json'].join('\n'))
+    async function withExportFiles<T>(contents: string[], run: (input: LeaderboardExportInput) => Promise<T>): Promise<T> {
+      const paths = contents.map(() => tempGzipPath('leaderboard-export'))
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      try {
+        contents.forEach((content, i) => writeGzipTextFile(paths[i], content))
+        return await run({ displayPath: 'test-export', paths })
+      } finally {
+        logSpy.mockRestore()
+        warnSpy.mockRestore()
+        for (const path of paths) {
+          if (fileExists(path)) deleteFile(path)
+        }
+      }
+    }
 
-      const parsed = parseExport(exportPath)
-      const profile = parsed.profiles[0]
+    test('reads Dynamo gzip rows and skips blank, non-profile, or malformed rows', async () => {
+      const content = [exportRow(sampleUid), '   ', '\r', exportRow('ignored', 'PROFILE'), '{not-json'].join('\n')
 
-      expect(parsed.summary).toMatchObject({
-        exportPath,
+      const ingest = await withExportFiles([content], (input) => ingestExport(input, 100))
+
+      expect(ingest.summary).toMatchObject({
+        exportPath: 'test-export',
         totalRows: 3,
         profileRows: 1,
         malformedRows: 1,
         parsedProfiles: 1,
       })
-      expect(profile.uid).toBe(sampleUid)
-      expect(profile.fetchedAt).toBe(sampleFetchedAt)
-      expect(profile).not.toHaveProperty('payloadBase64')
-      expect(profile.payloadHash.length).toBe(64)
-      expect(profile.characters).toHaveLength(8)
-      expect(profile.characters.map((character) => character.unconverted.avatarId)).toContain(CHARACTER_ID)
-    } finally {
-      logSpy.mockRestore()
-      warnSpy.mockRestore()
-      if (fileExists(exportPath)) {
-        deleteFile(exportPath)
+      expect(Object.keys(ingest.payloadIndex.profiles)).toEqual([sampleUid])
+      expect(ingest.payloadIndex.profiles[sampleUid].fetchedAt).toBe(sampleFetchedAt)
+      expect(ingest.payloadIndex.profiles[sampleUid].payloadHash.length).toBe(64)
+      expect([...ingest.totalCounts.values()].reduce((sum, n) => sum + n, 0)).toBe(8)
+      expect(ingest.totalCounts.get(CHARACTER_ID)).toBe(1)
+      expect(ingest.profiles.length).toBeGreaterThan(0)
+      for (const profile of ingest.profiles) {
+        expect(profile.uid).toBe(sampleUid)
+        expect(profile).not.toHaveProperty('payloadBase64')
+        for (const character of profile.characters) {
+          expect(character.preFilterRank).toBe(1)
+          expect(ingest.eligibleCounts.has(String(character.unconverted.avatarId))).toBe(true)
+        }
       }
-    }
+    })
+
+    test('keeps export order on tied pre-filter scores across files', async () => {
+      const uids = ['u0', 'u1', 'u2', 'u3', 'u4']
+      const fileA = uids.slice(0, 3).map((uid) => exportRow(uid)).join('\n')
+      const fileB = uids.slice(3).map((uid) => exportRow(uid)).join('\n')
+
+      const ingest = await withExportFiles([fileA, fileB], (input) => ingestExport(input, 2))
+
+      expect(ingest.summary.parsedProfiles).toBe(5)
+      expect(ingest.eligibleCounts.size).toBeGreaterThan(0)
+      for (const count of ingest.eligibleCounts.values()) {
+        expect(count).toBe(5)
+      }
+      expect(ingest.profiles.map((profile) => profile.uid)).toEqual(['u0', 'u1'])
+      const eligibleCharacterCount = ingest.eligibleCounts.size
+      expect(ingest.profiles[0].characters).toHaveLength(eligibleCharacterCount)
+      expect(ingest.profiles[0].characters.every((character) => character.preFilterRank === 1)).toBe(true)
+      expect(ingest.profiles[1].characters.every((character) => character.preFilterRank === 2)).toBe(true)
+    })
+
+    test('rejects duplicate profile UIDs', async () => {
+      const content = [exportRow('dup'), exportRow('dup')].join('\n')
+
+      await expect(withExportFiles([content], (input) => ingestExport(input, 100))).rejects.toThrow('Duplicate profile UID dup')
+    })
   })
 
   test('payload index diff separates unchanged, changed, new, and missing profiles', () => {
-    const previous = buildProfilePayloadIndex({
-      exportId: 'previous-export',
-      profiles: [
-        parsedProfile('same', 'hash-same', 1),
-        parsedProfile('changed', 'hash-old', 2),
-        parsedProfile('missing', 'hash-missing', 3),
-      ],
-    })
-    const currentProfiles = [
-      parsedProfile('same', 'hash-same', 4),
-      parsedProfile('changed', 'hash-new', 5),
-      parsedProfile('new', 'hash-brand-new', 6),
-    ]
+    const previous = makePayloadIndex([
+      ['same', 'hash-same'],
+      ['changed', 'hash-old'],
+      ['missing', 'hash-missing'],
+    ])
+    const current = makePayloadIndex([
+      ['same', 'hash-same'],
+      ['changed', 'hash-new'],
+      ['new', 'hash-brand-new'],
+    ])
 
-    const diff = diffProfilePayloads({
-      previous,
-      currentProfiles,
-    })
-    const currentIndex = buildProfilePayloadIndex({
-      exportId: 'current-export',
-      profiles: currentProfiles,
-    })
+    const diff = diffProfilePayloads({ previous, current })
 
     expect(sortedValues(diff.unchangedUids)).toEqual(['same'])
     expect(sortedValues(diff.changedUids)).toEqual(['changed'])
     expect(sortedValues(diff.newUids)).toEqual(['new'])
     expect(sortedValues(diff.missingUids)).toEqual(['missing'])
-    expect(currentIndex).toMatchObject({
-      exportId: 'current-export',
-    })
-    expect(currentIndex.profiles.same).toMatchObject({
-      uid: 'same',
-      fetchedAt: 4,
-      payloadHash: 'hash-same',
-    })
+    expect(sortedValues(diffProfilePayloads({ previous: null, current }).newUids)).toEqual(['changed', 'new', 'same'])
   })
 
   test('private ranked output builder groups, dedupes, slices, ranks, and computes completeness', () => {
@@ -786,6 +802,11 @@ describe('leaderboard script contracts', () => {
     expect(changedSpdBenchmarkKey).not.toBe(baseKey)
     expect(changedEidolonKey).not.toBe(baseKey)
     expect(changedSuperimpositionKey).not.toBe(baseKey)
+    // Prefilter weights only order candidates, so they must not invalidate cached scores.
+    expect(buildLeaderboardBuildScoreCacheKey({
+      ...baseInput,
+      simulationMetadata: { ...SIMULATION_METADATA, prefilterWeights: { [Stats.HP]: 1 } },
+    })).toBe(baseKey)
   })
 
   test('dependency version bumps change the dependency digest used by the build score cache key', () => {
@@ -852,7 +873,7 @@ describe('leaderboard script contracts', () => {
     expect(bumpedKey).not.toBe(baseKey)
   })
 
-  test('leaderboard build score cache persists SQLite values across instances', () => {
+  test('leaderboard build score cache keeps local writes and reads persisted values from SQLite', () => {
     const dbPath = tempSqlitePath('leaderboard-build-score-cache')
     const score = makeLeaderboardBuildScore()
 
@@ -861,6 +882,8 @@ describe('leaderboard script contracts', () => {
       leaderboardVersionsHash: 'versions-hash',
     })
     cache.set('build-score-key', score)
+    expect(cache.get('build-score-key')).toEqual(score)
+    expect(cache.stats().l1Hits).toBe(1)
     cache.flush()
 
     const secondCache = new LeaderboardBuildScoreCache({
@@ -868,9 +891,10 @@ describe('leaderboard script contracts', () => {
       leaderboardVersionsHash: 'versions-hash',
     })
     expect(secondCache.get('build-score-key')).toEqual(score)
+    expect(secondCache.get('build-score-key')).toEqual(score)
     expect(secondCache.stats()).toMatchObject({
       l1Hits: 0,
-      sqliteHits: 1,
+      sqliteHits: 2,
       misses: 0,
       writes: 0,
       corruptRowsDeleted: 0,
@@ -1216,10 +1240,48 @@ describe('leaderboard script contracts', () => {
       configType: ScoringConfigType.BUFFER,
     })
     expect(unsupportedVariant.simulationMetadata.deprioritizeBuffs).toBeUndefined()
+
+    const [mainDpsVariant] = expandScoringVariants({
+      ...input,
+      baseMetadata: { ...SIMULATION_METADATA, deprioritizeBuffs: true },
+      leaderboardTeams: [{ ...team, deprioritizeBuffs: false }],
+    })
+    expect(mainDpsVariant.simulationMetadata.deprioritizeBuffs).toBe(false)
   })
 
   describe('preFilter mini-convert contract', () => {
     Metadata.initialize()
+
+    test('keeps the top speed, DPS, and healing builds across weight sets', () => {
+      const hpPercentAffixId = 4
+      const speedAffixId = 7
+      const critDamageAffixId = 9
+      const builds = [
+        { uid: 'heal', affixId: hpPercentAffixId, rolls: 2 },
+        { uid: 'dps', affixId: critDamageAffixId, rolls: 3 },
+        { uid: 'speed', affixId: speedAffixId, rolls: 4 },
+      ]
+      const collector = new PreFilterCollector()
+      for (const [rowIndex, { uid, affixId, rolls }] of builds.entries()) {
+        collector.add(uid, rowIndex, 0, {
+          avatarId: Hyacine.id,
+          equipment: { tid: Hyacine.defaultLightCone, level: 80, rank: 1 },
+          relicList: Array.from({ length: 6 }, (_, index) => ({
+            tid: '61151',
+            level: 15,
+            mainAffixId: 1,
+            subAffixList: index === 0 ? [{ affixId, cnt: rolls, step: 2 * rolls }] : [],
+          })),
+        })
+      }
+
+      const { survivorsByUid } = collector.select(1)
+      expect([...survivorsByUid.entries()]).toEqual([
+        ['speed', [{ rowIndex: 2, characterIndex: 0, preFilterRank: 1, qualityOrder: 0 }]],
+        ['dps', [{ rowIndex: 1, characterIndex: 0, preFilterRank: 1, qualityOrder: 1 }]],
+        ['heal', [{ rowIndex: 0, characterIndex: 0, preFilterRank: 1, qualityOrder: 2 }]],
+      ])
+    })
 
     function decompressSampleProfile() {
       const minified: MinifiedProfile = JSON.parse(gunzipBase64Text(compressedProfileSampleBase64))

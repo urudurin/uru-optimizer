@@ -94,11 +94,6 @@ export type ExportParseSummary = {
   characterErrors: CharacterParseError[],
 }
 
-export type ParsedExport = {
-  profiles: ParsedProfile[],
-  summary: ExportParseSummary,
-}
-
 // ---------------------------------------------------------------------------
 // Incremental state
 // ---------------------------------------------------------------------------
@@ -351,6 +346,8 @@ export type LeaderboardMetrics = {
 // ---------------------------------------------------------------------------
 
 export type LeaderboardScoreWorkerRuntimeConfig = {
+  // Shared benchmark/perfection score cache. The pipeline creates it for one run and deletes it after.
+  referenceCacheDbPath?: string,
   buildScoreCacheDbPath: string,
   leaderboardVersionsHash: string,
   characterRefreshVersions?: Partial<Record<CharacterId, string>>,

@@ -10,9 +10,8 @@ import classes from 'lib/games/shared/ui/optimizer/SetPicker.module.css'
 import { SelectCardGrid } from 'lib/ui/selectors/SelectCardGrid'
 import gridClasses from 'lib/ui/selectors/SelectCardGrid.module.css'
 import {
-  LC_CARD_IMAGE_HEIGHT,
+  CARD_PICKER_CLASS_NAMES,
   LC_CARD_IMAGE_WIDTH,
-  LC_CARD_IMAGE_X_OFFSET,
   LC_CARD_IMAGE_Y_OFFSET,
   LC_MODAL_STYLES,
   OVERLAY_SCROLLBAR_OPTIONS,
@@ -75,7 +74,7 @@ export function SetPicker({ label, options, value, max, disabled, placeholder = 
           ))}
       </UnstyledButton>
 
-      <Modal opened={open} onClose={() => setOpen(false)} title={label} size='90%' centered styles={LC_MODAL_STYLES}>
+      <Modal opened={open} onClose={() => setOpen(false)} title={label} size='90%' centered classNames={CARD_PICKER_CLASS_NAMES} styles={LC_MODAL_STYLES}>
         {open && (
           <div className={gridClasses.modalContent}>
             <Group gap='sm' wrap='nowrap'>
@@ -99,9 +98,7 @@ export function SetPicker({ label, options, value, max, disabled, placeholder = 
                     options={shown}
                     onSelect={toggle}
                     getImageSrc={(id) => icons.get(id) ?? NO_IMAGE}
-                    cardImageHeight={LC_CARD_IMAGE_HEIGHT}
                     imageWidth={LC_CARD_IMAGE_WIDTH}
-                    imageXOffset={LC_CARD_IMAGE_X_OFFSET}
                     imageYOffset={LC_CARD_IMAGE_Y_OFFSET}
                     textRows={2}
                     excludedIds={dimmed}

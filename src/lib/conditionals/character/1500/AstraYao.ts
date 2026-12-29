@@ -1,4 +1,3 @@
-import i18next from 'i18next'
 import { HuohuoB1 } from 'lib/conditionals/character/1200/HuohuoB1'
 import { Ellen } from 'lib/conditionals/character/1500/Ellen'
 import { RobinSummeretto } from 'lib/conditionals/character/1500/RobinSummeretto'
@@ -20,7 +19,6 @@ import { ShineBrightLikeHer } from 'lib/conditionals/lightcone/5star/ShineBright
 import {
   ConditionalActivation,
   ConditionalType,
-  CURRENT_DATA_VERSION,
   Parts,
   Sets,
   Stats,
@@ -52,7 +50,8 @@ import {
 } from 'lib/scoring/scoringConstants'
 import { ScoringType } from 'lib/scoring/scoringTypes'
 import { relics2pByStats } from 'lib/sets/setConfigRegistry'
-import { floorSafe } from 'lib/utils/mathUtils'
+import { wrappedFixedT } from 'lib/utils/i18nUtils'
+import { floorSafe, precisionRound } from 'lib/utils/mathUtils'
 import { type Eidolon } from 'types/character'
 import { type CharacterConfig } from 'types/characterConfig'
 import { type CharacterConditionalsController } from 'types/conditionals'
@@ -75,9 +74,10 @@ export const AstraYaoAbilities: AbilityKind[] = [
 ]
 
 const conditionals = (e: Eidolon, withContent: boolean): CharacterConditionalsController => {
-  const betaContent = i18next.t('BetaMessage', { ns: 'conditionals', Version: CURRENT_DATA_VERSION })
   const { basic, skill, ult, talent } = AbilityEidolon.SKILL_TALENT_3_ULT_BASIC_5
   const { SOURCE_SKILL, SOURCE_ULT, SOURCE_TALENT, SOURCE_TRACE, SOURCE_E1, SOURCE_E2, SOURCE_E6 } = Source.character(AstraYao.id)
+
+  const t = wrappedFixedT(withContent).get(null, 'conditionals', 'Characters.AstraYao')
 
   const basicScaling = basic(e, 1.00, 1.10)
   const enhancedBasicScaling = basic(e, 1.60, 1.76)
@@ -101,7 +101,6 @@ const conditionals = (e: Eidolon, withContent: boolean): CharacterConditionalsCo
     teamDmgBuff: true,
     e1TrueDmg: true,
     e2Buffs: true,
-    e2AdditionalDmg: true,
     e4Buffs: true,
     e6ResPen: true,
   }
@@ -110,80 +109,81 @@ const conditionals = (e: Eidolon, withContent: boolean): CharacterConditionalsCo
     enhancedBasic: {
       id: 'enhancedBasic',
       formItem: 'switch',
-      text: 'Enhanced Basic',
-      content: betaContent,
+      text: t(($) => $.Content.enhancedBasic.text),
+      content: t(($) => $.Content.enhancedBasic.content),
     },
     skillAtkBuff: {
       id: 'skillAtkBuff',
       formItem: 'switch',
-      text: 'Skill ATK buff',
-      content: betaContent,
+      text: t(($) => $.Content.skillAtkBuff.text),
+      content: t(($) => $.Content.skillAtkBuff.content, {
+        SkillBuffFlat: precisionRound(skillAtkFlat),
+        SkillBuffScaling: precisionRound(100 * skillAtkScaling),
+      }),
     },
     ultZone: {
       id: 'ultZone',
       formItem: 'switch',
-      text: 'Ult Zone',
-      content: betaContent,
+      text: t(($) => $.Content.ultZone.text),
+      content: t(($) => $.Content.ultZone.content, {
+        ZoneVulnerability: precisionRound(100 * ultVulnerability),
+        ZoneAdditionalScaling: precisionRound(100 * ultAdditionalScaling)
+      }),
     },
     syncopationStacks: {
       id: 'syncopationStacks',
       formItem: 'slider',
-      text: 'Team DMG buff stacks',
-      content: betaContent,
+      text: t(($) => $.Content.syncopationStacks.text),
+      content: t(($) => $.Content.syncopationStacks.content, {
+        SyncopationDmgBuff: precisionRound(100 * talentDmgPerStack)
+      }),
       min: 0,
       max: 10,
     },
     crBuff: {
       id: 'crBuff',
       formItem: 'switch',
-      text: 'CR buff',
-      content: betaContent,
+      text: t(($) => $.Content.crBuff.text),
+      content: t(($) => $.Content.crBuff.content),
     },
     atkToCdConversion: {
       id: 'atkToCdConversion',
       formItem: 'switch',
-      text: 'ATK to CD conversion',
-      content: betaContent,
+      text: t(($) => $.Content.atkToCdConversion.text),
+      content: t(($) => $.Content.atkToCdConversion.content),
     },
     teamDmgBuff: {
       id: 'teamDmgBuff',
       formItem: 'switch',
-      text: 'Team DMG buff',
-      content: betaContent,
+      text: t(($) => $.Content.teamDmgBuff.text),
+      content: t(($) => $.Content.teamDmgBuff.content),
     },
     e1TrueDmg: {
       id: 'e1TrueDmg',
       formItem: 'switch',
-      text: 'E1 Basic True DMG',
-      content: betaContent,
+      text: t(($) => $.Content.e1TrueDmg.text),
+      content: t(($) => $.Content.e1TrueDmg.content),
       disabled: e < 1,
     },
     e2Buffs: {
       id: 'e2Buffs',
       formItem: 'switch',
-      text: 'E2 Buffs',
-      content: betaContent,
-      disabled: e < 2,
-    },
-    e2AdditionalDmg: {
-      id: 'e2AdditionalDmg',
-      formItem: 'switch',
-      text: 'E2 Additional DMG buff',
-      content: betaContent,
+      text: t(($) => $.Content.e2Buffs.text),
+      content: t(($) => $.Content.e2Buffs.content),
       disabled: e < 2,
     },
     e4Buffs: {
       id: 'e4Buffs',
       formItem: 'switch',
-      text: 'E4 buffs',
-      content: betaContent,
+      text: t(($) => $.Content.e4Buffs.text),
+      content: t(($) => $.Content.e4Buffs.content),
       disabled: e < 4,
     },
     e6ResPen: {
       id: 'e6ResPen',
       formItem: 'switch',
-      text: 'E6 RES PEN',
-      content: betaContent,
+      text: t(($) => $.Content.e6ResPen.text),
+      content: t(($) => $.Content.e6ResPen.content),
       disabled: e < 6,
     },
   }
@@ -204,8 +204,11 @@ const conditionals = (e: Eidolon, withContent: boolean): CharacterConditionalsCo
     teammateATKValue: {
       id: 'teammateATKValue',
       formItem: 'slider',
-      text: 'Astra\'s combat ATK',
-      content: betaContent,
+      text: t(($) => $.TeammateContent.teammateATKValue.text),
+      content: t(($) => $.TeammateContent.teammateATKValue.content, {
+        SkillBuffFlat: precisionRound(skillAtkFlat),
+        SkillBuffScaling: precisionRound(100 * skillAtkScaling),
+      }),
       min: 0,
       max: 10000,
     },
@@ -300,35 +303,26 @@ const conditionals = (e: Eidolon, withContent: boolean): CharacterConditionalsCo
 
       // Trace CR buff (+50%)
       x.buff(StatKey.CR, r.crBuff ? 0.50 : 0, x.source(SOURCE_TRACE))
-
-      // E2 Additional DMG boost (+80%)
-      x.buff(
-        StatKey.BOOST,
-        (e >= 2 && r.e2AdditionalDmg && r.ultZone) ? 0.80 : 0,
-        x.target(AstraYaoEntities.AstraYao).damageType(DamageTag.ADDITIONAL).source(SOURCE_E2),
-      )
     },
     precomputeMutualEffectsContainer: (x: ComputedStatsContainer, action: OptimizerAction, context: OptimizerContext) => {
       const m = action.characterConditionals as Conditionals<typeof teammateContent>
-      const syncopationBoost = talentDmgPerStack * m.syncopationStacks
 
       // Ult vulnerability
       x.buff(StatKey.VULNERABILITY, m.ultZone ? ultVulnerability : 0, x.targets(TargetTag.FullTeam).source(SOURCE_ULT))
 
-      // Talent Basic DMG boost; E2 + Zone applies to all damage
-      if (e >= 2 && m.e2Buffs && m.ultZone) {
-        x.buff(
-          StatKey.BOOST,
-          syncopationBoost,
-          x.targets(TargetTag.FullTeam).source(SOURCE_TALENT),
-        )
-      } else {
-        x.buff(
-          StatKey.BOOST,
-          syncopationBoost,
-          x.targets(TargetTag.FullTeam).damageType(DamageTag.BASIC).source(SOURCE_TALENT),
-        )
-      }
+      // Talent Basic DMG boost
+      x.buff(
+        StatKey.BOOST,
+        talentDmgPerStack * m.syncopationStacks,
+        x.targets(TargetTag.FullTeam).damageType(DamageTag.BASIC).source(SOURCE_TALENT),
+      )
+
+      // E2 team CD per stack (+4%, max 40%)
+      x.buff(
+        StatKey.CD,
+        (e >= 2 && m.e2Buffs) ? Math.min(0.40, 0.04 * m.syncopationStacks) : 0,
+        x.targets(TargetTag.FullTeam).source(SOURCE_E2),
+      )
 
       // Trace team DMG boost (+40%)
       x.buff(

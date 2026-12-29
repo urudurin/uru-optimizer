@@ -7,12 +7,12 @@ import type { StatKeyValue } from 'lib/optimization/engine/config/keys'
 export const CURRENT_OPTIMIZER_VERSION = 'v4.8.1'
 
 // Represents the beta data content version, used for display but not for update notifications
-export const CURRENT_DATA_VERSION = '4.8v1'
+export const CURRENT_DATA_VERSION = '4.8v5'
 
 // Controls downtime messaging
 export const SHOWCASE_DOWNTIME = false
 export const RELIQUARY_DOWNTIME = false
-export const DOWNTIME_VERSION: string = '4.7'
+export const DOWNTIME_VERSION: string = '4.8'
 
 export const CharacterAnnouncementMessages: Record<string, string> = {
   '1514': `${CURRENT_DATA_VERSION} beta - Numbers may change.`,

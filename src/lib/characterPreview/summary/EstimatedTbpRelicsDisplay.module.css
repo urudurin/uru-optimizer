@@ -10,18 +10,112 @@
   width: 100%;
 }
 
+.grid.compact {
+  --pair-padding: 10px;
+  --pair-scale: 1;
+
+  grid-template-columns: repeat(2, minmax(var(--column-width, 500px), 1fr));
+  grid-template-rows: none;
+  width: auto;
+  margin-inline: calc(-1 * var(--section-padding, 0px));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  gap: 8px;
+}
+
 .spinnerContainer {
   height: 100px;
 }
 
 .card {
+  --pair-outline: inset 0 0 0 var(--pair-outline-width, 1px) rgba(255, 255, 255, 0.10);
+
   width: 100%;
   flex: 1;
   border-radius: var(--radius-md);
   overflow: hidden;
-  padding: 10px;
+  padding: var(--pair-padding, 10px);
   background: var(--layer-1);
-  box-shadow: var(--shadow-card-flat), inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  box-shadow: var(--shadow-card-flat), var(--pair-outline);
+}
+
+.relicPair {
+  display: flex;
+  min-height: 302px;
+  gap: 10px;
+}
+
+.compact > * {
+  scroll-snap-align: start;
+}
+
+.compact > :nth-child(even) {
+  scroll-snap-align: end;
+}
+
+/* The snap item reserves the painted height and clips the full-size card's scroll overflow. */
+.compact .pairFrame {
+  height: calc((var(--relic-card-height) + 2 * var(--pair-padding)) * var(--pair-scale));
+  overflow: clip;
+  border-radius: calc(var(--radius-md) * var(--pair-scale));
+  /* Keep the outer shadow visible and scale its em lengths with the frame. */
+  font-size: calc(1em * var(--pair-scale));
+  box-shadow: var(--shadow-card-flat);
+}
+
+.compact .relicPair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 10px;
+  min-height: 0;
+  width: calc(100% / var(--pair-scale));
+  font-size: calc(1em / var(--pair-scale));
+  box-shadow: var(--pair-outline);
+  transform: scale(var(--pair-scale));
+  transform-origin: top left;
+}
+
+/* Empty slots still stretch with their row and keep the label sticky while scrolling. */
+.compact > .card {
+  --pair-outline-width: calc(1px * var(--pair-scale));
+
+  padding: calc(var(--pair-padding) * var(--pair-scale));
+  border-radius: calc(var(--radius-md) * var(--pair-scale));
+  font-size: calc(1em * var(--pair-scale));
+  overflow: clip;
+}
+
+/* Long TBP estimates and translated labels share the original fixed-height metric row. */
+.compact .metricCard {
+  padding: 4px 8px;
+  line-height: 1.15;
+}
+
+.compact .metricCard > div {
+  flex: 1;
+  justify-content: center;
+}
+
+.compact .metricCard:first-child {
+  min-width: min-content;
+}
+
+.compact .perfectionSection {
+  padding-bottom: 5px;
+}
+
+.emptySlot {
+  display: block;
+  position: sticky;
+  left: calc(var(--pair-padding) * var(--pair-scale));
+  width: fit-content;
+}
+
+.compact .emptySlot {
+  font-size: calc(14px * var(--pair-scale));
 }
 
 .fullSize {

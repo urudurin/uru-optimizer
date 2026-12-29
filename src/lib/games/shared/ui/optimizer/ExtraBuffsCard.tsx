@@ -22,7 +22,7 @@ export function ExtraBuffsCard({ defs, buffs, onChange }: { defs: ExtraBuffDef[]
   const active = activeExtraBuffs(defs, buffs)
   const { t } = useTranslation('games', { keyPrefix: 'ExtraBuffs' })
   return (
-    <FormCard title={t('Title')} size='normal' description={t('Description')}>
+    <FormCard title={t(($) => $.Title)} size='normal' description={t(($) => $.Description)}>
       <Stack gap='xs'>
         <SimpleGrid cols={2} spacing='xs' verticalSpacing={6}>
           {defs.map((def) => (
@@ -39,8 +39,8 @@ export function ExtraBuffsCard({ defs, buffs, onChange }: { defs: ExtraBuffDef[]
           ))}
         </SimpleGrid>
         <Group justify='space-between'>
-          <Text size='xs' c='dimmed'>{active.length === 0 ? t('NoneSet') : t('CountSet', { count: active.length })}</Text>
-          <Button size='xs' variant='default' disabled={active.length === 0} onClick={() => onChange({})}>{t('Clear')}</Button>
+          <Text size='xs' c='dimmed'>{active.length === 0 ? t(($) => $.NoneSet) : t(($) => $.CountSet, { count: active.length })}</Text>
+          <Button size='xs' variant='default' disabled={active.length === 0} onClick={() => onChange({})}>{t(($) => $.Clear)}</Button>
         </Group>
       </Stack>
     </FormCard>

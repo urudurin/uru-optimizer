@@ -7,9 +7,13 @@
 // tsconfig can typecheck leaderboard code without exposing Node globals to
 // the rest of the app.
 
-import { createHash } from 'node:crypto'
+import {
+  createHash,
+  randomUUID,
+} from 'node:crypto'
 import {
   copyFileSync,
+  createReadStream,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -31,12 +35,14 @@ import {
   resolve,
 } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { pipeline } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import {
   parentPort,
   Worker,
 } from 'node:worker_threads'
 import {
+  createGunzip,
   gunzipSync,
   gzipSync,
 } from 'node:zlib'
@@ -57,6 +63,7 @@ export type SqliteStatement<Row extends SqliteRow = SqliteRow> = {
 export type SqliteDatabase = {
   exec(sql: string): void,
   prepare<Row extends SqliteRow = SqliteRow>(sql: string): SqliteStatement<Row>,
+  close(): void,
 }
 
 export type NodeWorker = {
@@ -76,8 +83,23 @@ export function readTextFile(path: string): string {
   return readFileSync(path, 'utf-8')
 }
 
-export function readGzipTextFile(path: string): string {
-  return gunzipSync(readFileSync(path)).toString('utf-8')
+export async function* readGzipLines(path: string): AsyncGenerator<string> {
+  // Propagate file read errors through the decompression stream.
+  const gunzip = pipeline(createReadStream(path), createGunzip(), () => undefined)
+  gunzip.setEncoding('utf-8')
+  let pending = ''
+  for await (const chunk of gunzip) {
+    pending += chunk
+    let start = 0
+    let newline = pending.indexOf('\n', start)
+    while (newline !== -1) {
+      yield pending.slice(start, newline)
+      start = newline + 1
+      newline = pending.indexOf('\n', start)
+    }
+    pending = pending.slice(start)
+  }
+  yield pending
 }
 
 export function gunzipBase64Text(value: string): string {
@@ -92,12 +114,23 @@ export function sha256Hex(text: string): string {
   return createHash('sha256').update(text, 'utf-8').digest('hex')
 }
 
+export function randomUuid(): string {
+  return randomUUID()
+}
+
 export function commandLineArgs(): string[] {
   return process.argv.slice(2)
 }
 
-export function residentSetSizeBytes(): number {
-  return process.memoryUsage().rss
+export type MemoryUsageBytes = {
+  rss: number,
+  heapUsed: number,
+  arrayBuffers: number,
+}
+
+export function memoryUsageBytes(): MemoryUsageBytes {
+  const { rss, heapUsed, arrayBuffers } = process.memoryUsage()
+  return { rss, heapUsed, arrayBuffers }
 }
 
 // Blocking sleep for the synchronous SQLite write path.

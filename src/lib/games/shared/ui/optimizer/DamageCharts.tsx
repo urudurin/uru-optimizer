@@ -131,8 +131,14 @@ export function ComboBreakdown({ parts }: { parts: DamagePart[] }) {
       }
     })
     if (rest.length > 0) {
-      const title = t('MoreLines', { count: rest.length })
-      rows.push({ name: `${rows.length + 1}. ${title}`, title, group: t('Other'), damage: rest.reduce((sum, p) => sum + p.damage, 0), color: OTHER_COLOR })
+      const title = t(($) => $.MoreLines, { count: rest.length })
+      rows.push({
+        name: `${rows.length + 1}. ${title}`,
+        title,
+        group: t(($) => $.Other),
+        damage: rest.reduce((sum, p) => sum + p.damage, 0),
+        color: OTHER_COLOR,
+      })
     }
     return { rows, maxDamage: Math.max(0, ...rows.map((r) => r.damage)) }
   }, [parts, t])
@@ -158,7 +164,7 @@ export function ComboBreakdown({ parts }: { parts: DamagePart[] }) {
 
   return (
     <div className='pre-font' style={{ ...CARD_STYLE, flex: 2 }}>
-      <ChartTitle>{t('Breakdown')}</ChartTitle>
+      <ChartTitle>{t(($) => $.Breakdown)}</ChartTitle>
       <div style={{ width: '100%', height: rows.length * BAR_HEIGHT + CHART_PADDING }}>
         <ResponsiveContainer>
           <BarChart layout='vertical' data={rows} margin={{ top: 10, right: 60, bottom: 10, left: 10 }} barCategoryGap='15%'>
@@ -215,7 +221,7 @@ export function ComboDistribution({ parts }: { parts: DamagePart[] }) {
 
   return (
     <div className='pre-font' style={{ ...CARD_STYLE, flex: 1, minWidth: 260 }}>
-      <ChartTitle>{t('Distribution')}</ChartTitle>
+      <ChartTitle>{t(($) => $.Distribution)}</ChartTitle>
       <PieChart width={PIE_SIZE} height={PIE_SIZE}>
         <Pie
           data={slices}
@@ -260,7 +266,7 @@ export function ComboDistribution({ parts }: { parts: DamagePart[] }) {
         </tbody>
         <tfoot>
           <tr>
-            <td style={{ ...FOOT_CELL, textAlign: 'left', color: '#8899aa', paddingLeft: 18 }}>{t('Total')}</td>
+            <td style={{ ...FOOT_CELL, textAlign: 'left', color: '#8899aa', paddingLeft: 18 }}>{t(($) => $.Total)}</td>
             <td style={{ ...FOOT_CELL, color: chartColor }}>{localeNumberComma(Math.floor(total))}</td>
             <td style={{ ...FOOT_CELL, color: '#8899aa', paddingLeft: 20 }}>100.0%</td>
           </tr>

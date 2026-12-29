@@ -1,0 +1,32 @@
+/* The empty card frame while a build loads: cardTotalW × parentH, or the same shape at the column's width. */
+.placeholder,
+.compactPlaceholder {
+  border: 1px solid var(--lb-divider);
+  border-radius: 6px;
+}
+
+.placeholder {
+  width: var(--lb-preview-width);
+  height: var(--lb-card-height);
+}
+
+.compactPlaceholder {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+}
+
+/* Reserve the painted size so the full-size banner does not affect the compact layout. */
+.compactBanner {
+  width: calc(var(--lb-preview-width) * var(--banner-scale));
+  height: calc(var(--lb-banner-height) * var(--banner-scale));
+  overflow: clip;
+}
+
+.compactBanner > * {
+  transform: scale(var(--banner-scale));
+  transform-origin: top left;
+}
+
+.zoomToggle {
+  align-self: flex-start;
+}

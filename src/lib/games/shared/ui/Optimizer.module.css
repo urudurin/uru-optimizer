@@ -59,6 +59,13 @@
   }
 }
 
+/* On phones the bar is half the screen tall, so it scrolls away with the page */
+@media (max-width: 760px) {
+  .sidebar {
+    position: static;
+  }
+}
+
 /* Settings: rows of cards, like HSR's optimizer form */
 
 /* FormRows (OptimizerForm.tsx), as HSR's FilterContainer.module.css */
