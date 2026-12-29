@@ -116,6 +116,8 @@ export function wuwaDamageSetup(
     lineScale: kit.lineScale,
     lineBuffs: kit.lineBuffs,
     statsFromStats: kit.statsFromStats,
+    extraHits: kit.extraHits,
+    extraCasts: kit.extraCasts,
     baseAtk: prepareWuwaCharacter(character).baseAtk,
   }
   return { teamResult, kit, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }

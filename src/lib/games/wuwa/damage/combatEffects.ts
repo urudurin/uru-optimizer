@@ -1,10 +1,13 @@
 import type {
+  ExtraCasts,
+  ExtraHit,
   FromStat,
   HitType,
   LineBuff,
   LineScale,
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
+import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
 // What a Resonator's own kit does in combat (Inherent Skills, Forte states), on top of the stat screen: the buffs that
@@ -39,6 +42,9 @@ export type WuwaCombatEffect = {
   lineBuffs?: (context: WuwaCombatContext) => LineBuff[],
   // ATK or element DMG Bonus that grows with another stat of the build
   statsFromStats?: StatFromStat[],
+  // Hits the skill data has no line for, and more casts of lines it has
+  extraHits?: (context: WuwaCombatContext) => ExtraHit[],
+  extraCasts?: (context: WuwaCombatContext) => ExtraCasts[],
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
@@ -337,12 +343,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'phrolova-aftersound',
-      label: 'Aftersound: Scarlet Coda DMG Multiplier up per stack, up to 24',
+      label: 'Aftersound: Scarlet Coda DMG Multiplier up per stack, up to 24 (75% more per stack at Sequence 2)',
       toggle: { kind: 'stacks', label: 'Aftersound stacks', max: 24 },
       // "DMG Multiplier Increase per Aftersound", by skill level
-      lineBuffs: ({ setting }) => [{
+      lineBuffs: ({ sequence, setting }) => [{
         labelStart: 'Scarlet Coda',
-        multiplier: [41.53, 44.9, 48.36, 53.13, 56.5, 60.38, 65.88, 71.32, 76.75, 82.55].map((points) => points * stacks(setting)),
+        multiplier: [41.53, 44.9, 48.36, 53.13, 56.5, 60.38, 65.88, 71.32, 76.75, 82.55].map((points) => points * stacks(setting) * (sequence >= 2 ? 1.75 : 1)),
       }],
       confidence: 'sourced',
     },
@@ -355,6 +361,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
   ],
   'galbrena': [
+    {
+      id: 'galbrena-burning-drive',
+      label: 'Burning Drive: ATK +20% for 4s after her Intro, Seraphic Execution Stage 4, Encroach, Ascent of Malice or Ravage; +90% at Sequence 2',
+      toggle: { kind: 'switch', label: 'After those skills' },
+      // S2: "Burning Drive grants 350% more ATK Bonus"
+      bonus: ({ sequence }) => ({ atkPct: sequence >= 2 ? 90 : 20 }),
+      confidence: 'sourced',
+    },
     {
       id: 'galbrena-fated-end',
       label: 'Oathbound Hunt: DMG Amplified 5% per Fated End stack on the target, up to 4 (not Echo Skills)',
@@ -423,6 +437,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'rebecca': [{
+    id: 'rebecca-girl',
+    label: 'A Girl Gets What She Wants!: Crit DMG +30% and 15% DEF ignored, Huntress and Guts at once, for 12s with 120 Hot Hand',
+    toggle: { kind: 'switch', label: 'With 120 Hot Hand' },
+    bonus: () => ({ critDmg: 30 }),
+    defIgnore: 15,
+    confidence: 'sourced',
+  }, {
     id: 'rebecca-tag',
     label: 'Tag, You\'re It!: ATK +10% per stack, up to 2',
     toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
@@ -432,12 +453,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'aemeath': [
     {
       id: 'aemeath-between-the-stars',
-      label: 'Between the Stars: Crit DMG +20% per teammate inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture)',
+      label: 'Between the Stars: Crit DMG +20% per teammate inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture); replaced at Sequence 3',
       toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
       offByDefault: true,
-      bonus: ({ setting }) => ({ critDmg: 20 * stacks(setting) }),
+      bonus: ({ sequence, setting }) => ({ critDmg: sequence >= 3 ? 0 : 20 * stacks(setting) }),
       // "With 3 stacks, Heavenfall Edict: Finale DMG is Amplified by 25%"
-      lineBuffs: ({ setting }) => stacks(setting) >= 3 ? [{ labelStart: 'Heavenfall Edict: Finale', amplify: 25 }] : [],
+      lineBuffs: ({ sequence, setting }) => sequence < 3 && stacks(setting) >= 3 ? [{ labelStart: 'Heavenfall Edict: Finale', amplify: 25 }] : [],
       confidence: 'sourced',
     },
     {
@@ -473,9 +494,9 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'lupa': [
     {
       id: 'lupa-glory',
-      label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators',
+      label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators; always 15% at Sequence 3',
       toggle: { kind: 'stacks', label: 'Other Fusion Resonators', max: 2 },
-      resShred: ({ setting }) => [3, 6, 15][stacks(setting)] ?? 0,
+      resShred: ({ sequence, setting }) => (sequence >= 3 ? 15 : [3, 6, 15][stacks(setting)] ?? 0),
       confidence: 'sourced',
     },
     {
@@ -624,6 +645,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     label: 'Rare Find: Glacio DMG +15% for 14s after her Intro Skill',
     toggle: { kind: 'switch', label: 'After her Intro' },
     bonus: () => ({ glacioDmg: 15 }),
+    confidence: 'sourced',
+  }, {
+    id: 'youhu-poetic-essence',
+    label: 'Poetic Essence: DMG +70% with a pair of Auspices (1), +175% with three or four identical ones (2); doubled at Sequence 2',
+    toggle: { kind: 'stacks', label: 'Auspices (0-2)', max: 2 },
+    offByDefault: true,
+    lineBuffs: ({ sequence, setting }) => [{ labelStart: 'Poetic Essence', dmgBonus: ([0, 70, 175][stacks(setting)] ?? 0) * (sequence >= 2 ? 2 : 1) }],
     confidence: 'sourced',
   }],
   'carlotta': [
@@ -1024,6 +1052,8 @@ export type WuwaResolvedCombat = {
   lineScale: LineScale[],
   lineBuffs: LineBuff[],
   statsFromStats: StatFromStat[],
+  extraHits: ExtraHit[],
+  extraCasts: ExtraCasts[],
 }
 
 export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number {
@@ -1032,7 +1062,7 @@ export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number
 }
 
 export function resolveWuwaCombat(charId: string, sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
-  return resolveEffects(KIT_EFFECTS[charId] ?? [], sequence, settings)
+  return resolveEffects([...(KIT_EFFECTS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])], sequence, settings)
 }
 
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
@@ -1364,7 +1394,18 @@ export function resolveWuwaSetEffects(
 }
 
 function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
-  const resolved: WuwaResolvedCombat = { applied: [], bonus: {}, amplify: {}, defIgnore: 0, resShred: 0, lineScale: [], lineBuffs: [], statsFromStats: [] }
+  const resolved: WuwaResolvedCombat = {
+    applied: [],
+    bonus: {},
+    amplify: {},
+    defIgnore: 0,
+    resShred: 0,
+    lineScale: [],
+    lineBuffs: [],
+    statsFromStats: [],
+    extraHits: [],
+    extraCasts: [],
+  }
   for (const effect of effects) {
     const setting = settings[effect.id] ?? defaultEffectSetting(effect)
     if ((effect.minSequence ?? 0) > sequence) {
@@ -1386,6 +1427,8 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     resolved.lineScale.push(...(effect.lineScale?.(context) ?? []))
     resolved.lineBuffs.push(...(effect.lineBuffs?.(context) ?? []))
     resolved.statsFromStats.push(...(effect.statsFromStats ?? []))
+    resolved.extraHits.push(...(effect.extraHits?.(context) ?? []))
+    resolved.extraCasts.push(...(effect.extraCasts?.(context) ?? []))
   }
   return resolved
 }

@@ -13,7 +13,7 @@
 // Each damage line of a skill's description ("Basic Attack Stage 1 DMG: 27.84%+41.76%") becomes one hit with its
 // multiplier at skill levels 1-10. Each number in it is matched to the damage entry with the same multiplier at level 10
 // in damage.json, which says what the part counts as (Basic Attack, Heavy Attack, Resonance Skill, Liberation, Intro,
-// Outro: the DMG Bonus it gets) and what it scales on (ATK, HP or DEF). A number with no match takes its skill's most
+// Outro, Echo Skill: the DMG Bonus it gets) and what it scales on (ATK, HP or DEF). A number with no match takes its skill's most
 // common type and stat; Normal Attack lines go by their name (Heavy Attack or Basic Attack).
 
 import {
@@ -35,7 +35,7 @@ const LEVELS = 10
 
 const ELEMENT_IDS = { 1: 'glacio', 2: 'fusion', 3: 'electro', 4: 'aero', 5: 'spectro', 6: 'havoc' }
 // damage.json Type -> what the hit counts as
-const DAMAGE_TYPES = { 0: 'basic', 1: 'heavy', 2: 'liberation', 3: 'intro', 4: 'skill', 7: 'outro' }
+const DAMAGE_TYPES = { 0: 'basic', 1: 'heavy', 2: 'liberation', 3: 'intro', 4: 'skill', 5: 'echo', 7: 'outro' }
 // damage.json RelatedProperty -> scaling stat (7 ATK, 2 HP, 10 DEF; anything else counts as ATK)
 const SCALING = { 2: 'hp', 7: 'atk', 10: 'def' }
 // skilltype.json names -> sections of the rotation editor

@@ -9,6 +9,7 @@ import {
   defaultRotation,
   findHit,
   hitMultiplier,
+  lineReaches,
   rotationDamage,
 } from 'lib/games/wuwa/damage/damage'
 import {
@@ -75,10 +76,10 @@ describe('line boosts', () => {
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
     for (const [charId, effects] of Object.entries(KIT_EFFECTS)) {
       const on = Object.fromEntries(effects.map((effect) => [effect.id, effect.toggle?.kind === 'stacks' ? effect.toggle.max : true]))
-      const { lineBuffs, lineScale } = resolveWuwaCombat(charId, 6, on)
-      for (const { section, labelStart } of [...lineBuffs, ...lineScale]) {
-        const lands = characterHits(charId).some((hit) => (!section || hit.section === section) && (!labelStart || hit.label.startsWith(labelStart)))
-        if (!lands) problems.push(`${charId}: ${section ?? ''} ${labelStart ?? ''}`)
+      const { lineBuffs, lineScale } = resolveWuwaCombat(charId, 0, on)
+      for (const scope of [...lineBuffs, ...lineScale]) {
+        const lands = characterHits(charId).some((hit) => lineReaches(scope, hit))
+        if (!lands) problems.push(`${charId}: ${scope.section ?? ''} ${scope.labelStart ?? ''}`)
       }
       for (const { toggle } of effects) if (toggle?.kind === 'stacks' && toggle.start !== undefined) expect(toggle.start).toBeLessThanOrEqual(toggle.max)
     }

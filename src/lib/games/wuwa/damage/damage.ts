@@ -25,7 +25,7 @@ import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 
 export type ScalingStat = 'atk' | 'hp' | 'def'
 export type HitType = 'basic' | 'heavy' | 'skill' | 'liberation' | 'intro' | 'outro' | 'echo' | 'none'
-export type Section = 'normal' | 'skill' | 'liberation' | 'intro' | 'forte' | 'outro'
+export type Section = 'normal' | 'skill' | 'liberation' | 'intro' | 'forte' | 'outro' | 'sequence'
 
 export type SkillHit = {
   key: string,
@@ -68,7 +68,18 @@ export type Rotation = {
   skillLevel: number,
   // The main echo whose Echo Skill is in the rotation, and how many times each of its hits lands (by hit index)
   echo?: { id: string, counts: Record<string, number> },
+  // Only this line, for the damage breakdown (singleLineRotation): keeps the kit's extra hits out of the other lines
+  only?: string,
 }
+
+// A hit a Sequence adds that no line of the skill data has: percent at skill level 10, and how often it lands
+export type ExtraHit = { key: string, label: string, type: HitType, stat?: ScalingStat, multiplier: number, count: number }
+
+// More casts of a line the rotation has (Mortefi's extra Marcato), by section and label start; may be a fraction
+export type ExtraCasts = LineScope & { casts: number }
+
+// Which lines something reaches
+export type LineScope = { section?: Section, labelStart?: string | string[] }
 
 export type DamageSetup = {
   charId: string,
@@ -86,6 +97,8 @@ export type DamageSetup = {
   // Crit, DMG Bonus and multiplier points for some lines, and stats that grow with another one, from the kit
   lineBuffs?: LineBuff[],
   statsFromStats?: StatFromStat[],
+  extraHits?: ExtraHit[],
+  extraCasts?: ExtraCasts[],
   // Coordinated Attack DMG Bonus, in percent, for lines named Coordinated Attack
   coordinatedDmg?: number,
   // The Resonator's base ATK with the weapon's, for ATK% that only some lines get
@@ -100,9 +113,9 @@ export type FromStat = { stat: keyof WuwaStats, above?: number, upTo: number, pe
 // Bonus in percent, multiplier in points added to the line's multiplier, amplify in percent on top of the other DMG
 // Amplified, atkPct in percent of the base ATK. Everything here only ever helps, so the search's
 // upper bounds stay valid
-export type LineBuff = {
-  section?: Section,
-  labelStart?: string,
+export type LineBuff = LineScope & {
+  // Only the parts that count as one of these (Resonance Skill DMG from Hsin's S6), every part without it
+  types?: HitType[],
   critRate?: number | FromStat,
   critDmg?: number | FromStat,
   dmgBonus?: number | FromStat,
@@ -110,10 +123,14 @@ export type LineBuff = {
   multiplier?: number[] | FromStat,
   amplify?: number,
   atkPct?: number,
+  // Enemy DEF ignored by these lines, added to the enemy card's
+  defIgnore?: number,
+  // "Targets take 40% more DMG from her": a multiplier of its own
+  taken?: number,
 }
 
-// ATK or element DMG Bonus that grows with another stat (Jingran's from Max HP), for the damage only
-export type StatFromStat = FromStat & { to: 'atk' | 'elementDmg' }
+// A stat that grows with another one (Jingran's ATK from Max HP, Augusta's Crit DMG from Crit Rate), for the damage only
+export type StatFromStat = FromStat & { to: 'atk' | 'elementDmg' | 'critDmg' }
 
 function valueOf(value: number | number[] | FromStat | undefined, stats: WuwaStats, skillLevel: number): number {
   if (value === undefined || typeof value === 'number') return value ?? 0
@@ -128,14 +145,15 @@ export function isCoordinatedAttack(hit: { label: string }): boolean {
   return hit.label.includes('Coordinated Attack') || hit.label.startsWith('Remnant Entities')
 }
 
-export type LineScale = { section?: Section, labelStart?: string, scale: number }
+export type LineScale = LineScope & { scale: number }
 
 function lineScaleFor(hit: SkillHit, scales: LineScale[] | undefined): number {
-  return (scales ?? []).reduce((scale, entry) => (reaches(entry, hit) ? scale + entry.scale : scale), 1)
+  return (scales ?? []).reduce((scale, entry) => (lineReaches(entry, hit) ? scale + entry.scale : scale), 1)
 }
 
-function reaches(entry: { section?: Section, labelStart?: string }, hit: SkillHit): boolean {
-  return (!entry.section || entry.section === hit.section) && (!entry.labelStart || hit.label.startsWith(entry.labelStart))
+export function lineReaches(entry: LineScope, hit: SkillHit): boolean {
+  const starts = typeof entry.labelStart === 'string' ? [entry.labelStart] : entry.labelStart
+  return (!entry.section || entry.section === hit.section) && (!starts || starts.some((start) => hit.label.startsWith(start)))
 }
 
 type EchoSkillFile = {
@@ -226,6 +244,11 @@ export function characterHits(charId: string): SkillHit[] {
   }))
 }
 
+// An extra hit as a skill line, so the kit's line buffs reach it too
+function extraHitLine({ key, label, type, stat = 'atk', multiplier }: ExtraHit): SkillHit {
+  return { key, label, section: 'sequence', terms: [[type, stat, Array<number>(MAX_SKILL_LEVEL).fill(multiplier)]] }
+}
+
 // A line of the rotation table by its short name: the label without the ' DMG' or ' Damage' at its end
 export function findHit(hits: SkillHit[], section: string, name: string): SkillHit | undefined {
   const names = [name, `${name} DMG`, `${name} Damage`]
@@ -288,6 +311,8 @@ type Group = {
   amplify: number,
   count: number,
   buffs: LineBuff[],
+  // DEF ignore and extra damage taken of these lines alone, against the setup's factor
+  scale: number,
 }
 type Prepared = { groups: Group[], factor: number }
 
@@ -306,16 +331,30 @@ function prepare(setup: DamageSetup): Prepared {
   const { rotation, enemy } = setup
   const amplifyFor = (type: HitType) => enemy.amplify + (setup.amplify?.all ?? 0) + (setup.amplify?.[type] ?? 0)
   const groups = new Map<string, Group>()
-  for (const hit of characterHits(setup.charId)) {
-    const count = rotation.counts[hit.key] ?? 0
-    if (count <= 0) continue
+  // What these lines' own DEF ignore and extra damage taken add to the setup's factor
+  const lineFactor = (buffs: LineBuff[]) => {
+    const sum = (key: 'defIgnore' | 'taken') => buffs.reduce((total, buff) => total + (buff[key] ?? 0), 0)
+    return defFactor(enemy.defIgnore + sum('defIgnore')) / defFactor(enemy.defIgnore) * (1 + sum('taken') / 100)
+  }
+  const own = 800 + 8 * setup.characterLevel
+  const defFactor = (ignore: number) => own / (own + (8 * enemy.level + 792) * Math.max(0, 1 - ignore / 100))
+  const extraHits = (setup.extraHits ?? []).filter((hit) => !rotation.only || rotation.only === hit.key)
+  const lines = [
+    ...characterHits(setup.charId).map((hit) => ({ hit, count: rotation.counts[hit.key] ?? 0 })),
+    ...extraHits.map((extra) => ({ hit: extraHitLine(extra), count: extra.count })),
+  ]
+  for (const { hit, count: counted } of lines) {
+    if (counted <= 0) continue
+    const count = (setup.extraCasts ?? []).reduce((sum, entry) => (lineReaches(entry, hit) ? sum + entry.casts : sum), counted)
     const coordinated = isCoordinatedAttack(hit)
-    const buffs = (setup.lineBuffs ?? []).filter((buff) => reaches(buff, hit))
-    const buffKey = (setup.lineBuffs ?? []).map((buff) => (reaches(buff, hit) ? 1 : 0)).join('')
     for (const [i, [type, stat, values]] of hit.terms.entries()) {
+      const reached = (setup.lineBuffs ?? []).map((buff) => lineReaches(buff, hit) && (!buff.types || buff.types.includes(type)))
+      const buffs = (setup.lineBuffs ?? []).filter((_, index) => reached[index])
+      const buffKey = reached.map(Number).join('')
       const key = `${type}:${stat}:${coordinated}:${buffKey}`
       const extra = (setup.typeBonus?.[type] ?? 0) + (coordinated ? setup.coordinatedDmg ?? 0 : 0)
-      const group = groups.get(key) ?? { bonus: TYPE_BONUS[type], stat, multiplier: 0, elemental: true, extra, amplify: amplifyFor(type), count: 0, buffs }
+      const group = groups.get(key)
+        ?? { bonus: TYPE_BONUS[type], stat, multiplier: 0, elemental: true, extra, amplify: amplifyFor(type), count: 0, buffs, scale: lineFactor(buffs) }
       // Multiplier points go to a line once, not once per part
       if (i === 0) group.count += count
       group.multiplier += count * (values[levelIndex(rotation.skillLevel)] ?? 0) * lineScaleFor(hit, setup.lineScale)
@@ -329,14 +368,12 @@ function prepare(setup: DamageSetup): Prepared {
       const elemental = !hit.element || !setup.element || `${hit.element}Dmg` === setup.element
       const key = `echo:${hit.stat}:${elemental}`
       const group = groups.get(key)
-        ?? { stat: hit.stat, multiplier: 0, elemental, extra: setup.typeBonus?.echo ?? 0, amplify: amplifyFor('echo'), count: 0, buffs: [] }
+        ?? { stat: hit.stat, multiplier: 0, elemental, extra: setup.typeBonus?.echo ?? 0, amplify: amplifyFor('echo'), count: 0, buffs: [], scale: 1 }
       group.multiplier += count * hit.multiplier
       groups.set(key, group)
     }
   }
-  const own = 800 + 8 * setup.characterLevel
-  const enemyDef = (8 * enemy.level + 792) * Math.max(0, 1 - enemy.defIgnore / 100)
-  const factor = own / (own + enemyDef) * resMultiplier((enemy.res - enemy.resShred) / 100)
+  const factor = defFactor(enemy.defIgnore) * resMultiplier((enemy.res - enemy.resShred) / 100)
   const result = { groups: [...groups.values()], factor }
   prepared.set(setup, result)
   return result
@@ -365,7 +402,7 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
       if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * (buff.atkPct ?? 0) / 100
     }
     const crit = 1 + Math.min(Math.max(critRate, 0), 100) / 100 * (critDmg - 100) / 100
-    total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit
+    total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit * group.scale
   }
   return total * factor
 }
@@ -378,15 +415,17 @@ export const SECTION_LABELS: Record<string, string> = {
   intro: 'Intro Skill',
   forte: 'Forte Circuit',
   outro: 'Outro Skill',
+  sequence: 'Sequence',
 }
 
 const ECHO_LINE = 'echo:'
 
 // The rotation's counted lines, skill lines and the main echo's Echo Skill hits (keyed echo:<index>), for the damage
 // breakdown (shared/damageBreakdown.ts)
-export function rotationLines(charId: string, rotation: Rotation): DamageLine[] {
+export function rotationLines(charId: string, rotation: Rotation, extraHits: ExtraHit[] = []): DamageLine[] {
   const echo = rotation.echo
   return [
+    ...extraHits.map(({ key, label, count }) => ({ key, label, group: SECTION_LABELS.sequence, count })),
     ...characterHits(charId).map((hit) => ({
       key: hit.key,
       label: hit.label,
@@ -407,7 +446,7 @@ export function rotationLines(charId: string, rotation: Rotation): DamageLine[] 
 // The rotation with only one line in it
 export function singleLineRotation(rotation: Rotation, line: DamageLine): Rotation {
   if (line.key.startsWith(ECHO_LINE) && rotation.echo) {
-    return { ...rotation, counts: {}, echo: { ...rotation.echo, counts: { [line.key.slice(ECHO_LINE.length)]: line.count } } }
+    return { ...rotation, only: line.key, counts: {}, echo: { ...rotation.echo, counts: { [line.key.slice(ECHO_LINE.length)]: line.count } } }
   }
-  return { ...rotation, counts: { [line.key]: line.count }, ...(rotation.echo ? { echo: { ...rotation.echo, counts: {} } } : {}) }
+  return { ...rotation, only: line.key, counts: { [line.key]: line.count }, ...(rotation.echo ? { echo: { ...rotation.echo, counts: {} } } : {}) }
 }

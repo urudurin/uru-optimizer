@@ -48,6 +48,8 @@ export type WuwaTeamBuff = {
   wearerToo?: boolean,
   // Only counts for Resonators of this element
   element?: ElementDmgKey,
+  // From the giver's Resonance Chain (damage/sequences.ts)
+  minSequence?: number,
   value: (context: WuwaBuffContext) => number,
   toggle?: WuwaBuffToggle,
   confidence: 'confirmed' | 'sourced' | 'unverified',
@@ -153,11 +155,11 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   // Resonators in the team, Resonators' attacks further ignore 6% Fusion RES."
   'lupa': [{
     id: 'glory-res',
-    label: 'Glory: Fusion RES ignored',
+    label: 'Glory: Fusion RES ignored (always 15% at Sequence 3)',
     stat: 'resShred',
     element: 'fusionDmg',
     toggle: { kind: 'stacks', label: 'Fusion Resonators besides Lupa (0-2)', max: 2 },
-    value: (c) => [3, 6, 15][stacks(c)] ?? 0,
+    value: (c) => (c.giver.sequence >= 3 ? 15 : [3, 6, 15][stacks(c)] ?? 0),
     confidence: 'sourced',
   }],
   // True Names Aligned: "Each stack of Blessing of Runes grants the active Resonator in the team 3% Aero DMG Bonus"

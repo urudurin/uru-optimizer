@@ -285,7 +285,7 @@ function migrateSaves() {
 // Each rotation line's share of a loadout's damage, for the build analysis
 function wuwaBreakdown(setup: DamageSetup, stats: WuwaStats): DamagePart[] {
   return splitDamage(
-    rotationLines(setup.charId, setup.rotation),
+    rotationLines(setup.charId, setup.rotation, setup.extraHits),
     (line) => rotationDamage(stats, { ...setup, rotation: singleLineRotation(setup.rotation, line) }),
   )
 }

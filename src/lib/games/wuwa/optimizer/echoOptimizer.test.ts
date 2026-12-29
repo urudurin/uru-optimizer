@@ -1,3 +1,4 @@
+import { resolveWuwaCombat } from 'lib/games/wuwa/damage/combatEffects'
 import {
   DEFAULT_ENEMY,
   defaultRotation,
@@ -79,6 +80,7 @@ function bruteForce(
   filters: EchoFilters,
   maxStats: Partial<Record<keyof WuwaStats, number>> = {},
   fullSetBonus?: Record<string, Bonus>,
+  teamBonus: Bonus = {},
 ): number[] {
   // With a maximum, a loadout with room left can be the better one
   const anySize = Object.keys(maxStats).length > 0
@@ -89,7 +91,7 @@ function bruteForce(
       const distinct = (setId: string) => new Set(chosen.filter((e) => e.setId === setId).map((e) => e.defId)).size
       if (filters.fullSet && distinct(filters.fullSet) < 5) return
       if (filters.twoPieceSets.some((id) => distinct(id) < 2)) return
-      const { stats } = computeWuwaStats(hsin, chosen, withFullSets({}, chosen, fullSetBonus))
+      const { stats } = computeWuwaStats(hsin, chosen, withFullSets(teamBonus, chosen, fullSetBonus))
       const fails = Object.entries(minStats).some(([stat, min]) => stats[stat as keyof WuwaStats] < min)
         || Object.entries(maxStats).some(([stat, max]) => stats[stat as keyof WuwaStats] > max)
       if (!fails) scores.push(scoreStats(stats, target))
@@ -180,6 +182,22 @@ describe('optimizeEchoes', () => {
       expect(outcome.truncated).toBe(false)
       expect(outcome.builds.map((b) => b.score)).toEqual(expected.map((score) => expect.closeTo(score, 6)))
       expect(outcome.builds.every((b) => b.stats[capped] <= maxStats[capped])).toBe(true)
+    })
+  }
+
+  // Crit Rate past 100% as Crit DMG, single-line DEF ignore, extra hits and a share of Basic Attack DMG again
+  for (const charId of ['augusta', 'rebecca', 'changli', 'jingran']) {
+    it(`matches every loadout with ${charId}'s Sequences`, () => {
+      const kit = resolveWuwaCombat(charId, 6, {})
+      const target: EchoTarget = {
+        kind: 'damage',
+        setup: { ...kit, charId, characterLevel: 90, rotation: defaultRotation(charId), enemy: DEFAULT_ENEMY, baseAtk: 1000 },
+      }
+      const teamBonus: Bonus = { critRate: 75, basicDmg: 40 }
+      const outcome = optimizeEchoes({ character: hsin, characters: [hsin], echoes, filters: noFilters, minStats: {}, target, limit: 5, teamBonus })
+      if (!outcome.ok) throw new Error(outcome.reason)
+      const expected = bruteForce(echoes, target, {}, noFilters, {}, undefined, teamBonus).slice(0, 5)
+      expect(outcome.builds.map((b) => b.score / expected[0])).toEqual(expected.map((score) => expect.closeTo(score / expected[0], 9)))
     })
   }
 

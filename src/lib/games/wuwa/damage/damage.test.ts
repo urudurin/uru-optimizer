@@ -4,6 +4,7 @@ import {
   resolveWuwaSetEffects,
 } from 'lib/games/wuwa/damage/combatEffects'
 import {
+  lineReaches,
   rotationLines,
   singleLineRotation,
 } from 'lib/games/wuwa/damage/damage'
@@ -181,9 +182,8 @@ describe('WuWa damage', () => {
     expect(resolveWuwaCombat('lucy', 0, { 'lucy-network-backdoor': 2 }).amplify).toEqual({ all: 25 })
     // Every labelStart boost matches at least one of the Resonator's lines
     for (const id of ['chixia', 'rover-spectro', 'sanhua', 'mortefi', 'yuanwu', 'ciaccona']) {
-      const labels = characterHits(id).map((hit) => hit.label)
       for (const scale of resolveWuwaCombat(id, 0, {}).lineScale) {
-        if (scale.labelStart) expect(labels.some((label) => label.startsWith(scale.labelStart!)), `${id}: ${scale.labelStart}`).toBe(true)
+        expect(characterHits(id).some((hit) => lineReaches(scale, hit)), `${id}: ${scale.labelStart}`).toBe(true)
       }
     }
   })

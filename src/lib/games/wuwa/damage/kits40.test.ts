@@ -6,6 +6,7 @@ import {
   characterHits,
   type DamageSetup,
   DEFAULT_ENEMY,
+  lineReaches,
   rotationDamage,
 } from 'lib/games/wuwa/damage/damage'
 import {
@@ -74,8 +75,8 @@ describe('WuWa 4.0', () => {
   it('names only lines that exist in every kit\'s line buffs', () => {
     for (const id of Object.keys(KIT_EFFECTS)) {
       const hits = characterHits(id)
-      for (const { labelStart, section } of resolveWuwaCombat(id, 0, {}).lineBuffs) {
-        expect(hits.some((h) => (!labelStart || h.label.startsWith(labelStart)) && (!section || h.section === section)), `${id}: ${labelStart ?? section}`)
+      for (const buff of resolveWuwaCombat(id, 0, {}).lineBuffs) {
+        expect(hits.some((h) => lineReaches(buff, h)), `${id}: ${buff.labelStart ?? buff.section}`)
           .toBe(true)
       }
     }

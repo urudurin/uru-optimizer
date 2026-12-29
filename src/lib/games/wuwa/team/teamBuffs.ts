@@ -4,6 +4,7 @@ import {
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
 import type { HitType } from 'lib/games/wuwa/damage/damage'
+import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   characterName,
@@ -103,11 +104,15 @@ export function wuwaTeamBuffsFor(
     const giverStats = toDisplayStats(computeWuwaStats(giver, worn).stats)
     const setBuffs = teammateFourPieces(fullSetsOf(worn), setup.overrides?.[id])
       .flatMap((setId) => (SET_TEAM_BUFFS[setId] ?? []).map((buff) => ({ buff, setId })))
-    const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? [])].map((buff) => ({ buff, setId: undefined }))
+    const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...(SEQUENCE_TEAM_BUFFS[id] ?? [])].map((buff) => ({ buff, setId: undefined }))
     for (const { buff, setId } of [...own, ...setBuffs]) {
       const key = settingKey(buff, id)
       const setting = setup.settings[key] ?? defaultSetting(buff, id)
       const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
+      if ((buff.minSequence ?? 0) > giver.sequence) {
+        applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })
+        continue
+      }
       if (setting === false) {
         applied.push({ ...base, value: 0, counted: false, reason: 'Turned off' })
         continue
