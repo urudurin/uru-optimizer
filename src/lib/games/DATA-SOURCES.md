@@ -105,3 +105,5 @@ WuWa 4.0 update (Dec 29 2026), same datamine (Arikatsu/WutheringWaves_Data, bran
 WuWa default rotations (Dec 29 2026, `wuwa/damage/defaultRotations.ts`): our own estimates for all 63 Resonators, unverified: about one 20-25 second field rotation on one enemy with one Intro Skill, from the costs, cooldowns and states in the datamine's skill text (branch 4.0, as above). No rotation was taken from a guide or another calculator.
 
 WuWa boosts on single lines (Dec 29 2026, `wuwa/damage/combatEffects.ts`): multiplier, DMG Amplified and ATK boosts of 17 Resonators (Jinhsi, Chisa, Camellya, Phoebe, Lucy, Qingxiao, Denia, Luuk Herssen, Galbrena, Zani, Phrolova, Lupa, Sigrika, Aemeath, Cartethyia, Jiyan, Yinlin), from the datamine's skill text and its per-stack rows (branch 4.0, as above). Default stack counts are our own estimates.
+
+WuWa team buffs from full Sonata sets (Dec 29 2026, `wuwa/team/buffs.ts` SET_TEAM_BUFFS): 14 older sets, from the datamine's set text (BinData/phantom/phantomfetter.json, branch 4.0). Off-Tune Buildup Rate starting at 100% and which effects start on are our own assumptions.

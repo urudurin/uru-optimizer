@@ -39,7 +39,7 @@ export function EnemyCard({ enemy, onChange }: { enemy: EnemySettings, onChange:
     <FormCard
       title='Enemy'
       size='narrow'
-      description='Level and RES of the enemy you fight. Teammates&apos; DEF ignore, RES shred and DMG Amplified aren&apos;t worked out yet: add them here.'
+      description='Level and RES of the enemy you fight. What teammates give (DEF ignore, RES shred, DMG Amplified) is already counted: only add what isn&apos;t listed under Team buffs.'
     >
       <Group grow gap='xs'>
         <CommittedNumberInput size='xs' label='Level' min={1} max={150} value={enemy.level} onChange={(value) => set({ level: number(value) || 1 })} />

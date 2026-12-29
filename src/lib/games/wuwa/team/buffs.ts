@@ -1,4 +1,5 @@
 import type { HitType } from 'lib/games/wuwa/damage/damage'
+import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 import type {
   CharacterState,
@@ -19,7 +20,8 @@ import type {
 
 export type WuwaBuffToggle =
   | { kind: 'switch', label: string }
-  | { kind: 'stacks', label: string, max: number }
+  // Stacks start at the max, or at start
+  | { kind: 'stacks', label: string, max: number, start?: number }
 
 export type WuwaBuffSetting = boolean | number
 
@@ -33,15 +35,17 @@ export type WuwaBuffContext = {
 
 // DMG Amplified for every hit or one kind, and enemy DEF ignore / RES shred, in percent: rotation damage only
 export type AmplifyKey = 'amplify:all' | `amplify:${Exclude<HitType, 'none'>}`
-// elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
-export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg'
+// echoDmg: Echo Skill DMG Bonus, rotation damage only. elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
+export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg'
 
 export type WuwaTeamBuff = {
   id: string,
   label: string,
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in
-  offByDefault?: boolean,
+  offByDefault?: boolean | ((giverId: string) => boolean),
+  // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
+  wearerToo?: boolean,
   // Only counts for Resonators of this element
   element?: ElementDmgKey,
   value: (context: WuwaBuffContext) => number,
@@ -277,9 +281,202 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   ],
 }
 
-// Sonata sets whose full effect helps the team, counted while the teammate wears the full set in the save. Only the sets
-// added in 4.0 so far. From BinData/phantom/phantomfetter.json
+// Sonata sets whose full effect helps the team, counted while the teammate wears the full set in the save or has it picked
+// as an override, once per set.
+// From BinData/phantom/phantomfetter.json (branch 4.0). Not here: Reel of Spliced Memories (Tune Break Boost)
 export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
+  // "Increases the ATK of all party members by 15% for 30s upon healing allies"
+  'rejuvenating-glow': [
+    {
+      id: 'set-rejuvenating-glow',
+      label: 'Rejuvenating Glow 5pc: ATK for the team after healing',
+      stat: 'atkPct',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'After healing' },
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Upon using Outro Skill, increases the ATK of the next Resonator by 22.5% for 15s"
+  'moonlit-clouds': [
+    {
+      id: 'set-moonlit-clouds',
+      label: 'Moonlit Clouds 5pc: ATK for the incoming Resonator',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'After their Outro' },
+      value: (c) => (on(c) ? 22.5 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "When Outro Skill is triggered, ... grant the incoming Resonator 15% Havoc DMG Bonus for 15s" (its extra hit is not counted)
+  'midnight-veil': [
+    {
+      id: 'set-midnight-veil',
+      label: 'Midnight Veil 5pc: Havoc DMG for the incoming Resonator',
+      stat: 'havocDmg',
+      element: 'havocDmg',
+      toggle: { kind: 'switch', label: 'After their Outro' },
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Upon a critical hit of Coordinated Attack, increase the active Resonator's ATK by 20% for 4s"
+  'empyrean-anthem': [
+    {
+      id: 'set-empyrean-anthem',
+      label: 'Empyrean Anthem 5pc: ATK for the active Resonator after a Coordinated Attack crit',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'Coordinated Attacks landing' },
+      value: (c) => (on(c) ? 20 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Inflicting Aero Erosion upon enemies increases Aero DMG for all Resonators in the team by 15%"
+  'gusts-of-welkin': [
+    {
+      id: 'set-gusts-of-welkin',
+      label: 'Gusts of Welkin 5pc: Aero DMG for the team after Aero Erosion',
+      stat: 'aeroDmg',
+      element: 'aeroDmg',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'After Aero Erosion' },
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Casting Resonance Liberation grants all Resonators in the team 15% Fusion DMG Bonus ... lasting for 35s"
+  'flaming-clawprint': [
+    {
+      id: 'set-flaming-clawprint',
+      label: 'Flaming Clawprint 5pc: Fusion DMG for the team after their Liberation',
+      stat: 'fusionDmg',
+      element: 'fusionDmg',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'After their Liberation' },
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "all Resonators in the team gain 4% Echo Skill DMG Bonus for 30s, stacking up to 4 times. Echoes of the same name can
+  // only trigger this effect once" (one stack per different Echo Skill the wearer casts)
+  'law-of-harmony': [
+    {
+      id: 'set-law-of-harmony',
+      label: 'Law of Harmony 3pc: Echo Skill DMG +4% for the team per different Echo Skill they cast, up to 4',
+      stat: 'echoDmg',
+      toggle: { kind: 'stacks', label: 'Stacks', max: 4, start: 1 },
+      value: (c) => 4 * Math.min(4, stacks(c)),
+      confidence: 'sourced',
+    },
+  ],
+  // "Casting Outro Skill increases the ATK of the incoming Resonator who casts Intro Skill by 15%. Each point of Tune Break
+  // Boost the incoming Resonator has additionally increases their ATK by 0.3%, up to 15%"
+  'pact-of-neonlight-leap': [
+    {
+      id: 'set-pact-of-neonlight-leap',
+      label: 'Pact of Neonlight Leap 5pc: ATK for the incoming Resonator',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'After their Outro' },
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'set-pact-of-neonlight-leap-tune',
+      label: 'Pact of Neonlight Leap 5pc: ATK +0.3% per point of this Resonator\'s Tune Break Boost, up to 15%',
+      stat: 'atkPct',
+      toggle: { kind: 'stacks', label: 'Tune Break Boost (0-50)', max: 50, start: 0 },
+      value: (c) => 0.3 * Math.min(50, stacks(c)),
+      confidence: 'sourced',
+    },
+  ],
+  // "every 1% of Off-Tune Buildup Rate grants a 0.2% ATK increase to all Resonators in the team for 4s, up to 25%". The rate
+  // is not in our data: starts at 100%, the base other skill text counts from
+  'halo-of-starry-radiance': [
+    {
+      id: 'set-halo-of-starry-radiance',
+      label: 'Halo of Starry Radiance 5pc: ATK for the team after healing, 0.2% per 1% of their Off-Tune Buildup Rate, up to 25%',
+      stat: 'atkPct',
+      wearerToo: true,
+      toggle: { kind: 'stacks', label: 'Their Off-Tune Buildup Rate, %', max: 125, start: 100 },
+      value: (c) => 0.2 * Math.min(125, stacks(c)),
+      confidence: 'sourced',
+    },
+  ],
+  // "While this effect is active, casting an Outro Skill grants the incoming Resonator 25% Fusion DMG Bonus for 15s"
+  'chromatic-foam': [
+    {
+      id: 'set-chromatic-foam',
+      label: 'Chromatic Foam 5pc: Fusion DMG for the incoming Resonator after Fusion Burst',
+      stat: 'fusionDmg',
+      element: 'fusionDmg',
+      toggle: { kind: 'switch', label: 'Outro after Fusion Burst' },
+      value: (c) => (on(c) ? 25 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Casting Outro Skill removes Snowfall and grants 25% Glacio DMG Bonus to the incoming Resonator for 15s", or the wearer's
+  // own Resonance Liberation uses Snowfall up first
+  'wishes-of-quiet-snowfall': [
+    {
+      id: 'set-wishes-of-quiet-snowfall',
+      label: 'Wishes of Quiet Snowfall 5pc: Glacio DMG for the incoming Resonator',
+      stat: 'glacioDmg',
+      element: 'glacioDmg',
+      toggle: { kind: 'switch', label: 'Snowfall kept for their Outro' },
+      offByDefault: true,
+      value: (c) => (on(c) ? 25 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Upon inflicting Glacio Chafe, ... a 0.1% increase in ATK to Resonators in the team for every 1% of the Resonator's
+  // Energy Regen, up to 25%, lasting 10s". Only Glacio Resonators inflict it
+  'song-of-feathered-trace': [
+    {
+      id: 'set-song-of-feathered-trace',
+      label: 'Song of Feathered Trace 5pc: ATK for the team from their Energy Regen (25% at 250%)',
+      stat: 'atkPct',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'After they inflict Glacio Chafe' },
+      offByDefault: (giverId) => CHARACTER_INFO[giverId]?.element !== 'glacioDmg',
+      value: (c) => (on(c) ? Math.min(25, c.giverStats.energyRegen / 10) : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "While this effect is active, casting Outro Skill grants the incoming Resonator 25% Electro DMG Bonus for 15s"
+  'flash-of-electric-reflection': [
+    {
+      id: 'set-flash-of-electric-reflection',
+      label: 'Flash of Electric Reflection 5pc: Electro DMG for the incoming Resonator after Electro Flare',
+      stat: 'electroDmg',
+      element: 'electroDmg',
+      toggle: { kind: 'switch', label: 'Outro after Electro Flare' },
+      value: (c) => (on(c) ? 25 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // "Healing a Resonator in the team increases the ATK of all Resonators in the team by 10% for 30s. ... While the effect is
+  // active, if the Resonator gains Unison or triggers Unison Response, their ATK is further increased by 15%"
+  'flower-of-tinged-yearning': [
+    {
+      id: 'set-flower-of-tinged-yearning',
+      label: 'Flower of Tinged Yearning 5pc: ATK for the team after healing',
+      stat: 'atkPct',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'After healing' },
+      value: (c) => (on(c) ? 10 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'set-flower-of-tinged-yearning-unison',
+      label: 'Flower of Tinged Yearning 5pc: ATK +15% more for a Resonator with Unison',
+      stat: 'atkPct',
+      wearerToo: true,
+      toggle: { kind: 'switch', label: 'This Resonator gets Unison' },
+      offByDefault: true,
+      value: (c) => (on(c) ? 15 : 0),
+      confidence: 'sourced',
+    },
+  ],
   // "When the Resonator has both Truce and Compulsion, casting Outro Skill removes both and increases the incoming
   // Resonator's ATK by 40% for 15s or until they're switched out"
   'thorns-of-ambition': [{
@@ -296,6 +493,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     id: 'set-vow-for-tomorrow',
     label: 'Vow for Tomorrow 5pc: DMG Bonus from their Energy Regen (25% at 250%)',
     stat: 'elementDmg',
+    wearerToo: true,
     toggle: { kind: 'switch', label: 'Healed and drained the team\'s HP' },
     value: (c) => (on(c) ? Math.min(25, c.giverStats.energyRegen / 10) : 0),
     confidence: 'sourced',

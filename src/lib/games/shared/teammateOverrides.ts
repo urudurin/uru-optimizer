@@ -9,7 +9,7 @@ export type TeammateOverride = {
   weaponId?: string,
   // Refinement (Genshin, ZZZ) or rank (WuWa), 1-5
   refinement?: number,
-  // The 4-piece set they count as wearing, NO_SET for none (Genshin, ZZZ)
+  // The 4-piece set they count as wearing, NO_SET for none; WuWa: the full set, whatever its size
   fourPiece?: string,
 }
 

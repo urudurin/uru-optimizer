@@ -1,5 +1,6 @@
 import {
   resolveTeammate,
+  teammateFourPieces,
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
 import type { HitType } from 'lib/games/wuwa/damage/damage'
@@ -34,7 +35,7 @@ export type WuwaTeamSetup = {
   // Character ids, at most two
   teammates: string[],
   settings: Record<string, WuwaBuffSetting>,
-  // Sequence and weapon changes per teammate (shared/teammateOverrides.ts)
+  // Sequence, weapon and full-set changes per teammate (shared/teammateOverrides.ts)
   overrides?: TeammateOverrides,
 }
 
@@ -44,6 +45,8 @@ export type WuwaAppliedBuff = {
   sourceName: string,
   giver: CharacterState,
   setting: WuwaBuffSetting,
+  // The Sonata set it comes from
+  setId?: string,
   value: number,
   counted: boolean,
   reason?: string,
@@ -53,20 +56,33 @@ export type WuwaTeamResult = {
   bonus: Bonus,
   // DMG Amplified (for every hit or one kind), DEF ignore and RES shred, in percent, for rotation damage
   amplify: Partial<Record<HitType | 'all', number>>,
+  // Echo Skill DMG Bonus, in percent, for rotation damage
+  echoDmg: number,
   defIgnore: number,
   resShred: number,
+  // Stats the receiver already gets from a teammate's set, by set: left out of their own full-set bonus for that set
+  sharedSets: Record<string, Bonus>,
   applied: WuwaAppliedBuff[],
 }
 
-export const NO_WUWA_TEAM: WuwaTeamResult = { bonus: {}, amplify: {}, defIgnore: 0, resShred: 0, applied: [] }
+export const NO_WUWA_TEAM: WuwaTeamResult = { bonus: {}, amplify: {}, echoDmg: 0, defIgnore: 0, resShred: 0, sharedSets: {}, applied: [] }
 
 export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
   return `${giverId}:${buff.id}`
 }
 
-function defaultSetting(buff: WuwaTeamBuff): WuwaBuffSetting {
-  if (buff.offByDefault) return buff.toggle?.kind === 'stacks' ? 0 : false
-  return buff.toggle?.kind === 'stacks' ? buff.toggle.max : true
+function defaultSetting(buff: WuwaTeamBuff, giverId: string): WuwaBuffSetting {
+  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(giverId) : buff.offByDefault
+  if (off) return buff.toggle?.kind === 'stacks' ? 0 : false
+  return buff.toggle?.kind === 'stacks' ? buff.toggle.start ?? buff.toggle.max : true
+}
+
+// The sets these echoes complete (5 different ones, or 3 / 1 for the smaller sets), those with team buffs first
+export function fullSetsOf(worn: Echo[]): string[] {
+  return [...setPieceCounts(worn)]
+    .filter(([setId, count]) => count >= (SONATA_SETS[setId]?.fullPieces ?? 5))
+    .map(([setId]) => setId)
+    .sort((a, b) => Number(b in SET_TEAM_BUFFS) - Number(a in SET_TEAM_BUFFS))
 }
 
 export function wuwaTeamBuffsFor(
@@ -85,11 +101,13 @@ export function wuwaTeamBuffsFor(
     const worn = giver.echoIds.flatMap((echoId) => (echoId ? echoById.get(echoId) ?? [] : []))
     // As the overview screen shows them (Energy Regen 250 = 250%)
     const giverStats = toDisplayStats(computeWuwaStats(giver, worn).stats)
-    const setBuffs = [...setPieceCounts(worn)].flatMap(([setId, count]) => (count >= (SONATA_SETS[setId]?.fullPieces ?? 5) ? SET_TEAM_BUFFS[setId] ?? [] : []))
-    for (const buff of [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...setBuffs]) {
+    const setBuffs = teammateFourPieces(fullSetsOf(worn), setup.overrides?.[id])
+      .flatMap((setId) => (SET_TEAM_BUFFS[setId] ?? []).map((buff) => ({ buff, setId })))
+    const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? [])].map((buff) => ({ buff, setId: undefined }))
+    for (const { buff, setId } of [...own, ...setBuffs]) {
       const key = settingKey(buff, id)
-      const setting = setup.settings[key] ?? defaultSetting(buff)
-      const base = { buff, key, sourceName: characterName(id), giver, setting }
+      const setting = setup.settings[key] ?? defaultSetting(buff, id)
+      const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
       if (setting === false) {
         applied.push({ ...base, value: 0, counted: false, reason: 'Turned off' })
         continue
@@ -102,10 +120,21 @@ export function wuwaTeamBuffsFor(
       applied.push(value > 0 ? { ...base, value, counted: true } : { ...base, value: 0, counted: false, reason: 'Doesn\'t apply' })
     }
   }
-  const result: WuwaTeamResult = { ...NO_WUWA_TEAM, bonus: {}, amplify: {}, applied }
-  for (const { buff, value, counted } of applied) {
+  // Two teammates in the same set give its effect once, the larger one
+  for (const entry of applied) {
+    if (!entry.setId || !entry.counted) continue
+    const other = applied.find((a) => a !== entry && a.counted && a.buff.id === entry.buff.id && a.value >= entry.value)
+    if (other) Object.assign(entry, { value: 0, counted: false, reason: `Same set effect as ${other.sourceName}'s` })
+  }
+  const result: WuwaTeamResult = { ...NO_WUWA_TEAM, bonus: {}, amplify: {}, sharedSets: {}, applied }
+  for (const { buff, setId, value, counted } of applied) {
     if (!counted) continue
-    if (buff.stat === 'defIgnore' || buff.stat === 'resShred') result[buff.stat] += value
+    const shared = buff.stat === 'elementDmg' ? receiverElement : buff.stat as keyof Bonus
+    if (setId && buff.wearerToo && shared) {
+      const stats = result.sharedSets[setId] ??= {}
+      stats[shared] = (stats[shared] ?? 0) + value
+    }
+    if (buff.stat === 'echoDmg' || buff.stat === 'defIgnore' || buff.stat === 'resShred') result[buff.stat] += value
     else if (buff.stat === 'elementDmg') {
       if (receiverElement) result.bonus[receiverElement] = (result.bonus[receiverElement] ?? 0) + value
     } else if (buff.stat.startsWith('amplify:')) {

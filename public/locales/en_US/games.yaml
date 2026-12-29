@@ -89,6 +89,7 @@ TeammateOverrides:
   Changed: Changed
   NoWeapon: No {{weapon}}
   NoFourPiece: No 4-piece set
+  NoFullSet: No full set
   Sync: Sync from roster
 DamageCharts:
   Breakdown: Combo Breakdown

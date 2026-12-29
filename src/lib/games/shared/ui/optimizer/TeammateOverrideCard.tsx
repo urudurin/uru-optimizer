@@ -26,14 +26,14 @@ export type OverrideMember = {
   name: string,
   roster: TeammateRoster,
   weapons: ComboboxData,
-  // 4-piece sets with team buffs; left out for games without set team buffs (WuWa)
+  // Sets with team buffs (4-piece, WuWa full sets)
   sets?: { value: string, label: string }[],
 }
 
 const RANKS = [0, 1, 2, 3, 4, 5, 6]
 const REFINEMENTS = [1, 2, 3, 4, 5]
 
-export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLabel, refinementPrefix, onChange }: {
+export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLabel, refinementPrefix, fullSets, onChange }: {
   members: OverrideMember[],
   overrides: TeammateOverrides,
   // 'C' (Constellation), 'M' (Mindscape), 'S' (Sequence)
@@ -42,6 +42,8 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
   weaponLabel: string,
   // 'R'
   refinementPrefix: string,
+  // Sets count whole, not at 4 pieces (WuWa)
+  fullSets?: boolean,
   onChange: (overrides: TeammateOverrides) => void,
 }) {
   const { t } = useTranslation('games', { keyPrefix: 'TeammateOverrides' })
@@ -95,12 +97,12 @@ export function TeammateOverrideCard({ members, overrides, rankPrefix, weaponLab
               {member.sets && (
                 <Select
                   size='xs'
-                  aria-label={`${member.name} 4-piece set`}
+                  aria-label={`${member.name} ${fullSets ? 'full' : '4-piece'} set`}
                   searchable
                   allowDeselect={false}
                   value={shown.fourPiece ?? NO_SET}
                   onChange={(value) => value !== null && update('fourPiece', value)}
-                  data={[{ value: NO_SET, label: t('NoFourPiece') }, ...member.sets]}
+                  data={[{ value: NO_SET, label: t(fullSets ? 'NoFullSet' : 'NoFourPiece') }, ...member.sets]}
                 />
               )}
             </Stack>

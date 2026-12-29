@@ -787,9 +787,9 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               teammates={teammates}
               maxTeammates={2}
               entries={wuwaTeamEntries(teamResult.applied)}
-              description='Their skills buff this Resonator. Teammates use the echoes they wear in the save.'
-              emptyText='Pick teammates to see what they give. Phase 1 covers Shorekeeper, Verina, Rebecca, Ciaccona, Denia, Buling, Suoming and Sigrika.'
-              footnote="DMG Amplification buffs (most Outros) scale every loadout the same, so they can't change the ranking and aren't listed. Echo Skill DMG isn't calculated yet."
+              description='Their skills and full Sonata sets buff this Resonator. Teammates use the echoes they wear in the save, or the set you pick.'
+              emptyText='Pick teammates to see what they give.'
+              footnote='DMG Amplified, Echo Skill DMG, DEF ignore and RES shred only count for rotation damage. The same set on two teammates counts once.'
               onTeammates={(ids) => setTeammates(ids)}
               onSetting={(key, value) => setTeamSettings((prev) => ({ ...prev, [key]: value }))}
             />
@@ -797,9 +797,10 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               rankPrefix='S'
               weaponLabel='weapon'
               refinementPrefix='R'
+              fullSets
               overrides={keepOverridesFor(teammateOverrides, teammates)}
               onChange={setTeammateOverrides}
-              members={wuwaOverrideMembers(character.charId, teammates, characters)}
+              members={wuwaOverrideMembers(character.charId, teammates, characters, echoes)}
             />
           </FormRow>
 

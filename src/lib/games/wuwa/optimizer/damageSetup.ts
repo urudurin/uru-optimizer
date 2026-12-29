@@ -91,7 +91,7 @@ export function wuwaDamageSetup(
       combatBonus[stat] = (combatBonus[stat] ?? 0) + value
     }
   }
-  const setEffects = resolveWuwaSetEffects(shownSets, character.sequence, combatSettings)
+  const setEffects = resolveWuwaSetEffects(shownSets, character.sequence, combatSettings, teamResult.sharedSets)
   const fullSetBonus = byDamage ? setEffects.bonusBySet : undefined
   const damageSetup = {
     charId: character.charId,
@@ -111,7 +111,7 @@ export function wuwaDamageSetup(
         + (kind === 'all' ? extraEnemy.amplify : 0),
       ]),
     ),
-    typeBonus: { echo: mainEcho.echoDmg },
+    typeBonus: { echo: mainEcho.echoDmg + teamResult.echoDmg },
     coordinatedDmg: mainEcho.coordinatedDmg,
     lineScale: kit.lineScale,
     lineBuffs: kit.lineBuffs,

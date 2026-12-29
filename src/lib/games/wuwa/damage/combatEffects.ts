@@ -992,7 +992,7 @@ export function resolveWuwaCombat(charId: string, sequence: number, settings: Re
 
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
-// modelled: effects that buff the incoming Resonator (Moonlit Clouds, Midnight Veil, Pact of Neonlight Leap), add hits
+// modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
 // (Midnight Veil), raise Outro, Echo Skill or Coordinated Attack DMG (Lingering Tunes, Dream of the Lost, Law of
 // Harmony, Empyrean Anthem) or Tune Break Boost (Reel of Spliced Memories) are left out. Like the kits, conditions
 // start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
@@ -1299,10 +1299,19 @@ export type WuwaResolvedSets = {
   bonusBySet: Record<string, Bonus>,
 }
 
-export function resolveWuwaSetEffects(shownSets: string[], sequence: number, settings: Record<string, boolean | number>): WuwaResolvedSets {
+// shared: what a teammate's copy of a set already gives (WuwaTeamResult.sharedSets), taken off that set's own bonus
+export function resolveWuwaSetEffects(
+  shownSets: string[],
+  sequence: number,
+  settings: Record<string, boolean | number>,
+  shared: Record<string, Bonus> = {},
+): WuwaResolvedSets {
   const bonusBySet: Record<string, Bonus> = {}
   for (const [setId, effects] of Object.entries(SET_FULL_EFFECTS)) {
     const bonus = resolveEffects(effects, sequence, settings).bonus
+    for (const [stat, value] of Object.entries(shared[setId] ?? {}) as [keyof Bonus, number][]) {
+      if (bonus[stat]) bonus[stat] = Math.max(0, bonus[stat] - value)
+    }
     if (Object.values(bonus).some((value) => value)) bonusBySet[setId] = bonus
   }
   const applied = shownSets.flatMap((setId) => resolveEffects(SET_FULL_EFFECTS[setId] ?? [], sequence, settings).applied)

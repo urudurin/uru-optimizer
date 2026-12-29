@@ -88,7 +88,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
             teammates={custom.teammates}
             maxTeammates={2}
             entries={wuwaTeamEntries(setup.teamResult.applied)}
-            description='Their skills buff this Resonator. Teammates use the echoes they wear in the save.'
+            description='Their skills and full Sonata sets buff this Resonator. Teammates use the echoes they wear in the save, or the set you pick.'
             emptyText='Pick teammates to see what they give.'
             footnote='Teammates count at their saved Sequence and weapon unless changed below.'
             onTeammates={(ids) => edit({ teammates: ids })}
@@ -98,9 +98,10 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
             rankPrefix='S'
             weaponLabel='weapon'
             refinementPrefix='R'
+            fullSets
             overrides={keepOverridesFor(custom.teammateOverrides, custom.teammates)}
             onChange={(teammateOverrides) => edit({ teammateOverrides })}
-            members={wuwaOverrideMembers(character.charId, custom.teammates, roster)}
+            members={wuwaOverrideMembers(character.charId, custom.teammates, roster, echoes)}
           />
           <EnemyCard enemy={custom.enemy} onChange={(enemy) => edit({ enemy })} />
           <RotationCard
