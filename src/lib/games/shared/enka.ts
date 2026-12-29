@@ -26,7 +26,7 @@ const STATUS_MESSAGES: Record<number, string> = {
 
 const profileCache = new Map<string, { data: unknown, expires: number }>()
 
-// apiPath is the part after https://enka.network, e.g. /api/zzz/uid/1000074590.
+// apiPath is the part after https://enka.network, e.g. /api/zzz/uid/1000000000.
 // Reuses the last answer for the same path until Enka's ttl runs out
 export async function fetchEnkaProfile(apiPath: string, now = Date.now()): Promise<FetchResult<unknown>> {
   const cached = profileCache.get(apiPath)

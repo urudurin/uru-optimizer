@@ -52,7 +52,7 @@ import { useState } from 'react'
 const ENKA_CONFIG: EnkaImportConfig = {
   uidStorageKey: 'genshin-enka-uid',
   uidLabel: 'Genshin UID',
-  uidPlaceholder: 'e.g. 602175084',
+  uidPlaceholder: 'e.g. 600000000',
   uidHint: '9 or 10 digits',
   description: 'Loads the characters in your in-game showcase with their stats, weapon and artifacts. Turn on "Show Character Details" in the game.',
   showcaseNoun: 'characters',

@@ -33,7 +33,7 @@ import { useMemo } from 'react'
 const CONFIG: ShowcaseConfig<ParsedEnkaZzz> = {
   uidStorageKey: 'zzz-showcase-uid',
   uidLabel: 'ZZZ UID',
-  uidPlaceholder: 'e.g. 1000074590',
+  uidPlaceholder: 'e.g. 1000000000',
   isValidUid: isValidZzzUid,
   pageUrl: enkaProfilePageUrl,
   fetchProfile: (uid) => fetchEnkaZzzProfile(uid),

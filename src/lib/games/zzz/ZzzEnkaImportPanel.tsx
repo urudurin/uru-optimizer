@@ -13,7 +13,7 @@ import { importEnkaZzzProfile } from 'lib/games/zzz/importer/enkaImport'
 const CONFIG: EnkaImportConfig = {
   uidStorageKey: 'zzz-enka-uid',
   uidLabel: 'ZZZ UID',
-  uidPlaceholder: 'e.g. 1000074590',
+  uidPlaceholder: 'e.g. 1000000000',
   uidHint: '8 to 11 digits',
   description: 'Loads the agents in your in-game showcase and the discs they wear. Your other discs stay as they are.',
   showcaseNoun: 'agents',

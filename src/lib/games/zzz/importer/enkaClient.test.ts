@@ -21,9 +21,9 @@ describe('Enka client', () => {
   })
 
   it('checks UIDs and builds the raw data link', () => {
-    expect(isValidZzzUid('1000074590')).toBe(true)
+    expect(isValidZzzUid('1000000000')).toBe(true)
     expect(isValidZzzUid('12a')).toBe(false)
-    expect(enkaProfileApiUrl('1000074590')).toBe('https://enka.network/api/zzz/uid/1000074590')
+    expect(enkaProfileApiUrl('1000000000')).toBe('https://enka.network/api/zzz/uid/1000000000')
   })
 
   it('reuses a profile until its ttl runs out', async () => {

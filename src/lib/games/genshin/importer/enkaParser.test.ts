@@ -74,7 +74,7 @@ const venti = {
 }
 
 function response(list: unknown[]) {
-  return { uid: '602175084', ttl: 60, playerInfo: { nickname: 'Test' }, avatarInfoList: list }
+  return { uid: '600000000', ttl: 60, playerInfo: { nickname: 'Test' }, avatarInfoList: list }
 }
 
 describe('parseEnkaGenshin', () => {
@@ -87,7 +87,7 @@ describe('parseEnkaGenshin', () => {
     const result = parseEnkaGenshin(response([venti]), store, '2026-10-26')
 
     expect(result.warnings).toEqual([])
-    expect(result.uid).toBe('602175084')
+    expect(result.uid).toBe('600000000')
     const character = result.characters[0]
     expect(character).toMatchObject({ id: 'Venti', name: 'Venti', element: 'Anemo', level: 90, constellation: 2, statsDate: '2026-10-26' })
     expect(character.stats.hp).toBeCloseTo(19711.97)

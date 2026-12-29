@@ -35,7 +35,7 @@ import { useMemo } from 'react'
 const CONFIG: ShowcaseConfig<ParsedEnkaGenshin> = {
   uidStorageKey: 'genshin-showcase-uid',
   uidLabel: 'Genshin UID',
-  uidPlaceholder: 'e.g. 602175084',
+  uidPlaceholder: 'e.g. 600000000',
   isValidUid: isValidGenshinUid,
   pageUrl: enkaProfilePageUrl,
   fetchProfile: (uid) => fetchEnkaGenshinProfile(uid),
