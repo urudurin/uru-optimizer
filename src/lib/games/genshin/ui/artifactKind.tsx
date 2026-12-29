@@ -10,7 +10,6 @@ import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
 import { mainStatValue } from 'lib/games/genshin/importer/goodParser'
 import {
   artifactPotential,
-  genshinArtifactWeights,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
 import {
@@ -64,17 +63,19 @@ const SCREEN_STATS: ScreenStat[] = [...new Set([...Object.values(MAIN_STATS).fla
 // A piece with this many max rolls of one stat is the top of that stat's colour scale
 const COLUMN_TOP_ROLLS = 5
 
-export function genshinArtifactKind({ characters, images, store, artifacts }: {
+export function genshinArtifactKind({ characters, images, store, artifacts, weightsOf }: {
   characters: GenshinCharacter[],
   images: GenshinImages,
   store?: EnkaGenshinStore,
   artifacts: Artifact[],
+  // The substat weights for a character's current build (optimizer/artifactWeights.ts)
+  weightsOf: (character: GenshinCharacter) => Record<string, number>,
 }): GearKind<Artifact> {
   const byId = new Map(characters.map((c) => [c.id, c]))
   const weights = new Map<string, Record<string, number>>()
   const weightsFor = (c: GenshinCharacter) => {
     let w = weights.get(c.id)
-    if (!w) weights.set(c.id, w = genshinArtifactWeights(c))
+    if (!w) weights.set(c.id, w = weightsOf(c))
     return w
   }
   const score = (artifact: Artifact) => {

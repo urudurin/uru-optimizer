@@ -117,12 +117,18 @@ export const loadGenshinImages = enkaStoreLoader(
 const EMPTY: GenshinImages = { characters: {}, weapons: {}, artifacts: {}, characterInfo: {}, weaponInfo: {} }
 
 // The images once loaded; empty maps until then, or when Enka can't be reached (pages show initials instead)
+// The images loaded so far, for code outside components
+let latest = EMPTY
+export const loadedGenshinImages = () => latest
+
 export function useGenshinImages(): GenshinImages {
   const [images, setImages] = useState<GenshinImages>(EMPTY)
   useEffect(() => {
     let live = true
     void loadGenshinImages().then((result) => {
-      if (live && result.ok) setImages(result.data)
+      if (!result.ok) return
+      latest = result.data
+      if (live) setImages(result.data)
     })
     return () => {
       live = false

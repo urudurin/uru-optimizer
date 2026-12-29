@@ -17,6 +17,9 @@ import {
 } from 'lib/games/shared/gearScore'
 import { withWeightOverrides } from 'lib/games/shared/scoreWeights'
 
+// The pages score artifacts for the build a character wears, with weights from their rotation damage
+// (optimizer/artifactWeights.ts); the fixed weights here are what that falls back to.
+//
 // Artifact scores (shared/gearScore.ts) for one character, with fixed weights per character like Fribbels' HSR relic
 // scores: CRIT Rate and CRIT DMG 1 when crits matter, the stat they scale on 0.75 (1 without crits), its flat version a
 // third of that, Energy Recharge and Elemental Mastery as data/statPriorities.ts says. Only 5-star artifacts are
@@ -117,8 +120,12 @@ export function kqmsBenchmark(weights: Record<string, number>): number {
 }
 
 // The worn artifacts' rating against the character's KQM Standards build (100%)
-export function genshinBuildScore(character: GenshinCharacter, worn: Artifact[]): GearScore | undefined {
-  const weights = genshinArtifactWeights(character)
+// (weights: the ones for this build, optimizer/artifactWeights.ts)
+export function genshinBuildScore(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  weights: Record<string, number> = genshinArtifactWeights(character),
+): GearScore | undefined {
   return scoreBuild(worn.map((artifact) => scoreArtifact(artifact, weights)), ARTIFACT_SLOTS.length, kqmsBenchmark(weights))
 }
 

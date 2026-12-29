@@ -5,14 +5,22 @@ import {
 import { useGenshinImages } from 'lib/games/genshin/data/images'
 import { loadEnkaGenshinStore } from 'lib/games/genshin/importer/enkaClient'
 import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
+import {
+  genshinBuildWeights,
+  useBuildWeightsVersion,
+} from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
+import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
   genshinArtifactWeights,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
-import type { Artifact } from 'lib/games/genshin/types'
+import {
+  type Artifact,
+  ARTIFACT_SLOTS,
+  type GenshinCharacter,
+} from 'lib/games/genshin/types'
 import { genshinArtifactKind } from 'lib/games/genshin/ui/artifactKind'
-import { useScoreWeightsVersion } from 'lib/games/shared/scoreWeights'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
@@ -45,18 +53,28 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
     }
   }, [])
 
-  // Saved scoring weights change the Score column
-  const weightsVersion = useScoreWeightsVersion()
-  const kind = useMemo(() => genshinArtifactKind({ characters, images, store, artifacts }), [characters, images, store, artifacts, weightsVersion])
-  // Clean-up: every saved character, each artifact scored with that character's substat weights
+  // Scores go by what each substat adds in the build its character wears; saved weights and scoring setups change them
+  const weightsVersion = useBuildWeightsVersion()
+  const weightsOf = useMemo(() => {
+    const byId = new Map(artifacts.map((a) => [a.id, a]))
+    const roster = genshinRoster(characters, images)
+    const known = new Map(characters.map((c) => {
+      const worn = ARTIFACT_SLOTS.flatMap((slot) => byId.get(c.artifactIds[slot] ?? '') ?? [])
+      return [c.id, genshinBuildWeights(c, worn, { characters: roster, artifacts })]
+    }))
+    return (c: GenshinCharacter) => known.get(c.id) ?? genshinArtifactWeights(c)
+  }, [characters, images, artifacts, weightsVersion])
+  const kind = useMemo(() => genshinArtifactKind({ characters, images, store, artifacts, weightsOf }), [characters, images, store, artifacts, weightsOf])
+  // Clean-up: every saved character, each artifact at the better of its scores for their current build and for the
+  // character in general, so a piece isn't called fodder just because today's build has enough of a stat
   const candidates = useMemo(() => characters.map((c) => ({ id: c.id, name: c.name })), [characters])
   const scoreAs = useMemo(() => {
-    const weights = new Map(characters.map((c) => [c.id, genshinArtifactWeights(c)]))
+    const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
     return (artifact: Artifact, characterId: string) => {
-      const w = weights.get(characterId)
-      return w ? scoreArtifact(artifact, w) : undefined
+      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(artifact, w))
+      return (general?.percent ?? 0) > (build?.percent ?? 0) ? general : build
     }
-  }, [characters])
+  }, [characters, weightsOf])
 
   return (
     <Stack gap='lg'>

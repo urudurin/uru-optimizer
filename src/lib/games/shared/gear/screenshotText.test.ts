@@ -36,7 +36,7 @@ describe('gear screenshots', () => {
 
   it('fills a Genshin artifact', () => {
     const artifact = { setId: 'GladiatorsFinale', setName: 'Gladiator\'s Finale' } as Artifact
-    const kind = genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: [artifact] })
+    const kind = genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: [artifact], weightsOf: () => ({}) })
     const lines = [
       'Gladiator\'s Nostalgia',
       'Flower of Life',
@@ -64,7 +64,7 @@ describe('gear screenshots', () => {
 
   it('fills a Genshin artifact from the OCR of a real screenshot\'s panel', () => {
     const artifact = { setId: 'ScarletProof', setName: 'Scarlet Proof' } as Artifact
-    const kind = genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: [artifact] })
+    const kind = genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: [artifact], weightsOf: () => ({}) })
     // Tesseract's text for the user's Honor to Your Devotion screenshot (Oct 31 2026), cropped to the details panel
     const lines = [
       'Honor to Your',

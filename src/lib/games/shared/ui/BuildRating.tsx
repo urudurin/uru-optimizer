@@ -10,17 +10,27 @@ import { useEffect } from 'react'
 export const DPS_SCORE_LABEL = 'DPS score'
 
 const GEAR_TITLE = 'The equipped pieces against a benchmark build, on the HSR scale: 100% is the benchmark (SS), 200% perfect. Empty slots count as 0'
-const DPS_TITLE = 'Rotation damage against simulated builds with the same main stats and sets, after HSR\'s DPS score: 0% has only a few '
+const DPS_TITLE = 'Rotation damage as a share of the benchmark build\'s. Under it, HSR\'s DPS score, which stretches the gaps: 0% has only a few '
   + 'spread-out substat rolls, 100% (SS) the benchmark number of average rolls placed where they add the most damage, 200% every roll '
-  + 'a max roll. The line under it is the rotation damage as a share of the benchmark build\'s: the grade stretches small damage gaps'
+  + 'a max roll'
 
 export function BuildRating({ score, label }: { score?: GearScore, label: string }) {
   if (!score) return null
+  // DPS scores lead with the plain share of the benchmark's damage: the HSR scale starts at a build with hardly any
+  // substats, which already does most of that damage, so its percent and grade look far lower than the build is
+  if (score.ofBenchmark !== undefined) {
+    return (
+      <div className={gear.buildRating} title={DPS_TITLE}>
+        <div className={gear.buildRatingValue}>{`${score.ofBenchmark.toFixed(1)}%`}</div>
+        <div className={gear.buildRatingLabel}>of the benchmark's damage</div>
+        <div className={gear.buildRatingNote}>{`${label} ${score.percent.toFixed(1)}% · ${score.rating}`}</div>
+      </div>
+    )
+  }
   return (
     <div className={gear.buildRating} title={label === DPS_SCORE_LABEL ? DPS_TITLE : GEAR_TITLE}>
       <div className={gear.buildRatingValue}>{`${score.percent.toFixed(1)}% · ${score.rating}`}</div>
       <div className={gear.buildRatingLabel}>{label}</div>
-      {score.ofBenchmark !== undefined && <div className={gear.buildRatingNote}>{`${score.ofBenchmark.toFixed(1)}% of the benchmark's damage`}</div>}
     </div>
   )
 }

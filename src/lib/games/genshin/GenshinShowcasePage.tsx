@@ -12,10 +12,13 @@ import {
   type ParsedEnkaGenshin,
   parseEnkaGenshin,
 } from 'lib/games/genshin/importer/enkaParser'
+import {
+  genshinBuildWeights,
+  useBuildWeightsVersion,
+} from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
-  genshinArtifactWeights,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
 import { ArtifactCard } from 'lib/games/genshin/ui/ArtifactCard'
@@ -51,6 +54,7 @@ export function GenshinShowcasePage() {
   const saved = useGenshinStore((s) => s.characters)
   const ownArtifacts = useGenshinStore((s) => s.artifacts)
   const images = useGenshinImages()
+  useBuildWeightsVersion()
   const roster = useMemo(() => genshinRoster(saved, images), [saved, images])
   return (
     <ShowcaseLookup
@@ -61,7 +65,7 @@ export function GenshinShowcasePage() {
         const artifacts = [...parsed.artifacts, ...ownArtifacts]
         return parsed.characters.map((character) => {
           const worn = Object.values(character.artifactIds).flatMap((id) => parsed.artifacts.find((a) => a.id === id) ?? [])
-          const weights = genshinArtifactWeights(character)
+          const weights = genshinBuildWeights(character, worn, { characters, artifacts })
           return (
             <Panel
               key={character.id}

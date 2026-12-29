@@ -59,6 +59,7 @@ import {
   scoreStats,
   targetLabel,
 } from 'lib/games/genshin/optimizer/artifactOptimizer'
+import { genshinTargetWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   genshinDamageDefaults,
   type GenshinDamageSettings,
@@ -75,7 +76,6 @@ import { genshinPiecesTaken } from 'lib/games/genshin/state/genshinState'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
-  genshinArtifactWeights,
   genshinBuildScore,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
@@ -556,6 +556,16 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const outcome = result?.outcome
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
+  // Substat weights for the picked build (optimizer/artifactWeights.ts), with the damage setup it was searched with
+  const pickedWeights = build && result
+    ? genshinTargetWeights(
+      character,
+      build.artifacts,
+      result.target.kind === 'damage' ? result.target : { kind: 'damage', setup: damageSetup },
+      teamBuffs,
+      combat,
+    )
+    : {}
   const pickedDpsScore = build && result
     ? genshinDamageScore(character, build.artifacts, result.target, teamBuffs, combat, genshinBenchmarkVariants(build.artifacts, metadata.simulation))
     : undefined
@@ -1021,7 +1031,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                 </Group>
               }
               rows={genshinStatRows(character, build.stats)}
-              rating={pickedDpsScore ?? genshinBuildScore(character, build.artifacts)}
+              rating={pickedDpsScore ?? genshinBuildScore(character, build.artifacts, pickedWeights)}
               ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Artifact score'}
               gear={build.artifacts.map((artifact) => (
                 <ArtifactCard
@@ -1029,7 +1039,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                   artifact={artifact}
                   icon={images.artifacts[artifact.setId]?.[artifact.slot]}
                   owner={artifact.equippedBy ? (ownerNames.get(artifact.equippedBy) ?? artifact.equippedBy) : undefined}
-                  score={scoreArtifact(artifact, genshinArtifactWeights(character))}
+                  score={scoreArtifact(artifact, pickedWeights)}
                 />
               ))}
             />

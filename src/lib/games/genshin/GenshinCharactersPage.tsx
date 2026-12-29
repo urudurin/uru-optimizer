@@ -7,15 +7,19 @@ import {
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import {
   type GenshinImages,
+  loadedGenshinImages,
   useGenshinImages,
 } from 'lib/games/genshin/data/images'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
+import {
+  defaultBuildWeights,
+  genshinBuildWeights,
+  useBuildWeightsVersion,
+} from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
-  defaultArtifactWeights,
-  genshinArtifactWeights,
   genshinBuildScore,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
@@ -42,7 +46,6 @@ import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
-import { useScoreWeightsVersion } from 'lib/games/shared/scoreWeights'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -109,6 +112,13 @@ export function GenshinCharactersPage() {
 const infoOf = (id: string, images: GenshinImages) => images.characterInfo[id.startsWith('Traveler') ? 'Traveler' : id] ?? images.characterInfo[id]
 const nameOf = (id: string, images: GenshinImages) => (id === 'Traveler' ? 'Traveler' : images.characterInfo[id]?.name ?? nameFromGoodKey(id))
 
+// Outside components: everyone in the save, for the teammates in a scoring setup
+function currentRoster() {
+  const { characters, artifacts } = useGenshinStore.getState()
+  return { characters: genshinRoster(characters, loadedGenshinImages()), artifacts }
+}
+const wornNow = (character: GenshinCharacter) => GENSHIN_CHARACTER_KIND.wornBy(character, new Map(useGenshinStore.getState().artifacts.map((a) => [a.id, a])))
+
 // The Character menu's game parts (shared/ui/CharacterKind.tsx)
 export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> = {
   game: 'genshin',
@@ -123,12 +133,12 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
       return artifact ? [artifact] : []
     }),
   setNameOf: (artifact) => artifact.setName,
-  buildScore: genshinBuildScore,
+  buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Artifact score',
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
-    current: genshinArtifactWeights(character),
-    defaults: defaultArtifactWeights(character),
+    current: genshinBuildWeights(character, wornNow(character), currentRoster()),
+    defaults: defaultBuildWeights(character, wornNow(character), currentRoster()),
   }),
   switchGear: (a, b) => useGenshinStore.getState().switchGear(a, b),
   unequipOwner: (id) => useGenshinStore.getState().unequipOwner(id),
@@ -142,15 +152,15 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
   const [editing, setEditing] = useState(false)
   // The Character menu (after HSR's): every other saved character to switch with, and saved builds
   const characters = useGenshinStore((s) => s.characters)
-  // Re-render when scoring weights are saved
-  useScoreWeightsVersion()
+  // Re-render when the scoring weights or the DPS score's setup change
+  useBuildWeightsVersion()
 
   const artifactById = useMemo(() => new Map(artifacts.map((a) => [a.id, a])), [artifacts])
   const worn = GENSHIN_CHARACTER_KIND.wornBy(character, artifactById)
   // Every character, for the DPS score's teammates
   const roster = useMemo(() => genshinRoster(characters, images), [characters, images])
-  // Scored for this character, see stats/artifactScore.ts
-  const artifactWeights = genshinArtifactWeights(character)
+  // Scored for this character in this build, see optimizer/artifactWeights.ts
+  const artifactWeights = genshinBuildWeights(character, worn, { characters: roster, artifacts })
   const weapon = character.weapon
   // The game's own numbers from Enka when there are some, otherwise worked out from base stats and gear
   const fromGame = Object.keys(character.stats).length > 0
