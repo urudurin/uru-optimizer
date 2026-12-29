@@ -622,7 +622,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const bestStats = best && computeInput ? computeStats({ ...computeInput, discs: best.discs }).stats : undefined
   const breakdown = bestStats && byDamage
     ? splitDamage(
-      rotationLines(agent.id, agent.element, rotation, teamElements),
+      rotationLines(agent.id, agent.element, rotation, teamElements, teamResult.teamHits),
       (line) => rotationDamage(bestStats, setupFor(singleLineRotation(rotation, line))),
     )
     : undefined

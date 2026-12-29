@@ -1,3 +1,9 @@
+import { splitDamage } from 'lib/games/shared/damageBreakdown'
+import {
+  rotationDamage,
+  rotationLines,
+  singleLineRotation,
+} from 'lib/games/zzz/damage/damage'
 import {
   AGENTS,
   MIYABI,
@@ -8,6 +14,10 @@ import {
   W_ENGINES,
 } from 'lib/games/zzz/data/wEngines'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import {
+  zzzDamageDefaults,
+  zzzDamageSetup,
+} from 'lib/games/zzz/optimizer/damageSetup'
 import {
   computeStats,
   type FinalStats,
@@ -151,6 +161,46 @@ describe('zzzTeamBuffsFor', () => {
       expect(promeia?.buff).toBeCloseTo(0.35 * Math.max(0, initial.anomalyMastery - 150), 6)
     } finally {
       for (const id of ['1651', '1491', '1521', '1541']) delete AGENTS[id]
+    }
+  })
+
+  it('Sunna: Cat\'s Gaze by who triggers it, her Mindscapes, and once in the damage breakdown', () => {
+    AGENTS['1491'] = { ...MIYABI, id: '1491', name: 'Sunna', element: 'Physical', specialty: 'Support' }
+    AGENTS['1591'] = { ...MIYABI, id: '1591', name: 'Sigrid', specialty: 'Attack' }
+    try {
+      const hits = (receiver: string, mindscape: number, settings = {}) =>
+        zzzTeamBuffsFor(receiver, { teammates: ['1491'], settings }, { builds: [...builds, build('1491', 'Sunna', mindscape)], discs }).teamHits
+      expect(hits('1591', 0)).toMatchObject([{ count: 4, multiplier: 1200, critRate: 0, critDmg: 0 }])
+      expect(hits(MIYABI.id, 0)).toMatchObject([{ count: 4, multiplier: 1920, critRate: 100, critDmg: 150 }])
+      // Mindscape 2: 6 x 500%; Mindscape 6: half again on 2 of them
+      expect(hits('1591', 2)[0].multiplier).toBe(3000)
+      expect(hits('1591', 6)[0].multiplier).toBe(3500)
+      expect(hits('1591', 6, { '1491:sunna-gaze': 0 })).toEqual([])
+      expect(hits(YIXUAN.id, 0)).toEqual([])
+
+      const settings = { ...zzzDamageDefaults(MIYABI.id), teammates: ['1491'] }
+      const setup = zzzDamageSetup(MIYABI, settings, { wEngineId: '', refinement: 1 }, true, { builds: [...builds, build('1491', 'Sunna')], discs })
+      const stats: FinalStats = {
+        ...computeStats({ agent: MIYABI, coreSkillLevel: 6, wEngineRefinement: 1, discs: [], conditions: statScreenConditions() }).stats,
+        elementDmg: 0,
+      }
+      const parts = splitDamage(
+        rotationLines(MIYABI.id, MIYABI.element, settings.rotation, setup.teamElements, setup.teamResult.teamHits),
+        (line) => rotationDamage(stats, setup.setupFor(singleLineRotation(settings.rotation, line))),
+      )
+      expect(parts.reduce((sum, part) => sum + part.damage, 0)).toBeCloseTo(rotationDamage(stats, setup.damageSetup), 3)
+      const gaze = parts.find((part) => part.key === 'team:cats-gaze')!
+      expect(gaze.damage).toBeCloseTo(
+        rotationDamage({ ...stats, critRate: 100, critDmg: stats.critDmg + 150 }, {
+          ...setup.setupFor({ counts: {}, skillLevel: 12, only: 'none' }),
+          multiplier: 1920,
+          bonusMultiplier: 0,
+        }),
+        3,
+      )
+    } finally {
+      delete AGENTS['1491']
+      delete AGENTS['1591']
     }
   })
 

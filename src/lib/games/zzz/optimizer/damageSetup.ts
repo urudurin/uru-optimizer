@@ -15,6 +15,7 @@ import {
   rotationAnomaly,
   rotationFlatHp,
   rotationSkills,
+  teamHitGroups,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
@@ -119,8 +120,8 @@ export function zzzDamageSetup(
     }
     const combatEffects = [...teamResult.effects, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
     // The rotation and enemy, for ranking by damage; the team's shred counts here
-    const setupFor = (lines: Rotation): DamageSetup => ({
-      ...rotationSkills(
+    const setupFor = (lines: Rotation): DamageSetup => {
+      const skills = rotationSkills(
         agent.id,
         lines,
         kindBonus,
@@ -139,32 +140,37 @@ export function zzzDamageSetup(
           scale: kit.hitScale,
           add: kit.hitAdd,
         },
-      ),
-      ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
-      scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
-      lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
-      ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
-      flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
-      critRateFromCritDmg: kit.critRateFromCritDmg,
-      sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
-      sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
-      ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
-      agentLevel: agent.level,
-      enemy: {
-        ...enemy,
-        windswept: !!enemy.windswept && teamElements.includes('Wind'),
-        frostbite: !!enemy.frostbite && teamElements.includes('Ice'),
-      },
-      // The kit and gear's own RES and DEF ignore add to the team's shred
-      debuffs: withZzzExtraDebuffs({
-        ...teamResult.debuffs,
-        defShred: teamResult.debuffs.defShred + kit.defIgnore,
-        resShred: teamResult.debuffs.resShred + kit.resIgnore,
-        dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
-        // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
-        stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
-      }, extraBuffs),
-    })
+      )
+      const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(teamResult.teamHits, lines)]
+      return {
+        ...skills,
+        ...(hitGroups.length > 0 ? { hitGroups } : {}),
+        ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
+        scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
+        lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
+        ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
+        flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
+        critRateFromCritDmg: kit.critRateFromCritDmg,
+        sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
+        sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
+        ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
+        agentLevel: agent.level,
+        enemy: {
+          ...enemy,
+          windswept: !!enemy.windswept && teamElements.includes('Wind'),
+          frostbite: !!enemy.frostbite && teamElements.includes('Ice'),
+        },
+        // The kit and gear's own RES and DEF ignore add to the team's shred
+        debuffs: withZzzExtraDebuffs({
+          ...teamResult.debuffs,
+          defShred: teamResult.debuffs.defShred + kit.defIgnore,
+          resShred: teamResult.debuffs.resShred + kit.resIgnore,
+          dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
+          // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
+          stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
+        }, extraBuffs),
+      }
+    }
     return { combatEffects, setupFor }
   }
   const { combatEffects, setupFor } = teamPartsFor(teamResult)

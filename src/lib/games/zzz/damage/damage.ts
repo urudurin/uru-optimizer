@@ -792,6 +792,8 @@ const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skil
 // Additional DMG that isn't in genshin-optimizer's skill data, from the in-game text at Core Skill level 7 (the user's
 // screenshots); these don't grow with the skill level and aren't in the default rotation
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
+  // Sunna's Cat's Gaze when she triggers it herself (Mindscape 6); what other agents trigger is in team/buffs.ts
+  '1491': [{ key: 'CatsGaze', category: 'special', hits: [[300, 0]], label: 'Cat\'s Gaze (triggered by Sunna, Mindscape 6)' }],
   // Pyrois' Core Skill: Unbound Swordstorm's heavy attack on a Contaminated enemy, Eternal Imprisonment's Totalize on a
   // Stunned one
   '1551': [
@@ -1013,6 +1015,8 @@ export type Rotation = {
   skillLevel: number,
   // Seconds of the anomaly that had passed when Disorder ends it (0: right away, the most damage)
   disorderAfter?: number,
+  // Only this line, for the damage breakdown (singleLineRotation): keeps the squad's hits (TeamHit) out of the other lines
+  only?: string,
 }
 
 export const DEFAULT_SKILL_LEVEL = 12
@@ -1151,6 +1155,17 @@ export function rotationSkills(
   }
 }
 
+// Additional DMG a teammate's kit makes this agent deal (Sunna's Cat's Gaze), which isn't in the rotation's counts: total percent of
+// ATK over the rotation, with its own CRIT Rate and CRIT DMG bonus in percent
+export type TeamHit = { key: string, label: string, count: number, multiplier: number, critRate: number, critDmg: number }
+
+// The squad's hits as hit groups for DamageSetup, none for another line's breakdown
+export function teamHitGroups(hits: TeamHit[], rotation: Rotation): NonNullable<DamageSetup['hitGroups']> {
+  return hits
+    .filter((hit) => !rotation.only || rotation.only === hit.key)
+    .map(({ multiplier, critRate, critDmg }) => ({ multiplier, bonusMultiplier: 0, defIgnore: 0, critDmg, critRate, resIgnore: 0 }))
+}
+
 // What a hit's skill category is called, for the Rotation card and the damage breakdown
 export const HIT_CATEGORY_LABELS: Record<string, string> = {
   basic: 'Basic Attack',
@@ -1161,8 +1176,9 @@ export const HIT_CATEGORY_LABELS: Record<string, string> = {
 }
 
 // The rotation's counted lines, for the damage breakdown (shared/damageBreakdown.ts)
-export function rotationLines(agentId: string, element: string, rotation: Rotation, teamElements: string[] = []): DamageLine[] {
+export function rotationLines(agentId: string, element: string, rotation: Rotation, teamElements: string[] = [], teamHits: TeamHit[] = []): DamageLine[] {
   return [
+    ...teamHits.map(({ key, label, count }) => ({ key, label, group: 'Squad', count })),
     ...agentHits(agentId).map((hit) => ({
       key: hitKey(hit),
       label: hit.label,
@@ -1180,5 +1196,5 @@ export function rotationLines(agentId: string, element: string, rotation: Rotati
 
 // The rotation with only one line in it
 export function singleLineRotation(rotation: Rotation, line: DamageLine): Rotation {
-  return { ...rotation, counts: { [line.key]: line.count } }
+  return { ...rotation, counts: { [line.key]: line.count }, only: line.key }
 }

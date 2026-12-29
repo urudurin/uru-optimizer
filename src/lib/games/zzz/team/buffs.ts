@@ -20,7 +20,7 @@ import {
 
 export type ZzzBuffToggle =
   | { kind: 'switch', label: string }
-  | { kind: 'stacks', label: string, max: (giver: SquadMember) => number }
+  | { kind: 'stacks', label: string, max: (giver: SquadMember) => number, start?: (giver: SquadMember) => number }
 
 export type ZzzBuffSetting = boolean | number
 
@@ -62,7 +62,8 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // lacerationDmg: Laceration DMG for Armorer agents' Sharp hits (Roxy's Contamination)
 // sharpDmg: Sharp DMG Bonus, its own multiplier on Armorer agents' hits (Robin's Mindscape 6)
 // disorderBuff / abloomBuff: multipliers of their own on Disorder (Kafka) and Abloom (Promeia); disorderStun: Disorder's special
-// stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only
+// stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only. catsGaze: Sunna's Cat's Gaze hits the
+// receiver triggers, percent of ATK over the whole rotation (damage.ts TeamHit)
 export type HitBonusKey =
   | 'aftershockDmg'
   | 'sheerDmg'
@@ -75,6 +76,7 @@ export type HitBonusKey =
   | 'disorderStun'
   | 'abloomBuff'
   | 'abloomDefIgnore'
+  | 'catsGaze'
 
 export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   aftershockDmg: 'Aftershock DMG',
@@ -88,6 +90,7 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   disorderStun: 'Disorder stun multiplier',
   abloomBuff: 'Abloom DMG',
   abloomDefIgnore: 'Abloom DEF ignore',
+  catsGaze: 'of ATK as Cat\'s Gaze DMG',
 }
 
 export type ZzzTeamBuff = {
@@ -136,6 +139,11 @@ const remielleQualifies = (c: ZzzBuffContext) =>
 
 const others = (c: ZzzBuffContext) => c.squad.filter((m) => m.agentId !== c.giver.agentId)
 const sunnaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Attack' || m.faction === 'AngelsOfDelusion')
+// Cat's Gaze's percent of ATK per trigger, by who triggers it
+const catsGaze = (c: ZzzBuffContext) => {
+  const m2 = c.giver.mindscape >= 2
+  return c.receiver.specialty === 'Attack' ? 300 + (m2 ? 200 : 0) : c.receiver.specialty === 'Anomaly' ? 480 + (m2 ? 300 : 0) : 0
+}
 const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
 const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
 
@@ -753,7 +761,8 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       confidence: 'sourced',
     },
   ],
-  // Sunna. Cat's Gaze's additional DMG isn't counted
+  // Sunna. How often Cat's Gaze triggers depends on the squad's hits; the start is our estimate, once per skill of hers that applies
+  // it (both EX Specials, Chain Attack, Ultimate), and twice more at Mindscape 2 (a Claw Sharpener every 10s)
   '1491': [
     {
       id: 'sunna-atk',
@@ -778,6 +787,25 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'switch', label: 'Delusion Reprise' },
       value: (c) => (switchOn(c) && sunnaQualifies(c) ? 30 : 0),
       blockedBy: (c) => (sunnaQualifies(c) ? undefined : 'Needs another Attack agent or Angels of Delusion member'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-gaze',
+      label:
+        'Core Skill: Cat\'s Gaze, an Attack agent deals 300% of ATK, an Anomaly agent 480% as a sure CRIT with CRIT DMG +150% (+200 / +300 points at Mindscape 2)',
+      stat: 'catsGaze',
+      toggle: { kind: 'stacks', label: 'Times triggered in the rotation', max: () => 15, start: (giver) => (giver.mindscape >= 2 ? 6 : 4) },
+      value: (c) => Number(c.setting) * catsGaze(c),
+      blockedBy: (c) => (catsGaze(c) ? undefined : 'Only for Attack and Anomaly agents'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m6-gaze',
+      label: 'Mindscape 6: Cat\'s Gaze DMG +50% in Focused Creation! (8s after her EX Special)',
+      stat: 'catsGaze',
+      toggle: { kind: 'stacks', label: 'Of those, in Focused Creation!', max: () => 15, start: () => 2 },
+      value: (c) => (c.giver.mindscape >= 6 ? 0.5 * Number(c.setting) * catsGaze(c) : 0),
+      blockedBy: (c) => (catsGaze(c) ? needsMindscape(6)(c) : 'Only for Attack and Anomaly agents'),
       confidence: 'sourced',
     },
     {

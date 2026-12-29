@@ -596,8 +596,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  // Sunna: what she gives the squad is in team/buffs.ts too. Not counted: Cat's Gaze, whose hits come from the squad's Attack and
-  // Anomaly agents
+  // Sunna: what she gives the squad is in team/buffs.ts too, with the Cat's Gaze hits Attack and Anomaly agents trigger
   '1491': [
     {
       id: 'sunna-core-atk',
@@ -634,6 +633,21 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       minMindscape: 2,
       toggle: { kind: 'switch', label: 'Ether Veil' },
       stats: () => [{ stat: ZzzStats.ATK_P, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m2-gaze',
+      label: 'Mindscape 2: Cat\'s Gaze +200% of ATK',
+      minMindscape: 2,
+      hitAdd: () => ({ CatsGaze: 200 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunna-m6-gaze',
+      label: 'Mindscape 6: Focused Creation!, Cat\'s Gaze DMG +50% (a multiplier of its own)',
+      minMindscape: 6,
+      toggle: { kind: 'switch', label: 'Focused Creation!' },
+      hitScale: () => ({ CatsGaze: 1.5 }),
       confidence: 'sourced',
     },
     {

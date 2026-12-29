@@ -9,6 +9,7 @@ import {
   type EnemyDebuffs,
   type KindBonus,
   NO_DEBUFFS,
+  type TeamHit,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
@@ -71,6 +72,8 @@ export type ZzzTeamResult = {
   sharpDmg: number,
   // Bonuses to the receiver's anomalies (Remielle's Refringe)
   anomalyBonus: AnomalyBonuses,
+  // Additional DMG the squad makes the receiver deal (Sunna's Cat's Gaze)
+  teamHits: TeamHit[],
   applied: ZzzAppliedBuff[],
   // Teammates whose stat screen couldn't be worked out (no saved build, or no data for them)
   missing: string[],
@@ -84,6 +87,7 @@ export const NO_TEAM: ZzzTeamResult = {
   lacerationDmg: 0,
   sharpDmg: 0,
   anomalyBonus: {},
+  teamHits: [],
   applied: [],
   missing: [],
 }
@@ -94,7 +98,7 @@ export function settingKey(buff: ZzzTeamBuff, giverId: string): string {
 
 export function defaultSetting(buff: ZzzTeamBuff, giver: SquadMember): ZzzBuffSetting {
   const toggle = buff.toggle
-  if (toggle?.kind === 'stacks') return toggle.max(giver)
+  if (toggle?.kind === 'stacks') return (toggle.start ?? toggle.max)(giver)
   return true
 }
 
@@ -110,7 +114,7 @@ export function isDebuff(stat: string): stat is EnemyDebuffKey {
 
 function isHitBonus(stat: string): stat is HitBonusKey {
   return stat === 'aftershockDmg' || stat === 'sheerDmg' || stat === 'anomalyBuff' || stat === 'chainDmg' || stat === 'ultDmg' || stat === 'lacerationDmg'
-    || stat === 'sharpDmg' || stat === 'disorderBuff' || stat === 'disorderStun' || stat === 'abloomBuff' || stat === 'abloomDefIgnore'
+    || stat === 'sharpDmg' || stat === 'disorderBuff' || stat === 'disorderStun' || stat === 'abloomBuff' || stat === 'abloomDefIgnore' || stat === 'catsGaze'
 }
 
 function fourPieceSets(discs: Disc[]): string[] {
@@ -216,10 +220,23 @@ export function zzzTeamBuffsFor(
   const total = (stat: HitBonusKey) => applied.filter((a) => a.counted && a.buff.stat === stat).reduce((sum, a) => sum + a.value, 0)
   const [anomalyBuff, disorderBuff, disorderStun] = [total('anomalyBuff'), total('disorderBuff'), total('disorderStun')]
   const [abloomBuff, abloomDefIgnore] = [total('abloomBuff'), total('abloomDefIgnore')]
+  // An Anomaly agent's Cat's Gaze always CRITs, with 150% more CRIT DMG
+  const gaze = applied.find((a) => a.counted && a.buff.id === 'sunna-gaze')
+  const sureCrit = receiver.specialty === 'Anomaly'
+  const teamHits: TeamHit[] = gaze
+    ? [{
+      key: 'team:cats-gaze',
+      label: 'Cat\'s Gaze (Sunna)',
+      count: Number(gaze.setting),
+      multiplier: total('catsGaze'),
+      critRate: sureCrit ? 100 : 0,
+      critDmg: sureCrit ? 150 : 0,
+    }]
+    : []
   const anomalyBonus: AnomalyBonuses = {
     ...(anomalyBuff > 0 ? { anomaly: { buff: anomalyBuff } } : {}),
     ...(disorderBuff > 0 || disorderStun > 0 ? { disorder: { buff: disorderBuff, stun: disorderStun } } : {}),
     ...(abloomBuff > 0 || abloomDefIgnore > 0 ? { abloom: { buff: abloomBuff, defIgnore: abloomDefIgnore } } : {}),
   }
-  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, sharpDmg, anomalyBonus, applied, missing }
+  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, sharpDmg, anomalyBonus, teamHits, applied, missing }
 }
