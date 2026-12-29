@@ -99,6 +99,12 @@ import {
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/zzz/damage/DamageCards'
+import {
+  agentAtBuild,
+  buildCoreSkill,
+  CORE_SKILL_NAMES,
+  MAX_CORE_SKILL,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
   AgentData,
@@ -208,6 +214,7 @@ const SETTINGS_KEY = 'zzz-optimizer-settings'
 // The optimizer settings saved per agent: the damage setup (optimizer/damageSetup.ts) plus the search's own
 type ZzzOptimizerSettings = ZzzDamageSettings & {
   loadout: Loadout,
+  // '' is the agent's own Core Skill from their build
   coreSkill: string,
   sortBy: RankKey,
   thenBy: (keyof FinalStats)[],
@@ -276,6 +283,8 @@ function migrateSaves() {
     'rank-by-rotation-damage',
     (id, saved) => (saved.sortBy === 'critDmg' && defaultRank(id) === 'damage' ? { ...saved, sortBy: 'damage' } : saved),
   )
+  // F was the default before builds had their own Core Skill
+  migrateOptimizerSettings(SETTINGS_KEY, 'core-skill-from-build', (_id, saved) => (saved.coreSkill === '6' ? { ...saved, coreSkill: '' } : saved))
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)
@@ -304,7 +313,7 @@ function useZzzOptimizerData(): ZzzOptimizerData {
 function defaultSettings(id: string, data: ZzzOptimizerData): ZzzOptimizerSettings {
   return {
     loadout: defaultLoadout(AGENTS[id] ?? data.characters[0], data.builds),
-    coreSkill: '6',
+    coreSkill: '',
     ...zzzDamageDefaults(id),
     sortBy: defaultRank(id),
     thenBy: [],
@@ -360,7 +369,6 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   typeof discSearch,
   ZzzOptimizerData
 >): OptimizerView {
-  const agent = character
   const { gear: discs, builds, images } = data
   const { running, result, setResult, selected, setSelected } = search
   const outcome: OptimizerOutcome | null = result?.outcome ?? null
@@ -393,6 +401,14 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     simulations,
     combatSettings,
   } = settings
+  // The agent at their own level, and their Core Skill unless another is picked here
+  const ownBuild = builds.find((b) => b.agentId === character.id)
+  const coreSkillLevel = coreSkill === '' ? buildCoreSkill(ownBuild) : Number(coreSkill)
+  const agent = useMemo(
+    () => agentAtBuild(character, { ...ownBuild, level: ownBuild?.level ?? character.level, coreSkillLevel }),
+    // builds is a new list once Enka's data loads, which this needs
+    [character, builds, coreSkillLevel],
+  )
   const setLoadout = fieldSetter(updateSettings, 'loadout')
   const setCoreSkill = fieldSetter(updateSettings, 'coreSkill')
   const setConditions = fieldSetter(updateSettings, 'conditions')
@@ -549,9 +565,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     if (loadout.wEngineId && !W_ENGINES[loadout.wEngineId]) return
     void search.start({
       agentId: agent.id,
+      agentLevel: agent.level,
+      agentBase: agent.base,
       wEngineId: loadout.wEngineId || undefined,
       wEngineRefinement: Number(loadout.refinement),
-      coreSkillLevel: Number(coreSkill),
+      coreSkillLevel,
       conditions,
       discs: searchDiscs,
       filters,
@@ -575,7 +593,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The settings on the page now, for the build analysis: the agent's current discs, and the picked build again
   const wEngine = W_ENGINES[loadout.wEngineId]
   const computeInput = wEngine || !loadout.wEngineId
-    ? { agent, wEngine, wEngineRefinement: Number(loadout.refinement), coreSkillLevel: Number(coreSkill), conditions, teamEffects: combatEffects }
+    ? { agent, wEngine, wEngineRefinement: Number(loadout.refinement), coreSkillLevel, conditions, teamEffects: combatEffects }
     : undefined
   const currentDiscs = agentBuild ? Object.values(agentBuild.discIds).flatMap((id) => discs.find((d) => d.id === id) ?? []) : []
   const currentStats = computeInput && currentDiscs.length > 0 ? computeStats({ ...computeInput, discs: currentDiscs }).stats : undefined
@@ -728,11 +746,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               <RankButtons
                 label='Core Skill'
                 prefix=''
-                from={1}
-                to={6}
-                names={['A', 'B', 'C', 'D', 'E', 'F']}
-                value={Number(coreSkill)}
-                onChange={(value) => setCoreSkill(String(value))}
+                from={0}
+                to={MAX_CORE_SKILL}
+                names={CORE_SKILL_NAMES}
+                value={coreSkillLevel}
+                onChange={(value) => setCoreSkill(value === buildCoreSkill(ownBuild) ? '' : String(value))}
               />
             </FormCard>
 
@@ -1061,7 +1079,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                 <Group gap={6} mt={4}>
                   <Badge size='sm' variant='light' color={elementColor(agent.element)}>{agent.element}</Badge>
                   <Badge size='sm' variant='light' color='gray'>{agent.specialty}</Badge>
-                  <Text size='xs' c='dimmed'>{`Lv ${agent.level} · Core Skill ${'ABCDEF'[Number(coreSkill) - 1]}`}</Text>
+                  <Text size='xs' c='dimmed'>{`Lv ${agent.level} · Core Skill ${CORE_SKILL_NAMES[coreSkillLevel]}`}</Text>
                 </Group>
               }
               rows={zzzStatRows(best.display, agent.specialty)}

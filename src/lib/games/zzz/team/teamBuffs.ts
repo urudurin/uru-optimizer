@@ -148,7 +148,7 @@ export function zzzTeamBuffsFor(
       missing.push(member?.name ?? AGENTS[id]?.name ?? id)
       continue
     }
-    const stats = computeStats({ ...resolved.build, coreSkillLevel: 6, conditions: statScreenConditions() }).stats
+    const stats = computeStats({ ...resolved.build, conditions: statScreenConditions() }).stats
     givers.push({ member, stats, discs: resolved.build.discs, wEngineId: build?.wEngineId, refinement: build?.wEngineRefinement ?? 1, override })
   }
   const squad = [receiver, ...givers.map((g) => g.member)]

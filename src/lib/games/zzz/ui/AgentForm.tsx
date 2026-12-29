@@ -1,9 +1,16 @@
 import {
   Button,
   Group,
+  NumberInput,
   Select,
   Stack,
 } from '@mantine/core'
+import {
+  buildCoreSkill,
+  CORE_SKILL_NAMES,
+  MAX_AGENT_LEVEL,
+  MAX_CORE_SKILL,
+} from 'lib/games/zzz/data/agentLevels'
 import type { ZzzImages } from 'lib/games/zzz/data/images'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { ZzzWEngineSelect } from 'lib/games/zzz/ui/pickers'
@@ -11,8 +18,7 @@ import { useState } from 'react'
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
 
-// Mindscape and W-Engine for an agent added by hand (or a saved build, to change them). Agents are always level 60:
-// that's what the agent data is for
+// Level, Core Skill, Mindscape and W-Engine for an agent added by hand (or a saved build, to change them)
 export function AgentForm({ initial, images, submitLabel, onSubmit, onCancel }: {
   initial: ImportedBuild,
   images: ZzzImages,
@@ -25,6 +31,26 @@ export function AgentForm({ initial, images, submitLabel, onSubmit, onCancel }: 
 
   return (
     <Stack gap={8}>
+      <Group grow gap={8}>
+        <NumberInput
+          size='xs'
+          label='Level'
+          min={1}
+          max={MAX_AGENT_LEVEL}
+          allowDecimal={false}
+          value={build.level}
+          // The promotion an import gave belongs to the old level
+          onChange={(value) => update({ level: Number(value) || 1, promotion: undefined })}
+        />
+        <Select
+          size='xs'
+          label='Core Skill'
+          allowDeselect={false}
+          value={String(buildCoreSkill(build))}
+          onChange={(value) => update({ coreSkillLevel: Number(value ?? MAX_CORE_SKILL) })}
+          data={CORE_SKILL_NAMES.map((label, i) => ({ value: String(i), label }))}
+        />
+      </Group>
       <Select
         size='xs'
         label='Mindscape'

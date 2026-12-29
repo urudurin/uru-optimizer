@@ -37,6 +37,8 @@ const miyabi = {
   Id: 1091,
   Level: 60,
   TalentLevel: 2,
+  CoreSkillEnhancement: 4,
+  PromotionLevel: 6,
   Weapon: { Id: 14109, UpgradeLevel: 1 },
   EquippedList: [
     equipment(101, 1, prop(11103, 550), [prop(13103, 15), prop(20103, 240, 3), prop(13102, 480), prop(21103, 480, 3)]),
@@ -63,6 +65,9 @@ describe('parseEnkaZzz', () => {
       element: 'Ice',
       specialty: 'Anomaly',
       level: 60,
+      coreSkillLevel: 4,
+      // Enka counts from 1
+      promotion: 5,
       mindscapeLevel: 2,
       wEngineId: '14109',
       wEngineRefinement: 1,

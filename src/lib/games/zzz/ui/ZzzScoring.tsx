@@ -9,6 +9,7 @@ import {
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/zzz/damage/DamageCards'
+import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
   AgentData,
@@ -35,13 +36,13 @@ import type { ReactNode } from 'react'
 // The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation or the
 // kit alone (no squad, stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's
 // W-Engine and worn sets count.
-export function ZzzScoring({ agent, wEngine, build, worn, coreSkill, roster, discs, images, fallback }: {
+export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images, fallback }: {
+  // At the build's level and Core Skill (data/agentLevels.ts agentAtBuild)
   agent: AgentData,
   wEngine?: WEngineData,
   build: ImportedBuild,
   // Six worn discs; fewer shows the fallback
   worn: Disc[],
-  coreSkill: number,
   // Every agent's build (state/roster.ts), for teammates
   roster: ImportedBuild[],
   discs: Disc[],
@@ -59,7 +60,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, coreSkill, roster, dis
     agent,
     wEngine,
     wEngineRefinement: build.wEngineRefinement ?? 1,
-    coreSkillLevel: coreSkill,
+    coreSkillLevel: buildCoreSkill(build),
     conditions: settings.conditions,
     teamEffects: setup.combatEffects,
     discs: worn,

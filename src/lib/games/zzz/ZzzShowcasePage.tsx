@@ -6,6 +6,11 @@ import {
   type ShowcaseConfig,
   ShowcaseLookup,
 } from 'lib/games/shared/ui/ShowcaseLookup'
+import {
+  agentAtBuild,
+  buildCoreSkill,
+  CORE_SKILL_NAMES,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { useZzzImages } from 'lib/games/zzz/data/images'
@@ -64,7 +69,8 @@ export function ZzzShowcasePage() {
         const squad = [...parsed.builds, ...roster.filter((b) => !parsed.builds.some((p) => p.agentId === b.agentId))]
         const discs = [...parsed.discs, ...ownDiscs]
         return parsed.builds.map((build) => {
-          const agent = AGENTS[build.agentId]
+          const known = AGENTS[build.agentId]
+          const agent = known && agentAtBuild(known, build)
           const worn = Object.values(build.discIds).flatMap((id) => parsed.discs.find((d) => d.id === id) ?? [])
           const weights = agent ? zzzBuildWeights(build, worn, { builds: squad, discs }) : {}
           const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
@@ -72,7 +78,9 @@ export function ZzzShowcasePage() {
             <Panel
               key={build.id}
               title={build.name}
-              description={`Lv ${build.level} · M${build.mindscapeLevel} · ${wEngine ? `${wEngine.name} R${build.wEngineRefinement ?? 1}` : 'No W-Engine'}`}
+              description={`Lv ${build.level} · Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]} · M${build.mindscapeLevel} · ${
+                wEngine ? `${wEngine.name} R${build.wEngineRefinement ?? 1}` : 'No W-Engine'
+              }`}
             >
               {agent
                 ? (
@@ -81,7 +89,6 @@ export function ZzzShowcasePage() {
                     wEngine={wEngine}
                     build={build}
                     worn={worn}
-                    coreSkill={6}
                     roster={squad}
                     discs={discs}
                     images={images}

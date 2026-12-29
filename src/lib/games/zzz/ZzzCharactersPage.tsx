@@ -30,6 +30,7 @@ import {
   StatList,
   sumRolls,
 } from 'lib/games/shared/ui/Showcase'
+import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
   ActiveConditions,
@@ -203,7 +204,9 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const discs = useZzzStore((s) => s.discs)
   const saveBuild = useZzzStore((s) => s.saveBuild)
   const [buildIndex, setBuildIndex] = useState(0)
-  const [coreSkill, setCoreSkill] = useState('6')
+  // Trying another Core Skill than the build's, not saved
+  const [coreSkill, setCoreSkill] = useState<number>()
+  const gameData = useZzzGameData()
   const [conditions, setConditions] = useState<ActiveConditions>(statScreenConditions())
   const [editing, setEditing] = useState(false)
   // The Character menu (after HSR's), on the build shown: other saved builds to switch with, and saved builds
@@ -214,11 +217,12 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   // Re-render when the scoring weights or the DPS score's setup change
   useBuildWeightsVersion('zzz')
 
-  const build = entry.builds[Math.min(buildIndex, entry.builds.length - 1)]
-  const resolved = useMemo(() => resolveBuild(build, discs), [build, discs])
+  const savedBuild = entry.builds[Math.min(buildIndex, entry.builds.length - 1)]
+  const build = useMemo(() => (coreSkill === undefined ? savedBuild : { ...savedBuild, coreSkillLevel: coreSkill }), [savedBuild, coreSkill])
+  const resolved = useMemo(() => resolveBuild(build, discs), [build, discs, gameData])
   const computed = useMemo(
-    () => (resolved.ok ? computeStats({ ...resolved.build, coreSkillLevel: Number(coreSkill), conditions }) : undefined),
-    [resolved, coreSkill, conditions],
+    () => (resolved.ok ? computeStats({ ...resolved.build, conditions }) : undefined),
+    [resolved, conditions],
   )
 
   const agent = resolved.ok ? resolved.build.agent : undefined
@@ -228,15 +232,16 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
   const worn = resolved.ok ? resolved.build.discs : []
   // Scored for this agent in this build, see optimizer/discWeights.ts
-  const discWeights = agent ? zzzBuildWeights(build, worn, { builds: roster, discs }, Number(coreSkill)) : {}
+  const discWeights = agent ? zzzBuildWeights(build, worn, { builds: roster, discs }) : {}
 
   const form = editing && (
     <AgentForm
-      initial={build}
+      initial={savedBuild}
       images={images}
       submitLabel='Save'
       onSubmit={(changed) => {
         saveBuild(changed)
+        setCoreSkill(undefined)
         setEditing(false)
       }}
       onCancel={() => setEditing(false)}
@@ -274,7 +279,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                   {!editing && (
                     <CharacterKindMenu
                       kind={ZZZ_CHARACTER_KIND}
-                      owner={build}
+                      owner={savedBuild}
                       name={agent.name}
                       owners={allBuilds}
                       gearById={discById}
@@ -289,13 +294,22 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                 </Group>
               </div>
               {form}
-              <Select size='xs' allowDeselect={false} value={coreSkill} onChange={(value) => setCoreSkill(value ?? '6')} data={CORE_SKILL_OPTIONS} />
+              <Select
+                size='xs'
+                allowDeselect={false}
+                value={String(buildCoreSkill(build))}
+                onChange={(value) => setCoreSkill(Number(value ?? 6))}
+                data={CORE_SKILL_OPTIONS}
+              />
               {entry.builds.length > 1 && (
                 <Select
                   size='xs'
                   allowDeselect={false}
                   value={String(Math.min(buildIndex, entry.builds.length - 1))}
-                  onChange={(value) => setBuildIndex(Number(value ?? 0))}
+                  onChange={(value) => {
+                    setBuildIndex(Number(value ?? 0))
+                    setCoreSkill(undefined)
+                  }}
                   data={entry.builds.map((b, i) => ({
                     value: String(i),
                     label: `Build ${i + 1}: ${b.wEngineId ? W_ENGINES[b.wEngineId]?.name ?? 'W-Engine' : 'No W-Engine'}`,
@@ -311,7 +325,6 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                     wEngine={wEngine}
                     build={build}
                     worn={worn}
-                    coreSkill={Number(coreSkill)}
                     roster={roster}
                     discs={discs}
                     images={images}

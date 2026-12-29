@@ -51,7 +51,7 @@ export type AgentData = {
   base: AgentBaseStats,
   // Rupture agents only: Sheer Force per point of final ATK and max HP, each part rounded down (matched Yixuan's stat screen)
   sheerForce?: { fromAtk: number, fromHp: number },
-  // Core Skill effects by Core Skill level (1 = A ... 6 = F)
+  // Core Skill effects by Core Skill level (0 = not enhanced, 1 = A ... 6 = F)
   coreEffects: Record<number, StatEffect[]>,
 }
 

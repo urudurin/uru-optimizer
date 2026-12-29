@@ -4,19 +4,20 @@ import type {
 } from 'lib/games/zzz/data/dataTypes'
 import { ZzzStats } from 'lib/games/zzz/types'
 
-// Unity (Core Skill) CRIT Rate by Core Skill level A-F. The DMG part of Unity isn't a stat-screen value
-const YE_UNITY_CRIT_RATE = [17.5, 20, 22.5, 25, 27.5, 30]
+// Unity (Core Skill) CRIT Rate by Core Skill level, not enhanced then A-F (genshin-optimizer's coreParams). The DMG part
+// of Unity isn't a stat-screen value
+const YE_UNITY_CRIT_RATE = [15, 17.5, 20, 22.5, 25, 27.5, 30]
 
 const yeCoreEffects: Record<number, StatEffect[]> = Object.fromEntries(
   YE_UNITY_CRIT_RATE.map((value, i) => [
-    i + 1,
+    i,
     [
       {
         stat: ZzzStats.CRIT_RATE,
         value,
         when: 'onField',
         source: 'Core Skill: Unity',
-        confidence: i === 5 ? 'confirmed' : 'sourced',
+        confidence: i === 6 ? 'confirmed' : 'sourced',
       } satisfies StatEffect,
     ],
   ]),
@@ -48,7 +49,7 @@ export const YE_SHUNGUANG: AgentData = {
 
 // Used for agents whose Core Skill has no effect that shows up as a stat
 function coreEffectsAtEveryLevel(effects: StatEffect[]): Record<number, StatEffect[]> {
-  return Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [level, effects]))
+  return Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((level) => [level, effects]))
 }
 
 export const MIYABI: AgentData = {

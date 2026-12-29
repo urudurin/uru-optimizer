@@ -1,4 +1,5 @@
 import { formatNumber } from 'lib/games/shared/format'
+import { CORE_SKILL_NAMES } from 'lib/games/zzz/data/agentLevels'
 import type { Condition } from 'lib/games/zzz/data/dataTypes'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 
@@ -11,7 +12,7 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   freezeOrShatter: 'A squad member applied Freeze or triggered Shatter',
 }
 
-export const CORE_SKILL_OPTIONS = ['A', 'B', 'C', 'D', 'E', 'F'].map((label, i) => ({ value: String(i + 1), label: `Core Skill ${label}` }))
+export const CORE_SKILL_OPTIONS = CORE_SKILL_NAMES.map((label, i) => ({ value: String(i), label: `Core Skill ${label}` }))
 
 export type StatRow = { key: keyof FinalStats, label: string, suffix?: string, ruptureOnly?: boolean }
 

@@ -5,6 +5,11 @@ import {
 } from 'lib/games/shared/ui/BenchmarksView'
 import { useScoringSetup } from 'lib/games/shared/ui/CharacterScoring'
 import { agentHits } from 'lib/games/zzz/damage/damage'
+import {
+  agentAtBuild,
+  buildCoreSkill,
+  CORE_SKILL_NAMES,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
@@ -98,19 +103,21 @@ export function ZzzBenchmarksPage() {
   const roster = useMemo(() => zzzRoster(builds), [builds, gameData])
   const [picked, setPicked] = useState<string | null>(null)
   const agents = useMemo(() => Object.values(AGENTS).filter((agent) => agentHits(agent.id).length > 0), [gameData])
-  const agent: AgentData | undefined = (picked ? AGENTS[picked] : undefined) ?? agents.find((a) => builds.some((b) => b.agentId === a.id)) ?? agents[0]
-  const id = agent?.id ?? ''
+  const shown: AgentData | undefined = (picked ? AGENTS[picked] : undefined) ?? agents.find((a) => builds.some((b) => b.agentId === a.id)) ?? agents[0]
+  const id = shown?.id ?? ''
   const scoring = useScoringSetup('zzz', id, zzzScoringDefaults(id), zzzDamageDefaults(id))
-  const metadata = agent ? zzzMetadata(agent) : undefined
   const build = roster.find((b) => b.agentId === id)
+  const agent = shown && agentAtBuild(shown, build)
+  const metadata = agent ? zzzMetadata(agent) : undefined
   const worn = build ? Object.values(build.discIds).flatMap((discId) => discs.find((d) => d.id === discId) ?? []) : []
 
-  const key = JSON.stringify([id, build, scoring.settings, worn.map((d) => d.id), metadata?.source, metadata?.simulation])
+  const key = JSON.stringify([id, agent?.level, agent?.base, build, scoring.settings, worn.map((d) => d.id), metadata?.source, metadata?.simulation])
   const data = useMemo((): BenchmarksData | undefined => {
     if (!agent || !metadata || !build) return undefined
     const own = worn.length === 6
     const pieces = own ? worn : plainDiscs(metadata)
     const refinement = build.wEngineRefinement ?? 1
+    const level = `level ${agent.level}, Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]}`
     const setup = zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(pieces) }, true, {
       builds: roster,
       discs,
@@ -119,7 +126,7 @@ export function ZzzBenchmarksPage() {
       agent,
       wEngine: build.wEngineId ? W_ENGINES[build.wEngineId] : undefined,
       wEngineRefinement: refinement,
-      coreSkillLevel: 6,
+      coreSkillLevel: buildCoreSkill(build),
       conditions: scoring.settings.conditions,
       teamEffects: setup.combatEffects,
       discs: pieces,
@@ -134,8 +141,8 @@ export function ZzzBenchmarksPage() {
       slots: chosen.map((d) => `Slot ${d.slot}`),
       sets: describeSets(chosen),
       basis: own
-        ? `${agent.name}'s worn discs and W-Engine${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}, Core Skill F.`
-        : `A plain build (nothing worn): six +15 S-rank discs, ${build.wEngineId ? 'the saved W-Engine' : 'no W-Engine'}, Core Skill F.`,
+        ? `${agent.name}'s worn discs and W-Engine${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}, ${level}.`
+        : `A plain build (nothing worn): six +15 S-rank discs, ${build.wEngineId ? 'the saved W-Engine' : 'no W-Engine'}, ${level}.`,
       ...(own ? { current: { damage: inputs.input.score({}), score: zzzDamageScore(input, setup.damageSetup, variants) } } : {}),
     }
   }, [key, roster, discs])

@@ -61,12 +61,12 @@ describe('resolveBuild', () => {
     expect(result.notes).toEqual(['Disc d2 from this build isn\'t in your imported discs, so it is left out'])
   })
 
-  it('notes a level mismatch', () => {
+  it('notes when the stats at the build\'s level haven\'t loaded', () => {
     const result = resolveBuild(makeBuild({ level: 50 }), [])
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.notes[0]).toBe('The build is level 50 but the agent data is for level 60, so base stats may be off')
+    expect(result.notes[0]).toBe('The build is level 50 but its stats at that level haven\'t loaded, so level 60 is shown')
   })
 
   it('resolves a build with no W-Engine', () => {

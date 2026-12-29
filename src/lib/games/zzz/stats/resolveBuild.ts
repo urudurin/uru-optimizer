@@ -1,3 +1,7 @@
+import {
+  agentAtBuild,
+  buildCoreSkill,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
   AgentData,
@@ -7,9 +11,11 @@ import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import type { Disc } from 'lib/games/zzz/types'
 
-// Everything the calculator needs from a saved build except the conditions and Core Skill level, which the user picks
+// Everything the calculator needs from a saved build except the conditions, which the user picks
 export type ResolvedBuild = {
+  // With the build's level and Core Skill in the base stats (data/agentLevels.ts)
   agent: AgentData,
+  coreSkillLevel: number,
   // None until the user picks one (default builds, state/roster.ts)
   wEngine?: WEngineData,
   wEngineRefinement: number,
@@ -26,15 +32,16 @@ export function isSupportedBuild(build: ImportedBuild): boolean {
 
 // Never throws: anything it can't resolve is reported in plain words
 export function resolveBuild(build: ImportedBuild, allDiscs: Disc[]): ResolveResult {
-  const agent = AGENTS[build.agentId]
-  if (!agent) return { ok: false, reason: `No data for agent "${build.name}" (id ${build.agentId}) yet` }
+  const known = AGENTS[build.agentId]
+  if (!known) return { ok: false, reason: `No data for agent "${build.name}" (id ${build.agentId}) yet` }
+  const agent = agentAtBuild(known, build)
 
   const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
   if (build.wEngineId && !wEngine) return { ok: false, reason: `No data for W-Engine id ${build.wEngineId} yet` }
 
   const notes: string[] = []
   if (build.level !== agent.level) {
-    notes.push(`The build is level ${build.level} but the agent data is for level ${agent.level}, so base stats may be off`)
+    notes.push(`The build is level ${build.level} but its stats at that level haven't loaded, so level ${agent.level} is shown`)
   }
 
   const byId = new Map(allDiscs.map((disc) => [disc.id, disc]))
@@ -45,5 +52,5 @@ export function resolveBuild(build: ImportedBuild, allDiscs: Disc[]): ResolveRes
     else notes.push(`Disc ${discId} from this build isn't in your imported discs, so it is left out`)
   }
 
-  return { ok: true, build: { agent, wEngine, wEngineRefinement: build.wEngineRefinement, discs }, notes }
+  return { ok: true, build: { agent, coreSkillLevel: buildCoreSkill(build), wEngine, wEngineRefinement: build.wEngineRefinement, discs }, notes }
 }

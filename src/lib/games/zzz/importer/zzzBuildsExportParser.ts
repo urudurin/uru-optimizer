@@ -40,6 +40,10 @@ export type ImportedBuild = {
   element: string,
   specialty: string,
   level: number,
+  // 0 = not enhanced, 1-6 = A-F. Missing counts as F (saves from before it was read, exports without it)
+  coreSkillLevel?: number,
+  // Promotions done (0-5), when the source says; from the level otherwise (data/agentLevels.ts)
+  promotion?: number,
   mindscapeLevel: number,
   wEngineId?: string,
   wEngineRefinement: number,
@@ -265,7 +269,7 @@ function parseBuild(
     name: asString(raw.name) ?? agentId,
     element: asString(raw.element) ?? '',
     specialty: asString(raw.specialty) ?? '',
-    level: asFiniteNumber(raw.level) ?? 1,
+    level: asFiniteNumber(raw.level) ?? 60,
     mindscapeLevel: asFiniteNumber(raw.mindscapeLevel) ?? 0,
     wEngineId: wEngine ? asId(wEngine.id) : undefined,
     wEngineRefinement: asFiniteNumber(raw.wEngineRefinement) ?? 1,

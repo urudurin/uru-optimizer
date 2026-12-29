@@ -9,6 +9,10 @@ import {
   agentHits,
   type DamageSetup,
 } from 'lib/games/zzz/damage/damage'
+import {
+  agentAtBuild,
+  buildCoreSkill,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { getPreset } from 'lib/games/zzz/data/presets'
@@ -55,11 +59,11 @@ function usesDamage(agent: AgentData, wEngineId: string | undefined, worn: Disc[
     && sameWeights(weightsFromPriority(preset.substatPriority), table)
 }
 
-// Before the user's own weights (the Scoring weights modal shows these as the defaults). Core Skill level 6 (F) unless
-// the page says otherwise
-export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], roster: Roster, coreSkillLevel = 6): Record<string, number> {
-  const agent = AGENTS[build.agentId]
-  if (!agent) return {}
+// Before the user's own weights (the Scoring weights modal shows these as the defaults)
+export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], roster: Roster): Record<string, number> {
+  const known = AGENTS[build.agentId]
+  if (!known) return {}
+  const agent = agentAtBuild(known, build)
   const table = defaultDiscWeights(agent)
   if (!usesDamage(agent, build.wEngineId, worn, table)) return table
   const settings = currentScoringSettings('zzz', agent.id, zzzScoringDefaults(agent.id))
@@ -69,7 +73,7 @@ export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], rost
     agent,
     wEngine: build.wEngineId ? W_ENGINES[build.wEngineId] : undefined,
     wEngineRefinement: refinement,
-    coreSkillLevel,
+    coreSkillLevel: buildCoreSkill(build),
     conditions: settings.conditions,
     teamEffects: setup.combatEffects,
     discs: worn,
@@ -77,8 +81,8 @@ export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], rost
   return inputs ? weightsFromDamage(inputs.input, table, RULES) : table
 }
 
-export function zzzBuildWeights(build: ImportedBuild, worn: Disc[], roster: Roster, coreSkillLevel = 6): Record<string, number> {
-  return withWeightOverrides('zzz', build.agentId, defaultBuildDiscWeights(build, worn, roster, coreSkillLevel))
+export function zzzBuildWeights(build: ImportedBuild, worn: Disc[], roster: Roster): Record<string, number> {
+  return withWeightOverrides('zzz', build.agentId, defaultBuildDiscWeights(build, worn, roster))
 }
 
 // The same for a build in the optimizer, with the squad, enemy and rotation set there; damage: undefined for other ranks

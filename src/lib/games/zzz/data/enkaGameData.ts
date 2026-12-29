@@ -1,7 +1,12 @@
 import { enkaStoreLoader } from 'lib/games/shared/enka'
+import {
+  agentBaseStats,
+  type AvatarEntry,
+  MAX_AGENT_LEVEL,
+  registerAvatar,
+} from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
-  AgentBaseStats,
   AgentData,
   Specialty,
   WEngineData,
@@ -29,16 +34,6 @@ import {
 // stat screen never shows passives anyway), Core Skill effects that aren't base stats, and Rupture agents' Sheer Force
 // from HP (0 here, which leaves their Sheer Force low).
 
-type AvatarEntry = {
-  Name?: string,
-  ProfessionType?: string,
-  ElementTypes?: string[],
-  BaseProps?: Record<string, number>,
-  GrowthProps?: Record<string, number>,
-  PromotionProps?: Record<string, number>[],
-  CoreEnhancementProps?: Record<string, number>[],
-}
-
 type WeaponEntry = {
   ItemName?: string,
   Rarity?: number,
@@ -46,11 +41,6 @@ type WeaponEntry = {
   MainStat?: { PropertyId: number, PropertyValue: number },
   SecondaryStat?: { PropertyId: number, PropertyValue: number },
 }
-
-const AGENT_LEVEL = 60
-// Level 60 after the last promotion, and Core Skill F: what the hand-written agents assume
-const PROMOTION = 5
-const CORE_SKILL = 6
 
 // W-Engines at level 60, fully modified (break level 5), from the example in Enka's docs:
 // 684 = 46 * (1 + 94090 / 10000 + 44610 / 10000) and 2400 = 960 * (1 + 15000 / 10000). Same for every rarity: it gives
@@ -74,26 +64,6 @@ const SECONDARY_STATS: Record<number, { stat: ZzzStatsValues, scale: number }> =
   31402: { stat: ZzzStats.ANOMALY_MASTERY, scale: 100 },
 }
 
-// Base Total = BaseProps + Growth x (level - 1) / 10000 + Promotion + Core Enhancement, rounded down as Enka advises,
-// except HP: the game keeps its fraction (10 of the user's stat screens, Oct 30 2026, match only that way)
-export function agentBaseStats(entry: AvatarEntry, level = AGENT_LEVEL): AgentBaseStats {
-  const promotion = entry.PromotionProps?.[PROMOTION] ?? {}
-  const core = entry.CoreEnhancementProps?.[CORE_SKILL] ?? {}
-  const total = (id: string) => (entry.BaseProps?.[id] ?? 0) + ((entry.GrowthProps?.[id] ?? 0) * (level - 1)) / 10000 + (promotion[id] ?? 0) + (core[id] ?? 0)
-  return {
-    hp: total('11101'),
-    atk: Math.floor(total('12101')),
-    def: Math.floor(total('13101')),
-    impact: Math.floor(total('12201')),
-    critRate: total('20101') / 100,
-    critDmg: total('21101') / 100,
-    anomalyMastery: Math.floor(total('31401')),
-    anomalyProficiency: Math.floor(total('31201')),
-    penRatio: total('23101') / 100,
-    energyRegen: total('30501') / 100,
-  }
-}
-
 const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1, '1531': 0.1 }
 
 export function agentFromEnka(id: string, entry: AvatarEntry, name: string): AgentData {
@@ -103,12 +73,12 @@ export function agentFromEnka(id: string, entry: AvatarEntry, name: string): Age
     name,
     element: elementOf(id, entry.ElementTypes),
     specialty,
-    level: AGENT_LEVEL,
+    level: MAX_AGENT_LEVEL,
     base: agentBaseStats(entry),
     // Rupture agents' Sheer Force from HP is a Core Passive, not in the store: 0.1 per HP for Banyue, Manato and Yidhari
     // (genshin-optimizer's core_hpSheerForce), none known for the rest
     ...(specialty === 'Rupture' ? { sheerForce: { fromAtk: 0.3, fromHp: HP_SHEER_FORCE[id] ?? 0 } } : {}),
-    coreEffects: Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [level, []])),
+    coreEffects: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((level) => [level, []])),
   }
 }
 
@@ -142,6 +112,8 @@ export async function loadZzzGameData(): Promise<ZzzGameDataResult | undefined> 
   let agents = 0
   let wEngines = 0
   for (const [id, entry] of Object.entries(avatars)) {
+    // Everyone's, hand-written agents too: base stats below level 60 or Core Skill F (data/agentLevels.ts)
+    if (entry.BaseProps) registerAvatar(id, entry)
     const name = entry.Name ? names[entry.Name] : undefined
     if (AGENTS[id] || !name || !entry.BaseProps) continue
     AGENTS[id] = agentFromEnka(id, entry, name)

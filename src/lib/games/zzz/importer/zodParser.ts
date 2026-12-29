@@ -4,6 +4,7 @@ import {
   nameIndex,
   nameKey,
 } from 'lib/games/shared/scanImport'
+import { MAX_CORE_SKILL } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
@@ -186,7 +187,8 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
     if (engineKey && !wEngineId) unknown.engines.add(engineKey)
     const level = whole(raw.level) ?? agent.level
     const core = whole(raw.core)
-    if (level < agent.level || (core !== undefined && core < 6)) below.push(agent.name)
+    const promotion = whole(raw.promotion)
+    if (core !== undefined && core < MAX_CORE_SKILL) below.push(agent.name)
     builds.push({
       // Refresh the agent's saved build instead of adding a second one
       id: saved.builds.find((b) => b.agentId === agentId)?.id ?? `zod-${agentId}`,
@@ -195,6 +197,8 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
       element: agent.element,
       specialty: agent.specialty,
       level,
+      ...(core !== undefined ? { coreSkillLevel: core } : {}),
+      ...(promotion !== undefined ? { promotion } : {}),
       mindscapeLevel: whole(raw.mindscape) ?? 0,
       ...(wEngineId ? { wEngineId } : {}),
       wEngineRefinement: whole(raw.wenginePhase) ?? whole(listed?.phase) ?? 1,
@@ -209,7 +213,7 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
   if (unknown.agents.size > 0) warn('MALFORMED_BUILD', `Agents this app doesn't know yet, skipped: ${listNames(unknown.agents)}`)
   if (unknown.engines.size > 0) warn('MALFORMED_BUILD', `W-Engines this app doesn't know yet, left empty: ${listNames(unknown.engines)}`)
   if (below.length > 0) {
-    warn('MALFORMED_BUILD', `Below level 60 or Core Skill F, but shown at level 60 and Core Skill F, so stronger than in game: ${listNames(below)}`)
+    warn('MALFORMED_BUILD', `Below Core Skill F: their stats are right, but the buffs and damage bonuses in their kit are counted at F: ${listNames(below)}`)
   }
   const lowRank = discs.filter((disc) => disc.rarity !== 'S' && disc.substats.length > 0).length
   if (lowRank > 0) warn('INVALID_SUBSTAT', `${lowRank} A and B-rank discs: their substats aren't counted, the roll values aren't known yet`)
