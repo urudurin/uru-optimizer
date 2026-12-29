@@ -3,6 +3,7 @@ import {
   type AnomalyBonuses,
   type HitScoped,
   type KindBonus,
+  SCREENSHOT_SKILL_KEYS,
 } from 'lib/games/zzz/damage/damage'
 import {
   SET_EFFECTS,
@@ -103,6 +104,27 @@ const LUCIA_HARMONY_HITS = [
   'ChainAttackStageOfBrilliance:0',
   'UltimateChargeGreatArmor:0',
 ]
+
+// Sunbringer's Embermark (Core Skill, the user's screenshots): these skills, and Maim, add a share of their actual DMG
+// to the target, all of it dealt again as Emberburst when Torch of Eternal Day or "This Wish" lands. Counted as a
+// scale on the hits (1 + share), assuming every Embermark gets burst. Mindscape 2: every other skill adds 30%, and all
+// Embermark is 35% more
+const SUNBRINGER_EMBERMARK_SKILLS = [
+  'BasicAttackFlagbearerGatheringBlades',
+  'EXSpecialAttackNightburnEternalDarknessDemise',
+  'EXSpecialAttackKindledLightTorchOfEternalDay',
+  'UltimateFaceTheRoadAheadTogether',
+  'UltimateThisWishShallReshapeTheWorld',
+]
+function sunbringerEmbermark(mindscape: number): HitScoped {
+  const more = mindscape >= 2 ? 1.35 : 1
+  const scale: HitScoped = {}
+  for (const skill of SCREENSHOT_SKILL_KEYS['1601'] ?? []) {
+    const share = SUNBRINGER_EMBERMARK_SKILLS.includes(skill) ? 0.6 : skill === 'Maim' ? 0.4 : mindscape >= 2 ? 0.3 : 0
+    if (share) scale[skill] = 1 + share * more
+  }
+  return scale
+}
 
 // By agent id
 export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
@@ -1401,6 +1423,161 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       minMindscape: 6,
       resIgnore: () => 15,
       hitScale: () => ({ special: 2.5 }),
+      confidence: 'sourced',
+    },
+  ],
+  // Sunbringer (her Core Skill, Additional Ability and Mindscapes from the user's screenshots, Dec 12 2026)
+  '1601': [
+    {
+      id: 'sunbringer-core-crit-from-crit-dmg',
+      label: 'Core Skill: CRIT Rate +0.35% per 1% CRIT DMG (her Sharp damage uses CRIT Rate and Laceration, not CRIT DMG)',
+      critRateFromCritDmg: 0.35,
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-eternal-day',
+      label: 'Core Skill: Eternal Day, CRIT Rate +40% and DEF ignore 20% (from entering combat, renewed by EX Specials and Gathering Blades)',
+      toggle: { kind: 'switch', label: 'Eternal Day' },
+      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 40 }],
+      defIgnore: () => 20,
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-core-assist-follow-up',
+      label: 'Core Skill: Eldreda\'s and Lindverne\'s Assist Follow-Ups DMG +20%',
+      skills: () => ({ AssistFollowUpUnfalteringZeal: 20, AssistFollowUpUnwaveringDevotion: 20 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-emberburst',
+      label:
+        'Core Skill: Emberburst deals 60% of Gathering Blades, Eternal Darkness\'s Demise, Torch of Eternal Day and both Ultimates again, and 40% of Maim (more at Mindscape 2)',
+      toggle: { kind: 'switch', label: 'Emberburst' },
+      hitScale: (context) => sunbringerEmbermark(context.mindscape),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-ability-laceration',
+      label: 'Additional Ability: All Wishes United, Laceration DMG +25% with another Stun, Defense or Armorer agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      laceration: () => 25,
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-m1',
+      label: 'Mindscape 1: Fire RES ignore 15%',
+      minMindscape: 1,
+      resIgnore: () => 15,
+      confidence: 'sourced',
+    },
+  ],
+  // Severian
+  '1631': [
+    {
+      id: 'severian-core',
+      label: 'Core Skill: CRIT DMG +60% and DMG +25%',
+      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 60 }, { stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'severian-core-wind',
+      label: 'Core Skill: DMG +30% more with another Wind agent in the squad',
+      toggle: { kind: 'switch', label: 'Another Wind agent' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 30 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'severian-ability',
+      label: 'Additional Ability: ATK +8.5 per 1% of her CRIT Rate (up to 850), with a Support or Stun agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'critRate', above: 0, per: 8.5, max: 850 } }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'severian-m1',
+      label: 'Mindscape 1: Wind RES ignore 15%',
+      minMindscape: 1,
+      resIgnore: () => 15,
+      confidence: 'sourced',
+    },
+    {
+      id: 'severian-m2',
+      label: 'Mindscape 2: PEN Ratio +20% after a dodge into a Basic Attack',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'After a dodge Basic Attack' },
+      stats: () => [{ stat: ZzzStats.PEN_RATIO, value: 20 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'severian-m4',
+      label: 'Mindscape 4: ATK +10% in combat',
+      minMindscape: 4,
+      toggle: { kind: 'switch', label: 'In combat' },
+      stats: () => [{ stat: ZzzStats.ATK_P, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      // GO adds 350% to the multiplier (addlMult_); as a scale at skill level 12 (4,056.1% -> 4,406.1%)
+      id: 'severian-m6',
+      label: 'Mindscape 6: Azure Winds: Shadowhunt multiplier +350% (taken at skill level 12)',
+      minMindscape: 6,
+      hitScale: () => ({ BasicAttackAzureWindsShadowhunt: 4406.1 / 4056.1 }),
+      confidence: 'sourced',
+    },
+  ],
+  // Phoenix. Her Abloom hits are rotation lines (damage.ts PHOENIX_ABLOOM); Sear's anomaly CRIT for the squad counts for
+  // her own anomalies only (team buffs don't carry anomaly CRIT yet). Not yet: Mindscape 4's extra Abloom and Mindscape
+  // 6's Abloom DEF ignore
+  '1641': [
+    {
+      id: 'phoenix-core-ap',
+      label: 'Core Skill: Anomaly Proficiency +85',
+      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 85 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-sear',
+      label: 'Core Skill: Sear, anomalies can CRIT: CRIT Rate 30% + 0.7% per point of Anomaly Mastery above 155 (up to 100%), CRIT DMG 25%',
+      toggle: { kind: 'switch', label: 'Sear' },
+      anomalies: () => {
+        const crit = { critRate: 30, critRatePerAm: 0.7, critRateAmAbove: 155, critDmg: 25 }
+        return { anomaly: crit, disorder: crit }
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-abloom-crit',
+      label: 'Basic Attack and Ultimate: their Abloom CRIT DMG +40%',
+      anomalies: () => ({ abloom: { critDmg: 40 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-ability',
+      label: 'Additional Ability: with Sear, anomaly CRIT DMG +15% with 3 Anomaly or Krampus Compliance Authority agents',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      anomalies: () => ({ anomaly: { critDmg: 15 }, disorder: { critDmg: 15 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-m1',
+      label: 'Mindscape 1: with Sear, anomaly CRIT DMG +25%',
+      minMindscape: 1,
+      anomalies: () => ({ anomaly: { critDmg: 25 }, disorder: { critDmg: 25 } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-m2',
+      label: 'Mindscape 2: DMG +30% with Sear',
+      minMindscape: 2,
+      toggle: { kind: 'switch', label: 'Sear' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 30 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoenix-m6',
+      label: 'Mindscape 6: RES ignore 15%',
+      minMindscape: 6,
+      resIgnore: () => 15,
       confidence: 'sourced',
     },
   ],

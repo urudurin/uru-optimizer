@@ -59,9 +59,22 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [96, 105, 115, 125, 135], note: 'Anomaly Proficiency' },
     { stat: ZzzStats.ELEMENT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad DMG after Refringe' },
   ]),
+  // Dragonfire Mirage (Sunbringer's): R1 from the user's screenshot; R2-R5 not known yet, so R1 values at every refinement
+  '14160': passive('Dragonfire Mirage', 'Armorer', [
+    { stat: ZzzStats.CRIT_RATE, values: [20, 20, 20, 20, 20], note: 'CRIT Rate' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [20, 20, 20, 20, 20], note: 'Fire DMG after an EX Special or entering combat', element: 'Fire' },
+  ]),
   '14161': passive('Crimson Thirst', 'Armorer', [
     { stat: ZzzStats.CRIT_RATE, values: [25, 27.5, 30, 32.5, 35], note: 'CRIT Rate' },
     { stat: ZzzStats.ELEMENT_DMG, values: [15, 17.5, 20, 22.5, 25], note: 'Electric DMG', element: 'Electric' },
+  ]),
+  '14163': passive('Incarcerating Grip', 'Attack', [
+    { stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'CRIT Rate' },
+    { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'ATK after Basic Attack hits' },
+  ]),
+  '14164': passive('Plume of Rebirth', 'Anomaly', [
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [90, 99, 108, 117, 126], note: 'Anomaly Proficiency' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [40, 44, 48, 52, 56], note: 'Fire DMG after an anomaly CRIT', element: 'Fire' },
   ]),
 
   // B-rank

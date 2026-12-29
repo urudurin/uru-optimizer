@@ -81,4 +81,6 @@ export const FACTIONS: Record<string, Faction> = {
   '1591': 'RoscaeliferExternalStrategyDepartment', // Sigrid
   '1611': 'RoscaeliferExternalStrategyDepartment', // Claret
   '1621': 'RoscaeliferExternalStrategyDepartment', // Roxy
+  '1631': 'CriminalInvestigationSpecialResponseTeam', // Severian
+  '1641': 'KrampusComplianceAuthority', // Phoenix
 }

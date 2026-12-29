@@ -239,6 +239,12 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     }),
   ],
   '14162': (r) => [ignoreEffect('crimson-moon-casket', 'Crimson Moon Casket', 'Stun', 'res', at([15, 17.3, 19.5, 21.8, 24], r), { element: 'Wind' })],
+  '14163': (r) => [
+    ignoreEffect('incarcerating-grip', 'Incarcerating Grip', 'Attack', 'res', at([15, 17.3, 19.5, 21.8, 24], r), {
+      element: 'Wind',
+      toggle: { kind: 'switch', label: 'After Basic Attack hits' },
+    }),
+  ],
   '14129': (r) => [
     ignoreEffect('myriad-eclipse', 'Myriad Eclipse', 'Attack', 'def', at([25, 28.75, 32.5, 36.25, 40], r), {
       toggle: { kind: 'switch', label: 'Death Sentence' },
@@ -268,6 +274,15 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
   '14105': (r) => [sheerEffect('krakens-cradle', 'Kraken\'s Cradle', 'Ice', at([6, 7, 8, 9, 10], r), 3)],
   '14147': (r) => [sheerEffect('wrathful-vajra', 'Wrathful Vajra', 'Fire', at([9, 10.35, 11.7, 13.05, 14.4], r), 2)],
   '14153': (r) => [sheerEffect('starlight-rider-faceplate', 'Starlight Rider Faceplate', 'Physical', at([10, 11.5, 13, 14.5, 16], r), 2)],
+  '14160': () => [{
+    id: 'dragonfire-mirage-sharp',
+    label: 'Dragonfire Mirage: Fire Sharp DMG +10% after an EX Special or entering combat (R1; higher refinements not known yet)',
+    specialty: 'Armorer',
+    element: 'Fire',
+    toggle: { kind: 'switch', label: 'After an EX Special' },
+    sharpDmg: () => 10,
+    confidence: 'unverified',
+  }],
   '14161': (r) => [{
     id: 'crimson-thirst-sharp',
     label: `Crimson Thirst: Electric Sharp DMG +${at([10, 11.5, 13, 14.5, 16], r)}% after an EX Special`,

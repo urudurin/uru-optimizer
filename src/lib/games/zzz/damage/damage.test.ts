@@ -289,7 +289,15 @@ describe('ZZZ damage', () => {
 
     // Jane's Assault CRIT: 40% + 0.16% per Anomaly Proficiency, 50% CRIT DMG
     const assault = rotationAnomaly('x', 'Physical', { counts: { 'anomaly:assault': 1 }, skillLevel: 12 }, [], resolveZzzCombat('1261', 0, {}).anomalyBonus)
-    expect(assault.anomalyCrits).toEqual([{ multiplier: 713, bonusMultiplier: 0, critRate: 40, critRatePerAp: 0.16, critDmg: 50 }])
+    expect(assault.anomalyCrits).toEqual([{
+      multiplier: 713,
+      bonusMultiplier: 0,
+      critRate: 40,
+      critRatePerAp: 0.16,
+      critRatePerAm: 0,
+      critRateAmAbove: 0,
+      critDmg: 50,
+    }])
     const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
     const rate = Math.min(1, (40 + 0.16 * stats.anomalyProficiency) / 100)
     expect(rotationDamage(stats, { ...setup, ...assault }) / rotationDamage(stats, { ...setup, anomalyMultiplier: 713 })).toBeCloseTo(1 + rate * 0.5, 6)
@@ -394,6 +402,61 @@ describe('ZZZ damage', () => {
     const stunned = resolveZzzCombat(ARIA, 0, {}, undefined, true).anomalyBonus
     expect(rotationAnomaly(ARIA, 'Ether', rotation, [], stunned).anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm('Ether') * 1.5, 9)
     expect(rotationAnomaly(ARIA, 'Ether', { counts: { 'anomaly:corruption': 1 }, skillLevel: 12 }, [], stunned).anomalyMultiplier).toBe(1250 + 375)
+  })
+
+  it('Sunbringer: screenshot skills at level 12, her own default rotation, Emberburst and her kit', () => {
+    const SUNBRINGER = '1601'
+    const hits = agentHits(SUNBRINGER)
+    expect(hits.find((hit) => hit.skill === 'BasicAttackFlagbearerGatheringBlades')).toMatchObject({ base: 1961.8, growth: 0, kind: 'basic' })
+    expect(hits.find((hit) => hit.skill === 'EXSpecialAttackKindledLightTorchOfEternalDay')?.kind).toBe('exSpecial')
+    // The same multiplier at any skill level
+    const torch = hits.find((hit) => hit.skill === 'UltimateThisWishShallReshapeTheWorld')!
+    expect(hitMultiplier(torch, 1)).toBe(hitMultiplier(torch, 12))
+    const rotation = defaultRotation(SUNBRINGER)
+    expect(rotation.counts['Maim:0']).toBe(3)
+    expect(Object.keys(rotation.counts).every((key) => hits.some((hit) => hitKey(hit) === key))).toBe(true)
+
+    // Emberburst: +60% on its five skills, +40% on Maim; Mindscape 2 adds 30% on the rest and 35% more on all
+    const m0 = resolveZzzCombat(SUNBRINGER, 0, {})
+    expect(m0.hitScale.UltimateThisWishShallReshapeTheWorld).toBeCloseTo(1.6, 9)
+    expect(m0.hitScale.Maim).toBeCloseTo(1.4, 9)
+    expect(m0.hitScale.BasicAttackThornbreak).toBeUndefined()
+    const m2 = resolveZzzCombat(SUNBRINGER, 2, {})
+    expect(m2.hitScale.UltimateThisWishShallReshapeTheWorld).toBeCloseTo(1 + 0.6 * 1.35, 9)
+    expect(m2.hitScale.BasicAttackThornbreak).toBeCloseTo(1 + 0.3 * 1.35, 9)
+    expect(resolveZzzCombat(SUNBRINGER, 0, { 'sunbringer-emberburst': false }).hitScale).toEqual({})
+    // Laceration +25% (Additional Ability), CRIT Rate from CRIT DMG like Claret
+    expect(m0.lacerationBonus).toBe(25)
+    expect(m0.critRateFromCritDmg).toBe(0.35)
+  })
+
+  it('Phoenix: Abloom lines and Sear\'s anomaly CRIT from Anomaly Mastery above 155', () => {
+    const PHOENIX = '1641'
+    const abloom = anomalyHits(PHOENIX, 'Fire').filter((hit) => hit.kind === 'abloom')
+    expect(abloom.map((hit) => [hit.key, abloomShareMultiplier(hit)])).toEqual([
+      ['anomaly:abloom:phoenix-basic', 4.45 * 50],
+      ['anomaly:abloom:phoenix-ult', 5.97 * 50],
+    ])
+    const kit = resolveZzzCombat(PHOENIX, 0, {})
+    const rotation: Rotation = { counts: { 'anomaly:abloom:phoenix-basic': 1 }, skillLevel: 12 }
+    const anomaly = rotationAnomaly(PHOENIX, 'Fire', rotation, [], kit.anomalyBonus)
+    // Sear 30% + 0.7% per point above 155; Abloom CRIT DMG 25% (Sear) + 40% (Basic Attack) + 15% (Additional Ability, on by default)
+    expect(anomaly.anomalyCrits).toEqual([{
+      multiplier: 4.45 * 50,
+      bonusMultiplier: 0,
+      critRate: 30,
+      critRatePerAp: 0,
+      critRatePerAm: 0.7,
+      critRateAmAbove: 155,
+      critDmg: 80,
+    }])
+    const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
+    const plain = { ...setup, anomalyMultiplier: 4.45 * 50 }
+    const at = (anomalyMastery: number) =>
+      rotationDamage({ ...stats, anomalyMastery }, { ...setup, ...anomaly }) / rotationDamage({ ...stats, anomalyMastery }, plain)
+    expect(at(150)).toBeCloseTo(1 + 0.3 * 0.8, 6)
+    expect(at(200)).toBeCloseTo(1 + (0.3 + 0.007 * 45) * 0.8, 6)
+    expect(at(400)).toBeCloseTo(1 + 0.8, 6)
   })
 
   it('Velina: fixed-share Abloom, Energy Regen scaling up to its caps, Windbite and her squad bonus', () => {

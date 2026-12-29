@@ -174,7 +174,16 @@ export type DamageSetup = {
   debuffs: EnemyDebuffs,
 }
 
-export type AnomalyCrit = { multiplier: number, bonusMultiplier: number, critRate: number, critRatePerAp: number, critDmg: number }
+// critRatePerAm: CRIT Rate per point of Anomaly Mastery above critRateAmAbove (Phoenix's Sear)
+export type AnomalyCrit = {
+  multiplier: number,
+  bonusMultiplier: number,
+  critRate: number,
+  critRatePerAp: number,
+  critRatePerAm: number,
+  critRateAmAbove: number,
+  critDmg: number,
+}
 
 // DEF multiplier, with DEF ignore of some hits added to the team's shred (GO: DEF x (1 - DEF shred - DEF ignore))
 function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>, defIgnore = 0): number {
@@ -268,7 +277,8 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
     + (setup.flatHp ? stats.hp * setup.flatHp / 100 * f.dmgBonus * f.crit * f.def : 0)
   let anomalyHits = (setup.anomalyMultiplier ?? 0) * f.dmgBonus + (setup.anomalyBonusMultiplier ?? 0)
   for (const crit of setup.anomalyCrits ?? []) {
-    const rate = Math.min(1, Math.max(0, crit.critRate + crit.critRatePerAp * stats.anomalyProficiency) / 100)
+    const fromAm = crit.critRatePerAm * Math.max(0, stats.anomalyMastery - crit.critRateAmAbove)
+    const rate = Math.min(1, Math.max(0, crit.critRate + crit.critRatePerAp * stats.anomalyProficiency + fromAm) / 100)
     anomalyHits += (crit.multiplier * f.dmgBonus + crit.bonusMultiplier) * rate * crit.critDmg / 100
   }
   const ap = stats.anomalyProficiency
@@ -338,6 +348,7 @@ const VIVIAN_ID = '1331'
 const YANAGI_ID = '1221'
 const ARIA_ID = '1501'
 const VELINA_ID = '1561'
+const PHOENIX_ID = '1641'
 
 // Vivian's Abloom (GO's Vivian sheet and util.ts abloomDmgInst): an anomaly's single-hit multiplier (GO's
 // anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, at Core Skill F. Its
@@ -425,6 +436,13 @@ const NANGONG_ABLOOM: AnomalyHit[] = (
   [['Physical', 0.63], ['Fire', 9], ['Ice', 0.9], ['Electric', 3.6], ['Ether', 7.2], ['Wind', 0.36]] as const
 ).map(([attribute, share]) => ({ key: `anomaly:abloom:vibrato:${attribute}`, kind: 'abloom', label: `Abloom (Vibrato, ${attribute})`, attribute, share }))
 
+// Phoenix's Abloom (genshin-optimizer's Phoenix sheet: anom_mv_mult_ on Abloom, 225% + 20% per Basic Attack level and
+// 300% + 27% per Chain level): a share of a Burn's single hit, taken at skill level 12
+const PHOENIX_ABLOOM: AnomalyHit[] = [
+  { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack, x4.45)', attribute: 'Fire', share: 4.45 },
+  { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate, x5.97)', attribute: 'Fire', share: 5.97 },
+]
+
 // A fixed-share Abloom's multiplier in percent of ATK: the share times that attribute's single-hit anomaly multiplier
 export function abloomShareMultiplier(hit: AnomalyHit): number {
   return (hit.share ?? 0) * (ABLOOM[hit.attribute ?? 'Wind']?.perHit ?? 0)
@@ -448,6 +466,7 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
     ...(agentId === NANGONG_YU_ID ? NANGONG_ABLOOM : []),
     ...vortex.map((attribute): AnomalyHit => ({ key: `anomaly:vortex:${attribute}`, kind: 'vortex', label: `Vortex (${attribute})`, attribute })),
     ...(agentId === VELINA_ID ? VELINA_ABLOOM : []),
+    ...(agentId === PHOENIX_ID ? PHOENIX_ABLOOM : []),
     ...(agentId === VIVIAN_ID || agentId === ARIA_ID
       ? Object.keys(ABLOOM).map((attribute): AnomalyHit => ({ key: `anomaly:abloom:${attribute}`, kind: 'abloom', label: `Abloom (${attribute})`, attribute }))
       : []),
@@ -480,6 +499,8 @@ export type AnomalyBonus = {
   addPerSecondLeft?: number,
   critRate?: number,
   critRatePerAp?: number,
+  critRatePerAm?: number,
+  critRateAmAbove?: number,
   critDmg?: number,
 }
 export type AnomalyBonuses = Partial<Record<AnomalyKind | 'anomaly', AnomalyBonus>>
@@ -553,6 +574,8 @@ export function rotationAnomaly(
         bonusMultiplier: total * (bonus.dmg ?? 0) / 100,
         critRate: bonus.critRate ?? 0,
         critRatePerAp: bonus.critRatePerAp ?? 0,
+        critRatePerAm: bonus.critRatePerAm ?? 0,
+        critRateAmAbove: bonus.critRateAmAbove ?? 0,
         critDmg: bonus.critDmg,
       })
     }
@@ -648,6 +671,88 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
     { key: 'UltimateUnboundSwordstormContaminated', category: 'chain', hits: [[900, 0]], label: 'Unbound Swordstorm: on a Contaminated enemy' },
     { key: 'UltimateEternalImprisonmentTotalize', category: 'chain', hits: [[2250, 0]], label: 'Eternal Imprisonment: Totalize' },
   ],
+  // Phoenix's Core Skill: Sear's additional DMG, 50% of ATK as EX Special Attack DMG (genshin-optimizer's Phoenix sheet,
+  // core_dmg at Core Skill F)
+  '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], label: 'Core Skill: Sear' }],
+}
+// Agents genshin-optimizer has no data for yet: every skill from the in-game Stats pages at skill level 12 (the user's
+// screenshots), so they don't change with the rotation's skill level. Unlike EXTRA_SKILLS they count as the agent's
+// own skills; DEFAULT_COUNTS gives their default rotation
+const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
+  // Sunbringer (Dec 12 2026). Maim: per Gash stack a heavy attack consumes (up to 3); its kind is Basic Attack
+  '1601': [
+    { key: 'BasicAttackThornbreak', category: 'basic', hits: [[166.7, 0], [190.7, 0], [340.7, 0], [621.9, 0]], label: 'Basic Attack: Thornbreak' },
+    { key: 'BasicAttackFlagbearer', category: 'basic', hits: [[107.4, 0], [194.9, 0], [250.1, 0], [325.1, 0]], label: 'Basic Attack: Flagbearer' },
+    { key: 'BasicAttackFlagbearerGatheringBlades', category: 'basic', hits: [[1961.8, 0]], label: 'Basic Attack: Flagbearer - Gathering Blades' },
+    { key: 'BasicAttackHurledLight', category: 'basic', hits: [[165, 0]], label: 'Basic Attack: Hurled Light' },
+    { key: 'Maim', category: 'basic', hits: [[161.9, 0]], label: 'Maim (per Gash stack)' },
+    { key: 'DashAttackVoidCleave', category: 'dodge', hits: [[69.7, 0]], label: 'Dash Attack: Void Cleave' },
+    { key: 'DashAttackRealityReversal', category: 'dodge', hits: [[73.9, 0]], label: 'Dash Attack: Reality Reversal' },
+    { key: 'DashAttackExpeditionShadowrealmAssault', category: 'dodge', hits: [[261.2, 0]], label: 'Dash Attack: Expedition - Shadowrealm Assault' },
+    { key: 'DodgeCounterRisingEmbers', category: 'dodge', hits: [[743.5, 0]], label: 'Dodge Counter: Rising Embers' },
+    { key: 'DodgeCounterFrostflameEdge', category: 'dodge', hits: [[679.2, 0]], label: 'Dodge Counter: Frostflame Edge' },
+    { key: 'SpecialAttackNightburn', category: 'special', hits: [[109.7, 0]], label: 'Special Attack: Nightburn' },
+    { key: 'EXSpecialAttackNightburnDawnrise', category: 'special', hits: [[1404.8, 0]], label: 'EX Special Attack: Nightburn - Dawnrise' },
+    { key: 'EXSpecialAttackNightburnDawnriseModified', category: 'special', hits: [[1524.6, 0]], label: 'EX Special Attack: Nightburn - Dawnrise (Modified)' },
+    {
+      key: 'EXSpecialAttackNightburnEternalDarknessDemise',
+      category: 'special',
+      hits: [[1924, 0]],
+      label: 'EX Special Attack: Nightburn - Eternal Darkness\'s Demise',
+    },
+    { key: 'SpecialAttackKindledLight', category: 'special', hits: [[111.7, 0]], label: 'Special Attack: Kindled Light' },
+    { key: 'EXSpecialAttackKindledLightFadingDarkness', category: 'special', hits: [[1383, 0]], label: 'EX Special Attack: Kindled Light - Fading Darkness' },
+    {
+      key: 'EXSpecialAttackKindledLightFadingDarknessModified',
+      category: 'special',
+      hits: [[1423.3, 0]],
+      label: 'EX Special Attack: Kindled Light - Fading Darkness (Modified)',
+    },
+    {
+      key: 'EXSpecialAttackKindledLightTorchOfEternalDay',
+      category: 'special',
+      hits: [[1683, 0]],
+      label: 'EX Special Attack: Kindled Light - Torch of Eternal Day',
+    },
+    { key: 'ChainAttackADreamForAll', category: 'chain', hits: [[1792, 0]], label: 'Chain Attack: "A Dream for All"' },
+    { key: 'ChainAttackInTheNameOfSunbringer', category: 'chain', hits: [[1792, 0]], label: 'Chain Attack: "In the Name of Sunbringer"' },
+    { key: 'UltimateFaceTheRoadAheadTogether', category: 'chain', hits: [[2835.3, 0]], label: 'Ultimate: "Face the Road Ahead, Together"' },
+    { key: 'UltimateThisWishShallReshapeTheWorld', category: 'chain', hits: [[2307.6, 0]], label: 'Ultimate: "This Wish, Shall Reshape the World"' },
+    { key: 'QuickAssistFearlessAid', category: 'assist', hits: [[197.8, 0]], label: 'Quick Assist: Fearless Aid' },
+    { key: 'QuickAssistBladesPath', category: 'assist', hits: [[173.2, 0]], label: 'Quick Assist: Blade\'s Path' },
+    { key: 'AssistFollowUpUnfalteringZeal', category: 'assist', hits: [[1055.6, 0]], label: 'Assist Follow-Up: Unfaltering Zeal' },
+    { key: 'AssistFollowUpUnwaveringDevotion', category: 'assist', hits: [[964.9, 0]], label: 'Assist Follow-Up: Unwavering Devotion' },
+    { key: 'CounterAssistBastionOfHope', category: 'assist', hits: [[1684.7, 0]], label: 'Counter Assist: Bastion of Hope' },
+    { key: 'AssistFollowUpLighthouseInTheSky', category: 'assist', hits: [[338.4, 0]], label: 'Assist Follow-Up: Lighthouse in the Sky' },
+  ],
+}
+export const SCREENSHOT_SKILL_KEYS: Record<string, string[]> = Object.fromEntries(
+  Object.entries(SCREENSHOT_SKILLS).map(([agentId, entries]) => [agentId, entries.map((skill) => skill.key)]),
+)
+
+// Default rotations for agents whose skills don't follow the usual pattern, as hit keys
+const DEFAULT_COUNTS: Record<string, Record<string, number>> = {
+  // Sunbringer: one Wishfire loop. Both Basic Attack strings, Gathering Blades (120 Wishfire = 3 Gash, so 3 Maim), its
+  // Chain Teeth and Flag Order EX Specials, both Modified EX Specials, a Chain Attack and both Ultimates
+  '1601': {
+    'BasicAttackThornbreak:0': 1,
+    'BasicAttackThornbreak:1': 1,
+    'BasicAttackThornbreak:2': 1,
+    'BasicAttackThornbreak:3': 1,
+    'BasicAttackFlagbearer:0': 1,
+    'BasicAttackFlagbearer:1': 1,
+    'BasicAttackFlagbearer:2': 1,
+    'BasicAttackFlagbearer:3': 1,
+    'BasicAttackFlagbearerGatheringBlades:0': 1,
+    'Maim:0': 3,
+    'EXSpecialAttackNightburnDawnriseModified:0': 1,
+    'EXSpecialAttackKindledLightFadingDarknessModified:0': 1,
+    'EXSpecialAttackNightburnEternalDarknessDemise:0': 1,
+    'EXSpecialAttackKindledLightTorchOfEternalDay:0': 1,
+    'ChainAttackInTheNameOfSunbringer:0': 1,
+    'UltimateFaceTheRoadAheadTogether:0': 1,
+    'UltimateThisWishShallReshapeTheWorld:0': 1,
+  },
 }
 const EXTRA_KEYS = new Set(Object.values(EXTRA_SKILLS).flat().map((skill) => skill.key))
 
@@ -658,7 +763,7 @@ function readable(key: string): string {
 
 // Every damaging hit of an agent's skills, in the game's order
 export function agentHits(agentId: string): SkillHit[] {
-  return [...(AGENT_SKILLS[agentId]?.skills ?? []), ...(EXTRA_SKILLS[agentId] ?? [])].flatMap((skill) =>
+  return [...(AGENT_SKILLS[agentId]?.skills ?? []), ...(SCREENSHOT_SKILLS[agentId] ?? []), ...(EXTRA_SKILLS[agentId] ?? [])].flatMap((skill) =>
     skill.hits.map(([base, growth], index) => ({
       skill: skill.key,
       category: skill.category,
@@ -693,6 +798,8 @@ export const DEFAULT_SKILL_LEVEL = 12
 
 // A starting point: every hit of the Ultimate, Chain Attack and EX Special once
 export function defaultRotation(agentId: string): Rotation {
+  const preset = DEFAULT_COUNTS[agentId]
+  if (preset) return { counts: { ...preset }, skillLevel: DEFAULT_SKILL_LEVEL }
   const counts: Record<string, number> = {}
   for (const hit of agentHits(agentId)) {
     if ((hit.category === 'chain' || hit.skill.startsWith('EXSpecial')) && !EXTRA_KEYS.has(hit.skill)) counts[hitKey(hit)] = 1

@@ -108,6 +108,7 @@ const switchOn = (context: ZzzBuffContext) => context.setting !== false
 const fireOrIce = (c: ZzzBuffContext) => c.receiver.element === 'Fire' || c.receiver.element === 'Ice'
 
 // Roxy's Additional Ability: an Attack, Rupture or Armorer agent in the squad
+const sunbringerQualifies = (c: ZzzBuffContext) => c.squad.some((m) => m.agentId !== c.giver.agentId && ['Stun', 'Defense', 'Armorer'].includes(m.specialty))
 const roxyQualifies = (c: ZzzBuffContext) => c.squad.some((m) => ['Attack', 'Rupture', 'Armorer'].includes(m.specialty))
 
 // Remielle's Additional Ability: another Anomaly agent, or someone of her faction, in the squad
@@ -651,6 +652,19 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'switch', label: 'Moonlit Blossoms hit' },
       value: (c) => (switchOn(c) && c.giver.mindscape >= 6 ? 20 : 0),
       blockedBy: needsMindscape(6),
+      confidence: 'sourced',
+    },
+  ],
+  // Sunbringer (her Additional Ability, the user's screenshot)
+  '1601': [
+    {
+      id: 'sunbringer-all-wishes-united',
+      label: 'Additional Ability: All Wishes United, Armorer agents\' Laceration DMG +25%, with another Stun, Defense or Armorer agent in the squad',
+      stat: 'lacerationDmg',
+      toggle: { kind: 'switch', label: 'All Wishes United' },
+      value: (c) => (switchOn(c) && c.receiver.specialty === 'Armorer' && sunbringerQualifies(c) ? 25 : 0),
+      blockedBy: (c) =>
+        c.receiver.specialty !== 'Armorer' ? 'Only for Armorer agents' : sunbringerQualifies(c) ? undefined : 'Needs another Stun, Defense or Armorer agent',
       confidence: 'sourced',
     },
   ],
