@@ -21,11 +21,12 @@ const IMPORT_STEP: Record<string, GuideStep> = {
   zzz: {
     title: 'Import your account',
     text:
-      'Import / Save: a builds export from your ZZZ optimizer tool, or your UID through Enka.Network (the showcased agents). Pick what to import first: everything, discs only, or only agents you already have.',
+      'Import / Save: a ZOD file from a scanner or packet capture tool (the whole inventory), a builds export from your ZZZ optimizer tool, or your UID through Enka.Network (the showcased agents). Pick what to import first: everything, discs only, or only agents you already have.',
   },
   wuwa: {
     title: 'Import your account',
-    text: 'Import / Save: the user-data file exported from WuwaEchoScorer. Resonators can also be added and edited by hand on the Resonators page.',
+    text:
+      'Import / Save: an echo scan from the WutheringTools scanner, or the user-data file exported from WuwaEchoScorer. A scan has no weapons, levels or Sequences, so set those on the Resonators page. Resonators can also be added and edited by hand on the Resonators page.',
   },
 }
 

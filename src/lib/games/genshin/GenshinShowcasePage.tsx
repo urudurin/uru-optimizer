@@ -14,7 +14,6 @@ import {
 } from 'lib/games/genshin/importer/enkaParser'
 import {
   genshinBuildWeights,
-  useBuildWeightsVersion,
 } from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
@@ -23,6 +22,7 @@ import {
 } from 'lib/games/genshin/stats/artifactScore'
 import { ArtifactCard } from 'lib/games/genshin/ui/ArtifactCard'
 import { GenshinScoring } from 'lib/games/genshin/ui/GenshinScoring'
+import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { todayString } from 'lib/games/shared/importedPresets'
 import { CharacterBuildRating } from 'lib/games/shared/ui/CharacterKind'
 import { Panel } from 'lib/games/shared/ui/GameLayout'
@@ -54,7 +54,7 @@ export function GenshinShowcasePage() {
   const saved = useGenshinStore((s) => s.characters)
   const ownArtifacts = useGenshinStore((s) => s.artifacts)
   const images = useGenshinImages()
-  useBuildWeightsVersion()
+  useBuildWeightsVersion('genshin')
   const roster = useMemo(() => genshinRoster(saved, images), [saved, images])
   return (
     <ShowcaseLookup

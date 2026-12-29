@@ -20,6 +20,9 @@ import {
   type SubstatKey,
 } from 'lib/games/wuwa/types'
 
+// The pages score echoes for the loadout a Resonator wears, with weights from their rotation damage
+// (optimizer/echoWeights.ts); the fixed weights here are what that falls back to.
+//
 // Echo scores (shared/gearScore.ts) for one Resonator, with fixed weights per Resonator like Fribbels' HSR relic scores:
 // Crit Rate and Crit DMG 1 when crits matter, the stat they scale on 0.75 (1 without crits), its flat version a third
 // of that, their skill-type DMG 0.5, Energy Regen as data/statPriorities.ts says. Substats count in max rolls, so a
@@ -92,8 +95,12 @@ export function standardBenchmark(weights: Record<string, number>): number {
 }
 
 // The worn echoes' rating against the Resonator's standard build (100%)
-export function wuwaBuildScore(character: CharacterState, worn: Echo[]): GearScore | undefined {
-  const weights = wuwaEchoWeights(character)
+// (weights: the ones for this loadout, optimizer/echoWeights.ts)
+export function wuwaBuildScore(
+  character: CharacterState,
+  worn: Echo[],
+  weights: Record<string, number> = wuwaEchoWeights(character),
+): GearScore | undefined {
   return scoreBuild(worn.map((echo) => scoreEcho(echo, weights)), MAX_LOADOUT_ECHOES, standardBenchmark(weights))
 }
 

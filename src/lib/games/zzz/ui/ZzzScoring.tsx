@@ -26,20 +26,11 @@ import {
   zzzDamageSetup,
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
+import { wornSets } from 'lib/games/zzz/optimizer/discWeights'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
 import type { ReactNode } from 'react'
-
-// The 4-piece and 2-piece sets some discs complete (the most pieces first)
-function wornSets(discs: Disc[]): { fourPieceSet?: string, twoPieceSet?: string } {
-  const counts = new Map<string, number>()
-  for (const disc of discs) counts.set(disc.setId, (counts.get(disc.setId) ?? 0) + 1)
-  const sorted = [...counts].sort((a, b) => b[1] - a[1])
-  const four = sorted.find(([, n]) => n >= 4)?.[0]
-  const two = sorted.find(([id, n]) => n >= 2 && id !== four)?.[0]
-  return { fourPieceSet: four, twoPieceSet: two }
-}
 
 // The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation or the
 // kit alone (no squad, stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's

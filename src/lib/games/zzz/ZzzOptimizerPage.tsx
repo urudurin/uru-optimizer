@@ -151,6 +151,7 @@ import {
   type OptimizerOutcome,
   type RankKey,
 } from 'lib/games/zzz/optimizer/discOptimizer'
+import { zzzTargetWeights } from 'lib/games/zzz/optimizer/discWeights'
 import { discSearch } from 'lib/games/zzz/optimizer/optimizerClient'
 import type { DiscWorkerResponse } from 'lib/games/zzz/optimizer/optimizerWorker'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
@@ -170,7 +171,6 @@ import {
 } from 'lib/games/zzz/stats/computeStats'
 import {
   scoreDisc,
-  zzzDiscWeights,
 } from 'lib/games/zzz/stats/discScore'
 import { SET_4PC_BUFFS } from 'lib/games/zzz/team/buffs'
 import { ZZZ_EXTRA_BUFFS } from 'lib/games/zzz/team/extraBuffs'
@@ -591,6 +591,8 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const currentDpsScore = byDamage && computeInput
     ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent).simulation))
     : undefined
+  // Substat weights for the picked build (optimizer/discWeights.ts), with the damage setup when ranking by damage
+  const pickedWeights = computeInput && best ? zzzTargetWeights({ ...computeInput, discs: best.discs }, byDamage ? damageSetup : undefined) : {}
   const pickedDpsScore = byDamage && computeInput && best
     ? zzzDamageScore({ ...computeInput, discs: best.discs }, damageSetup, zzzBenchmarkVariants(best.discs, zzzMetadata(agent).simulation))
     : undefined
@@ -1057,7 +1059,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                 </Group>
               }
               rows={zzzStatRows(best.display, agent.specialty)}
-              rating={pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, zzzDiscWeights(agent))), 6)}
+              rating={pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights)), 6)}
               ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Disc score'}
               notes={best.warnings}
               gear={best.discs.map((disc) => (
@@ -1066,7 +1068,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                   disc={disc}
                   icon={images.sets[disc.setId]}
                   owner={disc.equippedBy ? (ownerNames.get(disc.equippedBy) ?? `Agent ${disc.equippedBy}`) : undefined}
-                  score={scoreDisc(disc, zzzDiscWeights(agent))}
+                  score={scoreDisc(disc, pickedWeights)}
                 />
               ))}
             />

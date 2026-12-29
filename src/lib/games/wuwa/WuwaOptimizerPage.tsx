@@ -129,6 +129,7 @@ import {
   withFullSets,
   wuwaStatLabel,
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaTargetWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import { echoSearch } from 'lib/games/wuwa/optimizer/optimizerClient'
 import {
   WUWA_SETTINGS_KEY as SETTINGS_KEY,
@@ -148,7 +149,6 @@ import {
 import {
   scoreEcho,
   wuwaBuildScore,
-  wuwaEchoWeights,
 } from 'lib/games/wuwa/stats/echoScore'
 import { WUWA_EXTRA_BUFFS } from 'lib/games/wuwa/team/extraBuffs'
 import {
@@ -320,7 +320,7 @@ const WUWA_PAGE_KIND: OptimizerPageKind<CharacterState, Echo, WuwaOptimizerSetti
   gearNoun: 'echoes',
   description:
     'Searches your echoes for the loadouts (up to 5 echoes, 12 cost) that score highest, with stats worked out like the Resonators page. Rotation damage counts skill multipliers, what each hit counts as, and the enemy; set minimums (such as Energy Regen) for anything else the Resonator needs.',
-  importText: 'Import your WuwaEchoScorer save, then search your echoes for the best loadout under the 12-cost limit.',
+  importText: 'Import an echo scan or your WuwaEchoScorer save, then search your echoes for the best loadout under the 12-cost limit.',
   loadSample: () => useWuwaStore.getState().importParsed(wuwaSampleData(), 'replace'),
   migrateSaves,
   runner: echoSearch,
@@ -549,6 +549,10 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const outcome = result?.outcome
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
+  // Substat weights for the picked loadout (optimizer/echoWeights.ts), with the target it was searched with
+  const pickedWeights = build && result
+    ? wuwaTargetWeights(character, build.echoes, result.target, withFullSets(combatBonus, build.echoes, fullSetBonus))
+    : {}
   const pickedDpsScore = build && result
     ? wuwaDamageScore(
       character,
@@ -960,7 +964,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                 </Group>
               }
               rows={wuwaStatRows(toDisplayStats(build.stats), element)}
-              rating={pickedDpsScore ?? wuwaBuildScore(character, build.echoes)}
+              rating={pickedDpsScore ?? wuwaBuildScore(character, build.echoes, pickedWeights)}
               ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
               footer={<Text size='xs' c='dimmed'>Pick the main echo (its skill) yourself: echo skills don't change the overview screen.</Text>}
               gear={build.echoes.map((echo) => (
@@ -968,7 +972,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                   key={echo.id}
                   echo={echo}
                   owner={ownerOf.get(echo.id)}
-                  score={scoreEcho(echo, wuwaEchoWeights(character))}
+                  score={scoreEcho(echo, pickedWeights)}
                 />
               ))}
             />

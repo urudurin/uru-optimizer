@@ -2,13 +2,18 @@ import {
   Button,
   Stack,
 } from '@mantine/core'
-import { useScoreWeightsVersion } from 'lib/games/shared/scoreWeights'
+import {
+  betterScore,
+  useBuildWeightsVersion,
+} from 'lib/games/shared/damageWeights'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { useZzzImages } from 'lib/games/zzz/data/images'
+import { zzzBuildWeights } from 'lib/games/zzz/optimizer/discWeights'
+import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
 import {
   scoreDisc,
@@ -34,22 +39,32 @@ export function ZzzDiscsPage({ onImport }: { onImport: () => void }) {
   const gameData = useZzzGameData()
 
   // gameData: scores need every agent's data, which arrives from Enka after the first render
-  // Saved scoring weights change the Score column
-  const weightsVersion = useScoreWeightsVersion()
-  const kind = useMemo(() => zzzDiscKind({ builds, images, discs }), [builds, images, discs, gameData, weightsVersion])
+  // Scores go by what each substat adds in the (first saved) build its agent wears; saved weights and scoring setups
+  // change them
+  const weightsVersion = useBuildWeightsVersion('zzz')
+  const weightsFor = useMemo(() => {
+    const byId = new Map(discs.map((disc) => [disc.id, disc]))
+    const roster = { builds: zzzRoster(builds), discs }
+    const first = new Map(builds.filter((b) => AGENTS[b.agentId]).reverse().map((b) => [b.agentId, b]))
+    const known = new Map(
+      [...first].map(([id, b]) => [id, zzzBuildWeights(b, Object.values(b.discIds).flatMap((discId) => (discId ? byId.get(discId) ?? [] : [])), roster)]),
+    )
+    return (agentId: string) => known.get(agentId) ?? zzzDiscWeights(AGENTS[agentId])
+  }, [builds, discs, gameData, weightsVersion])
+  const kind = useMemo(() => zzzDiscKind({ builds, images, discs, weightsFor }), [builds, images, discs, weightsFor])
 
-  // Clean-up: every saved agent with data, each disc scored with that agent's substat weights
+  // Clean-up: every saved agent with data, each disc at the better of its scores for their build and in general
   const candidates = useMemo(
     () => [...new Map(builds.filter((b) => AGENTS[b.agentId]).map((b) => [b.agentId, { id: b.agentId, name: AGENTS[b.agentId].name }])).values()],
     [builds, gameData],
   )
   const scoreAs = useMemo(() => {
-    const weights = new Map(candidates.map((c) => [c.id, zzzDiscWeights(AGENTS[c.id])]))
+    const weights = new Map(candidates.map((c) => [c.id, [weightsFor(c.id), zzzDiscWeights(AGENTS[c.id])]]))
     return (disc: Disc, agentId: string) => {
-      const w = weights.get(agentId)
-      return w ? scoreDisc(disc, w) : undefined
+      const [build, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w))
+      return betterScore(build, general)
     }
-  }, [candidates])
+  }, [candidates, weightsFor])
 
   return (
     <Stack gap='lg'>

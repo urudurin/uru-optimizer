@@ -31,12 +31,25 @@ import {
 import { ImportChoiceControl } from 'lib/games/shared/ui/ImportChoiceControl'
 import { parseWuwaUserDataJson } from 'lib/games/wuwa/importer/userDataParser'
 import {
+  isWutheringToolsScan,
+  parseWutheringToolsScan,
+} from 'lib/games/wuwa/importer/wutheringToolsScan'
+import {
   createWuwaBackup,
   readWuwaBackup,
 } from 'lib/games/wuwa/state/wuwaState'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { Message } from 'lib/interactions/message'
 import { useState } from 'react'
+
+// The file's JSON, or undefined. Never throws
+function readJson(text: string): unknown {
+  try {
+    return JSON.parse(text.replace(/^\uFEFF/, ''))
+  } catch {
+    return undefined
+  }
+}
 
 export function WuwaDataPage() {
   const echoes = useWuwaStore((s) => s.echoes)
@@ -52,14 +65,21 @@ export function WuwaDataPage() {
   async function handleFile(file: File | null) {
     if (!file) return
     const text = await file.text()
-    // A backup saved from this page restores as-is, anything else is read as a WuwaEchoScorer user-data file
+    // A backup saved from this page restores as-is, a WutheringTools echo scan is a whole inventory, anything else is read as
+    // a WuwaEchoScorer user-data file
     const backup = readWuwaBackup(text)
+    const json = backup ? undefined : readJson(text)
     if (backup) {
       importParsed({ ...backup, warnings: [] }, mode)
       const settings = restoreBackupSettings('wuwa', text)
       setRestored(
         `Restored a backup with ${backup.echoes.length} echoes and ${backup.characters.length} Resonators${settings ? ' and your optimizer settings' : ''}`,
       )
+    } else if (isWutheringToolsScan(json)) {
+      const parsed = parseWutheringToolsScan(json, { echoes, characters, teams, priority }, mode)
+      importParsed(parsed, mode, readImportChoice('wuwa'))
+      const wearers = parsed.characters.filter((c) => c.echoIds.some(Boolean)).length
+      setRestored(parsed.echoes.length > 0 ? `Read ${formatNumber(parsed.echoes.length)} echoes, worn by ${wearers} Resonators` : null)
     } else {
       importParsed(parseWuwaUserDataJson(text), mode, readImportChoice('wuwa'))
       setRestored(null)
@@ -93,12 +113,15 @@ export function WuwaDataPage() {
       <SimpleGrid cols={{ base: 1, md: 2, xl: 3 }} spacing='lg'>
         <ImportChoiceControl game='wuwa' gearNoun='Echoes' characterNoun='Resonators' />
 
-        <Panel title='Import' description='The user-data file (.json) exported from WuwaEchoScorer, or a backup saved here.'>
+        <Panel
+          title='Import'
+          description='An echo scan (.json) from the WutheringTools scanner, the user-data file exported from WuwaEchoScorer, or a backup saved here.'
+        >
           <Stack gap='sm'>
             <FileInput
               size='sm'
               leftSection={<IconFileImport size={16} />}
-              placeholder='Choose a user-data file or backup (.json)'
+              placeholder='Choose a .json file'
               accept='application/json,.json'
               clearable
               onChange={handleFile}
@@ -111,7 +134,10 @@ export function WuwaDataPage() {
                 { value: 'replace', label: 'Replace everything' },
               ]}
             />
-            <Text size='xs' c='dimmed'>Echoes that break a game rule are skipped and listed below, so stats never use impossible gear.</Text>
+            <Text size='xs' c='dimmed'>
+              Echoes that break a game rule are skipped and listed below, so stats never use impossible gear. For a new scan pick Replace, so echoes you
+              levelled or recycled since aren't left behind; Resonators keep their weapon, level and Sequence either way.
+            </Text>
             {restored && <Text size='xs' c='teal'>{restored}</Text>}
           </Stack>
         </Panel>

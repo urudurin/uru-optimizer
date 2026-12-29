@@ -7,7 +7,6 @@ import { loadEnkaGenshinStore } from 'lib/games/genshin/importer/enkaClient'
 import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
 import {
   genshinBuildWeights,
-  useBuildWeightsVersion,
 } from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
@@ -21,6 +20,10 @@ import {
   type GenshinCharacter,
 } from 'lib/games/genshin/types'
 import { genshinArtifactKind } from 'lib/games/genshin/ui/artifactKind'
+import {
+  betterScore,
+  useBuildWeightsVersion,
+} from 'lib/games/shared/damageWeights'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
@@ -54,7 +57,7 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
   }, [])
 
   // Scores go by what each substat adds in the build its character wears; saved weights and scoring setups change them
-  const weightsVersion = useBuildWeightsVersion()
+  const weightsVersion = useBuildWeightsVersion('genshin')
   const weightsOf = useMemo(() => {
     const byId = new Map(artifacts.map((a) => [a.id, a]))
     const roster = genshinRoster(characters, images)
@@ -72,7 +75,7 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
     const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
     return (artifact: Artifact, characterId: string) => {
       const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(artifact, w))
-      return (general?.percent ?? 0) > (build?.percent ?? 0) ? general : build
+      return betterScore(build, general)
     }
   }, [characters, weightsOf])
 

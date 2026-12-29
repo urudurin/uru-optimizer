@@ -9,7 +9,14 @@ const data = datamine as DatamineFile
 export const DATA_PROVENANCE = data.provenance
 export const CHARACTER_BASES = data.bases
 export const WEAPONS = data.weapons
-export const ECHO_DEFINITIONS = data.echoes
+// A Phantom echo is a skin of the ordinary one and drops in the same sets, but the datamine often lists only its first sets
+// (a scan of the user's has Phantom: Iceglint Dancers in Wishes of Quiet Snowfall), so it also gets the ordinary one's
+export const ECHO_DEFINITIONS = Object.fromEntries(
+  Object.entries(data.echoes).map(([id, echo]) => {
+    const ordinary = id.startsWith('phantom-') ? data.echoes[id.slice('phantom-'.length)] : undefined
+    return [id, ordinary ? { ...echo, setIds: [...new Set([...echo.setIds, ...ordinary.setIds])] } : echo]
+  }),
+) as typeof data.echoes
 export const SONATA_SETS = data.sets
 export const CHARACTERS = data.characters
 

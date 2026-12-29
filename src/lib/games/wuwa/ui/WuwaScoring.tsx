@@ -11,10 +11,7 @@ import {
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/wuwa/damage/DamageCards'
-import {
-  characterName,
-  SONATA_SETS,
-} from 'lib/games/wuwa/data/gameData'
+import { characterName } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import {
@@ -27,7 +24,7 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import { setPieceCounts } from 'lib/games/wuwa/stats/computeStats'
+import { completeSonataSets } from 'lib/games/wuwa/optimizer/echoWeights'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
 import type {
   CharacterState,
@@ -55,9 +52,10 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  // The Sonata sets the worn echoes complete
-  const completeSets = [...setPieceCounts(worn)].filter(([id, count]) => count >= (SONATA_SETS[id]?.fullPieces ?? 5)).map(([id]) => id)
-  const setup = wuwaDamageSetup(character, settings, completeSets, settings.rotation.echo?.id ?? worn[0]?.defId, true, { characters: roster, echoes })
+  const setup = wuwaDamageSetup(character, settings, completeSonataSets(worn), settings.rotation.echo?.id ?? worn[0]?.defId, true, {
+    characters: roster,
+    echoes,
+  })
   const score = wuwaDamageScore(
     character,
     worn,

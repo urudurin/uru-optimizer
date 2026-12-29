@@ -120,7 +120,7 @@ describe('ZZZ discs', () => {
 
   it('turns a valid draft into a disc and rejects impossible ones', () => {
     const images = { agents: {}, wEngines: {}, sets: {}, agentInfo: {}, setNames: {} } satisfies ZzzImages
-    const kind = zzzDiscKind({ builds: [], images, discs: [disc('d1', 1)] })
+    const kind = zzzDiscKind({ builds: [], images, discs: [disc('d1', 1)], weightsFor: () => ({}) })
     const draft = {
       ...kind.newDraft(),
       setId: 'woodpecker-electro',
@@ -244,7 +244,7 @@ describe('WuWa echoes', () => {
   })
 
   it('needs an echo that drops at that cost in that set, and real roll tiers', () => {
-    const kind = wuwaEchoKind({ characters: [] })
+    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
     const base = { ...kind.newDraft(), slot: '3', setId: 'midnight-veil', mainStat: 'atkPct', extra: { defId: 'abyssal-gladius' } }
     expect(kind.fromDraft({ ...base, substats: [{ stat: 'critRate', value: 10.5 }] }).errors).toEqual([])
     expect(kind.fromDraft({ ...base, extra: {} }).errors).toEqual(['Pick which echo it is'])

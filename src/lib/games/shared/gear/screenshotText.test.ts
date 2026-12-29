@@ -96,7 +96,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a ZZZ disc, substats as roll counts', () => {
-    const kind = zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [] })
+    const kind = zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [], weightsFor: () => ({}) })
     const woodpecker = kind.sets().find((o) => o.label.startsWith('Woodpecker'))!
     const lines = [
       `${woodpecker.label} [4]`,
@@ -120,7 +120,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a ZZZ disc from the OCR of a real screenshot\'s panel, ignoring stats named in the set bonus', () => {
-    const kind = zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [] })
+    const kind = zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [], weightsFor: () => ({}) })
     // Tesseract's text for the user's Thorned Rose [1] screenshot (Oct 31 2026), cropped to the details panel
     const lines = [
       'Thorned Rose [1]',
@@ -155,7 +155,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a WuWa echo from the OCR of a real screenshot\'s panel, with a stat icon read as letters', () => {
-    const kind = wuwaEchoKind({ characters: [] })
+    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
     // Tesseract's text for the user's Jade Nether Serpent screenshot (Oct 31 2026), cropped to the details panel
     const lines = [
       'Jade Nether Serpent +25 ®',
@@ -194,7 +194,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a WuWa echo, skipping its fixed flat stat and picking the echo by name', () => {
-    const kind = wuwaEchoKind({ characters: [] })
+    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
     const set = kind.sets()[0]
     const base = kind.newDraft()
     const echo = kind.screenshot!.extra!.options({ ...base, slot: '4', setId: set.value })[0]

@@ -1,4 +1,5 @@
 import {
+  type Disc,
   type DiscRarity,
   type DiscSlot,
   type MainStatSlot,
@@ -36,6 +37,14 @@ const S_RANK_ROLL_VALUES: RollValues = {
   [ZzzStats.ANOMALY_PROFICIENCY]: 9,
   [ZzzStats.PEN]: 9,
 }
+
+// Whether an agent gets anything from the disc's main stat: a Fire DMG disc does nothing for an Ice agent. Discs saved
+// without an element count for everyone
+export function mainStatCounts(disc: Disc, agent: { element: string }): boolean {
+  return disc.main.element === undefined || !DISC_ELEMENTS.has(agent.element) || disc.main.element === agent.element
+}
+// Agents of any other element (Lumiflux) have no DMG disc of their own that we know of
+const DISC_ELEMENTS = new Set(['Physical', 'Fire', 'Ice', 'Electric', 'Ether', 'Wind'])
 
 // Every stat an S-rank disc substat can be
 export const SUBSTAT_STATS = Object.keys(S_RANK_ROLL_VALUES) as ZzzStatsValues[]

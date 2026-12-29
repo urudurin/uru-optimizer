@@ -15,7 +15,6 @@ import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
 import {
   defaultBuildWeights,
   genshinBuildWeights,
-  useBuildWeightsVersion,
 } from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
@@ -46,6 +45,7 @@ import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
+import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -153,7 +153,7 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
   // The Character menu (after HSR's): every other saved character to switch with, and saved builds
   const characters = useGenshinStore((s) => s.characters)
   // Re-render when the scoring weights or the DPS score's setup change
-  useBuildWeightsVersion()
+  useBuildWeightsVersion('genshin')
 
   const artifactById = useMemo(() => new Map(artifacts.map((a) => [a.id, a])), [artifacts])
   const worn = GENSHIN_CHARACTER_KIND.wornBy(character, artifactById)

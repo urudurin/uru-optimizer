@@ -7,7 +7,10 @@ import type {
   WEngineData,
 } from 'lib/games/zzz/data/dataTypes'
 import { SETS } from 'lib/games/zzz/data/sets'
-import { getSubstatValue } from 'lib/games/zzz/discStats'
+import {
+  getSubstatValue,
+  mainStatCounts,
+} from 'lib/games/zzz/discStats'
 import {
   type Disc,
   ZzzStats,
@@ -119,7 +122,7 @@ export function computeStats(input: ComputeInput): ComputeResult {
 
   // Disc main stats and substats
   for (const disc of discs) {
-    contributions.push({ source: `Disc ${disc.slot} main stat`, stat: disc.main.stat, value: disc.main.value })
+    if (mainStatCounts(disc, agent)) contributions.push({ source: `Disc ${disc.slot} main stat`, stat: disc.main.stat, value: disc.main.value })
     for (const substat of disc.substats) {
       const value = getSubstatValue(disc.rarity, substat.stat, substat.rolls)
       if (value === undefined) {

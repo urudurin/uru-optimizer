@@ -96,6 +96,10 @@ Recommended builds for every Genshin character (Dec 29 2026): `genshin/data/reco
 
 Builds by role (Dec 29 2026, `offField` in the same table): Anastasya's and Danica's sets are the user's own ranking; the other eight characters' are ours, unverified, with some sets and main stats compared by hand with Stellar Optimizer's results for eight more teams. The hit counts for Danica (Cleaner), Mavuika (off field), Raiden (Hyperbloom) and both roles of Ganyu, Kokomi, Nahida, Dehya and Xilonen are our estimates from the talents' durations and intervals. Scroll of the Hero of Cinder City's 4-piece values come from genshin-optimizer's sheet (MIT).
 
+## Inventory files (ZZZ, WuWa)
+
+Users can import files that other tools write about their own account (Dec 29 2026): ZOD files (`zzz/importer/zodParser.ts`, the open format of genshin-optimizer's Zenless Optimizer, written by scanners and packet capture tools) and WutheringTools echo scans (`wuwa/importer/wutheringToolsScan.ts`). Only the file formats are read, checked against the user's own two exports; none of those tools' code is in this repo and no export is committed. Phantom echoes also take the Sonata sets of the ordinary echo (`wuwa/data/gameData.ts`), because the user's scan has them in sets the datamine leaves out.
+
 ## Imported presets (any game)
 
 Users can import a presets file of their own, for example notes taken from a guide site such as Prydwen or a community

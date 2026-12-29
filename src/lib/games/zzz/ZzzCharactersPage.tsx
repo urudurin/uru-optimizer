@@ -14,8 +14,8 @@ import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
+import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { scoreBuild } from 'lib/games/shared/gearScore'
-import { useScoreWeightsVersion } from 'lib/games/shared/scoreWeights'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -43,6 +43,10 @@ import {
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import {
+  defaultBuildDiscWeights,
+  zzzBuildWeights,
+} from 'lib/games/zzz/optimizer/discWeights'
 import { defaultZzzBuild } from 'lib/games/zzz/state/roster'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
@@ -57,9 +61,7 @@ import {
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
 import {
-  defaultDiscWeights,
   scoreDisc,
-  zzzDiscWeights,
 } from 'lib/games/zzz/stats/discScore'
 import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
 import type { Disc } from 'lib/games/zzz/types'
@@ -162,6 +164,13 @@ export function ZzzCharactersPage() {
 }
 
 // The Character menu's game parts (shared/ui/CharacterKind.tsx); owners are builds, an agent can have several
+// Outside components: every build in the save, for the squad in a scoring setup
+function currentRoster() {
+  const { builds, discs } = useZzzStore.getState()
+  return { builds: zzzRoster(builds), discs }
+}
+const wornNow = (build: ImportedBuild) => ZZZ_CHARACTER_KIND.wornBy(build, new Map(useZzzStore.getState().discs.map((disc) => [disc.id, disc])))
+
 export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   game: 'zzz',
   gearNoun: 'discs',
@@ -171,16 +180,17 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   wornBy: (build, byId) => Object.values(build.discIds).flatMap((id) => (id ? byId.get(id) ?? [] : [])),
   setNameOf: (disc) => disc.setName,
   buildScore: (build, worn) => {
-    const agent = AGENTS[build.agentId]
-    return agent ? scoreBuild(worn.map((disc) => scoreDisc(disc, zzzDiscWeights(agent))), 6) : undefined
+    if (!AGENTS[build.agentId]) return undefined
+    const weights = zzzBuildWeights(build, worn, currentRoster())
+    return scoreBuild(worn.map((disc) => scoreDisc(disc, weights)), 6)
   },
   buildScoreLabel: 'Disc score',
   scoring: (build) => {
-    const agent = AGENTS[build.agentId]
+    const worn = wornNow(build)
     return {
       stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: stat })),
-      current: zzzDiscWeights(agent),
-      defaults: defaultDiscWeights(agent),
+      current: zzzBuildWeights(build, worn, currentRoster()),
+      defaults: defaultBuildDiscWeights(build, worn, currentRoster()),
     }
   },
   switchGear: (a, b) => useZzzStore.getState().switchGear(a, b),
@@ -201,8 +211,8 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   // Every agent's build, for the DPS score's squad
   const roster = useMemo(() => zzzRoster(allBuilds), [allBuilds])
   const discById = useMemo(() => new Map(discs.map((disc) => [disc.id, disc])), [discs])
-  // Re-render when scoring weights are saved
-  useScoreWeightsVersion()
+  // Re-render when the scoring weights or the DPS score's setup change
+  useBuildWeightsVersion('zzz')
 
   const build = entry.builds[Math.min(buildIndex, entry.builds.length - 1)]
   const resolved = useMemo(() => resolveBuild(build, discs), [build, discs])
@@ -216,8 +226,9 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const art = images.agents[entry.agentId]
   const display = computed ? toDisplayStats(computed.stats) : undefined
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
-  const discWeights = agent ? zzzDiscWeights(agent) : {}
   const worn = resolved.ok ? resolved.build.discs : []
+  // Scored for this agent in this build, see optimizer/discWeights.ts
+  const discWeights = agent ? zzzBuildWeights(build, worn, { builds: roster, discs }, Number(coreSkill)) : {}
 
   const form = editing && (
     <AgentForm

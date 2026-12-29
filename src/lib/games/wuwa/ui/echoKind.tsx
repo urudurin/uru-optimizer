@@ -20,7 +20,6 @@ import {
 import {
   echoPotential,
   scoreEcho,
-  wuwaEchoWeights,
 } from 'lib/games/wuwa/stats/echoScore'
 import {
   type CharacterState,
@@ -79,12 +78,16 @@ const echoesFor = (cost: string, setId: string) =>
     .filter((def) => def.cost === Number(cost) && (!setId || def.setIds.includes(setId)))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-export function wuwaEchoKind({ characters }: { characters: CharacterState[] }): GearKind<Echo> {
+export function wuwaEchoKind({ characters, weightsFor }: {
+  characters: CharacterState[],
+  // The substat weights for a Resonator's current loadout (optimizer/echoWeights.ts)
+  weightsFor: (character: CharacterState) => Record<string, number>,
+}): GearKind<Echo> {
   const wearer = new Map<string, CharacterState>()
   for (const c of characters) for (const id of c.echoIds) if (id) wearer.set(id, c)
   const score = (echo: Echo) => {
     const owner = wearer.get(echo.id)
-    return owner ? scoreEcho(echo, wuwaEchoWeights(owner)) : undefined
+    return owner ? scoreEcho(echo, weightsFor(owner)) : undefined
   }
   // Each Resonator's weights, worked out once per kind (the Top 10 insight scores every echo for everyone)
   const weightCache = new Map<string, Record<string, number>>()
@@ -92,7 +95,7 @@ export function wuwaEchoKind({ characters }: { characters: CharacterState[] }): 
     const character = characters.find((c) => c.charId === id)
     if (!character) return undefined
     let weights = weightCache.get(id)
-    if (!weights) weightCache.set(id, weights = wuwaEchoWeights(character))
+    if (!weights) weightCache.set(id, weights = weightsFor(character))
     return weights
   }
   const setOptions = Object.values(SONATA_SETS).map((set) => ({ value: set.id, label: set.name })).sort((a, b) => a.label.localeCompare(b.label))

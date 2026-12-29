@@ -21,7 +21,10 @@ import type {
   WEngineData,
 } from 'lib/games/zzz/data/dataTypes'
 import { SETS } from 'lib/games/zzz/data/sets'
-import { getSubstatValue } from 'lib/games/zzz/discStats'
+import {
+  getSubstatValue,
+  mainStatCounts,
+} from 'lib/games/zzz/discStats'
 import {
   ALL_STATS,
   computeStats,
@@ -123,6 +126,8 @@ export function filterPools(request: Pick<OptimizerRequest, 'agent' | 'discs' | 
       if (filters.minRarity && RARITY_ORDER[disc.rarity] < RARITY_ORDER[filters.minRarity]) return false
       if (filters.excludeEquippedByOthers && disc.equippedBy && disc.equippedBy !== agent.id) return false
       if (disc.equippedBy && disc.equippedBy !== agent.id && filters.excludeOwners?.includes(disc.equippedBy)) return false
+      // Another element's DMG disc
+      if (!mainStatCounts(disc, agent)) return false
       const allowed = slot >= 4 ? filters.mainStats[slot as MainStatSlot] : undefined
       if (allowed && allowed.length > 0 && !allowed.includes(disc.main.stat)) return false
       return true
@@ -154,9 +159,9 @@ function thresholdEffects(effects: StatEffect[], agent: AgentData, conditions: A
   return effects.filter((effect) => isThreshold(effect) && effectApplies(effect, agent, conditions))
 }
 
-function discVector(disc: Disc): Float64Array {
+function discVector(disc: Disc, agent: AgentData): Float64Array {
   const vector = new Float64Array(STAT_COUNT)
-  addToVector(vector, disc.main.stat, disc.main.value)
+  if (mainStatCounts(disc, agent)) addToVector(vector, disc.main.stat, disc.main.value)
   for (const substat of disc.substats) {
     // Unknown roll values are left out here, computeStats reports them on the final results
     const value = getSubstatValue(disc.rarity, substat.stat, substat.rolls)
@@ -203,7 +208,7 @@ export function optimizeDiscs(request: OptimizerRequest): OptimizerOutcome {
   const twoThresholds = setIds.map((id) => thresholdEffects(SETS[id]?.twoPiece ?? [], agent, conditions))
   const fourThresholds = setIds.map((id) => thresholdEffects(SETS[id]?.fourPiece ?? [], agent, conditions))
 
-  const poolVectors = pools.map((pool) => pool.map(discVector))
+  const poolVectors = pools.map((pool) => pool.map((disc) => discVector(disc, agent)))
   const poolSets = pools.map((pool) => pool.map((disc) => setIndex.get(disc.setId) ?? -1))
 
   const requiredFour = filters.fourPieceSet !== undefined ? (setIndex.get(filters.fourPieceSet) ?? -2) : -1

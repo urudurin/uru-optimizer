@@ -1,7 +1,4 @@
-import {
-  defaultBuildWeights,
-  weightsFromDamage,
-} from 'lib/games/genshin/optimizer/artifactWeights'
+import { defaultBuildWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   defaultArtifactWeights,
   scoreArtifact,
@@ -79,27 +76,5 @@ describe('artifact weights from rotation damage', () => {
     const bennett = character('Bennett', 'Pyro')
     expect(defaultBuildWeights(bennett, worn, roster)).toEqual(defaultArtifactWeights(bennett))
     expect(defaultBuildWeights(anastasya, worn.slice(0, 4), roster)).toEqual(defaultArtifactWeights(anastasya))
-  })
-
-  it('averages each stat over the rolls worn, and keeps the table when nothing adds damage', () => {
-    const input = (score: (extra: Record<string, number>) => number) => ({
-      stats: ['critRate', 'critDmg'],
-      roll: () => 1,
-      actual: { critRate: 20 },
-      mains: [],
-      score,
-    })
-    // Half of the worn 20% CRIT Rate is over the cap
-    const weights = weightsFromDamage(input((x) => Math.min(10, 20 + (x.critRate ?? 0)) * 10 + (x.critDmg ?? 0) * 5), {})
-    expect(weights.critDmg).toBe(1)
-    expect(weights.critRate).toBeGreaterThan(0.3)
-    expect(weights.critRate).toBeLessThan(0.5)
-    // A wanted stat the damage setup doesn't count keeps the table's weight; CRIT covered already doesn't
-    expect(weightsFromDamage(input((x) => x.critDmg ?? 0), { critRate: 1, critDmg: 1, elementalMastery: 0.5 })).toEqual({
-      critDmg: 1,
-      elementalMastery: 0.5,
-      energyRecharge: 0,
-    })
-    expect(weightsFromDamage(input(() => 5), { critDmg: 1 })).toEqual({ critDmg: 1 })
   })
 })

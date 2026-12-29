@@ -45,7 +45,7 @@ export function DiscCard({ disc, owner, icon, score }: { disc: Disc, owner?: str
         <div className={gear.title}>{disc.setName}</div>
       </Group>
       <div className={gear.main}>
-        <span>{disc.main.stat}</span>
+        <span>{disc.main.element ? `${disc.main.element} DMG%` : disc.main.stat}</span>
         <span>{disc.main.value}</span>
       </div>
       <div className={gear.subs}>

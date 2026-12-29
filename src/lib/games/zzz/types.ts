@@ -48,6 +48,8 @@ export type Disc = {
   main: {
     stat: ZzzStatsValues,
     value: number,
+    // Element DMG% only: which element, when the source says (ZOD files do; Enka and builds exports are for whoever wears it)
+    element?: string,
   },
   substats: DiscSubstat[],
   locked: boolean,

@@ -17,7 +17,6 @@ import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser
 import {
   discPotential,
   scoreDisc,
-  zzzDiscWeights,
 } from 'lib/games/zzz/stats/discScore'
 import {
   type Disc,
@@ -95,7 +94,13 @@ function mainStatsFor(slot: string): ZzzStatsValues[] {
   return fixed ? [fixed] : MAIN_STATS_BY_SLOT[n as MainStatSlot] ?? []
 }
 
-export function zzzDiscKind({ builds, images, discs }: { builds: ImportedBuild[], images: ZzzImages, discs: Disc[] }): GearKind<Disc> {
+export function zzzDiscKind({ builds, images, discs, weightsFor }: {
+  builds: ImportedBuild[],
+  images: ZzzImages,
+  discs: Disc[],
+  // The substat weights for an agent's current build (optimizer/discWeights.ts), by agent id
+  weightsFor: (agentId: string) => Record<string, number>,
+}): GearKind<Disc> {
   const ownerNames = new Map(builds.map((b) => [b.agentId, b.name]))
   const setNames = new Map<string, string>([
     ...Object.values(SETS).map((set) => [set.id, set.name] as [string, string]),
@@ -106,7 +111,7 @@ export function zzzDiscKind({ builds, images, discs }: { builds: ImportedBuild[]
   const weightCache = new Map<string, Record<string, number>>()
   const weightsOf = (id: string) => {
     let weights = weightCache.get(id)
-    if (!weights) weightCache.set(id, weights = zzzDiscWeights(AGENTS[id]))
+    if (!weights) weightCache.set(id, weights = weightsFor(id))
     return weights
   }
   const setOptions = [...setNames].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))
@@ -123,7 +128,7 @@ export function zzzDiscKind({ builds, images, discs }: { builds: ImportedBuild[]
     rarityOf: (disc) => disc.rarity,
     levelOf: (disc) => disc.level,
     mainStatOf: (disc) => disc.main.stat,
-    mainValueText: (disc) => formatValue(disc.main.stat, disc.main.value),
+    mainValueText: (disc) => `${formatValue(disc.main.stat, disc.main.value)}${disc.main.element ? ` ${disc.main.element}` : ''}`,
     substats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: stat })),
     substatValues: (disc) => Object.fromEntries(disc.substats.map((sub) => [sub.stat, getSubstatValue(disc.rarity, sub.stat, sub.rolls) ?? 0])),
     columnTop: (stat) => (getSubstatValue('S', stat as ZzzStatsValues, COLUMN_TOP_ROLLS) ?? 1),
@@ -137,14 +142,14 @@ export function zzzDiscKind({ builds, images, discs }: { builds: ImportedBuild[]
     potentialFor: (disc, id) => (AGENTS[id] ? discPotential(disc, weightsOf(id)) : undefined),
     score: (disc) => {
       const agent = disc.equippedBy ? AGENTS[disc.equippedBy] : undefined
-      return agent ? scoreDisc(disc, zzzDiscWeights(agent)) : undefined
+      return agent ? scoreDisc(disc, weightsOf(agent.id)) : undefined
     },
     preview: (disc) => (
       <DiscCard
         disc={disc}
         icon={images.sets[disc.setId]}
         owner={disc.equippedBy ? ownerNames.get(disc.equippedBy) : undefined}
-        score={disc.equippedBy && AGENTS[disc.equippedBy] ? scoreDisc(disc, zzzDiscWeights(AGENTS[disc.equippedBy])) : undefined}
+        score={disc.equippedBy && AGENTS[disc.equippedBy] ? scoreDisc(disc, weightsOf(disc.equippedBy)) : undefined}
       />
     ),
 
@@ -220,7 +225,7 @@ export function zzzDiscKind({ builds, images, discs }: { builds: ImportedBuild[]
         setName: setNames.get(draft.setId) ?? draft.setId,
         rarity: 'S',
         level: draft.level,
-        main: { stat: main, value: mainValue },
+        main: { stat: main, value: mainValue, ...(existing?.main.element && existing.main.stat === main ? { element: existing.main.element } : {}) },
         substats: subs.map((s) => ({ stat: s.stat as ZzzStatsValues, rolls: s.value })),
         locked: existing?.locked ?? false,
         ...(existing?.equippedBy ? { equippedBy: existing.equippedBy } : {}),

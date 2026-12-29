@@ -1,4 +1,5 @@
 import { SimpleGrid } from '@mantine/core'
+import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { CharacterBuildRating } from 'lib/games/shared/ui/CharacterKind'
 import { Panel } from 'lib/games/shared/ui/GameLayout'
 import {
@@ -20,12 +21,10 @@ import {
   type ParsedEnkaZzz,
   parseEnkaZzz,
 } from 'lib/games/zzz/importer/enkaParser'
+import { zzzBuildWeights } from 'lib/games/zzz/optimizer/discWeights'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
-import {
-  scoreDisc,
-  zzzDiscWeights,
-} from 'lib/games/zzz/stats/discScore'
+import { scoreDisc } from 'lib/games/zzz/stats/discScore'
 import { DiscCard } from 'lib/games/zzz/ui/DiscCard'
 import { ZzzScoring } from 'lib/games/zzz/ui/ZzzScoring'
 import { ZZZ_CHARACTER_KIND } from 'lib/games/zzz/ZzzCharactersPage'
@@ -55,6 +54,7 @@ export function ZzzShowcasePage() {
   const ownDiscs = useZzzStore((s) => s.discs)
   const images = useZzzImages()
   const gameData = useZzzGameData()
+  useBuildWeightsVersion('zzz')
   const roster = useMemo(() => zzzRoster(builds), [builds, gameData])
   return (
     <ShowcaseLookup
@@ -66,7 +66,7 @@ export function ZzzShowcasePage() {
         return parsed.builds.map((build) => {
           const agent = AGENTS[build.agentId]
           const worn = Object.values(build.discIds).flatMap((id) => parsed.discs.find((d) => d.id === id) ?? [])
-          const weights = agent ? zzzDiscWeights(agent) : {}
+          const weights = agent ? zzzBuildWeights(build, worn, { builds: squad, discs }) : {}
           const wEngine = build.wEngineId ? W_ENGINES[build.wEngineId] : undefined
           return (
             <Panel

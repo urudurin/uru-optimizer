@@ -17,8 +17,8 @@ import { useGameStore } from 'lib/games/gameStore'
 
 const ABOUT: Record<GameId, string> = {
   hsr: 'fribbels\' Star Rail optimizer: relic optimizer and scorer, character showcase, benchmarks and warp planner.',
-  zzz: 'Disc optimizer ranked by rotation damage, with teams, Attribute Anomalies and W-Engines. Import from Enka or a builds export.',
-  wuwa: 'Echo optimizer ranked by rotation damage, with Echo Skills and teams. Import a WuwaEchoScorer save or add Resonators by hand.',
+  zzz: 'Disc optimizer ranked by rotation damage, with teams, Attribute Anomalies and W-Engines. Import a ZOD file, a builds export or from Enka.',
+  wuwa: 'Echo optimizer ranked by rotation damage, with Echo Skills and teams. Import an echo scan or a WuwaEchoScorer save, or add Resonators by hand.',
   genshin: 'Artifact optimizer ranked by rotation damage, with reactions and teams. Import a GOOD scanner file or from Enka.',
 }
 

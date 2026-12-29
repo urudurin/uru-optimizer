@@ -32,6 +32,8 @@ import { ImportChoiceControl } from 'lib/games/shared/ui/ImportChoiceControl'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { importEnkaZzzProfile } from 'lib/games/zzz/importer/enkaImport'
 import { isEnkaZzzResponse } from 'lib/games/zzz/importer/enkaParser'
+import { importZodFile } from 'lib/games/zzz/importer/zodImport'
+import { isZodFile } from 'lib/games/zzz/importer/zodParser'
 import { parseZzzBuildsExportJson } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   createZzzBackup,
@@ -43,11 +45,10 @@ import { ZzzEnkaImportPanel } from 'lib/games/zzz/ZzzEnkaImportPanel'
 import { Message } from 'lib/interactions/message'
 import { useState } from 'react'
 
-// A saved Enka.Network profile page, or undefined for any other file. Never throws
-function readEnkaFile(text: string): unknown {
+// The file's JSON, or undefined. Never throws
+function readJson(text: string): unknown {
   try {
-    const parsed: unknown = JSON.parse(text)
-    return isEnkaZzzResponse(parsed) ? parsed : undefined
+    return JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
     return undefined
   }
@@ -66,15 +67,16 @@ export function ZzzDataPage() {
   async function handleFile(file: File | null) {
     if (!file) return
     const text = await file.text()
-    // A backup saved from this page restores as-is, a saved Enka profile merges in, anything else is a builds export
+    // A backup saved from this page restores as-is, a saved Enka profile merges in, a ZOD file is a whole inventory, anything
+    // else is a builds export
     const backup = readZzzBackup(text)
-    const enka = backup ? undefined : readEnkaFile(text)
+    const json = backup ? undefined : readJson(text)
     if (backup) {
       importParsed({ ...backup, warnings: [] }, mode)
       const settings = restoreBackupSettings('zzz', text)
       setRestored(`Restored a backup with ${backup.discs.length} discs and ${backup.builds.length} builds${settings ? ' and your optimizer settings' : ''}`)
-    } else if (enka) {
-      const outcome = await importEnkaZzzProfile(enka)
+    } else if (isEnkaZzzResponse(json) || isZodFile(json)) {
+      const outcome = isZodFile(json) ? await importZodFile(json, mode) : await importEnkaZzzProfile(json)
       setRestored(outcome.ok ? outcome.data : outcome.reason)
     } else {
       importParsed(parseZzzBuildsExportJson(text), mode, readImportChoice('zzz'))
@@ -110,7 +112,10 @@ export function ZzzDataPage() {
 
         <ImportChoiceControl game='zzz' gearNoun='Discs' characterNoun='agents' />
 
-        <Panel title='Import' description='A builds export (.json) from your ZZZ optimizer tool, a saved Enka.Network profile, or a backup saved here.'>
+        <Panel
+          title='Import'
+          description='A ZOD file (.json) from a scanner or packet capture tool, a builds export from your ZZZ optimizer tool, a saved Enka.Network profile, or a backup saved here.'
+        >
           <Stack gap='sm'>
             <FileInput
               size='sm'
@@ -129,7 +134,8 @@ export function ZzzDataPage() {
               ]}
             />
             <Text size='xs' c='dimmed'>
-              Merge keeps your current discs and updates any that appear in the file again. Replace starts over from the file.
+              Merge keeps your current discs and updates any that appear in the file again. Replace starts over from the file: pick it for a new ZOD file, so
+              discs you levelled or recycled since aren't left behind.
             </Text>
             {restored && <Text size='xs' c='teal'>{restored}</Text>}
           </Stack>
