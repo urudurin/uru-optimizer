@@ -105,6 +105,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
             teamElements={setup.teamResult.members.flatMap((member) => member.element ?? [])}
             damage={score.damage}
             onChange={(rotation) => edit({ rotation })}
+            onMode={(mode, rotation) => edit({ rotation, onField: mode.onField, combatSettings: { ...custom.combatSettings, ...mode.combatSettings } })}
           />
           <EffectsCard
             name={character.name}

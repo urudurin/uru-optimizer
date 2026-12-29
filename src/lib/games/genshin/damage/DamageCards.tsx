@@ -5,6 +5,7 @@ import {
   Stack,
   Switch,
   Text,
+  Tooltip,
 } from '@mantine/core'
 import type { AppliedEffect } from 'lib/games/genshin/damage/combatEffects'
 import {
@@ -18,6 +19,8 @@ import {
   type Reaction,
   reactionsFor,
   type Rotation,
+  type RotationMode,
+  rotationModes,
   type SpecialKind,
   type Talent,
   type TalentLevels,
@@ -65,7 +68,7 @@ export function EnemyCard({ enemy, debuffs, onChange }: {
   )
 }
 
-export function RotationCard({ character, rotation, talents, damage, team, teamElements, onChange }: {
+export function RotationCard({ character, rotation, talents, damage, team, teamElements, onChange, onMode }: {
   character: GenshinCharacter,
   // The teammates' elements, for the default rotation's Swirl
   teamElements?: Element[],
@@ -77,7 +80,10 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
   // The current build's rotation damage, when known
   damage?: number,
   onChange: (rotation: Rotation) => void,
+  // Picks a way of playing: its rotation, who is on the field and the effect toggles together
+  onMode: (mode: RotationMode, rotation: Rotation) => void,
 }) {
+  const modes = rotationModes(character.id, teamElements, character.constellation)
   // Bumped by an import, which saves rotations without the Saved list knowing
   const [imports, setImports] = useState(0)
   const hits = characterHits(character.id)
@@ -120,7 +126,26 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
             data={Array.from({ length: 15 }, (_, i) => String(i + 1))}
           />
         ))}
-        <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(character.id, teamElements, team, character.constellation))}>Default</Button>
+        {modes.length === 0 && (
+          <Button
+            size='xs'
+            variant='light'
+            onClick={() => onChange(defaultRotation(character.id, teamElements, team, character.constellation))}
+          >
+            Default
+          </Button>
+        )}
+        {modes.map((mode) => (
+          <Tooltip key={mode.id} label={mode.description} multiline maw={320}>
+            <Button
+              size='xs'
+              variant='light'
+              onClick={() => onMode(mode, { counts: mode.counts, infusion: false, reaction: 'none', reactionShare: 100, polestar: rotation.polestar })}
+            >
+              {mode.label}
+            </Button>
+          </Tooltip>
+        ))}
         <Button size='xs' variant='subtle' onClick={() => onChange({ ...rotation, counts: {} })}>Clear</Button>
         <SavedRotations key={imports} game='genshin' characterId={character.id} rotation={rotation} onLoad={onChange} />
         <ImportRotation
@@ -133,7 +158,7 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
       </Group>
       <Text size='xs' c='dimmed'>
         {rotation.talents
-          ? 'Talent levels set here. Default goes back to the character\'s, with constellation boosts.'
+          ? `Talent levels set here. ${modes.map((mode) => mode.label).join(' or ') || 'Default'} goes back to the character's, with constellation boosts.`
           : 'Talent levels are the character\'s, with constellation boosts.'}
       </Text>
       <Group gap='md' align='flex-end'>

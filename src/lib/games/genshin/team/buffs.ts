@@ -1,4 +1,9 @@
 import {
+  ANASTASYA_NEW_WORLD,
+  DANICA_GUARD_ATK,
+  DANICA_GUARD_CAP,
+} from 'lib/games/genshin/damage/combatEffects'
+import {
   type DamageElement,
   HEXEREI,
   type SpecialKind,
@@ -42,17 +47,19 @@ export type BuffSetting = boolean | number | string
 export type EnemyDebuffKey = 'defShred' | `resShred:${DamageElement | 'all'}`
 // lunarBonus: Lunar Reaction DMG Bonus for every Lunar kind (Moonsign: Ascendant Gleam), for the rotation damage. For
 // one Lunar or Stellar kind: its DMG Bonus, flat DMG added to each of its hits (genshin-optimizer's <kind>_dmgInc), and
-// CRIT Rate and CRIT DMG for it only
+// CRIT Rate and CRIT DMG for it only, and elevation (its own multiplier)
 export type SpecialStat =
   | `special:${SpecialKind}`
   | `specialFlat:${SpecialKind}`
   | `specialCritRate:${SpecialKind}`
   | `specialCritDmg:${SpecialKind}`
+  | `specialElevation:${SpecialKind}`
 // bloomBonus: Bloom DMG Bonus for the receiver's Bloom reactions (Nilou's Bountiful Cores count as Bloom DMG)
 // hitFlat: flat DMG added to each of the receiver's hits of flatElements, for as many hits as a stacks toggle says (no
 // stacks: every hit) (Shenhe's Icy Quill, Vodyanitsa's Lead Vocal)
 // vaporizeBonus: Vaporize DMG Bonus for the receiver's Vaporize reactions (Mona's Hexerei Astral Glow of Mercury)
-export type BuffStat = GenshinStatKey | EnemyDebuffKey | 'lunarBonus' | 'bloomBonus' | 'vaporizeBonus' | 'hitFlat' | SpecialStat
+// stellarSwirlBase: percent on triggered Stellar Swirls' base multiplier (Anastasya's A4)
+export type BuffStat = GenshinStatKey | EnemyDebuffKey | 'lunarBonus' | 'stellarSwirlBase' | 'bloomBonus' | 'vaporizeBonus' | 'hitFlat' | SpecialStat
 
 export function isSpecialStat(stat: BuffStat): stat is SpecialStat {
   return stat.startsWith('special')
@@ -156,6 +163,207 @@ const LAUMA_PALE_HYMN_EM = [2.2224, 2.38908, 2.55576, 2.778, 2.94468, 3.11136, 3
 // Nightingale's Song on other Geo hits: percent of his Elemental Mastery by Burst level (genshin-optimizer skillParam)
 const ILLUGA_SONG_GEO_EM = [33.6, 36.12, 38.64, 42, 44.52, 47.04, 50.4, 53.76, 57.12, 60.48, 63.84, 67.2, 71.4, 75.6, 79.8]
 const ILLUGA_SONG_EM = [2.2592, 2.42864, 2.59808, 2.824, 2.99344, 3.16288, 3.3888, 3.61472, 3.84064, 4.06656, 4.29248, 4.5184, 4.8008, 5.0832, 5.3656]
+
+// Anastasya and Danica, from genshin-optimizer's Dec 2026 sheets
+const STELLAR_KINDS = ['stellarconduct', 'stellarswirl'] as const
+const STELLAR_LABELS = { stellarconduct: 'Stellar-Conduct', stellarswirl: 'Stellar Swirl' }
+// Accolades: x1.3 at C4, and three times as much from her split one at C1
+const accolade = (giver: GenshinCharacter) => ascensionOf(giver) >= 1 ? (giver.constellation >= 4 ? 1.3 : 1) : 0
+const splitAccolade = ({ giver, setting }: BuffContext) =>
+  typeof setting === 'number' && setting > 0 ? accolade(giver) * (giver.constellation >= 1 ? 3 : 1) / setting : 0
+// C1's Accolade bonus: ATK for Cryo members, Elemental Mastery for the others
+const accoladeStat = ({ receiver }: BuffContext): BuffStat => (receiver.element === 'Cryo' ? 'atkPct' : 'elementalMastery')
+const accoladeC1 = ({ giver, receiver }: BuffContext) => (giver.constellation < 1 ? 0 : receiver.element === 'Cryo' ? 15 : 60)
+const ACCOLADES: BuffToggle = { kind: 'switch', label: 'After her Skill' }
+const SPLIT: BuffToggle = { kind: 'stacks', label: 'Members sharing it (0: not Sealed)', max: () => 3, step: 1 }
+
+const ANASTASYA_BUFFS: TeamBuff[] = [
+  {
+    id: 'anastasya-accolade',
+    label: 'The Radiant Reign of Night: Accolade, CRIT DMG +12% (x1.3 at C4). Turn off if she Seals this member (Blessing of Honor) below C1',
+    target: 'team',
+    stage: 'premod',
+    stat: 'critDmg',
+    value: ({ giver }) => 12 * accolade(giver),
+    blockedBy: needsAscension(1),
+    toggle: ACCOLADES,
+    confidence: 'sourced',
+  },
+  {
+    id: 'anastasya-split',
+    label: 'Blessing of Love: her own Accolade split between the other members while she is Sealed off the field (x3 at C1)',
+    target: 'others',
+    stage: 'premod',
+    stat: 'critDmg',
+    value: (context) => 12 * splitAccolade(context),
+    blockedBy: needsAscension(1),
+    toggle: SPLIT,
+    confidence: 'sourced',
+  },
+  {
+    id: 'anastasya-c1',
+    label: 'C1: Accolades also give Cryo members ATK +15%, the others Elemental Mastery +60 (x1.3 at C4)',
+    target: 'team',
+    stage: 'premod',
+    stat: accoladeStat,
+    value: (context) => accoladeC1(context) * accolade(context.giver),
+    blockedBy: needsConstellation(1),
+    toggle: ACCOLADES,
+    confidence: 'sourced',
+  },
+  {
+    id: 'anastasya-c1-split',
+    label: 'C1: the ATK or Elemental Mastery of her split Accolade (Blessing of Love)',
+    target: 'others',
+    stage: 'premod',
+    stat: accoladeStat,
+    value: (context) => accoladeC1(context) * splitAccolade(context),
+    blockedBy: needsConstellation(1),
+    toggle: SPLIT,
+    confidence: 'sourced',
+  },
+  ...STELLAR_KINDS.flatMap((kind): TeamBuff[] => [
+    {
+      id: `anastasya-new-world-${kind}`,
+      label: `To the New World (Blessing of Love): ${STELLAR_LABELS[kind]} DMG by her Burst level`,
+      target: 'team',
+      stage: 'premod',
+      stat: `special:${kind}`,
+      value: ({ giver }) => ANASTASYA_NEW_WORLD[burstLevel(giver, 3) - 1],
+      toggle: { kind: 'switch', label: 'Love, after her Burst' },
+      confidence: 'sourced',
+    },
+    {
+      id: `anastasya-c2-crit-${kind}`,
+      label: `C2 (Blessing of Love): ${STELLAR_LABELS[kind]} CRIT DMG +50%`,
+      target: 'team',
+      stage: 'premod',
+      stat: `specialCritDmg:${kind}`,
+      value: ({ giver }) => (giver.constellation >= 2 ? 50 : 0),
+      blockedBy: needsConstellation(2),
+      toggle: { kind: 'switch', label: 'Love, after her Skill' },
+      confidence: 'sourced',
+    },
+    {
+      id: `anastasya-c2-elevation-${kind}`,
+      label: `C2: ${STELLAR_LABELS[kind]} DMG elevated by 5%`,
+      target: 'team',
+      stage: 'premod',
+      stat: `specialElevation:${kind}`,
+      value: ({ giver }) => (giver.constellation >= 2 ? 5 : 0),
+      blockedBy: needsConstellation(2),
+      confidence: 'sourced',
+    },
+    {
+      id: `anastasya-c6-elevation-${kind}`,
+      label: `C6 (Blessing of Love): ${STELLAR_LABELS[kind]} DMG elevated by another 10%`,
+      target: 'team',
+      stage: 'premod',
+      stat: `specialElevation:${kind}`,
+      value: ({ giver }) => (giver.constellation >= 6 ? 10 : 0),
+      blockedBy: needsConstellation(6),
+      toggle: { kind: 'switch', label: 'Love, after her Skill' },
+      confidence: 'sourced',
+    },
+  ]),
+  {
+    id: 'anastasya-a4',
+    label: 'Lament for the Lost: Stellar Swirl\'s base reaction multiplier +10% (new Vortices are also level 2: count level 2 explosions)',
+    target: 'team',
+    stage: 'premod',
+    stat: 'stellarSwirlBase',
+    value: ({ giver }) => (ascensionOf(giver) >= 4 ? 10 : 0),
+    blockedBy: needsAscension(4),
+    confidence: 'sourced',
+  },
+]
+
+// Danica in Royal Guard form: her ATK with A4's +20%, and the ATK her Burst gives (doubled at C1)
+const danicaAtk = ({ giver, giverStats, giverBaseAtk }: BuffContext) => (giverStats.atk ?? 0) + (ascensionOf(giver) >= 4 ? 0.2 * giverBaseAtk : 0)
+const danicaGuardAtk = (context: BuffContext) => {
+  const level = burstLevel(context.giver, 3) - 1
+  return Math.min(DANICA_GUARD_CAP[level], danicaAtk(context) * DANICA_GUARD_ATK[level] / 100) * (context.giver.constellation >= 1 ? 2 : 1)
+}
+
+const DANICA_BUFFS: TeamBuff[] = [
+  {
+    id: 'danica-guard-atk',
+    label: 'Rite to Cleanse the World, Maid: Royal Guard: ATK from a share of Danica\'s, capped by Burst level (doubled at C1)',
+    target: 'team',
+    stage: 'total',
+    stat: 'atk',
+    value: danicaGuardAtk,
+    toggle: { kind: 'switch', label: 'After her Burst, Royal Guard' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-a1-electro',
+    label: 'Hymn of Ancient Waves: enemy Electro RES -15% near the Storm Anchor',
+    target: 'team',
+    stage: 'premod',
+    stat: 'resShred:Electro',
+    value: ({ giver }) => (ascensionOf(giver) >= 1 ? 15 : 0),
+    blockedBy: needsAscension(1),
+    toggle: { kind: 'switch', label: 'Storm Anchor present' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-a1-electro-radiance',
+    label: 'Hymn of Ancient Waves in Radiance: Stellar-Conduct: Electro RES -15% more',
+    target: 'team',
+    stage: 'premod',
+    stat: 'resShred:Electro',
+    value: ({ giver }) => (ascensionOf(giver) >= 1 ? 15 : 0),
+    blockedBy: needsAscension(1),
+    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-a1-cryo-radiance',
+    label: 'Hymn of Ancient Waves in Radiance: Stellar-Conduct: Cryo RES -30%',
+    target: 'team',
+    stage: 'premod',
+    stat: 'resShred:Cryo',
+    value: ({ giver }) => (ascensionOf(giver) >= 1 ? 30 : 0),
+    blockedBy: needsAscension(1),
+    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-c2-chorus',
+    label: 'C2: Raise a Chorus, Stellar-Conduct hits add 80% of Danica\'s ATK (Royal Guard ATK included), one stack each',
+    target: 'others',
+    stage: 'premod',
+    stat: 'specialFlat:stellarconduct',
+    capsHits: true,
+    value: (context) => context.giver.constellation >= 2 && context.setting !== 0 ? 0.8 * (danicaAtk(context) + danicaGuardAtk(context)) : 0,
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'stacks', label: 'Raise a Chorus stacks', max: () => 10, step: 1 },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-c6-elevation',
+    label: 'C6: Stellar-Conduct DMG elevated by 15% while the Storm Anchor is present',
+    target: 'team',
+    stage: 'premod',
+    stat: 'specialElevation:stellarconduct',
+    value: ({ giver }) => (giver.constellation >= 6 ? 15 : 0),
+    blockedBy: needsConstellation(6),
+    toggle: { kind: 'switch', label: 'Storm Anchor present' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'danica-c6-guard',
+    label: 'C6, Maid: Royal Guard: the active member\'s Stellar-Conduct DMG +10% per 1,000 of Danica\'s ATK, up to 40%',
+    target: 'active',
+    stage: 'premod',
+    stat: 'special:stellarconduct',
+    value: (context) => (context.giver.constellation >= 6 ? Math.min(40, (danicaAtk(context) + danicaGuardAtk(context)) / 100) : 0),
+    blockedBy: needsConstellation(6),
+    toggle: { kind: 'switch', label: 'Royal Guard' },
+    confidence: 'sourced',
+  },
+]
 
 const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
   Columbina: [{
@@ -415,6 +623,8 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     toggle: { kind: 'stacks', label: 'Astral Glow of Mercury stacks', max: () => 3, step: 1 },
     confidence: 'confirmed',
   }],
+  Anastasya: ANASTASYA_BUFFS,
+  Danica: DANICA_BUFFS,
   Bennett: [
     {
       id: 'bennett-burst-atk',
@@ -1108,6 +1318,16 @@ const byRefinement = (r1: number, step: number) => (giver: GenshinCharacter) => 
 
 // By GOOD weapon key
 export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
+  TorrentsOfSpring: [{
+    id: 'torrents-of-spring',
+    label: 'Torrents of Spring: Attendant\'s Measure, the active member\'s Stellar-Conduct DMG +20%, twice that once enhanced',
+    target: 'active',
+    stage: 'premod',
+    stat: 'special:stellarconduct',
+    value: ({ giver, setting }) => (typeof setting === 'number' ? setting * byRefinement(20, 5)(giver) : 0),
+    toggle: { kind: 'stacks', label: '1 active, 2 enhanced', max: () => 2, step: 1 },
+    confidence: 'sourced',
+  }],
   ThrillingTalesOfDragonSlayers: [
     {
       id: 'ttds',
@@ -1175,6 +1395,17 @@ export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
 
 // By GOOD set key, for a wearer with 4 pieces
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
+  HeartOfTheFurnace: STELLAR_KINDS.map((kind): TeamBuff => ({
+    id: `heart-of-the-furnace-${kind}`,
+    label: `Heart of the Furnace 4-piece: ${STELLAR_LABELS[kind]} DMG +50% for the team`,
+    target: 'team',
+    stage: 'premod',
+    stat: `special:${kind}`,
+    value: () => 50,
+    toggle: { kind: 'switch', label: 'After the wearer\'s Stellar Glimmer DMG' },
+    nonStacking: `heart-of-the-furnace-${kind}`,
+    confidence: 'sourced',
+  })),
   SilkenMoonsSerenade: [
     {
       id: 'silken-moon-em-team',

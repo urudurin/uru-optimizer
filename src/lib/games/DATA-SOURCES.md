@@ -80,6 +80,8 @@ Genshin talent data fixes and hit paths (Dec 28 2026), genshin-optimizer (MIT), 
 
 Rotation import from Stellar Optimizer (`genshin/importer/stellarRotation.ts`): reads only a rotation the user exports there ("Export attacks") and pastes in. Stellar Optimizer is AGPL-3.0: none of its code or rotations are in this repo, only its public JSON format is read, and imported rotations stay in the browser (`genshin-saved-rotations`).
 
+Anastasya and Danica (Dec 29 2026), genshin-optimizer (MIT), read over the network and not saved: base stats, talents and hit paths from the same files and scripts as above, with the weapons Silverdawn, Torrents of Spring and Blazing Lionfang; kits and team buffs (`damage/combatEffects.ts`, `team/buffs.ts`) from their character and weapon sheets and the in-game text in its English files, not checked against the game; 4-piece effects of Epochal Advent, Heart of the Furnace and Disenchantment in Deep Shadow from the in-game text there. Default rotation counts, stat priorities and recommended builds are our own (rotations and builds unverified).
+
 ## Imported presets (any game)
 
 Users can import a presets file of their own, for example notes taken from a guide site such as Prydwen or a community

@@ -29,7 +29,8 @@ import {
 type Stats = Partial<Record<GenshinStatKey, number>>
 
 export type EffectToggle =
-  | { kind: 'switch', label: string }
+  // offByDefault: starts off (the default rotation doesn't use it)
+  | { kind: 'switch', label: string, offByDefault?: boolean }
   | { kind: 'stacks', label: string, max: number }
 
 export type ReactionBonusKey =
@@ -73,6 +74,12 @@ export type CombatEffect = {
   hits?: (context: CombatContext) => HitBuff[],
   // Elevation of Lunar or Stellar kinds, in percent (damage/damage.ts DamageSetup.elevation)
   elevation?: (context: CombatContext) => Partial<Record<SpecialKind, number>>,
+  // CRIT Rate and CRIT DMG for Lunar or Stellar kinds only, in percent (Silverdawn)
+  specialCrit?: (context: CombatContext) => Partial<Record<SpecialKind, { rate?: number, dmg?: number }>>,
+  // Flat DMG on Lunar or Stellar hits from the character's own ATK (damage/damage.ts DamageSetup.specialFlatPerAtk)
+  specialFlatPerAtk?: (context: CombatContext) => Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  // Percent on triggered Stellar Swirls' base multiplier (damage/damage.ts DamageSetup.stellarSwirlBase)
+  stellarSwirlBase?: (context: CombatContext) => number,
   // Reaction DMG Bonus per point of Elemental Mastery, in percent (damage/damage.ts DamageSetup.reactionBonusPerEm)
   reactionsPerEm?: (context: CombatContext) => Partial<Record<ReactionBonusKey, number>>,
   // Flat DMG on some reactions per point of EM, for at most a number of triggers (damage/damage.ts DamageSetup.reactionFlatPerEm)
@@ -92,6 +99,7 @@ export const COMBAT_2PC_BONUSES: Record<string, Stats> = {
 }
 
 // By GOOD set key
+const stellar = <T>(value: T): { stellarconduct: T, stellarswirl: T } => ({ stellarconduct: value, stellarswirl: value })
 const lunar = (bonus: number): Partial<Record<ReactionBonusKey, number>> => ({ lunarcharged: bonus, lunarbloom: bonus, lunarcrystallize: bonus })
 
 export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
@@ -134,6 +142,38 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     reactions: ({ setting }) => lunar([0, 20, 60][stacks(setting)] ?? 0),
     confidence: 'sourced',
   }],
+  EpochalAdvent: [{
+    id: 'epochal-advent-4pc',
+    label: 'Undying Radiance: CRIT Rate +20% for Cryo DMG, another +20% if it is Stellar Glimmer reaction DMG',
+    toggle: { kind: 'switch', label: 'Holding a Starspark' },
+    hits: ({ character }) =>
+      character.element === 'Cryo' ? [{ categories: ['normal', 'charged', 'plunging', 'skill', 'burst'], elementalOnly: true, critRate: 20 }] : [],
+    specialCrit: ({ character }) => (character.element === 'Cryo' ? stellar({ rate: 40 }) : {}),
+    confidence: 'sourced',
+  }],
+  HeartOfTheFurnace: [{
+    id: 'heart-of-the-furnace-4pc',
+    label: 'ATK +12% and the party\'s Stellar Glimmer reaction DMG +50% after triggering or dealing it (the wearer too)',
+    toggle: { kind: 'switch', label: 'After Stellar Glimmer DMG' },
+    premod: () => ({ atkPct: 12 }),
+    reactions: () => stellar(50),
+    confidence: 'sourced',
+  }],
+  DisenchantmentInDeepShadow: [
+    {
+      id: 'disenchantment-reactions',
+      label: 'Superconduct DMG +80%, Stellar-Conduct DMG +40%',
+      reactions: () => ({ superconduct: 80, stellarconduct: 40 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'disenchantment-crit',
+      label: 'CRIT Rate +16% against enemies affected by Superconduct or Stellar-Conduct',
+      toggle: { kind: 'switch', label: 'Enemy affected' },
+      premod: () => ({ critRate: 16 }),
+      confidence: 'sourced',
+    },
+  ],
   GladiatorsFinale: [{
     id: 'gladiator-4pc',
     label: 'Normal Attack DMG +35% (sword, claymore or polearm)',
@@ -322,6 +362,30 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
 }
 
+// Anastasya and Danica, by talent level 1-15 (genshin-optimizer skillParam): the Stellar Glimmer DMG Bonus of To the New
+// World, and Rite to Cleanse the World's ATK share, its cap and the Will to Purge DMG Bonus. team/buffs.ts uses them too
+export const ANASTASYA_NEW_WORLD = [16.5, 18, 19.5, 21, 22.5, 24, 25.5, 27, 28.5, 30, 31.8, 33.6, 35.4, 37.2, 39]
+export const DANICA_GUARD_ATK = [5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.6, 11.2, 11.8, 12.4, 13]
+export const DANICA_GUARD_CAP = [220, 240, 260, 280, 300, 320, 340, 360, 380, 400, 424, 448, 472, 496, 520]
+const DANICA_PURGE_DMG = [39.04, 41.97, 44.9, 48.8, 51.73, 54.66, 58.56, 62.46, 66.37, 70.27, 74.18, 78.08, 82.96, 87.84, 92.72]
+const DANICA_PURGE = ['Will to Purge Stellar-Conduct DMG', 'C2: Cleansing Edict, Will to Purge Stellar-Conduct DMG']
+// What Anastasya's C2 raises to 130% in Blessing of Honor: her Blessed Spear attacks, the Burst and Doom
+const STELLAR_NAMES = ['Stellar-Conduct', 'Stellar Swirl']
+const ANASTASYA_HONOR = [
+  '1-Hit Cryo DMG',
+  '2-Hit Cryo DMG ×2',
+  '3-Hit Cryo DMG',
+  '4-Hit Cryo DMG ×3',
+  '5-Hit Cryo DMG ×3',
+  'Doom 1-Hit Cryo DMG ×5',
+  ...STELLAR_NAMES.flatMap((kind) => [
+    ...[1, 2, 3, 4, 5].map((n) => `${n}-Hit ${kind} DMG`),
+    ...[1, 2, 3].map((n) => `Doom ${n}-Hit ${kind} DMG`),
+    `The Evernight Yields to Dawn ${kind} DMG`,
+    `C6: Doom 3-Hit ${kind} DMG`,
+  ]),
+]
+
 // Hu Tao's Guide to Afterlife: ATK from Max HP by Skill level 1-15 (genshin-optimizer skillParam), at most 400% of base ATK
 const HU_TAO_ATK_FROM_HP = [3.841, 4.071, 4.301, 4.6, 4.83, 5.06, 5.359, 5.658, 5.957, 6.256, 6.555, 6.854, 7.153, 7.452, 7.751]
 
@@ -402,6 +466,95 @@ const FURINA_DMG_PER_FANFARE = [0.07, 0.09, 0.11, 0.13, 0.15, 0.17, 0.19, 0.21, 
 
 // By GOOD character key
 export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
+  // From genshin-optimizer's Dec 2026 sheet and the in-game text in its English files. The default rotation is Blessing of
+  // Honor, whose Burst seals the other members, so she holds all four Accolades
+  Anastasya: [
+    {
+      id: 'anastasya-accolades',
+      label: 'The Radiant Reign of Night: CRIT DMG +12% per Accolade (C1: ATK +15% too; C4: both x1.3). 1 of her own, 4 while the other members are Sealed',
+      toggle: { kind: 'stacks', label: 'Accolades held', max: 4 },
+      premod: ({ character, setting }) => {
+        const count = stacks(setting) * (character.constellation >= 4 ? 1.3 : 1)
+        return ascended(character, 1) ? { critDmg: 12 * count, atkPct: character.constellation >= 1 ? 15 * count : 0 } : {}
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'anastasya-blessing',
+      label:
+        'Blessing. Love: To the New World raises Stellar Glimmer DMG by Burst level (C2: its CRIT DMG +50%). Honor, C2: spear, Burst and Doom DMG x1.3. C6: Stellar DMG elevated by 10% (Love) or 20% (Honor)',
+      toggle: { kind: 'stacks', label: '1 Love, 2 Honor', max: 2 },
+      reactions: ({ character, setting }) => (stacks(setting) === 1 ? stellar(ANASTASYA_NEW_WORLD[burstLevel(character, 3) - 1]) : {}),
+      specialCrit: ({ character, setting }) => (stacks(setting) === 1 && character.constellation >= 2 ? stellar({ dmg: 50 }) : {}),
+      hits: ({ character, setting }) => (stacks(setting) === 2 && character.constellation >= 2 ? [{ labels: ANASTASYA_HONOR, scale: 0.3 }] : []),
+      elevation: ({ character, setting }) => (character.constellation >= 6 ? stellar(stacks(setting) === 1 ? 10 : 20) : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'anastasya-a4',
+      label: 'Lament for the Lost: Stellar Swirl\'s base reaction multiplier +10% (new Vortices are also level 2: count level 2 explosions)',
+      stellarSwirlBase: ({ character }) => (ascended(character, 4) ? 10 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'anastasya-c2',
+      label: 'C2: Stellar Glimmer DMG elevated by 5%',
+      elevation: ({ character }) => (character.constellation >= 2 ? stellar(5) : {}),
+      confidence: 'sourced',
+    },
+  ],
+  // From genshin-optimizer's Dec 2026 sheet. The default rotation has her off the field in Royal Guard form. Not in: the
+  // ATK SPD of Cleaner form, and C6's Royal Guard bonus on herself (it is the active member's)
+  Danica: [
+    {
+      id: 'danica-form',
+      label:
+        'Attendant Form. Cleaner: her Burst raises Will to Purge DMG (C6: CRIT Rate and CRIT DMG from ATK). Royal Guard: ATK +20% (A4), and her Burst adds a share of her ATK',
+      toggle: { kind: 'stacks', label: '1 Cleaner, 2 Royal Guard', max: 2 },
+      premod: ({ character, setting }) => (stacks(setting) === 2 && ascended(character, 4) ? { atkPct: 20 } : {}),
+      final: (s, { character, setting }) => {
+        const level = burstLevel(character, 3) - 1
+        return stacks(setting) === 2
+          ? { atk: Math.min(DANICA_GUARD_CAP[level], (s.atk ?? 0) * DANICA_GUARD_ATK[level] / 100) * (character.constellation >= 1 ? 2 : 1) }
+          : {}
+      },
+      hits: ({ character, setting }) =>
+        stacks(setting) === 1
+          ? [{
+            labels: DANICA_PURGE,
+            special: {
+              bonus: DANICA_PURGE_DMG[burstLevel(character, 3) - 1] * (character.constellation >= 1 ? 2.2 : 1),
+              ...(character.constellation >= 6 ? { critFromAtk: { rate: 2.5 / 500, rateCap: 10, dmg: 25 / 500, dmgCap: 100 } } : {}),
+            },
+          }]
+          : [],
+      // C2's Raise a Chorus: 10 stacks, one per hit, or two at once for more in Cleaner form
+      specialFlatPerAtk: ({ character, setting }) =>
+        character.constellation >= 2 ? { stellarconduct: stacks(setting) === 1 ? { perAtk: 500, hits: 5 } : { perAtk: 80, hits: 10 } } : {},
+      confidence: 'sourced',
+    },
+    {
+      id: 'danica-a1',
+      label: 'Hymn of Ancient Waves: enemy Electro RES -15% near the Storm Anchor',
+      toggle: { kind: 'switch', label: 'Storm Anchor present' },
+      debuffs: ({ character }) => (ascended(character, 1) ? { resShred: { Electro: 15 } } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'danica-a1-radiance',
+      label: 'Hymn of Ancient Waves in Radiance: Stellar-Conduct: Electro RES -15% more, Cryo RES -30%',
+      toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+      debuffs: ({ character }) => (ascended(character, 1) ? { resShred: { Electro: 15, Cryo: 30 } } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'danica-c6',
+      label: 'C6: Stellar-Conduct DMG elevated by 15% while the Storm Anchor is present',
+      toggle: { kind: 'switch', label: 'Storm Anchor present' },
+      elevation: ({ character }) => (character.constellation >= 6 ? { stellarconduct: 15 } : {}),
+      confidence: 'sourced',
+    },
+  ],
   // From here to Hu Tao: genshin-optimizer's sheets (Oct 26 2026), read by hand
   // Lunar and Stellar characters: their Lunar or Stellar bonuses to the party are in team/buffs.ts; these are their own
   Aino: [
@@ -1359,6 +1512,37 @@ const ownElementDmg = (character: GenshinCharacter, value: number): Stats => (ch
 
 // By GOOD weapon key: combat effects that don't show on the stat screen (the always-on ones are in the stat data)
 export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
+  Silverdawn: [{
+    id: 'silverdawn',
+    label: 'White Crown\'s Bequest: ATK +40% and Stellar Glimmer CRIT DMG +40% after the Skill or Burst',
+    toggle: { kind: 'switch', label: 'After the Skill or Burst' },
+    premod: ({ refinement }) => ({ atkPct: 40 + 12 * (refinement - 1) }),
+    specialCrit: ({ refinement }) => stellar({ dmg: 40 + 12 * (refinement - 1) }),
+    confidence: 'sourced',
+  }],
+  TorrentsOfSpring: [
+    {
+      id: 'torrents-atk',
+      label: 'Attendant\'s Measure, enhanced by Stellar-Conduct: ATK +16% more',
+      toggle: { kind: 'switch', label: 'After Stellar-Conduct DMG' },
+      premod: ({ refinement }) => ({ atkPct: refined(16, refinement) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'torrents-active',
+      label: 'Attendant\'s Measure: the active member\'s Stellar-Conduct DMG +40% (when that is the wearer)',
+      toggle: { kind: 'switch', label: 'Wearer on the field', offByDefault: true },
+      reactions: ({ refinement }) => ({ stellarconduct: refined(40, refinement) }),
+      confidence: 'sourced',
+    },
+  ],
+  BlazingLionfang: [{
+    id: 'blazing-lionfang',
+    label: 'Revitalizing Spark: ATK +20% after 5s off the field (the switch-in hit isn\'t counted)',
+    toggle: { kind: 'switch', label: 'Revitalizing Spark' },
+    premod: ({ refinement }) => ({ atkPct: refined(20, refinement) }),
+    confidence: 'sourced',
+  }],
   MistsplitterReforged: [{
     id: 'mistsplitter',
     label: 'Mistsplitter\'s Emblem: elemental DMG +8/16/28% at 1/2/3 stacks',
@@ -1506,12 +1690,16 @@ export type ResolvedCombat = {
   debuffs: { defShred: number, resShred: Partial<Record<Element | 'Physical', number>> },
   hitBuffs: HitBuff[],
   elevation: Partial<Record<SpecialKind, number>>,
+  specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
+  specialFlatPerAtk: Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  stellarSwirlBase: number,
   reactionsPerEm: Partial<Record<ReactionBonusKey, number>>,
   reactionFlats: Partial<Record<TransformativeReaction, { perEm: number, hits: number }>>,
 }
 
 export function defaultEffectSetting(effect: CombatEffect): BuffSetting {
-  return effect.toggle?.kind === 'stacks' ? effect.toggle.max : true
+  if (effect.toggle?.kind === 'stacks') return effect.toggle.max
+  return !effect.toggle?.offByDefault
 }
 
 // The effects that count for this character: their kit, and 4-piece sets in combat.sets that the artifacts have 4 of
@@ -1532,6 +1720,9 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     debuffs: { defShred: 0, resShred: {} },
     hitBuffs: [],
     elevation: {},
+    specialCrit: {},
+    specialFlatPerAtk: {},
+    stellarSwirlBase: 0,
     reactionsPerEm: {},
     reactionFlats: {},
   }
@@ -1560,6 +1751,13 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     for (const [kind, value] of Object.entries(effect.elevation?.(context) ?? {}) as [SpecialKind, number][]) {
       resolved.elevation[kind] = (resolved.elevation[kind] ?? 0) + value
     }
+    for (const [kind, crit] of Object.entries(effect.specialCrit?.(context) ?? {}) as [SpecialKind, { rate?: number, dmg?: number }][]) {
+      const total = resolved.specialCrit[kind] ??= { rate: 0, dmg: 0 }
+      total.rate += crit.rate ?? 0
+      total.dmg += crit.dmg ?? 0
+    }
+    Object.assign(resolved.specialFlatPerAtk, effect.specialFlatPerAtk?.(context))
+    resolved.stellarSwirlBase += effect.stellarSwirlBase?.(context) ?? 0
     const debuffs = effect.debuffs?.(context)
     resolved.debuffs.defShred += debuffs?.defShred ?? 0
     for (const [element, value] of Object.entries(debuffs?.resShred ?? {}) as [Element | 'Physical', number][]) {

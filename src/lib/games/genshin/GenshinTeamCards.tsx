@@ -43,12 +43,14 @@ function describeStat(stat: BuffStat, value: number): string {
   if (stat === 'lunarBonus') return `+${value.toFixed(1)}% Lunar Reaction DMG`
   if (stat === 'bloomBonus') return `+${value.toFixed(1)}% Bloom DMG`
   if (stat === 'vaporizeBonus') return `+${value.toFixed(1)}% Vaporize DMG`
+  if (stat === 'stellarSwirlBase') return `+${value.toFixed(1)}% Stellar Swirl base multiplier`
   if (stat === 'hitFlat') return `+${Math.round(value)} DMG per hit`
   if (isSpecialStat(stat)) {
     const [field, kind] = stat.split(':')
     const name = REACTION_NAMES[kind] ?? kind
     if (field === 'specialFlat') return `+${Math.round(value)} ${name} DMG per hit`
     if (field === 'specialCritRate') return `+${value.toFixed(1)}% ${name} CRIT Rate`
+    if (field === 'specialElevation') return `${name} DMG elevated by ${value.toFixed(1)}%`
     if (field === 'specialCritDmg') return `+${value.toFixed(1)}% ${name} CRIT DMG`
     return `+${value.toFixed(1)}% ${name} DMG`
   }

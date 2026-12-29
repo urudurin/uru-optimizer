@@ -103,6 +103,10 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Ineffa: atkCrit(),
   Flins: atkCrit(),
 
+  // Dec 29 2026, from their talent text (every hit scales on ATK; Danica's shield and team ATK too)
+  Anastasya: atkCrit(),
+  Danica: atkCrit({ er: 0.5 }),
+
   // Not checked yet: scored as ATK crit until reviewed
   Aino: { scaling: 'atk', crit: true, confidence: 'unverified' },
   Durin: { scaling: 'atk', crit: true, confidence: 'unverified' },

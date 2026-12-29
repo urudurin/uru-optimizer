@@ -9,6 +9,7 @@ import {
   hexereiCount,
   type Rotation,
   rotationTalents,
+  type SpecialKind,
   stellarContribution,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
@@ -69,6 +70,16 @@ export function genshinDamageDefaults(characterId: string, constellation = 0): G
 // without one (shared/scoringOverrides.ts scoringDefaults)
 export function genshinScoringDefaults(characterId: string, constellation = 0): GenshinDamageSettings {
   return scoringDefaults(genshinDamageDefaults(characterId, constellation), genshinMetadata(characterId, constellation).simulation)
+}
+
+// The character's own and the team's amounts per Lunar or Stellar kind, added up
+function addByKind<T>(
+  own: Partial<Record<SpecialKind, T>>,
+  team: Partial<Record<SpecialKind, T>>,
+  add: (own: T | undefined, team: T | undefined) => T,
+): Partial<Record<SpecialKind, T>> {
+  const kinds = [...new Set([...Object.keys(own), ...Object.keys(team)])] as SpecialKind[]
+  return Object.fromEntries(kinds.map((kind) => [kind, add(own[kind], team[kind])]))
 }
 
 // The team buffs, combat effects and damage setup for a character with these settings. fourPieceSet: the 4-piece set
@@ -134,13 +145,18 @@ export function genshinDamageSetup(
       hitBuffs: resolvedCombat.hitBuffs,
       teamReactions: reactionsInTeam,
       baseBonus: teamResult.baseBonus,
-      elevation: resolvedCombat.elevation,
+      elevation: addByKind(resolvedCombat.elevation, teamResult.specialElevation, (a = 0, b = 0) => a + b),
       hitFlats: teamResult.hitFlats,
       reactionBonusPerEm: resolvedCombat.reactionsPerEm,
       reactionFlatPerEm: resolvedCombat.reactionFlats,
       specialFlat: teamResult.specialFlat,
       specialFlatHits: teamResult.specialFlatHits,
-      specialCrit: teamResult.specialCrit,
+      specialCrit: addByKind(resolvedCombat.specialCrit, teamResult.specialCrit, (a, b) => ({
+        rate: (a?.rate ?? 0) + (b?.rate ?? 0),
+        dmg: (a?.dmg ?? 0) + (b?.dmg ?? 0),
+      })),
+      specialFlatPerAtk: resolvedCombat.specialFlatPerAtk,
+      stellarSwirlBase: resolvedCombat.stellarSwirlBase + teamResult.stellarSwirlBase,
       // Teammates who can trigger Stellar Swirl, ranked against for its contribution
       stellarContributors: teamResult.members
         .filter((member) => member.element === 'Anemo' || member.element === 'Cryo')

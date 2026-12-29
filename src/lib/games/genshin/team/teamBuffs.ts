@@ -108,6 +108,9 @@ export type TeamBuffResult = TeamBuffTotals & {
   // How many hits of a kind get the flat DMG (a stacks toggle on it, Lauma's Pale Hymn)
   specialFlatHits: Partial<Record<SpecialKind, number>>,
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
+  // Elevation per Lunar or Stellar kind, and triggered Stellar Swirls' base multiplier bonus, in percent
+  specialElevation: Partial<Record<SpecialKind, number>>,
+  stellarSwirlBase: number,
   // Each teammate's level, element and own stats (for Stellar Swirl contribution ranking)
   members: { id: string, level: number, element?: Element, stats: Partial<Record<GenshinStatKey, number>> }[],
   applied: AppliedBuff[],
@@ -241,11 +244,13 @@ export function teamBuffsFor(
   let lunarBonus = 0
   let bloomBonus = 0
   let vaporizeBonus = 0
+  let stellarSwirlBase = 0
   const hitFlats: HitFlat[] = []
   const specialBonus: Partial<Record<SpecialKind, number>> = {}
   const specialFlat: Partial<Record<SpecialKind, number>> = {}
   const specialFlatHits: Partial<Record<SpecialKind, number>> = {}
   const specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>> = {}
+  const specialElevation: Partial<Record<SpecialKind, number>> = {}
   for (const entry of applied) {
     if (!entry.counted || !entry.stat) continue
     if (entry.stat === 'lunarBonus') {
@@ -260,6 +265,10 @@ export function teamBuffsFor(
       vaporizeBonus += entry.value
       continue
     }
+    if (entry.stat === 'stellarSwirlBase') {
+      stellarSwirlBase += entry.value
+      continue
+    }
     if (entry.stat === 'hitFlat') {
       const triggers = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : Infinity)
       if (entry.value > 0 && triggers > 0) hitFlats.push({ flat: entry.value, triggers, elements: entry.buff.flatElements ?? [] })
@@ -268,6 +277,7 @@ export function teamBuffsFor(
     if (isSpecialStat(entry.stat)) {
       const [field, kind] = entry.stat.split(':') as [string, SpecialKind]
       if (field === 'special') specialBonus[kind] = (specialBonus[kind] ?? 0) + entry.value
+      else if (field === 'specialElevation') specialElevation[kind] = (specialElevation[kind] ?? 0) + entry.value
       else if (field === 'specialFlat') {
         specialFlat[kind] = (specialFlat[kind] ?? 0) + entry.value
         if (entry.buff.capsHits && typeof entry.setting === 'number') specialFlatHits[kind] = Math.max(specialFlatHits[kind] ?? 0, entry.setting)
@@ -311,6 +321,8 @@ export function teamBuffsFor(
     specialFlat,
     specialFlatHits,
     specialCrit,
+    specialElevation,
+    stellarSwirlBase,
     members,
     applied,
     resonance,

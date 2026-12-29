@@ -42,6 +42,17 @@ const PARAM_INDEXES = {
   Sigewinne: { skill: { 6: 5, 7: 6, 8: 7 } },
 }
 
+// Skill and Burst lines the game counts as another kind of attack (genshin-optimizer's sheets): Normal Attacks replaced by
+// a Skill, and Anastasya's Doom, a Skill that levels with her Burst
+const CATEGORIES = {
+  Anastasya: [['skill', /^\d-Hit Cryo DMG/, 'normal'], ['burst', /^Doom \d-Hit Cryo DMG/, 'skill']],
+  Danica: [['skill', /^Storm Anchor Normal Attack/, 'normal']],
+}
+
+// Characters whose "a/b" Stellar lines keep the whole name on both sides ("5-Hit Stellar Swirl DMG"). The ones from before
+// keep their old names, since saved rotations use them
+const FULL_NAMES = new Set(['Anastasya', 'Danica'])
+
 // "{{0, percent(fixed: 1)}}% Max HP+{{1, percent}}%" -> [{ index, stat, separator }]
 function parseEncoding(encoding) {
   // "(a% ATK+b% Elemental Mastery)×3": the whole hit lands 3 times
@@ -72,7 +83,7 @@ function categoryOf(talent, label) {
   return 'normal'
 }
 
-function talentHits(talent, params, labels, encodings, indexes = {}) {
+function talentHits(id, talent, params, labels, encodings, indexes = {}) {
   const hits = []
   for (const key of Object.keys(labels)) {
     const label = labels[key]
@@ -94,14 +105,14 @@ function talentHits(talent, params, labels, encodings, indexes = {}) {
     }
     const alternatives = terms.some((term) => term.separator === '/')
     const names = alternatives && label.split('/').length === groups.length
-      ? altNames(label, groups.length)
+      ? (FULL_NAMES.has(id) && fullNames(label)) || altNames(label, groups.length)
       : groups.map((_, i) => (groups.length > 1 ? `${label} (${i + 1})` : label))
     groups.forEach((group, i) => {
       const times = group[0].times
       const hit = {
         label: times > 1 ? `${names[i]} ×${times}` : names[i],
         talent,
-        category: categoryOf(talent, names[i]),
+        category: CATEGORIES[id]?.find(([from, pattern]) => from === talent && pattern.test(names[i]))?.[2] ?? categoryOf(talent, names[i]),
         terms: group.map((term) => [term.stat, params[term.index].map((value) => round(value * term.times))]),
       }
       if (talent === 'auto' && (PHYSICAL.test(label) || PHYSICAL.test(names[i]))) hit.physical = true
@@ -109,6 +120,12 @@ function talentHits(talent, params, labels, encodings, indexes = {}) {
     })
   }
   return hits
+}
+
+// "5-Hit Stellar-Conduct/Stellar Swirl DMG" -> "5-Hit Stellar-Conduct DMG", "5-Hit Stellar Swirl DMG"
+function fullNames(label) {
+  const match = /^(.*?)(Stellar-Conduct|Electro DMG)\/(Stellar Swirl|Stellar-Conduct) DMG$/.exec(label)
+  return match ? [`${match[1]}${match[2].replace(/ DMG$/, '')} DMG`, `${match[1]}${match[3]} DMG`] : undefined
 }
 
 // "Low/High Plunge DMG" -> ["Low Plunge DMG", "High Plunge DMG"]
@@ -133,7 +150,7 @@ for (const [key, params] of Object.entries(all.char.skillParam)) {
   }
   const loc = JSON.parse(readFileSync(labelFile, 'utf8'))
   const hits = ['auto', 'skill', 'burst'].flatMap((talent) =>
-    talentHits(talent, params[talent] ?? [], loc[talent]?.skillParams ?? {}, loc[talent]?.skillParamsEncoding ?? {}, PARAM_INDEXES[id]?.[talent])
+    talentHits(id, talent, params[talent] ?? [], loc[talent]?.skillParams ?? {}, loc[talent]?.skillParamsEncoding ?? {}, PARAM_INDEXES[id]?.[talent])
   )
   // Which talent C3 raises by 3 levels (C5 raises the other)
   const c3 = Object.values(loc.constellation3?.description ?? {}).join(' ')

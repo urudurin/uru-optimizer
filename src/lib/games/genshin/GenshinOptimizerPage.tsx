@@ -875,6 +875,12 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                 setRotation(next)
                 setResult(undefined)
               }}
+              onMode={(mode, next) => {
+                setRotation(next)
+                setOnField(mode.onField)
+                setCombatSettings((current) => ({ ...current, ...mode.combatSettings }))
+                setResult(undefined)
+              }}
             />
             <EffectsCard
               name={character.name}

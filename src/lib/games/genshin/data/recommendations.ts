@@ -115,9 +115,21 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
     parts: { sands: ['atkPct'], goblet: ['cryoDmg'], circlet: CRIT },
     sets: [['EmblemOfSeveredFate'], ['BlizzardStrayer']],
   },
+  // Added Dec 29 2026: Epochal Advent is made for Cryo Stellar Glimmer DMG; Danica brings Electro for Stellar-Conduct
+  Anastasya: {
+    parts: { sands: ['atkPct'], goblet: ['cryoDmg', 'atkPct'], circlet: CRIT },
+    sets: [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']],
+    teammates: [{ id: 'Danica', fourPiece: 'HeartOfTheFurnace' }],
+  },
   Skirk: {
     parts: { sands: ['atkPct'], goblet: ['cryoDmg'], circlet: CRIT },
     sets: [['FinaleOfTheDeepGalleries']],
+  },
+
+  // Electro
+  Danica: {
+    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['electroDmg', 'atkPct'], circlet: CRIT },
+    sets: [['HeartOfTheFurnace'], ['DisenchantmentInDeepShadow'], ['NoblesseOblige']],
   },
 
   // Dendro

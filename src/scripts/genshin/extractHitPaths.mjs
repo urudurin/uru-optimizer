@@ -28,6 +28,25 @@ const SECTION_TALENT = { normal: 'auto', charged: 'auto', plunging: 'auto', skil
 // elemental damage
 const NOT_THE_HIT = /shield|heal|regen|_ele_(dmg|max)$/i
 
+// Paths the sheets build in loops, which reading them as text can't follow: path -> our hit key
+const range = (n, entries) => Object.fromEntries(Array.from({ length: n }, (_, i) => entries(i, i + 1)).flat())
+const spear = (n) => `skill:${n}-Hit Cryo DMG${['', '', ' ×2', '', ' ×3', ' ×3'][n]}`
+const LOOPED = {
+  Anastasya: {
+    ...range(5, (i, n) => [
+      [`skill.spear${i}`, spear(n)],
+      ...(spear(n).includes('×') ? [[`skill.spearRadiance${i}`, spear(n)]] : []),
+      [`skill.spearSc${i}`, `skill:${n}-Hit Stellar-Conduct DMG`],
+      [`skill.spearSs${i}`, `skill:${n}-Hit Stellar Swirl DMG`],
+    ]),
+    ...range(3, (i, n) => [
+      [`burst.doomSc${i}`, `burst:Doom ${n}-Hit Stellar-Conduct DMG`],
+      [`burst.doomSs${i}`, `burst:Doom ${n}-Hit Stellar Swirl DMG`],
+    ]),
+  },
+  Danica: range(4, (i, n) => [[`skill.anchor${i}`, `skill:Storm Anchor Normal Attack ${n}-Hit Electro DMG${n === 3 ? ' ×2' : ''}`]]),
+}
+
 const characters = JSON.parse(readFileSync(TALENTS, 'utf8')).characters
 const percent = (value) => Math.round(value * 1000000) / 10000
 
@@ -187,6 +206,9 @@ const provenance = {
   extractedBy: 'src/scripts/genshin/extractHitPaths.mjs',
   extractedOn: new Date().toISOString().slice(0, 10),
   note: 'genshin-optimizer hit path -> our hit keys (genshin/damage/damage.ts characterHits)',
+}
+for (const [id, paths] of Object.entries(LOOPED)) {
+  for (const [path, key] of Object.entries(paths)) output[id][path] = [key]
 }
 writeFileSync(OUTPUT, `${JSON.stringify({ provenance, characters: Object.fromEntries(ids.filter((id) => output[id]).map((id) => [id, output[id]])) })}\n`)
 console.log(`Wrote ${Object.keys(output).length} of ${ids.length} characters${missing.length ? `, no sheet for ${missing.join(', ')}` : ''}`)

@@ -3,7 +3,7 @@
     "source": "https://github.com/frzyc/genshin-optimizer/blob/master/libs/gi/stats/src/allStat_gen.json",
     "license": "MIT, Copyright (c) 2020 frzyc",
     "extractedBy": "src/scripts/genshin/extractStats.mjs",
-    "extractedOn": "2026-12-02",
+    "extractedOn": "2026-12-29",
     "note": "Character and weapon base stats, level curves, ascension and always-on refinement bonuses. Percents as shown in game. Personal, non-commercial use."
   },
   "curves": {
@@ -3848,6 +3848,19 @@
       },
       "base": {}
     },
+    "Danica": {
+      "rarity": 5,
+      "hp": { "base": 1015.2858, "curve": "GROW_CURVE_HP_S5" },
+      "atk": { "base": 26.2542, "curve": "GROW_CURVE_ATTACK_S5" },
+      "def": { "base": 60.4283, "curve": "GROW_CURVE_HP_S5" },
+      "ascension": {
+        "hp": [0, 870.51575, 1489.0402, 2313.7393, 2932.2637, 3550.788, 4169.3125],
+        "def": [0, 51.813, 88.6275, 137.7135, 174.528, 211.3425, 248.157],
+        "atk": [0, 22.508959, 38.502167, 59.826443, 75.81965, 91.81286, 107.80606],
+        "atkPct": [0, 0, 7.2, 14.4, 14.4, 21.6, 28.8]
+      },
+      "base": {}
+    },
     "Alyosha": {
       "rarity": 4,
       "hp": { "base": 1002.9701, "curve": "GROW_CURVE_HP_S4" },
@@ -3858,6 +3871,19 @@
         "def": [0, 44.0325, 75.31875, 117.03375, 148.32, 179.60625, 210.8925],
         "atk": [0, 16.62975, 28.445625, 44.200127, 56.016, 67.83188, 79.64775],
         "energyRecharge": [0, 0, 6.67, 13.33, 13.33, 20, 26.67]
+      },
+      "base": {}
+    },
+    "Anastasya": {
+      "rarity": 5,
+      "hp": { "base": 991.4528, "curve": "GROW_CURVE_HP_S5" },
+      "atk": { "base": 27.7438, "curve": "GROW_CURVE_ATTACK_S5" },
+      "def": { "base": 60.60779, "curve": "GROW_CURVE_HP_S5" },
+      "ascension": {
+        "hp": [0, 850.0811, 1454.0862, 2259.4263, 2863.4312, 3467.4363, 4071.4412],
+        "def": [0, 51.9669, 88.89075, 138.12254, 175.0464, 211.97025, 248.8941],
+        "atk": [0, 23.786062, 40.686684, 63.220848, 80.121475, 97.022095, 113.922714],
+        "critDmg": [0, 0, 9.6, 19.2, 19.2, 28.8, 38.4]
       },
       "base": {}
     },
@@ -4536,6 +4562,13 @@
       "ascensionAtk": [0, 25.9, 51.9, 77.8, 103.7, 129.7, 155.6],
       "refinement": {}
     },
+    "BlazingLionfang": {
+      "rarity": 4,
+      "atk": { "base": 42.401, "curve": "GROW_CURVE_ATTACK_201" },
+      "sub": { "stat": "energyRecharge", "base": 10, "curve": "GROW_CURVE_CRITICAL_201" },
+      "ascensionAtk": [0, 25.9, 51.9, 77.8, 103.7, 129.7, 155.6],
+      "refinement": {}
+    },
     "SkywardPride": {
       "rarity": 5,
       "atk": { "base": 47.537, "curve": "GROW_CURVE_ATTACK_302" },
@@ -4612,6 +4645,13 @@
       "sub": { "stat": "critDmg", "base": 9.6, "curve": "GROW_CURVE_CRITICAL_301" },
       "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
       "refinement": {}
+    },
+    "TorrentsOfSpring": {
+      "rarity": 5,
+      "atk": { "base": 49.1377, "curve": "GROW_CURVE_ATTACK_303" },
+      "sub": { "stat": "atkPct", "base": 3.6, "curve": "GROW_CURVE_CRITICAL_301" },
+      "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
+      "refinement": { "atkPct": [0, 16, 20, 24, 28, 32] }
     },
     "BeginnersProtector": {
       "rarity": 1,
@@ -5649,6 +5689,13 @@
       "sub": { "stat": "critDmg", "base": 19.2, "curve": "GROW_CURVE_CRITICAL_301" },
       "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
       "refinement": { "defPct": [0, 16, 20, 24, 28, 32] }
+    },
+    "Silverdawn": {
+      "rarity": 5,
+      "atk": { "base": 47.537, "curve": "GROW_CURVE_ATTACK_302" },
+      "sub": { "stat": "critDmg", "base": 9.6, "curve": "GROW_CURVE_CRITICAL_301" },
+      "ascensionAtk": [0, 31.1, 62.2, 93.4, 124.5, 155.6, 186.7],
+      "refinement": {}
     },
     "QuantumCatalyst": {
       "rarity": 5,
