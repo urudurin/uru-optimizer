@@ -33,7 +33,8 @@ export type WuwaBuffContext = {
 
 // DMG Amplified for every hit or one kind, and enemy DEF ignore / RES shred, in percent: rotation damage only
 export type AmplifyKey = 'amplify:all' | `amplify:${Exclude<HitType, 'none'>}`
-export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred'
+// elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
+export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg'
 
 export type WuwaTeamBuff = {
   id: string,
@@ -50,6 +51,9 @@ export type WuwaTeamBuff = {
 
 const on = (context: WuwaBuffContext) => context.setting !== false
 const stacks = (context: WuwaBuffContext) => (typeof context.setting === 'number' ? context.setting : 0)
+
+// A buff that grows with the giver's Energy Regen above a threshold and is worth max after range more points
+const erAbove = (c: WuwaBuffContext, above: number, range: number, max: number) => max * Math.min(1, Math.max(0, c.giverStats.energyRegen - above) / range)
 
 // By the datamine's character id
 export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
@@ -153,6 +157,149 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: (c) => 3 * stacks(c),
     confidence: 'sourced',
   }],
+  // Bloodmoon Elegy: "Each stack of Bloodthirst consumed grants them 1% DMG Bonus, up to 40%" (16s, until switched out)
+  'anna': [{
+    id: 'bloodbathed',
+    label: 'Bloodbathed: DMG Bonus for the incoming Resonator, 1% per Bloodthirst stack consumed',
+    stat: 'elementDmg',
+    toggle: { kind: 'stacks', label: 'Bloodthirst consumed (0-40)', max: 40 },
+    value: (c) => Math.min(40, stacks(c)),
+    confidence: 'sourced',
+  }],
+  // Stormfront: "When the Resonator has Reel-In Ready, their ATK is increased by 0.1% for every 0.8% of Lucielle's Energy
+  // Regen exceeding 100%, up to 20%", once for Heartforge - Synchrony and once for Pursuit
+  'lucielle': [
+    {
+      id: 'heartforge-synchrony',
+      label:
+        'Heartforge - Synchrony: ATK from her Energy Regen (20% at 260%), after they inflict Tune Rupture - Shifting or anyone inflicts Tune Concord - Shifting',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'With a Tune Rupture or Tune Concord team' },
+      offByDefault: true,
+      value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'heartforge-pursuit',
+      label: 'Heartforge - Pursuit: ATK from her Energy Regen (20% at 260%), only after they inflict the Shifting themselves',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'They inflict Tune Rupture or Tune Concord - Shifting' },
+      offByDefault: true,
+      value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // Into the Dream Cradle: "Each stack increases the ATK of all Resonators in the team by 0.1% for every 1% of Lily's
+  // Energy Regen exceeding 190%, up to 7%". Dreamland of Flowers, Silvered Dream: the same per stack of Unison Boon, for a
+  // Resonator who can trigger Unison Response. Its Echo Skill Crit isn't counted
+  'lily': [
+    {
+      id: 'dream-aroma',
+      label: 'Dream Aroma: ATK from her Energy Regen (7% per stack at 260%), a stack per Intro Skill during Cradle Lullaby',
+      stat: 'atkPct',
+      toggle: { kind: 'stacks', label: 'Dream Aroma stacks (0-4)', max: 4 },
+      value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
+      confidence: 'sourced',
+    },
+    {
+      id: 'silvered-dream',
+      label: 'Silvered Dream: ATK from her Energy Regen (7% per Unison Boon at 260%), for Resonators with Unison Response',
+      stat: 'atkPct',
+      toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4 },
+      offByDefault: true,
+      value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
+      confidence: 'sourced',
+    },
+  ],
+  // Critical Protocol: "Increases the DEF of all nearby Resonators in the team within the High Syntony Field by 20%".
+  // Mass-Energy Equivalence, Interfered Marker: "For every 1% of Mornye's Energy Regen exceeding 100%, their DMG is
+  // increased by 0.25%, up to 40%" (Blueprint's 10% Energy Regen added to her screen; counted as DMG Amplified)
+  'mornye': [
+    {
+      id: 'high-syntony-field',
+      label: 'High Syntony Field: DEF',
+      stat: 'defPct',
+      toggle: { kind: 'switch', label: 'In the High Syntony Field' },
+      value: (c) => (on(c) ? 20 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'interfered-marker',
+      label: 'Interfered Marker: DMG from her Energy Regen (40% at 260%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
+      stat: 'amplify:all',
+      toggle: { kind: 'switch', label: 'After a Tune Break' },
+      offByDefault: true,
+      value: (c) => (on(c) ? erAbove(c, 90, 160, 40) : 0),
+      confidence: 'unverified',
+    },
+  ],
+  // Rippling Waters: "For every 1% of Suisui's Energy Regen over 200%, the Resonator deals 0.2% more DMG, up to 12%" (400+
+  // Floral Epistle; counted as DMG Amplified) and "For every 0.12% of Suisui's Energy Regen over 200%, the Resonator's ATK is
+  // increased by 0.1% for 6s, up to 50%" (600). Song of Thoroughfare: Havoc DMG ignores 6% DEF and 12% Havoc RES
+  'suisui': [
+    {
+      id: 'reflecting-shadows',
+      label: 'Reflecting Shadows: DMG from her Energy Regen (12% at 260%)',
+      stat: 'amplify:all',
+      toggle: { kind: 'switch', label: 'Outro with 400+ Floral Epistle' },
+      value: (c) => (on(c) ? erAbove(c, 200, 60, 12) : 0),
+      confidence: 'unverified',
+    },
+    {
+      id: 'undulating-mist',
+      label: 'Undulating Mist: ATK from her Energy Regen (50% at 260%), 6s after consuming Negative Status or Electro Rage stacks',
+      stat: 'atkPct',
+      toggle: { kind: 'switch', label: 'They consume Negative Status stacks' },
+      offByDefault: true,
+      value: (c) => (on(c) ? erAbove(c, 200, 60, 50) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'ceaseless-landscape-def',
+      label: 'Ceaseless Landscape: Havoc DMG ignores DEF after consuming Havoc Bane',
+      stat: 'defIgnore',
+      element: 'havocDmg',
+      toggle: { kind: 'switch', label: 'They consume Havoc Bane' },
+      offByDefault: true,
+      value: (c) => (on(c) ? 6 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'ceaseless-landscape-res',
+      label: 'Ceaseless Landscape: Havoc RES ignored after consuming Havoc Bane',
+      stat: 'resShred',
+      element: 'havocDmg',
+      toggle: { kind: 'switch', label: 'They consume Havoc Bane' },
+      offByDefault: true,
+      value: (c) => (on(c) ? 12 : 0),
+      confidence: 'sourced',
+    },
+  ],
+}
+
+// Sonata sets whose full effect helps the team, counted while the teammate wears the full set in the save. Only the sets
+// added in 4.0 so far. From BinData/phantom/phantomfetter.json
+export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
+  // "When the Resonator has both Truce and Compulsion, casting Outro Skill removes both and increases the incoming
+  // Resonator's ATK by 40% for 15s or until they're switched out"
+  'thorns-of-ambition': [{
+    id: 'set-thorns-of-ambition',
+    label: 'Thorns of Ambition 5pc: ATK for the incoming Resonator after an Outro with Truce and Compulsion',
+    stat: 'atkPct',
+    toggle: { kind: 'switch', label: 'Healed themselves and inflicted Tune Concord - Shifting' },
+    value: (c) => (on(c) ? 40 : 0),
+    confidence: 'sourced',
+  }],
+  // "all nearby Resonators in the team gain 0.01% All-Attribute DMG Bonus for every 0.1% of the wearer's Energy Regen, up
+  // to 25%"
+  'vow-for-tomorrow': [{
+    id: 'set-vow-for-tomorrow',
+    label: 'Vow for Tomorrow 5pc: DMG Bonus from their Energy Regen (25% at 250%)',
+    stat: 'elementDmg',
+    toggle: { kind: 'switch', label: 'Healed and drained the team\'s HP' },
+    value: (c) => (on(c) ? Math.min(25, c.giverStats.energyRegen / 10) : 0),
+    confidence: 'sourced',
+  }],
 }
 
 // Outro Skills: what the giver's Outro gives the incoming (or every) Resonator, from the same skill text. An element's
@@ -192,6 +339,27 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'augusta': outro([{ id: 'outro-all', label: 'Battlesong of the Unyielding: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
   'mornye': outro([{ id: 'outro-all', label: 'Recursion: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
   'suisui': outro([{ id: 'outro-all', label: 'Rippling Waters: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
+  'lucielle': outro([{ id: 'outro-all', label: 'Justice Calls: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
+  'lily': outro([{ id: 'outro-all', label: 'Blooming Fragrance: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
+  // Resonance Mode - Tune Concord gives the Basic Attack part, Tune Rupture raises the 15% to 40% after a Shifting
+  'anna': outro([
+    { id: 'outro-all', label: 'Lingering Scent: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 },
+    {
+      id: 'outro-basic',
+      label: 'Lingering Scent: Basic Attack DMG Amplified 25% (Resonance Mode - Tune Concord)',
+      amplify: 'amplify:basic',
+      value: 25,
+      toggle: { kind: 'switch', label: 'Tune Concord mode Outro' },
+    },
+    {
+      id: 'outro-rupture',
+      label: 'Lingering Scent: 25% more after they inflict Tune Rupture - Shifting (Resonance Mode - Tune Rupture, turn the Basic Attack part off)',
+      amplify: 'amplify:all',
+      value: 25,
+      toggle: { kind: 'switch', label: 'Tune Rupture mode, after Shifting' },
+      offByDefault: true,
+    },
+  ]),
   'lynae': outro([
     { id: 'outro-all', label: 'Let\'s Hit the Road!: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 },
     { id: 'outro-liberation', label: 'Let\'s Hit the Road!: Resonance Liberation DMG Amplified 25%', amplify: 'amplify:liberation', value: 25 },

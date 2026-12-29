@@ -1,4 +1,5 @@
 import type { DamageLine } from 'lib/games/shared/damageBreakdown'
+import { DEFAULT_ROTATIONS } from 'lib/games/wuwa/damage/defaultRotations'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import echoSkillData from 'lib/games/wuwa/data/generated/echoSkills.json'
 import skillData from 'lib/games/wuwa/data/generated/skills.json'
@@ -82,8 +83,44 @@ export type DamageSetup = {
   typeBonus?: Partial<Record<HitType, number>>,
   // Raises the multiplier of some lines (Jinhsi's Intro +50%), by section or label start, as a fraction
   lineScale?: LineScale[],
+  // Crit, DMG Bonus and multiplier points for some lines, and stats that grow with another one, from the kit
+  lineBuffs?: LineBuff[],
+  statsFromStats?: StatFromStat[],
   // Coordinated Attack DMG Bonus, in percent, for lines named Coordinated Attack
   coordinatedDmg?: number,
+  // The Resonator's base ATK with the weapon's, for ATK% that only some lines get
+  baseAtk?: number,
+}
+
+// A value worked out from the build's own stats: per x (stat - above), the stat counted up to upTo. per can differ by skill level (1-10).
+// Counted continuously, although the game text says "for every 1%" or "for every 1,000"
+export type FromStat = { stat: keyof WuwaStats, above?: number, upTo: number, per: number | number[] }
+
+// What some lines get on their own (Lily's Eternal Bloom Crit from Energy Regen), by section or label start: Crit and DMG
+// Bonus in percent, multiplier in points added to the line's multiplier, amplify in percent on top of the other DMG
+// Amplified, atkPct in percent of the base ATK. Everything here only ever helps, so the search's
+// upper bounds stay valid
+export type LineBuff = {
+  section?: Section,
+  labelStart?: string,
+  critRate?: number | FromStat,
+  critDmg?: number | FromStat,
+  dmgBonus?: number | FromStat,
+  // A list is by skill level (1-10)
+  multiplier?: number[] | FromStat,
+  amplify?: number,
+  atkPct?: number,
+}
+
+// ATK or element DMG Bonus that grows with another stat (Jingran's from Max HP), for the damage only
+export type StatFromStat = FromStat & { to: 'atk' | 'elementDmg' }
+
+function valueOf(value: number | number[] | FromStat | undefined, stats: WuwaStats, skillLevel: number): number {
+  if (value === undefined || typeof value === 'number') return value ?? 0
+  if (Array.isArray(value)) return value[levelIndex(skillLevel)] ?? 0
+  const per = typeof value.per === 'number' ? value.per : value.per[levelIndex(skillLevel)] ?? 0
+  const counted = Math.min(value.upTo - (value.above ?? 0), Math.max(0, stats[value.stat] - (value.above ?? 0)))
+  return counted * per
 }
 
 export function isCoordinatedAttack(hit: { label: string }): boolean {
@@ -93,13 +130,11 @@ export function isCoordinatedAttack(hit: { label: string }): boolean {
 export type LineScale = { section?: Section, labelStart?: string, scale: number }
 
 function lineScaleFor(hit: SkillHit, scales: LineScale[] | undefined): number {
-  let scale = 1
-  for (const entry of scales ?? []) {
-    if (entry.section && entry.section !== hit.section) continue
-    if (entry.labelStart && !hit.label.startsWith(entry.labelStart)) continue
-    scale += entry.scale
-  }
-  return scale
+  return (scales ?? []).reduce((scale, entry) => (reaches(entry, hit) ? scale + entry.scale : scale), 1)
+}
+
+function reaches(entry: { section?: Section, labelStart?: string }, hit: SkillHit): boolean {
+  return (!entry.section || entry.section === hit.section) && (!entry.labelStart || hit.label.startsWith(entry.labelStart))
 }
 
 type EchoSkillFile = {
@@ -190,10 +225,27 @@ export function characterHits(charId: string): SkillHit[] {
   }))
 }
 
-// Every Resonance Skill and Liberation line once
+// A line of the rotation table by its short name: the label without the ' DMG' or ' Damage' at its end
+export function findHit(hits: SkillHit[], section: string, name: string): SkillHit | undefined {
+  const names = [name, `${name} DMG`, `${name} Damage`]
+  return hits.find((hit) => hit.section === section && names.includes(hit.label))
+}
+
+// The Resonator's entry in DEFAULT_ROTATIONS; every Resonance Skill and Liberation line once for one without an entry
 export function defaultRotation(charId: string): Rotation {
   const counts: Record<string, number> = {}
-  for (const hit of characterHits(charId)) if (hit.section === 'skill' || hit.section === 'liberation') counts[hit.key] = 1
+  const hits = characterHits(charId)
+  const spec = DEFAULT_ROTATIONS[charId]
+  if (spec) {
+    for (const [section, lines] of Object.entries(spec)) {
+      for (const [name, count] of Object.entries(lines)) {
+        const hit = findHit(hits, section, name)
+        if (hit) counts[hit.key] = count
+      }
+    }
+  } else {
+    for (const hit of hits) if (hit.section === 'skill' || hit.section === 'liberation') counts[hit.key] = 1
+  }
   return { counts, skillLevel: DEFAULT_SKILL_LEVEL }
 }
 
@@ -224,8 +276,18 @@ const TYPE_LABELS: Record<HitType, string> = {
   none: 'Other',
 }
 
+// count: how many times its lines land, for multiplier points; buffs: the line buffs all its lines get
 // elemental: takes the element DMG Bonus; extra: DMG Bonus with no stat behind it; amplify: DMG Amplified, in percent
-type Group = { bonus?: keyof WuwaStats, stat: ScalingStat, multiplier: number, elemental: boolean, extra: number, amplify: number }
+type Group = {
+  bonus?: keyof WuwaStats,
+  stat: ScalingStat,
+  multiplier: number,
+  elemental: boolean,
+  extra: number,
+  amplify: number,
+  count: number,
+  buffs: LineBuff[],
+}
 type Prepared = { groups: Group[], factor: number }
 
 function resMultiplier(res: number): number {
@@ -247,10 +309,14 @@ function prepare(setup: DamageSetup): Prepared {
     const count = rotation.counts[hit.key] ?? 0
     if (count <= 0) continue
     const coordinated = isCoordinatedAttack(hit)
-    for (const [type, stat, values] of hit.terms) {
-      const key = `${type}:${stat}:${coordinated}`
+    const buffs = (setup.lineBuffs ?? []).filter((buff) => reaches(buff, hit))
+    const buffKey = (setup.lineBuffs ?? []).map((buff) => (reaches(buff, hit) ? 1 : 0)).join('')
+    for (const [i, [type, stat, values]] of hit.terms.entries()) {
+      const key = `${type}:${stat}:${coordinated}:${buffKey}`
       const extra = (setup.typeBonus?.[type] ?? 0) + (coordinated ? setup.coordinatedDmg ?? 0 : 0)
-      const group = groups.get(key) ?? { bonus: TYPE_BONUS[type], stat, multiplier: 0, elemental: true, extra, amplify: amplifyFor(type) }
+      const group = groups.get(key) ?? { bonus: TYPE_BONUS[type], stat, multiplier: 0, elemental: true, extra, amplify: amplifyFor(type), count: 0, buffs }
+      // Multiplier points go to a line once, not once per part
+      if (i === 0) group.count += count
       group.multiplier += count * (values[levelIndex(rotation.skillLevel)] ?? 0) * lineScaleFor(hit, setup.lineScale)
       groups.set(key, group)
     }
@@ -261,7 +327,8 @@ function prepare(setup: DamageSetup): Prepared {
       if (count <= 0) continue
       const elemental = !hit.element || !setup.element || `${hit.element}Dmg` === setup.element
       const key = `echo:${hit.stat}:${elemental}`
-      const group = groups.get(key) ?? { stat: hit.stat, multiplier: 0, elemental, extra: setup.typeBonus?.echo ?? 0, amplify: amplifyFor('echo') }
+      const group = groups.get(key)
+        ?? { stat: hit.stat, multiplier: 0, elemental, extra: setup.typeBonus?.echo ?? 0, amplify: amplifyFor('echo'), count: 0, buffs: [] }
       group.multiplier += count * hit.multiplier
       groups.set(key, group)
     }
@@ -274,15 +341,32 @@ function prepare(setup: DamageSetup): Prepared {
   return result
 }
 
-export function rotationDamage(stats: WuwaStats, setup: DamageSetup): number {
+export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): number {
   const { groups, factor } = prepare(setup)
-  const crit = 1 + Math.min(Math.max(stats.critRate, 0), 100) / 100 * (stats.critDmg - 100) / 100
+  const level = setup.rotation.skillLevel
+  let stats = screenStats
+  if (setup.statsFromStats?.length) {
+    stats = { ...screenStats }
+    for (const entry of setup.statsFromStats) stats[entry.to] += valueOf(entry, screenStats, level)
+  }
   let total = 0
   for (const group of groups) {
-    const dmgBonus = (group.elemental ? stats.elementDmg : 0) + (group.bonus ? stats[group.bonus] : 0) + group.extra
-    total += group.multiplier / 100 * stats[group.stat] * (1 + dmgBonus / 100) * (1 + group.amplify / 100)
+    let { multiplier, amplify } = group
+    let scaling = stats[group.stat]
+    let { critRate, critDmg } = stats
+    let dmgBonus = (group.elemental ? stats.elementDmg : 0) + (group.bonus ? stats[group.bonus] : 0) + group.extra
+    for (const buff of group.buffs) {
+      critRate += valueOf(buff.critRate, stats, level)
+      critDmg += valueOf(buff.critDmg, stats, level)
+      dmgBonus += valueOf(buff.dmgBonus, stats, level)
+      multiplier += group.count * valueOf(buff.multiplier, stats, level)
+      amplify += buff.amplify ?? 0
+      if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * (buff.atkPct ?? 0) / 100
+    }
+    const crit = 1 + Math.min(Math.max(critRate, 0), 100) / 100 * (critDmg - 100) / 100
+    total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit
   }
-  return total * crit * factor
+  return total * factor
 }
 
 // What a line's skill section is called, for the Rotation card and the damage breakdown

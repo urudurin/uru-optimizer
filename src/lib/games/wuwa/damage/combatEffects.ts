@@ -1,6 +1,9 @@
 import type {
+  FromStat,
   HitType,
+  LineBuff,
   LineScale,
+  StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
@@ -14,7 +17,8 @@ import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 // Only the optimizer counts them, and only when ranking by rotation damage. The Resonators in the user's save and the
 // common damage dealers. Personal, non-commercial use.
 
-export type WuwaEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number }
+// Stacks start at the max, or at start where a team doesn't usually get that far
+export type WuwaEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number, start?: number }
 
 export type WuwaCombatContext = { sequence: number, setting: boolean | number }
 
@@ -31,10 +35,38 @@ export type WuwaCombatEffect = {
   resShred?: (context: WuwaCombatContext) => number,
   // Raises some lines' multipliers (Jinhsi's Intro, Suoming's Unfurled Canopy)
   lineScale?: (context: WuwaCombatContext) => LineScale[],
+  // Crit, DMG Bonus, DMG Amplified, ATK% or multiplier points for some lines only, fixed or from the build's stats
+  lineBuffs?: (context: WuwaCombatContext) => LineBuff[],
+  // ATK or element DMG Bonus that grows with another stat of the build
+  statsFromStats?: StatFromStat[],
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
 const stacks = (setting: boolean | number) => (typeof setting === 'number' ? setting : 0)
+
+// The attacks Yangyang: Xuanling's Forte Circuit gives Crit DMG
+const XUANLING_PLUME_LINES = [
+  'Heavy Attack - Azure Sword Stance',
+  'Heavy Attack - Feather Sword Stance',
+  'Mid-air Attack - Feather Sword Stance: Feather Fall',
+  'Basic Attack - Havoc in Bloom',
+  'Dodge Counter - Havoc in Bloom',
+]
+
+// "For every 1% of <her> Energy Regen exceeding 100%, this skill gains an additional 0.5% Crit. Rate (up to 80%) and 1%
+// Crit. DMG (up to 160%)": Mornye's Liberation, Lily's Eternal Bloom and Heavy Attack finishers. Full at 260%
+const ER_CRIT: LineBuff = {
+  critRate: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.5 },
+  critDmg: { stat: 'energyRegen', above: 100, upTo: 260, per: 1 },
+}
+
+const perThousandHp = (points: number[]): FromStat => ({ stat: 'hp', above: 25000, upTo: 50000, per: points.map((p) => p / 1000) })
+
+// "Bonus DMG Multiplier per Ring of Chainsaw", by skill level
+const CHISA_RING_POINTS = [1.3, 1.42, 1.52, 1.67, 1.78, 1.89, 2.07, 2.24, 2.4, 2.59]
+
+// Galbrena's attacks in Demon Hypostasis
+const GALBRENA_DEMON_LINES = ['Basic Attack - Seraphic Execution', 'Heavy Attack - Flamewing Verdict', 'Mid-air Attack - Hellsent Barrage']
 
 // By Resonator id
 export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
@@ -93,6 +125,17 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       lineScale: () => [{ section: 'intro', scale: 0.5 }],
       confidence: 'sourced',
     },
+    {
+      id: 'jinhsi-incandescence',
+      label: 'Incandescence: Stella Glamor DMG Multiplier up per point consumed (up to 50, from the team\'s hits)',
+      toggle: { kind: 'stacks', label: 'Incandescence', max: 50 },
+      // "Additional multiplier per Incandescence", by skill level
+      lineBuffs: ({ setting }) => [{
+        labelStart: 'Illuminous Epiphany: Stella Glamor',
+        multiplier: [22.4, 24.24, 26.08, 28.65, 30.49, 32.6, 35.54, 38.48, 41.42, 44.54].map((points) => points * stacks(setting)),
+      }],
+      confidence: 'sourced',
+    },
   ],
   'changli': [
     {
@@ -111,26 +154,72 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  'camellya': [{
-    id: 'camellya-seedbed-epiphyte',
-    label: 'Seedbed and Epiphyte: Havoc DMG +15% and Basic Attack DMG +15%',
-    bonus: () => ({ havocDmg: 15, basicDmg: 15 }),
-    confidence: 'sourced',
-  }],
-  'zani': [{
-    id: 'zani-quick-response',
-    label: 'Quick Response: Spectro DMG +12% for 14s after her Intro Skill',
-    toggle: { kind: 'switch', label: 'After her Intro' },
-    bonus: () => ({ spectroDmg: 12 }),
-    confidence: 'sourced',
-  }],
-  'phoebe': [{
-    id: 'phoebe-revelation',
-    label: 'Revelation: Spectro DMG +12% in Absolution or Confession',
-    toggle: { kind: 'switch', label: 'Absolution or Confession' },
-    bonus: () => ({ spectroDmg: 12 }),
-    confidence: 'sourced',
-  }],
+  'camellya': [
+    {
+      id: 'camellya-seedbed-epiphyte',
+      label: 'Seedbed and Epiphyte: Havoc DMG +15% and Basic Attack DMG +15%',
+      bonus: () => ({ havocDmg: 15, basicDmg: 15 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'camellya-sweet-dream',
+      label:
+        'Sweet Dream (Budding Mode): Vining Waltz, Blazing Waltz, Vining Ronde, Atonement, Crimson Blossom and Floral Ravage DMG Multipliers +50%. Her Normal Attacks get it too, but count here as the lead-in to Ephemeral',
+      toggle: { kind: 'switch', label: 'In Budding Mode' },
+      lineScale: () => [{ section: 'skill', scale: 0.5 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'camellya-crimson-buds',
+      label: 'Crimson Buds: Sweet Dream +5% more per bud Ephemeral consumes, up to 10',
+      toggle: { kind: 'stacks', label: 'Crimson Buds', max: 10 },
+      lineScale: ({ setting }) => [{ section: 'skill', scale: 0.05 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+  ],
+  'zani': [
+    {
+      id: 'zani-quick-response',
+      label: 'Quick Response: Spectro DMG +12% for 14s after her Intro Skill',
+      toggle: { kind: 'switch', label: 'After her Intro' },
+      bonus: () => ({ spectroDmg: 12 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'zani-blaze',
+      label: 'Scorching Light: Heavy Slash - Nightfall DMG Multiplier up per Blaze it consumes, up to 40',
+      toggle: { kind: 'stacks', label: 'Blaze per Nightfall', max: 40 },
+      // "Additional Multiplier Per Blaze", by skill level
+      lineBuffs: ({ setting }) => [{
+        labelStart: 'Heavy Slash - Nightfall',
+        multiplier: [5, 5.41, 5.82, 6.4, 6.81, 7.28, 7.94, 8.59, 9.25, 9.95].map((points) => points * stacks(setting)),
+      }],
+      confidence: 'sourced',
+    },
+  ],
+  'phoebe': [
+    {
+      id: 'phoebe-revelation',
+      label: 'Revelation: Spectro DMG +12% in Absolution or Confession',
+      toggle: { kind: 'switch', label: 'Absolution or Confession' },
+      bonus: () => ({ spectroDmg: 12 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoebe-absolution-liberation',
+      label: 'Absolution Enhancement: Dawn of Enlightenment DMG Multiplier +255%',
+      toggle: { kind: 'switch', label: 'In Absolution' },
+      lineScale: () => [{ section: 'liberation', scale: 2.55 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'phoebe-absolution-starflash',
+      label: 'Absolution Enhancement: Heavy Attack: Starflash DMG Amplified 256% on targets with Spectro Frazzle',
+      toggle: { kind: 'switch', label: 'In Absolution, target has Spectro Frazzle' },
+      lineBuffs: () => [{ labelStart: 'Heavy Attack: Starflash', amplify: 256 }],
+      confidence: 'sourced',
+    },
+  ],
   'jiyan': [
     {
       id: 'jiyan-heavenly-balance',
@@ -146,17 +235,33 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       bonus: () => ({ critDmg: 12 }),
       confidence: 'sourced',
     },
-  ],
-  'cartethyia': [{
-    id: 'cartethyia-imprint',
-    label: 'Wind\'s Indelible Imprint: targets with Aero Erosion take 30% more DMG from her, +10% per stack above 3 (up to 6)',
-    toggle: { kind: 'stacks', label: 'Aero Erosion stacks', max: 6 },
-    amplify: ({ setting }) => {
-      const n = stacks(setting)
-      return { all: n === 0 ? 0 : 30 + 10 * Math.max(0, Math.min(3, n - 3)) }
+    {
+      id: 'jiyan-qingloong-at-war',
+      label: 'Qingloong at War: Windqueller DMG +20%, for 30 Resolve or in Qingloong Mode',
+      toggle: { kind: 'switch', label: '30 Resolve or Qingloong Mode' },
+      lineBuffs: () => [{ section: 'skill', dmgBonus: 20 }],
+      confidence: 'sourced',
     },
-    confidence: 'sourced',
-  }],
+  ],
+  'cartethyia': [
+    {
+      id: 'cartethyia-imprint',
+      label: 'Wind\'s Indelible Imprint: targets with Aero Erosion take 30% more DMG from her, +10% per stack above 3 (up to 6)',
+      toggle: { kind: 'stacks', label: 'Aero Erosion stacks', max: 6 },
+      amplify: ({ setting }) => {
+        const n = stacks(setting)
+        return { all: n === 0 ? 0 : 30 + 10 * Math.max(0, Math.min(3, n - 3)) }
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'cartethyia-howling-squall',
+      label: 'Blade of Howling Squall: DMG Amplified 20% per Aero Erosion stack it removes, up to 5',
+      toggle: { kind: 'stacks', label: 'Stacks removed', max: 5 },
+      lineBuffs: ({ setting }) => [{ labelStart: 'Blade of Howling Squall', amplify: 20 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+  ],
   'encore': [{
     id: 'encore-woolies',
     label: 'Woolies Cheer Dance: Fusion DMG +10% for 10s after Flaming Woolies or Cosmos - Rampage',
@@ -181,9 +286,10 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'yinlin-deadly-focus',
-      label: 'Deadly Focus: ATK +10% for 4s after Lightning Execution hits a target with Sinner\'s Mark',
+      label: 'Deadly Focus: Lightning Execution DMG +10% on a target with Sinner\'s Mark, then ATK +10% for 4s',
       toggle: { kind: 'switch', label: 'After Lightning Execution' },
       bonus: () => ({ atkPct: 10 }),
+      lineBuffs: () => [{ labelStart: 'Lightning Execution', dmgBonus: 10 }],
       confidence: 'sourced',
     },
   ],
@@ -221,30 +327,88 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     bonus: ({ setting }) => ({ havocDmg: 6 * stacks(setting) }),
     confidence: 'sourced',
   }],
-  'phrolova': [{
-    id: 'phrolova-octet',
-    label: 'Octet: Crit DMG +2.5% per Aftersound stack (10 on entering battle), +1% per stack past the max, up to +100% more',
-    toggle: { kind: 'stacks', label: 'Stacks past 10 (0-100)', max: 100 },
-    bonus: ({ setting }) => ({ critDmg: 25 + stacks(setting) }),
-    confidence: 'sourced',
-  }],
-  'galbrena': [{
-    id: 'galbrena-fated-end',
-    label: 'Oathbound Hunt: DMG Amplified 5% per Fated End stack on the target, up to 4 (not Echo Skills)',
-    toggle: { kind: 'stacks', label: 'Fated End stacks', max: 4 },
-    amplify: ({ setting }) => {
-      const value = 5 * stacks(setting)
-      return { basic: value, heavy: value, skill: value, liberation: value, intro: value, outro: value }
+  'phrolova': [
+    {
+      id: 'phrolova-octet',
+      label: 'Octet: Crit DMG +2.5% per Aftersound stack (10 on entering battle), +1% per stack past the max, up to +100% more',
+      toggle: { kind: 'stacks', label: 'Stacks past 10 (0-100)', max: 100 },
+      bonus: ({ setting }) => ({ critDmg: 25 + stacks(setting) }),
+      confidence: 'sourced',
     },
-    confidence: 'sourced',
-  }],
-  'chisa': [{
-    id: 'chisa-all-ends-here',
-    label: 'All Ends Here: Havoc DMG +20% for 12s after her Intro Skill or Resonance Liberation',
-    toggle: { kind: 'switch', label: 'After Intro or Liberation' },
-    bonus: () => ({ havocDmg: 20 }),
-    confidence: 'sourced',
-  }],
+    {
+      id: 'phrolova-aftersound',
+      label: 'Aftersound: Scarlet Coda DMG Multiplier up per stack, up to 24',
+      toggle: { kind: 'stacks', label: 'Aftersound stacks', max: 24 },
+      // "DMG Multiplier Increase per Aftersound", by skill level
+      lineBuffs: ({ setting }) => [{
+        labelStart: 'Scarlet Coda',
+        multiplier: [41.53, 44.9, 48.36, 53.13, 56.5, 60.38, 65.88, 71.32, 76.75, 82.55].map((points) => points * stacks(setting)),
+      }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'phrolova-maestro',
+      label: 'Maestro: ATK +120% while Hecate fights (Hecate\'s attacks)',
+      toggle: { kind: 'switch', label: 'In Maestro' },
+      lineBuffs: () => [{ labelStart: 'Basic Attack - Hecate', atkPct: 120 }, { labelStart: 'Enhanced Attack - Hecate', atkPct: 120 }],
+      confidence: 'sourced',
+    },
+  ],
+  'galbrena': [
+    {
+      id: 'galbrena-fated-end',
+      label: 'Oathbound Hunt: DMG Amplified 5% per Fated End stack on the target, up to 4 (not Echo Skills)',
+      toggle: { kind: 'stacks', label: 'Fated End stacks', max: 4 },
+      amplify: ({ setting }) => {
+        const value = 5 * stacks(setting)
+        return { basic: value, heavy: value, skill: value, liberation: value, intro: value, outro: value }
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'galbrena-hellfire',
+      label: 'Hellfire Absolution: Seraphic Execution, Flamewing Verdict and Hellsent Barrage DMG Multipliers +85% for 14s in Demon Hypostasis',
+      toggle: { kind: 'switch', label: 'After her Liberation' },
+      lineScale: () => GALBRENA_DEMON_LINES.map((labelStart) => ({ labelStart, scale: 0.85 })),
+      confidence: 'sourced',
+    },
+    {
+      id: 'galbrena-afterflame',
+      label:
+        'Afterflame: Seraphic Execution, Flamewing Verdict, Hellsent Barrage and Ravage DMG +1.5% per point (8 per different Echo Skill the team casts, so 24 for a team of three)',
+      toggle: { kind: 'stacks', label: 'Afterflame', max: 40, start: 24 },
+      lineBuffs: ({ setting }) => [...GALBRENA_DEMON_LINES, 'Resonance Skill - Ravage'].map((labelStart) => ({ labelStart, dmgBonus: 1.5 * stacks(setting) })),
+      confidence: 'sourced',
+    },
+  ],
+  'chisa': [
+    {
+      id: 'chisa-all-ends-here',
+      label: 'All Ends Here: Havoc DMG +20% for 12s after her Intro Skill or Resonance Liberation',
+      toggle: { kind: 'switch', label: 'After Intro or Liberation' },
+      bonus: () => ({ havocDmg: 20 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'chisa-ring-of-chainsaw',
+      label: 'Ring of Chainsaw: Sawring - Eradication DMG Multiplier up per point the attacks before it consumed',
+      toggle: { kind: 'stacks', label: 'Points consumed', max: 100 },
+      lineBuffs: ({ setting }) => [{ labelStart: 'Sawring - Eradication', multiplier: CHISA_RING_POINTS.map((points) => points * stacks(setting)) }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'chisa-woven-myriad',
+      label:
+        'Woven Myriad - Convergence: Sawring - Blitz, Chainsaw Mode - Dodge Counter and Sawring - Eradication DMG Multipliers +120%, and so is the Ring of Chainsaw bonus (counted at 100 points)',
+      toggle: { kind: 'switch', label: 'After her Liberation' },
+      lineScale: () => [{ labelStart: 'Sawring - Blitz', scale: 1.2 }, { labelStart: 'Chainsaw Mode - Dodge Counter', scale: 1.2 }, {
+        labelStart: 'Sawring - Eradication',
+        scale: 1.2,
+      }],
+      lineBuffs: () => [{ labelStart: 'Sawring - Eradication', multiplier: CHISA_RING_POINTS.map((points) => points * 100 * 1.2) }],
+      confidence: 'sourced',
+    },
+  ],
   'lingyang': [{
     id: 'lingyang-lions-pride',
     label: 'Lion\'s Pride: Intro Skill Lion Awakens DMG +50%',
@@ -265,15 +429,38 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     bonus: ({ setting }) => ({ atkPct: 10 * stacks(setting) }),
     confidence: 'sourced',
   }],
-  'aemeath': [{
-    id: 'aemeath-between-the-stars',
-    label: 'Between the Stars: Crit DMG +20% per teammate inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture)',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
-    offByDefault: true,
-    bonus: ({ setting }) => ({ critDmg: 20 * stacks(setting) }),
-    confidence: 'sourced',
-  }],
+  'aemeath': [
+    {
+      id: 'aemeath-between-the-stars',
+      label: 'Between the Stars: Crit DMG +20% per teammate inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture)',
+      toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+      offByDefault: true,
+      bonus: ({ setting }) => ({ critDmg: 20 * stacks(setting) }),
+      // "With 3 stacks, Heavenfall Edict: Finale DMG is Amplified by 25%"
+      lineBuffs: ({ setting }) => stacks(setting) >= 3 ? [{ labelStart: 'Heavenfall Edict: Finale', amplify: 25 }] : [],
+      confidence: 'sourced',
+    },
+    {
+      id: 'aemeath-before-all-sounds',
+      label: 'Before All Sounds: Heavy Attacks DMG Amplified 200% in Instant Response',
+      toggle: { kind: 'switch', label: 'In Instant Response' },
+      lineBuffs: () => [{ labelStart: 'Heavy Attack - Aemeath', amplify: 200 }, { labelStart: 'Heavy Attack - Mech', amplify: 200 }],
+      confidence: 'sourced',
+    },
+  ],
   'yangyang-xuanling': [{
+    id: 'xuanling-bated-breath',
+    label: 'Bated Breath / Streaming Storm: Crit DMG +160% for her full-Plume Heavy Attack, Feather Fall and Havoc in Bloom, once every 25s',
+    toggle: { kind: 'switch', label: 'One full-Plume cycle per 25s' },
+    lineBuffs: () => XUANLING_PLUME_LINES.map((labelStart) => ({ labelStart, critDmg: 160 })),
+    confidence: 'sourced',
+  }, {
+    id: 'xuanling-feathered-oath',
+    label: 'Feathered Oath: Crit DMG +25% per stack for the same attacks, a stack per Havoc Bane the team inflicts',
+    toggle: { kind: 'stacks', label: 'Feathered Oath stacks', max: 6 },
+    lineBuffs: ({ setting }) => XUANLING_PLUME_LINES.map((labelStart) => ({ labelStart, critDmg: 25 * stacks(setting) })),
+    confidence: 'sourced',
+  }, {
     id: 'xuanling-unbroken-vow',
     label: 'Unbroken Vow: her DMG Amplified 10% per Havoc Bane stack up to 3 (30%), 12% per stack from 4 to 6 (36%)',
     toggle: { kind: 'stacks', label: 'Havoc Bane stacks', max: 6 },
@@ -283,13 +470,22 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     confidence: 'sourced',
   }],
-  'lupa': [{
-    id: 'lupa-glory',
-    label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators',
-    toggle: { kind: 'stacks', label: 'Other Fusion Resonators', max: 2 },
-    resShred: ({ setting }) => [3, 6, 15][stacks(setting)] ?? 0,
-    confidence: 'sourced',
-  }],
+  'lupa': [
+    {
+      id: 'lupa-glory',
+      label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators',
+      toggle: { kind: 'stacks', label: 'Other Fusion Resonators', max: 2 },
+      resShred: ({ setting }) => [3, 6, 15][stacks(setting)] ?? 0,
+      confidence: 'sourced',
+    },
+    {
+      id: 'lupa-marked',
+      label: 'Shewolf\'s Hunt: Feral Fang DMG Multiplier +50% on the marked target',
+      toggle: { kind: 'switch', label: 'Target marked' },
+      lineScale: () => [{ labelStart: 'Feral Fang', scale: 0.5 }],
+      confidence: 'sourced',
+    },
+  ],
   // Inherent Skills and Forte buffs of the Resonators that had no kit yet (datamine 3.7 skill text, Oct 31 2026). "<Skill>
   // DMG is increased" for a named skill raises its lines like Lingyang's; for a whole attack type it is that type's DMG Bonus
   'yangyang': [{
@@ -491,20 +687,58 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  'luuk-herssen': [{
-    id: 'luuk-herssen-uncaused-diagnosis',
-    label: 'Uncaused Diagnosis: ATK +25% for 20s after a teammate inflicts Tune Strain - Shifting or deals Tune Break DMG',
-    toggle: { kind: 'switch', label: 'After Tune Strain - Shifting or Tune Break' },
-    bonus: () => ({ atkPct: 25 }),
-    confidence: 'sourced',
-  }],
-  'sigrika': [{
-    id: 'sigrika-blessing-of-runes',
-    label: 'True Names Aligned: Blessing of Runes, Aero DMG +3% per stack (up to 6, one per different Echo Skill cast), +30% more at 6',
-    toggle: { kind: 'stacks', label: 'Blessing of Runes', max: 6 },
-    bonus: ({ setting }) => ({ aeroDmg: 3 * stacks(setting) + (stacks(setting) >= 6 ? 30 : 0) }),
-    confidence: 'sourced',
-  }],
+  'luuk-herssen': [
+    {
+      id: 'luuk-herssen-uncaused-diagnosis',
+      label: 'Uncaused Diagnosis: ATK +25% for 20s after a teammate inflicts Tune Strain - Shifting or deals Tune Break DMG',
+      toggle: { kind: 'switch', label: 'After Tune Strain - Shifting or Tune Break' },
+      bonus: () => ({ atkPct: 25 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'luuk-herssen-aureate-judge',
+      label: 'Aureate Judge: Aureole of Execution, Gavel of Earthshaker and Ichor Deposit DMG Multipliers +110% (3 casts with full Ichor Flow)',
+      toggle: { kind: 'switch', label: 'Full Ichor Flow' },
+      lineScale: () => [{ labelStart: 'Aureole of Execution', scale: 1.1 }, { labelStart: 'Gavel of Earthshaker', scale: 1.1 }, {
+        labelStart: 'Ichor Deposit',
+        scale: 1.1,
+      }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'luuk-herssen-endnotes',
+      label: 'Endnotes on the Endgame: Rewritten in Winter\'s Margins DMG Multiplier +25% per Aureole of Execution cast, up to 3',
+      toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+      lineScale: ({ setting }) => [{ section: 'liberation', scale: 0.25 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+  ],
+  'sigrika': [
+    {
+      id: 'sigrika-blessing-of-runes',
+      label: 'True Names Aligned: Blessing of Runes, Aero DMG +3% per stack (up to 6, one per different Echo Skill cast), +30% more at 6',
+      toggle: { kind: 'stacks', label: 'Blessing of Runes', max: 6 },
+      bonus: ({ setting }) => ({ aeroDmg: 3 * stacks(setting) + (stacks(setting) >= 6 ? 30 : 0) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrika-soliskin-vitality',
+      label: 'Soliskin Vitality: Runic Outburst, Chain Whip and Soliskin DMG Multipliers +50% for 30 points each (10 per different Echo Skill the team casts)',
+      toggle: { kind: 'switch', label: '30 points for each cast' },
+      lineScale: () => [{ labelStart: 'Runic', scale: 0.5 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrika-innate-gift',
+      label: 'Innate Gift?: Learn My True Name DMG Amplified 30% per stack, up to 2; the Runic attacks that build the stacks get half on average',
+      toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+      lineBuffs: ({ setting }) => [
+        { labelStart: 'Forte Circuit - Learn My True Name', amplify: 30 * stacks(setting) },
+        { labelStart: 'Runic', amplify: 7.5 * stacks(setting) },
+      ],
+      confidence: 'sourced',
+    },
+  ],
   'denia': [
     {
       id: 'denia-breakdown-form',
@@ -519,6 +753,24 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       toggle: { kind: 'switch', label: 'Fusion Burst mode, Entropy Shift' },
       offByDefault: true,
       bonus: () => ({ fusionDmg: 30 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'denia-dark-core',
+      label: 'Dark Core: Banish - Breakdown Form Stage 2 DMG Multiplier +150% per Dark Core consumed, up to 3',
+      toggle: { kind: 'stacks', label: 'Dark Cores', max: 3 },
+      lineScale: ({ setting }) => [{ labelStart: 'Banish - Breakdown Form Stage 2', scale: 1.5 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'denia-void-particle',
+      label: 'Void Particle: Normal Attacks in Breakdown Form, DMG Multiplier +50%',
+      toggle: { kind: 'switch', label: 'Holding Void Particle' },
+      lineScale: () =>
+        ['Basic Attack', 'Heavy Attack', 'Mid-air Attack', 'Mid-air Heavy Attack', 'Dodge Counter'].map((attack) => ({
+          labelStart: `${attack} - Breakdown Form`,
+          scale: 0.5,
+        })),
       confidence: 'sourced',
     },
   ],
@@ -555,12 +807,29 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       amplify: ({ setting }) => ({ all: [0, 10, 25][stacks(setting)] ?? 0 }),
       confidence: 'sourced',
     },
+    {
+      id: 'lucy-sql',
+      label: 'SQL: Heavy Attack - Multithreading DMG Multiplier +270%',
+      toggle: { kind: 'switch', label: 'SQL consumed' },
+      lineScale: () => [{ labelStart: 'Heavy Attack - Multithreading', scale: 2.7 }],
+      confidence: 'sourced',
+    },
   ],
   'hiyuki': [{
     id: 'hiyuki-fine-snow',
     label: 'Fine Snow: Crit DMG +40% with 1+ Snow Rust (a teammate applied Glacio Chafe or Havoc Bane)',
     toggle: { kind: 'switch', label: 'Snow Rust' },
     bonus: () => ({ critDmg: 40 }),
+    confidence: 'sourced',
+  }, {
+    id: 'hiyuki-snowforged-blade',
+    label: 'Snowforged Blade: Foreclaiming: Blade Liberation multiplier up per point consumed',
+    toggle: { kind: 'stacks', label: 'Snowforged Blade points', max: 3 },
+    // "Total Foreclaiming: Blade Liberation DMG Increase per Snowforged Blade", by skill level
+    lineBuffs: ({ setting }) => [{
+      labelStart: 'Foreclaiming: Blade Liberation',
+      multiplier: [400, 432.8, 465.6, 511.52, 544.32, 582.04, 634.52, 687, 739.48, 795.24].map((points) => points * stacks(setting)),
+    }],
     confidence: 'sourced',
   }],
   'rover-electro': [
@@ -584,10 +853,119 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     id: 'qingxiao-to-know-to-banish',
     label:
       'To Know, To Banish: Stringblade, Ephemeral Transcendence and Billows Beneath Heaven deal 2% more DMG per Mindlock stack, +5% more per stack for the first 7',
-    toggle: { kind: 'stacks', label: 'Mindlock stacks (counted up to 7)', max: 7 },
-    amplify: ({ setting }) => ({ all: 7 * stacks(setting) }),
-    confidence: 'unverified',
+    toggle: { kind: 'stacks', label: 'Mindlock stacks', max: 15, start: 7 },
+    lineBuffs: ({ setting }) => {
+      const amplify = 2 * stacks(setting) + 5 * Math.min(7, stacks(setting))
+      return [
+        { labelStart: 'Heavy Attack - Stringblade', amplify },
+        { labelStart: 'Basic Attack - Ephemeral Transcendence', amplify },
+        { labelStart: 'Dodge Counter - Ephemeral Transcendence', amplify },
+        { labelStart: 'Heaven\'s Reckoning', amplify },
+        { section: 'liberation', amplify },
+      ]
+    },
+    confidence: 'sourced',
+  }, {
+    id: 'qingxiao-ephemeral-transcendence',
+    label: 'Ephemeral Transcendence: Basic Attack and Dodge Counter DMG Multipliers +100% until Heaven\'s Reckoning is ready',
+    toggle: { kind: 'switch', label: 'Before Heaven\'s Reckoning' },
+    lineScale: () => [{ labelStart: 'Basic Attack - Ephemeral', scale: 1 }, { labelStart: 'Dodge Counter - Ephemeral', scale: 1 }],
+    confidence: 'sourced',
+  }, {
+    id: 'qingxiao-heavens-clarity',
+    label: 'Heaven\'s Clarity: Heaven\'s Reckoning DMG Multiplier +100% after Heavy Attack - Stringblade',
+    toggle: { kind: 'switch', label: 'Heaven\'s Clarity' },
+    lineScale: () => [{ labelStart: 'Heaven\'s Reckoning', scale: 1 }],
+    confidence: 'sourced',
   }],
+  // Datamine 4.0 skill text (Dec 29 2026)
+  'anna': [
+    {
+      id: 'anna-abloom',
+      label: 'Abloom: Basic Attack DMG +40% for 8s after her Resonance Liberation (in Eclipse Phantom, or on entering it within 8s)',
+      toggle: { kind: 'switch', label: 'After her Liberation' },
+      bonus: () => ({ basicDmg: 40 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'anna-bloodthirst',
+      label: 'Bloodthirst: Voracity: Eclipse DMG +2% per stack it consumes, up to 100',
+      toggle: { kind: 'stacks', label: 'Bloodthirst stacks', max: 100 },
+      lineBuffs: ({ setting }) => [{ labelStart: 'Resonance Skill - Voracity: Eclipse', dmgBonus: 2 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+  ],
+  'lucielle': [{
+    id: 'lucielle-reel-in',
+    label: 'Reel in the Big One: her Liberation\'s Crit Rate +0.5% (up to 80%) and Spectro DMG +0.75% (up to 120%) per 1% Energy Regen above 100%',
+    lineBuffs: () => [{
+      section: 'liberation',
+      critRate: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.5 },
+      dmgBonus: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.75 },
+    }],
+    confidence: 'sourced',
+  }],
+  'lily': [{
+    id: 'lily-er-crit',
+    label: 'Eternal Bloom, Fairytale\'s Finale and Phantasm\'s End: Crit Rate +0.5% (up to 80%) and Crit DMG +1% (up to 160%) per 1% Energy Regen above 100%',
+    lineBuffs: () =>
+      ['Intro Skill - Eternal Bloom', 'Heavy Attack - Fairytale\'s Finale', 'Heavy Attack - Phantasm\'s End'].map((labelStart) => ({ labelStart, ...ER_CRIT })),
+    confidence: 'sourced',
+  }],
+  'mornye': [
+    {
+      id: 'mornye-critical-protocol',
+      label: 'Critical Protocol: her Liberation\'s Crit Rate +0.5% (up to 80%) and Crit DMG +1% (up to 160%) per 1% Energy Regen above 100%',
+      lineBuffs: () => [{ section: 'liberation', ...ER_CRIT }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'mornye-blueprint',
+      label: 'Blueprint: Energy Regen +10%',
+      bonus: () => ({ energyRegen: 10 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'mornye-high-syntony-field',
+      label: 'High Syntony Field: DEF +20% for 25s after her Liberation (its own hit lands before the field)',
+      toggle: { kind: 'switch', label: 'In the High Syntony Field' },
+      offByDefault: true,
+      bonus: () => ({ defPct: 20 }),
+      confidence: 'sourced',
+    },
+  ],
+  'suisui': [{
+    id: 'suisui-sky-over-water',
+    label: 'Sky Over Water: Awakening Spring and Tinkling Jade Crit Rate +80% and Glacio DMG +240%, once every 25s',
+    toggle: { kind: 'switch', label: 'Once every 25s' },
+    lineBuffs: () => [{ labelStart: 'Awakening Spring', critRate: 80, dmgBonus: 240 }, { section: 'intro', critRate: 80, dmgBonus: 240 }],
+    confidence: 'sourced',
+  }],
+  'jingran': [
+    {
+      id: 'jingran-nether-to-light',
+      label: 'Nether to Light: Fusion DMG +1.5% per 1,000 Max HP, up to 75% (50,000 HP)',
+      statsFromStats: [{ to: 'elementDmg', stat: 'hp', upTo: 50000, per: 0.0015 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'jingran-yang-changes',
+      label: 'Yang Changes, Yin Unites: ATK +36 per 1,000 Max HP, up to 1,800 (50,000 HP)',
+      statsFromStats: [{ to: 'atk', stat: 'hp', upTo: 50000, per: 0.036 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'jingran-fire-of-life',
+      label: 'Fire of Life: Soul Raid and Stardome Meander multipliers grow per 1,000 Max HP from 25,000 to 50,000 (4 casts per Liberation)',
+      toggle: { kind: 'switch', label: 'In Yinghuo, with Fire of Life' },
+      // "DMG Increase per 1,000 Max HP" lines of the skill table, every part added up, by skill level
+      lineBuffs: () => [
+        { labelStart: 'Heavy Attack - Soul Raid', multiplier: perThousandHp([10.64, 11.51, 12.39, 13.6, 14.46, 15.46, 16.85, 18.23, 19.64, 21.1]) },
+        { labelStart: 'Heavy Attack - Stardome Meander', multiplier: perThousandHp([10.89, 11.79, 12.68, 13.94, 14.84, 15.85, 17.28, 18.7, 20.14, 21.65]) },
+      ],
+      confidence: 'sourced',
+    },
+  ],
 }
 
 export type WuwaAppliedEffect = { effect: WuwaCombatEffect, setting: boolean | number, counted: boolean, reason?: string }
@@ -599,11 +977,13 @@ export type WuwaResolvedCombat = {
   defIgnore: number,
   resShred: number,
   lineScale: LineScale[],
+  lineBuffs: LineBuff[],
+  statsFromStats: StatFromStat[],
 }
 
 export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number {
   if (effect.offByDefault) return effect.toggle?.kind === 'stacks' ? 0 : false
-  return effect.toggle?.kind === 'stacks' ? effect.toggle.max : true
+  return effect.toggle?.kind === 'stacks' ? effect.toggle.start ?? effect.toggle.max : true
 }
 
 export function resolveWuwaCombat(charId: string, sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
@@ -901,6 +1281,15 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     bonus: ({ setting }) => ({ atkPct: stackOf(setting) >= 2 ? 25 : stackOf(setting) >= 1 ? 10 : 0 }),
     confidence: 'sourced',
   }],
+  // Vow for Tomorrow's 5pc also helps its wearer, but it is a healer's set: see team/buffs.ts SET_TEAM_BUFFS
+  'vow-for-tomorrow': [{
+    id: 'set-vow-for-tomorrow',
+    label: 'Vow for Tomorrow 5pc: element DMG +0.1% per 1% Energy Regen for 30s with Dusk and Dawn, up to 25% (counted at the cap, 250% Energy Regen)',
+    toggle: { kind: 'switch', label: 'Dusk and Dawn, at the cap' },
+    offByDefault: true,
+    bonus: () => ({ glacioDmg: 25, fusionDmg: 25, electroDmg: 25, aeroDmg: 25, spectroDmg: 25, havocDmg: 25 }),
+    confidence: 'sourced',
+  }],
 }
 
 export type WuwaResolvedSets = {
@@ -921,7 +1310,7 @@ export function resolveWuwaSetEffects(shownSets: string[], sequence: number, set
 }
 
 function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
-  const resolved: WuwaResolvedCombat = { applied: [], bonus: {}, amplify: {}, defIgnore: 0, resShred: 0, lineScale: [] }
+  const resolved: WuwaResolvedCombat = { applied: [], bonus: {}, amplify: {}, defIgnore: 0, resShred: 0, lineScale: [], lineBuffs: [], statsFromStats: [] }
   for (const effect of effects) {
     const setting = settings[effect.id] ?? defaultEffectSetting(effect)
     if ((effect.minSequence ?? 0) > sequence) {
@@ -941,6 +1330,8 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     resolved.defIgnore += effect.defIgnore ?? 0
     resolved.resShred += effect.resShred?.(context) ?? 0
     resolved.lineScale.push(...(effect.lineScale?.(context) ?? []))
+    resolved.lineBuffs.push(...(effect.lineBuffs?.(context) ?? []))
+    resolved.statsFromStats.push(...(effect.statsFromStats ?? []))
   }
   return resolved
 }

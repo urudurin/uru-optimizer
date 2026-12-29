@@ -1,6 +1,6 @@
 {
   "provenance": {
-    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/3.8",
+    "source": "https://github.com/Arikatsu/WutheringWaves_Data/tree/4.0",
     "files": [
       "BinData/phantom/phantomitem.json",
       "BinData/phantom/phantomskill.json",
@@ -8,7 +8,7 @@
       "Textmaps/en/multi_text/MultiText.json"
     ],
     "extractedBy": "src/scripts/wuwa/extractEchoSkills.mjs",
-    "extractedOn": "2026-12-02",
+    "extractedOn": "2026-12-29",
     "note": "Echo Skill damage hits at the highest rank: multiplier (percent), scaling stat and element. Personal, non-commercial use."
   },
   "echoes": {
@@ -78,6 +78,24 @@
         { "label": "Hit {2}", "index": 2, "multiplier": 77.76, "stat": "atk", "element": "glacio" }
       ]
     },
+    "boomie-zoomie": {
+      "name": "Boomie Zoomie",
+      "description": "Summon a Boomie Zoomie to ram enemies, dealing {0} Fusion DMG, followed by 6 instances of {1} Fusion DMG.\nCD: {2}s",
+      "values": ["123.26%", "11.55%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 123.26, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 11.55, "stat": "atk", "element": "fusion" }
+      ]
+    },
+    "boomie-zoomie-fractured": {
+      "name": "Boomie Zoomie: Fractured",
+      "description": "Summon a Boomie Zoomie: Fractured to ram enemies, dealing {0} Fusion DMG, followed by 6 instances of {1} Fusion DMG.\nCD: {2}s",
+      "values": ["123.26%", "11.55%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 123.26, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 11.55, "stat": "atk", "element": "fusion" }
+      ]
+    },
     "calamity-effigy": {
       "name": "Calamity Effigy",
       "description": "Transform into Calamity Effigy to deal {0} Aero DMG.\nThe Resonator with this Echo equipped in the main slot gains {1} Aero DMG Bonus, and additionally gains {2} Aero DMG Bonus for {3}s when inflicting Tune Strain - Shifting on the target.\nCD: {4}s",
@@ -109,6 +127,13 @@
         { "label": "Hit {0}", "index": 0, "multiplier": 112, "stat": "atk", "element": "aero" },
         { "label": "Hit {1}", "index": 1, "multiplier": 168, "stat": "atk", "element": "aero" }
       ]
+    },
+    "ceto": {
+      "name": "Ceto",
+      "description": "Summon Ceto to attack enemies, dealing {0} Spectro DMG.\nThe Resonator with this Echo equipped in their main slot gains {1} Spectro DMG Bonus.\nCD: {2}s",
+      "values": ["273.60%", "12.00%", "20"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 273.6, "stat": "atk", "element": "spectro" }],
+      "mainSlot": { "spectroDmg": 12 }
     },
     "chasm-guardian": {
       "name": "Chasm Guardian",
@@ -186,6 +211,12 @@
       "description": "Transform into Cyan-Feathered Heron and charge at the enemies, dealing {0} Aero DMG; This Echo Skill interrupts enemy <color=Highlight>Special Skills</color> upon dealing damage.\n \nCD: {1}s",
       "values": ["236.80%", "15"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 236.8, "stat": "atk", "element": "aero" }]
+    },
+    "deep-digger": {
+      "name": "Deep Digger",
+      "description": "Transform into a Deep Digger and charge at enemies, dealing {0} Glacio DMG. Directions can be adjusted while charging.\nCD: {1}s",
+      "values": ["205.20%", "8"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 205.2, "stat": "atk", "element": "glacio" }]
     },
     "devotees-flesh": {
       "name": "Devotee's Flesh",
@@ -483,6 +514,18 @@
       "values": ["27.36%", "15", "10.00%", "15", "20"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 27.36, "stat": "atk", "element": "spectro" }]
     },
+    "ibar-v2-blast": {
+      "name": "Ibar V2: Blast",
+      "description": "Summon an Ibar V2: Blast to slam heavily into enemies, dealing {0} Electro DMG.\nCD: {1}s",
+      "values": ["237.60%", "20"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 237.6, "stat": "atk", "element": "electro" }]
+    },
+    "ibar-v2-laser": {
+      "name": "Ibar V2: Laser",
+      "description": "Summon an Ibar V2: Laser to strafe all enemies ahead, dealing {0} Electro DMG.\nCD: {1}s",
+      "values": ["237.60%", "20"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 237.6, "stat": "atk", "element": "electro" }]
+    },
     "iceglint-dancer": {
       "name": "Iceglint Dancer",
       "description": "Transform into an Iceglint Dancer to attack enemies, dealing {0} Glacio DMG.\nCD: {1}s.",
@@ -504,6 +547,21 @@
         { "label": "Hit {1}", "index": 1, "multiplier": 282.8, "stat": "atk", "element": "fusion" },
         { "label": "Hit {2}", "index": 2, "multiplier": 282.8, "stat": "atk", "element": "fusion" }
       ]
+    },
+    "iron-roar": {
+      "name": "Iron Roar",
+      "description": "Summon an Iron Roar to deal 1 instance of {0} and 1 instance of {1} Spectro DMG to enemies.\nCD: {2}s",
+      "values": ["77.04%", "115.56%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 77.04, "stat": "atk", "element": "spectro" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 115.56, "stat": "atk", "element": "spectro" }
+      ]
+    },
+    "iron-roar-fractured": {
+      "name": "Iron Roar: Fractured",
+      "description": "Transform into an Iron Roar: Fractured and slam heavily into enemies, dealing {0} Spectro DMG.\nCD: {1}s",
+      "values": ["268.20%", "15"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 268.2, "stat": "atk", "element": "spectro" }]
     },
     "ironhoof": {
       "name": "Ironhoof",
@@ -684,6 +742,24 @@
       "description": "Summon a Mining Reindeer to launch a charged attack at enemies, dealing {0} Electro DMG.\n\n CD: {1}s.",
       "values": ["237.60%", "20"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 237.6, "stat": "atk", "element": "electro" }]
+    },
+    "mirabelle-mbd-01": {
+      "name": "Mirabelle MBD-01",
+      "description": "Summon a Mirabelle MBD-01 to continuously attack enemies, dealing up to 2 instances of {0} and 4 instances of {1} Spectro DMG.\nCD: {2}s",
+      "values": ["38.52%", "28.89%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 38.52, "stat": "atk", "element": "spectro" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 28.89, "stat": "atk", "element": "spectro" }
+      ]
+    },
+    "mirabelle-mbd-01-fractured": {
+      "name": "Mirabelle MBD-01: Fractured",
+      "description": "Summon a Mirabelle MBD-01: Fractured to continuously attack enemies, dealing up to 2 instances of {0} and 4 instances of {1} Spectro DMG.\nCD: {2}s",
+      "values": ["38.52%", "28.89%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 38.52, "stat": "atk", "element": "spectro" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 28.89, "stat": "atk", "element": "spectro" }
+      ]
     },
     "mourning-aix": {
       "name": "Mourning Aix",
@@ -1159,6 +1235,16 @@
       "values": ["268.20%", "15"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 268.2, "stat": "atk", "element": "aero" }]
     },
+    "polemos": {
+      "name": "Polemos",
+      "description": "Summon Polemos to attack enemies from the air, dealing 1 instance of {0} and 6 instances of {1} Fusion DMG, and then dive down to deal {2} Fusion DMG.\nCasting Outro Skill within {3}s after summoning Polemos increases the incoming Resonator's ATK by {4} for {5}s.\nCD: {6}s",
+      "values": ["41.04%", "9.12%", "177.84%", "15", "10.00%", "15", "20"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 41.04, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 9.12, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {2}", "index": 2, "multiplier": 177.84, "stat": "atk", "element": "fusion" }
+      ]
+    },
     "porcelain-picket": {
       "name": "Porcelain Picket",
       "description": "Use Echo Skill to summon a Porcelain Picket to slash forward, dealing 2 instances of {0} Aero DMG and 7 instances of {1} Aero DMG to enemies along the path.\n\nCD: {2}s",
@@ -1173,6 +1259,21 @@
       "description": "Transform into Questless Knight and smash the surrounding enemies, dealing {0} Electro DMG.\nCD: {1}s.",
       "values": ["313.20%", "20"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 313.2, "stat": "atk", "element": "electro" }]
+    },
+    "r8-dio-ldr600": {
+      "name": "R8-DIO LDR600",
+      "description": "Transform into a R8-DIO LDR600 and ram enemies, dealing 2 instances of {0} Electro DMG.\nCD: {1}s",
+      "values": ["102.60%", "8"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 102.6, "stat": "atk", "element": "electro" }]
+    },
+    "r8-dio-ldr600-fractured": {
+      "name": "R8-DIO LDR600: Fractured",
+      "description": "Summon a R8-DIO LDR600: Fractured to attack enemies, dealing 1 instance of {0} and 1 instance of {1} Electro DMG.\nCD: {2}s",
+      "values": ["51.84%", "77.76%", "8"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 51.84, "stat": "atk", "element": "electro" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 77.76, "stat": "atk", "element": "electro" }
+      ]
     },
     "rage-against-the-statue": {
       "name": "Rage Against the Statue",
@@ -1233,6 +1334,16 @@
         { "label": "Hit {2}", "index": 2, "multiplier": 10.26, "stat": "atk", "element": null }
       ],
       "mainSlotFor": { "Lucy": { "critRate": 15 }, "Rebecca": { "critRate": 15 } }
+    },
+    "reminiscence-satoris": {
+      "name": "Reminiscence: Satoris",
+      "description": "Cast Echo Skill to deal Spectro DMG equal to {0} of the Resonator's Max HP and summon 6 thunderbolts, each dealing Spectro DMG equal to {1} of the Resonator's Max HP.\nThe Resonator with this Echo equipped in their main slot gains {2} Energy Regen.\nCD: {3}s",
+      "values": ["9.40%", "1.28%", "10.00%", "20"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 9.4, "stat": "hp", "element": "spectro" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 1.28, "stat": "hp", "element": "spectro" }
+      ],
+      "mainSlot": { "energyRegen": 10 }
     },
     "reminiscence-suhsin-the-inevitable": {
       "name": "Reminiscence: Suhsin the Inevitable",
@@ -1298,6 +1409,21 @@
         { "label": "Hit {0}", "index": 0, "multiplier": 268.2, "stat": "atk", "element": "spectro" },
         { "label": "Hit {1}", "index": 1, "multiplier": 268.2, "stat": "atk", "element": "spectro" },
         { "label": "Hit {2}", "index": 2, "multiplier": 53.64, "stat": "atk", "element": "spectro" }
+      ]
+    },
+    "scavenging-miner": {
+      "name": "Scavenging Miner",
+      "description": "Summon a Scavenging Miner to hurl objects at enemies, dealing {0} Aero DMG.\nCD: {1}s",
+      "values": ["129.60%", "8"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 129.6, "stat": "atk", "element": "aero" }]
+    },
+    "scavenging-miner-fractured": {
+      "name": "Scavenging Miner: Fractured",
+      "description": "Transform into a Scavenging Miner: Fractured and charge into enemies, dealing 1 instance of {0} and 1 instance of {1} Aero DMG.\nCD: {2}s",
+      "values": ["41.04%", "164.16%", "8"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 41.04, "stat": "atk", "element": "aero" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 164.16, "stat": "atk", "element": "aero" }
       ]
     },
     "sentry-construct": {
@@ -1373,6 +1499,12 @@
       "description": "Summon a Spectro Prism to emit a laser that hits the enemy up to {0} times, dealing {1} Spectro DMG each time.\n\nCD: {2}s",
       "values": ["8", "14.40%", "8"],
       "hits": [{ "label": "Hit {1}", "index": 1, "multiplier": 14.4, "stat": "atk", "element": "spectro" }]
+    },
+    "spiny-saucer": {
+      "name": "Spiny Saucer",
+      "description": "Summon a Spiny Saucer to attack enemies, dealing {0} Spectro DMG.\nCD: {1}s",
+      "values": ["192.60%", "15"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 192.6, "stat": "atk", "element": "spectro" }]
     },
     "stone-picket": {
       "name": "Stone Picket",
@@ -1496,6 +1628,50 @@
       "description": "Transform into a Windlash Coleoid to kick enemies, dealing {0} Aero DMG.\n\nCD: {1}s.",
       "values": ["268.20%", "15"],
       "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 268.2, "stat": "atk", "element": "aero" }]
+    },
+    "wreck-shark": {
+      "name": "Wreck Shark",
+      "description": "Summon a Wreck Shark to attack enemies from a distance, dealing up to 8 instances of {0} Fusion DMG, and then dive at enemies to deal {1} Fusion DMG.\nCD: {2}s",
+      "values": ["24.06%", "45.01%", "20"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 24.06, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 45.01, "stat": "atk", "element": "fusion" }
+      ]
+    },
+    "wreck-shark-blast": {
+      "name": "Wreck Shark: Blast",
+      "description": "Summon a Wreck Shark: Blast to attack enemies from a distance, dealing up to 8 instances of {0} Fusion DMG.\nCD: {1}s",
+      "values": ["24.06%", "15"],
+      "hits": [{ "label": "Hit {0}", "index": 0, "multiplier": 24.06, "stat": "atk", "element": "fusion" }]
+    },
+    "wreck-shark-swift": {
+      "name": "Wreck Shark: Swift",
+      "description": "Transform into a Wreck Shark: Swift to burst out of the ground, dealing {0} Fusion DMG, and then plunge to deal 3 instances of {1} Fusion DMG to enemies.\nCD: {2}s",
+      "values": ["107.28%", "53.64%", "15"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 107.28, "stat": "atk", "element": "fusion" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 53.64, "stat": "atk", "element": "fusion" }
+      ]
+    },
+    "wreckborn-siren": {
+      "name": "Wreckborn Siren",
+      "description": "Summon a Wreckborn Siren to attack enemies, dealing {0} Aero DMG.\nThe Resonator with this Echo equipped in their main slot gains {2} Aero DMG Bonus and {3} Basic Attack DMG Bonus. Entering the field with an Intro Skill also summons the Wreckborn Siren, dealing {1} Aero DMG to enemies.\nCD: {4}s",
+      "values": ["218.88%", "54.72%", "12.00%", "12.00%", "20"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 218.88, "stat": "atk", "element": "aero" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 54.72, "stat": "atk", "element": "aero" }
+      ],
+      "mainSlot": { "aeroDmg": 12, "basicDmg": 12 }
+    },
+    "wreckborn-siren-fractured": {
+      "name": "Wreckborn Siren: Fractured",
+      "description": "Summon a Wreckborn Siren: Fractured to attack enemies, dealing {0} Aero DMG.\nThe Resonator with this Echo equipped in their main slot gains {2} Aero DMG Bonus and {3} Basic Attack DMG Bonus. Entering the field with an Intro Skill also summons the Wreckborn Siren: Fractured, dealing {1} Aero DMG to enemies.\nCD: {4}s",
+      "values": ["218.88%", "54.72%", "12.00%", "12.00%", "20"],
+      "hits": [
+        { "label": "Hit {0}", "index": 0, "multiplier": 218.88, "stat": "atk", "element": "aero" },
+        { "label": "Hit {1}", "index": 1, "multiplier": 54.72, "stat": "atk", "element": "aero" }
+      ],
+      "mainSlot": { "aeroDmg": 12, "basicDmg": 12 }
     },
     "zip-zap": {
       "name": "Zip Zap",

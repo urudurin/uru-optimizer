@@ -4,15 +4,20 @@ import {
 } from 'lib/games/shared/teammateOverrides'
 import type { HitType } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
-import { characterName } from 'lib/games/wuwa/data/gameData'
+import {
+  characterName,
+  SONATA_SETS,
+} from 'lib/games/wuwa/data/gameData'
 import {
   type Bonus,
   computeWuwaStats,
+  setPieceCounts,
   toDisplayStats,
 } from 'lib/games/wuwa/stats/computeStats'
 import {
   OUTRO_BUFFS,
   RESONATOR_BUFFS,
+  SET_TEAM_BUFFS,
   type WuwaBuffSetting,
   type WuwaTeamBuff,
 } from 'lib/games/wuwa/team/buffs'
@@ -80,7 +85,8 @@ export function wuwaTeamBuffsFor(
     const worn = giver.echoIds.flatMap((echoId) => (echoId ? echoById.get(echoId) ?? [] : []))
     // As the overview screen shows them (Energy Regen 250 = 250%)
     const giverStats = toDisplayStats(computeWuwaStats(giver, worn).stats)
-    for (const buff of [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? [])]) {
+    const setBuffs = [...setPieceCounts(worn)].flatMap(([setId, count]) => (count >= (SONATA_SETS[setId]?.fullPieces ?? 5) ? SET_TEAM_BUFFS[setId] ?? [] : []))
+    for (const buff of [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...setBuffs]) {
       const key = settingKey(buff, id)
       const setting = setup.settings[key] ?? defaultSetting(buff)
       const base = { buff, key, sourceName: characterName(id), giver, setting }
@@ -100,7 +106,9 @@ export function wuwaTeamBuffsFor(
   for (const { buff, value, counted } of applied) {
     if (!counted) continue
     if (buff.stat === 'defIgnore' || buff.stat === 'resShred') result[buff.stat] += value
-    else if (buff.stat.startsWith('amplify:')) {
+    else if (buff.stat === 'elementDmg') {
+      if (receiverElement) result.bonus[receiverElement] = (result.bonus[receiverElement] ?? 0) + value
+    } else if (buff.stat.startsWith('amplify:')) {
       const kind = buff.stat.slice('amplify:'.length) as HitType | 'all'
       result.amplify[kind] = (result.amplify[kind] ?? 0) + value
     } else {

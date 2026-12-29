@@ -16,6 +16,7 @@ import {
 } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { prepareWuwaCharacter } from 'lib/games/wuwa/stats/computeStats'
 import type { WuwaBuffSetting } from 'lib/games/wuwa/team/buffs'
 import {
   withWuwaExtraBuffs,
@@ -113,6 +114,9 @@ export function wuwaDamageSetup(
     typeBonus: { echo: mainEcho.echoDmg },
     coordinatedDmg: mainEcho.coordinatedDmg,
     lineScale: kit.lineScale,
+    lineBuffs: kit.lineBuffs,
+    statsFromStats: kit.statsFromStats,
+    baseAtk: prepareWuwaCharacter(character).baseAtk,
   }
   return { teamResult, kit, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
 }

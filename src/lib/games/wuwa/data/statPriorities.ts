@@ -10,7 +10,7 @@
 //
 // confidence: 'guide' = from Kuro's guide site; 'sourced' = read from the skill descriptions; 'unverified' = not
 // checked yet, review it.
-// Reviewed: 2026-10-26
+// Reviewed: 2026-12-29 (the 4.0 entries; the rest 2026-10-26)
 
 import type { SubstatKey } from 'lib/games/wuwa/types'
 
@@ -26,9 +26,12 @@ export type StatPriority = {
   // Skill types most of their damage comes from, weighted 0.5 each
   dmgTypes?: DmgType[],
   confidence: 'guide' | 'sourced' | 'unverified',
+  // When it was last checked, if later than STAT_REVIEWED
+  reviewed?: string,
 }
 
 export const STAT_REVIEWED = '2026-10-26'
+const REVIEWED_4_0 = '2026-12-29'
 
 export const DEFAULT_PRIORITY: StatPriority = { scaling: 'atk', crit: true, confidence: 'unverified' }
 
@@ -64,6 +67,17 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'verina': support('atk', { er: 1 }),
   'baizhi': support('hp', { er: 1 }),
   'taoqi': support('def', { er: 0.5 }),
+  // Skill descriptions of the 4.0 datamine (Dec 29 2026)
+  'anna': dps(['basicDmg'], { reviewed: REVIEWED_4_0 }),
+  'hiyuki': dps(['libDmg'], { reviewed: REVIEWED_4_0 }),
+  'yangyang-xuanling': dps(['heavyDmg'], { reviewed: REVIEWED_4_0 }),
+  // His ATK, Fusion DMG and Heavy Attack multipliers grow with Max HP up to 50,000
+  'jingran': dps(['heavyDmg'], { scaling: 'hp', reviewed: REVIEWED_4_0 }),
+  // Healers whose team buffs and own Crit grow with Energy Regen, full at 260% (Mornye 250% on her screen)
+  'lucielle': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
+  'lily': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
+  'suisui': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
+  'mornye': support('def', { er: 1.25, reviewed: REVIEWED_4_0 }),
 
   // From Kuro's guide site, quoting each guide's substat priority
   // role_id=1312 Suoming (Void Enigma): "Energy Regen >= 118% > Crit DMG / Crit Rate > ATK > Basic Attack DMG Bonus"

@@ -39,7 +39,7 @@ import {
 export type WuwaMetadata = CharacterMetadata<Rotation>
 
 // Resonators whose 4-cost main is Healing Bonus (their kit heals on their scaling stat)
-const HEALERS = new Set(['verina', 'baizhi', 'the-shorekeeper'])
+const HEALERS = new Set(['verina', 'baizhi', 'the-shorekeeper', 'mornye', 'suisui', 'lily', 'lucielle'])
 
 // Main stats per echo cost from a stat priority entry, our own rule (the usual WuWa build shape): crit Resonators take
 // Crit Rate / Crit DMG on 4-cost, their element's DMG (or the scaling stat) on 3-cost, the scaling stat on 1-cost, and
@@ -83,7 +83,7 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
       : 'Our own table (data/statPriorities.ts), from the in-game skill descriptions')
       + (listed ? '; main stats per cost from our own rule (data/metadata.ts mainStatsFor)' : ''),
     confidence: priority.confidence,
-    reviewed: STAT_REVIEWED,
+    reviewed: priority.reviewed ?? STAT_REVIEWED,
   }
   cache.set(charId, metadata)
   return metadata

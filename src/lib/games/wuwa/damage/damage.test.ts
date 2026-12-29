@@ -63,7 +63,8 @@ describe('WuWa damage', () => {
     expect(hit('cartethyia', 'Blade of Howling Squall DMG').terms[0].slice(0, 2)).toEqual(['liberation', 'hp'])
     expect(hit('yuanwu', 'Thunder Wedge Coordinated Attack DMG').terms[0].slice(0, 2)).toEqual(['skill', 'def'])
     expect(hit('encore', 'Cosmos: Frolicking Stage 1 DMG').terms[0][0]).toBe('basic')
-    expect(Object.keys(defaultRotation('hsin').counts).every((key) => /^(skill|liberation):/.test(key))).toBe(true)
+    // Someone without an entry in DEFAULT_ROTATIONS or skill data starts empty
+    expect(defaultRotation('nobody').counts).toEqual({})
   })
 
   it('multiplies every factor of the damage formula', () => {
