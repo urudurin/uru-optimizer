@@ -1,5 +1,6 @@
 import {
   COMBAT_2PC_BONUSES,
+  kitEffectsOf,
   SET_4PC_EFFECTS,
 } from 'lib/games/genshin/damage/combatEffects'
 import {
@@ -27,6 +28,7 @@ import {
   SET_4PC_BUFFS,
 } from 'lib/games/genshin/team/buffs'
 import type {
+  Element,
   GenshinCharacter,
   GenshinStatKey,
 } from 'lib/games/genshin/types'
@@ -170,14 +172,31 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
       const usual = ['Danica', 'Mitya', 'Xilonen'].includes(id)
       expect(genshinDamageDefaults(id).onField, id).toBe(!usual)
       expect(genshinMetadata(id).simulation!.roles!.map((entry) => entry.active), id).toEqual([!usual, usual])
-      const modes = rotationModes(id, ['Dendro', 'Hydro'])
-      if (modes.length > 0) expect(modes.map((mode) => mode.onField).sort(), id).toEqual([false, true])
+      const modes = rotationModes(id, ['Dendro', 'Hydro'], 6)
+      expect(modes.map((mode) => mode.onField).sort(), id).toEqual([false, true])
       const keys = new Set(characterHits(id).map((hit) => hit.key))
       for (const mode of modes) {
         for (const key of Object.keys(mode.counts)) expect(key.startsWith('reaction:') || keys.has(key), `${id} ${key}`).toBe(true)
       }
     }
     expect(rotationModes('RaidenShogun', ['Pyro'])).toEqual([])
+    // Modes only set toggles the character has
+    for (const id of dual) {
+      const ids = new Set(kitEffectsOf(id).map((effect) => effect.id))
+      for (const mode of rotationModes(id)) for (const key of Object.keys(mode.combatSettings)) expect(ids.has(key), `${id} ${key}`).toBe(true)
+    }
+    // The default rotation is the usual role's: Ganyu's arrows on the field, Xilonen's support hits off it
+    expect(genshinMetadata('Ganyu').rotation.counts['auto:Frostflake Arrow Bloom DMG']).toBe(6)
+    expect(genshinMetadata('Xilonen').rotation.counts).toEqual(rotationModes('Xilonen').find((mode) => !mode.onField)!.counts)
+    // Constellation hits come in with their constellation, on the field only
+    const fish = (constellation: number) => rotationModes('SangonomiyaKokomi', [], constellation).map((mode) => mode.counts['auto:C1: swimming fish DMG'])
+    expect(fish(0)).toEqual([undefined, undefined])
+    expect(fish(1)).toEqual([5, undefined])
+    // Xilonen's extra beats and 30% need fewer than 2 converted Samples
+    const xilonen = (...elements: Element[]) => rotationModes('Xilonen', elements).find((mode) => mode.onField)!
+    expect(xilonen('Geo', 'Geo', 'Hydro')).toMatchObject({ counts: { 'burst:Follow-Up Beat DMG': 2 }, combatSettings: { 'xilonen-a1': true } })
+    expect(xilonen('Pyro', 'Hydro').counts['burst:Follow-Up Beat DMG']).toBeUndefined()
+    expect(xilonen('Pyro', 'Hydro').combatSettings).toEqual({ 'xilonen-a1': false })
   })
 
   it('counts Scroll of the Hero of Cinder City for the elements that react, more from Natlan', () => {

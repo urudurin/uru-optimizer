@@ -702,6 +702,48 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
   }),
   // Without Ascendant Gleam: the full flask bursts, and the robots only heal
   Jahoda: () => ({ 'skill:Filled Treasure Flask DMG': 1, 'burst:Skill DMG': 1 }),
+  // The next five are single-target estimates from the talents' durations and intervals (Dec 29 2026).
+  // Six Frostflake Arrows during her 15s Burst; the Lotus hits when it lands and when it bursts
+  Ganyu: () => ({
+    'auto:Frostflake Arrow DMG': 6,
+    'auto:Frostflake Arrow Bloom DMG': 6,
+    'skill:Skill DMG': 2,
+    'burst:Ice Shard DMG': 10,
+  }),
+  // Five Normal Attack strings in the Burst's 10s; the jellyfish ripples every 2s for 12s
+  SangonomiyaKokomi: (_, constellation) => ({
+    'auto:1-Hit DMG': 5,
+    'auto:2-Hit DMG': 5,
+    'auto:3-Hit DMG': 5,
+    'skill:Ripple DMG': 6,
+    'burst:Skill DMG': 1,
+    ...(constellation >= 1 ? { 'auto:C1: swimming fish DMG': 5 } : {}),
+  }),
+  // Five Normal Attack strings; Tri-Karma Purification every 2.5s for 20s
+  Nahida: (_, constellation) => ({
+    'auto:1-Hit DMG': 5,
+    'auto:2-Hit DMG': 5,
+    'auto:3-Hit DMG': 5,
+    'auto:4-Hit DMG': 5,
+    'skill:Hold DMG': 1,
+    'skill:Tri-Karma Purification DMG': 8,
+    ...(constellation >= 6 ? { 'skill:C6: Tri-Karma Purification: Karmic Oblivion DMG': 6 } : {}),
+  }),
+  // The 4s Burst with fast presses (10 fists and the kick), both Skill uses and the field every 2.5s for 12s
+  Dehya: () => ({
+    'skill:Indomitable Flame DMG': 1,
+    'skill:Ranging Flame DMG': 1,
+    'skill:Field DMG': 4,
+    'burst:Flame-Mane\'s Fist DMG': 10,
+    'burst:Incineration Drive DMG': 1,
+  }),
+  // Usually support: Rush, the two hits that fill her Nightsoul points (45 + 2 x 35 of 90), and the Burst
+  Xilonen: () => ({
+    'skill:Rush DMG': 1,
+    'auto:Blade Roller 1-Hit DMG': 1,
+    'auto:Blade Roller 2-Hit DMG': 1,
+    'burst:Skill DMG': 1,
+  }),
   // Off the field (Maid: Royal Guard): the Storm Anchor's coordinated attacks, one Will to Protect and the Burst
   Danica: () => ({
     'skill:Skill DMG': 1,
@@ -823,6 +865,117 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
           'skill:Will to Purge Stellar-Conduct DMG': 4,
         },
         combatSettings: { 'danica-form': 1 },
+      },
+    ]
+  }
+  // Off-field counts for these five are estimates like their DEFAULT_COUNTS
+  if (characterId === 'Ganyu') {
+    return [
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Frostflake Arrows inside her Burst',
+        onField: true,
+        counts: standard(),
+        combatSettings: { 'ganyu-a4': true },
+      },
+      // Her A4 is only for whoever is on the field
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Skill and Burst, then someone else takes the field',
+        onField: false,
+        counts: { 'skill:Skill DMG': 2, 'burst:Ice Shard DMG': 10 },
+        combatSettings: { 'ganyu-a4': false },
+      },
+    ]
+  }
+  if (characterId === 'SangonomiyaKokomi') {
+    return [
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Normal Attacks during her Burst, with the jellyfish out',
+        onField: true,
+        counts: standard(),
+        combatSettings: { 'kokomi-burst': true, 'kokomi-c6': true },
+      },
+      // The Burst's effects end when she leaves the field
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Healer: the jellyfish alone, no Burst',
+        onField: false,
+        counts: { 'skill:Ripple DMG': 6 },
+        combatSettings: { 'kokomi-burst': false, 'kokomi-c6': false },
+      },
+    ]
+  }
+  if (characterId === 'Nahida') {
+    return [
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Normal Attacks in her Burst field, and Tri-Karma Purification',
+        onField: true,
+        counts: standard(),
+        combatSettings: { 'nahida-a1-own': true },
+      },
+      // Her A1 is only for whoever is on the field
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Hold Skill, then Tri-Karma Purification from the others\' reactions',
+        onField: false,
+        counts: { 'skill:Hold DMG': 1, 'skill:Tri-Karma Purification DMG': 8 },
+        combatSettings: { 'nahida-a1-own': false },
+      },
+    ]
+  }
+  if (characterId === 'Dehya') {
+    return [
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Her Burst\'s fists and kick, with her field before and after',
+        onField: true,
+        counts: standard(),
+        combatSettings: {},
+      },
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Fiery Sanctum protects the others and strikes with them; no Burst',
+        onField: false,
+        counts: { 'skill:Indomitable Flame DMG': 1, 'skill:Ranging Flame DMG': 1, 'skill:Field DMG': 5 },
+        combatSettings: {},
+      },
+    ]
+  }
+  if (characterId === 'Xilonen') {
+    // With 2 or more Pyro, Hydro, Electro or Cryo teammates she loses the 30% and the Burst's two extra beats
+    const geo = teamElements.filter((element) => ['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(element)).length < 2
+    return [
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Blade Roller Normal Attacks for 9s; strongest with fewer than 2 Pyro, Hydro, Electro or Cryo teammates',
+        onField: true,
+        counts: {
+          'skill:Rush DMG': 1,
+          ...Object.fromEntries([1, 2, 3, 4].map((n) => [`auto:Blade Roller ${n}-Hit DMG`, 4])),
+          'burst:Skill DMG': 1,
+          ...(geo ? { 'burst:Follow-Up Beat DMG': 2 } : {}),
+        },
+        combatSettings: { 'xilonen-a1': geo },
+      },
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Support: Rush, two hits to activate her Samples, and the Burst',
+        onField: false,
+        counts: standard(),
+        combatSettings: { 'xilonen-a1': false },
       },
     ]
   }

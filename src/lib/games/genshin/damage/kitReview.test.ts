@@ -128,12 +128,18 @@ describe('every kit', () => {
   })
 
   it('has terms for every extra line, and leaves default rotations alone', () => {
+    // Except where a hand-written rotation (DEFAULT_COUNTS) puts one in on purpose
+    const inRotation: Record<string, number> = {
+      'auto:C1: swimming fish DMG': 5,
+      'skill:C6: Tri-Karma Purification: Karmic Oblivion DMG': 6,
+    }
     for (const [id, lines] of Object.entries(EXTRA_HIT_LINES)) {
       expect(hasTalentData(id), id).toBe(true)
       for (const line of lines) {
         expect(line.terms.length, `${id}: ${line.label}`).toBeGreaterThan(0)
         for (const [, values] of line.terms) expect(values.length, `${id}: ${line.label}`).toBeGreaterThanOrEqual(15)
-        expect(defaultRotation(id, [], [], 6).counts[`${line.talent}:${line.label}`] ?? 0).toBe(0)
+        const key = `${line.talent}:${line.label}`
+        expect(defaultRotation(id, [], [], 6).counts[key] ?? 0, `${id}: ${key}`).toBe(inRotation[key] ?? 0)
       }
     }
     for (const [name, values] of Object.entries(KIT_SCALINGS)) expect(values.length, name).toBe(15)
