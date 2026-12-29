@@ -1,4 +1,5 @@
 import type {
+  AmplifyKind,
   ExtraCasts,
   ExtraHit,
   FromStat,
@@ -8,6 +9,7 @@ import type {
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
+import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
 // What a Resonator's own kit does in combat (Inherent Skills, Forte states), on top of the stat screen: the buffs that
@@ -33,7 +35,7 @@ export type WuwaCombatEffect = {
   offByDefault?: boolean,
   minSequence?: number,
   bonus?: (context: WuwaCombatContext) => Bonus,
-  amplify?: (context: WuwaCombatContext) => Partial<Record<HitType | 'all', number>>,
+  amplify?: (context: WuwaCombatContext) => Partial<Record<AmplifyKind, number>>,
   defIgnore?: number,
   resShred?: (context: WuwaCombatContext) => number,
   // Raises some lines' multipliers (Jinhsi's Intro, Suoming's Unfurled Canopy)
@@ -45,6 +47,10 @@ export type WuwaCombatEffect = {
   // Hits the skill data has no line for, and more casts of lines it has
   extraHits?: (context: WuwaCombatContext) => ExtraHit[],
   extraCasts?: (context: WuwaCombatContext) => ExtraCasts[],
+  // Tune Break Boost, Tune Strain - Interfered stacks responded to, and DMG Amplified per point of the boost
+  tuneBreakBoost?: (context: WuwaCombatContext) => number,
+  tuneStrain?: (context: WuwaCombatContext) => number,
+  amplifyPerBoost?: (context: WuwaCombatContext) => { per: number, max: number },
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
@@ -1046,7 +1052,7 @@ export type WuwaAppliedEffect = { effect: WuwaCombatEffect, setting: boolean | n
 export type WuwaResolvedCombat = {
   applied: WuwaAppliedEffect[],
   bonus: Bonus,
-  amplify: Partial<Record<HitType | 'all', number>>,
+  amplify: Partial<Record<AmplifyKind, number>>,
   defIgnore: number,
   resShred: number,
   lineScale: LineScale[],
@@ -1054,6 +1060,9 @@ export type WuwaResolvedCombat = {
   statsFromStats: StatFromStat[],
   extraHits: ExtraHit[],
   extraCasts: ExtraCasts[],
+  tuneBreakBoost: number,
+  tuneStrain: number,
+  amplifyPerBoost: { per: number, max: number }[],
 }
 
 export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number {
@@ -1062,15 +1071,15 @@ export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number
 }
 
 export function resolveWuwaCombat(charId: string, sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
-  return resolveEffects([...(KIT_EFFECTS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])], sequence, settings)
+  return resolveEffects([...(KIT_EFFECTS[charId] ?? []), ...(STATUS_KITS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])], sequence, settings)
 }
 
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
 // (Midnight Veil), raise Outro, Echo Skill or Coordinated Attack DMG (Lingering Tunes, Dream of the Lost, Law of
-// Harmony, Empyrean Anthem) or Tune Break Boost (Reel of Spliced Memories) are left out. Like the kits, conditions
-// start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
+// Harmony, Empyrean Anthem) or the wearer's Tune Break Boost (Reel of Spliced Memories: add 20 under
+// Extra combat buffs) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
 // (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
 export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
@@ -1405,6 +1414,9 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     statsFromStats: [],
     extraHits: [],
     extraCasts: [],
+    tuneBreakBoost: 0,
+    tuneStrain: 0,
+    amplifyPerBoost: [],
   }
   for (const effect of effects) {
     const setting = settings[effect.id] ?? defaultEffectSetting(effect)
@@ -1419,7 +1431,7 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     for (const [stat, value] of Object.entries(effect.bonus?.(context) ?? {}) as [keyof Bonus, number][]) {
       resolved.bonus[stat] = (resolved.bonus[stat] ?? 0) + value
     }
-    for (const [kind, value] of Object.entries(effect.amplify?.(context) ?? {}) as [HitType | 'all', number][]) {
+    for (const [kind, value] of Object.entries(effect.amplify?.(context) ?? {}) as [AmplifyKind, number][]) {
       resolved.amplify[kind] = (resolved.amplify[kind] ?? 0) + value
     }
     resolved.defIgnore += effect.defIgnore ?? 0
@@ -1428,6 +1440,9 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     resolved.lineBuffs.push(...(effect.lineBuffs?.(context) ?? []))
     resolved.statsFromStats.push(...(effect.statsFromStats ?? []))
     resolved.extraHits.push(...(effect.extraHits?.(context) ?? []))
+    resolved.tuneBreakBoost += effect.tuneBreakBoost?.(context) ?? 0
+    resolved.tuneStrain += effect.tuneStrain?.(context) ?? 0
+    if (effect.amplifyPerBoost) resolved.amplifyPerBoost.push(effect.amplifyPerBoost(context))
     resolved.extraCasts.push(...(effect.extraCasts?.(context) ?? []))
   }
   return resolved

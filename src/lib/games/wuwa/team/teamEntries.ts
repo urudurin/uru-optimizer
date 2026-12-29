@@ -16,6 +16,12 @@ const AMPLIFY_LABELS: Record<string, string> = {
   intro: 'Intro Skill DMG Amplified',
   outro: 'Outro Skill DMG Amplified',
   echo: 'Echo Skill DMG Amplified',
+  frazzle: 'Spectro Frazzle DMG Amplified',
+  erosion: 'Aero Erosion DMG Amplified',
+  burst: 'Fusion Burst DMG Amplified',
+  chafe: 'Glacio Chafe DMG Amplified',
+  flare: 'Electro Flare DMG Amplified',
+  status: 'Negative Status DMG Amplified',
 }
 
 function buffStatLabel(stat: string): string {
@@ -24,6 +30,7 @@ function buffStatLabel(stat: string): string {
   if (stat === 'echoDmg') return 'Echo Skill DMG Bonus'
   if (stat === 'elementDmg') return 'DMG Bonus'
   if (stat === 'resShred') return 'enemy RES shred'
+  if (stat === 'tuneBreakBoost') return 'Tune Break Boost'
   return statLabel(stat)
 }
 
@@ -33,7 +40,9 @@ export function wuwaTeamEntries(applied: WuwaAppliedBuff[]): TeamEntry[] {
     source: entry.sourceName,
     label: entry.buff.label,
     counted: entry.counted,
-    detail: entry.counted ? `+${Math.round(entry.value * 10) / 10}% ${buffStatLabel(entry.buff.stat)}` : entry.reason ?? '',
+    detail: entry.counted
+      ? `+${Math.round(entry.value * 10) / 10}${entry.buff.stat === 'tuneBreakBoost' ? '' : '%'} ${buffStatLabel(entry.buff.stat)}`
+      : entry.reason ?? '',
     toggle: entry.buff.toggle,
     setting: entry.setting,
   }))

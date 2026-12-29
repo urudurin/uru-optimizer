@@ -46,6 +46,7 @@ export const WUWA_EXTRA_BUFFS: ExtraBuffDef[] = [
   { key: 'amplify', label: 'DMG Amplified %' },
   { key: 'defIgnore', label: 'DEF ignore %' },
   { key: 'resShred', label: 'RES shred %' },
+  { key: 'tuneBreakBoost', label: 'Tune Break Boost' },
 ]
 
 export function withWuwaExtraBuffs(bonus: Bonus, buffs: ExtraBuffs | undefined, element: ElementDmgKey | undefined): Bonus {
@@ -55,6 +56,6 @@ export function withWuwaExtraBuffs(bonus: Bonus, buffs: ExtraBuffs | undefined, 
   return total
 }
 
-export function wuwaExtraEnemy(buffs: ExtraBuffs | undefined): { amplify: number, defIgnore: number, resShred: number } {
-  return { amplify: buffs?.amplify ?? 0, defIgnore: buffs?.defIgnore ?? 0, resShred: buffs?.resShred ?? 0 }
+export function wuwaExtraEnemy(buffs: ExtraBuffs | undefined): { amplify: number, defIgnore: number, resShred: number, tuneBreakBoost: number } {
+  return { amplify: buffs?.amplify ?? 0, defIgnore: buffs?.defIgnore ?? 0, resShred: buffs?.resShred ?? 0, tuneBreakBoost: buffs?.tuneBreakBoost ?? 0 }
 }

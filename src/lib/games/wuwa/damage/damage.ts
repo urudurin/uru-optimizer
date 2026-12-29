@@ -1,5 +1,22 @@
 import type { DamageLine } from 'lib/games/shared/damageBreakdown'
 import { DEFAULT_ROTATIONS } from 'lib/games/wuwa/damage/defaultRotations'
+import {
+  baseTuneBreakBoost,
+  countsAsStatus,
+  DEFAULT_STATUS_LINES,
+  fixedBase,
+  type FixedKind,
+  fixedKindOfLine,
+  fixedLines,
+  isFixed,
+  isStatus,
+  STATUSES,
+  type StatusKind,
+  statusMultiplier,
+  TUNE_BREAK_MULTIPLIER,
+  TUNE_STRAIN_PER_POINT,
+  type TuneClass,
+} from 'lib/games/wuwa/damage/statusDamage'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import echoSkillData from 'lib/games/wuwa/data/generated/echoSkills.json'
 import skillData from 'lib/games/wuwa/data/generated/skills.json'
@@ -21,10 +38,13 @@ import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 // A rotation is a count of each damage line. Lines sum per type and scaling stat, so the rotation's damage is, per
 // group, the summed multipliers times the stat, times the rest. Coordinated Attacks (lines named "... Coordinated
 // Attack ...": Verina's, Yuanwu's Thunder Wedge) keep their type and also take Coordinated Attack DMG Bonus
-// (DamageSetup.coordinatedDmg, from main echoes like Hecate). Personal, non-commercial use.
+// (DamageSetup.coordinatedDmg, from main echoes like Hecate). Negative Status, Tune and Hack lines have a formula of their
+// own (damage/statusDamage.ts). Personal, non-commercial use.
 
 export type ScalingStat = 'atk' | 'hp' | 'def'
-export type HitType = 'basic' | 'heavy' | 'skill' | 'liberation' | 'intro' | 'outro' | 'echo' | 'none'
+export type HitType = 'basic' | 'heavy' | 'skill' | 'liberation' | 'intro' | 'outro' | 'echo' | 'none' | FixedKind
+// What DMG Amplified can reach: everything but the fixed lines, one kind, or every Negative Status
+export type AmplifyKind = HitType | 'all' | 'status'
 export type Section = 'normal' | 'skill' | 'liberation' | 'intro' | 'forte' | 'outro' | 'sequence'
 
 export type SkillHit = {
@@ -58,6 +78,8 @@ export type EnemySettings = {
   resShred: number,
   // DMG Amplified from the team; the same for every build, so it only changes the numbers shown
   amplify: number,
+  // The enemy's class, for Tune and Hack damage; an Overlord without one
+  tuneClass?: TuneClass,
 }
 
 export const DEFAULT_ENEMY: EnemySettings = { level: 100, res: 10, defIgnore: 0, resShred: 0, amplify: 0 }
@@ -66,6 +88,8 @@ export type Rotation = {
   // Times each damage line lands, by hit key
   counts: Record<string, number>,
   skillLevel: number,
+  // Stacks each Negative Status line hits with (its usual number without an entry)
+  statusStacks?: Partial<Record<StatusKind, number>>,
   // The main echo whose Echo Skill is in the rotation, and how many times each of its hits lands (by hit index)
   echo?: { id: string, counts: Record<string, number> },
   // Only this line, for the damage breakdown (singleLineRotation): keeps the kit's extra hits out of the other lines
@@ -89,7 +113,12 @@ export type DamageSetup = {
   // The Resonator's element DMG stat ('fusionDmg'...), so an echo of another element doesn't get it
   element?: string,
   // DMG Amplified from the kit (damage/combatEffects.ts), for every hit ('all') or one kind, in percent
-  amplify?: Partial<Record<HitType | 'all', number>>,
+  amplify?: Partial<Record<AmplifyKind, number>>,
+  // Tune Break Boost on top of what the Resonator starts with, and the Tune Strain - Interfered stacks they respond to
+  tuneBreakBoost?: number,
+  tuneStrain?: number,
+  // DMG Amplified that grows with Tune Break Boost (Luuk Herssen), in percent per point
+  amplifyPerBoost?: { per: number, max: number }[],
   // DMG Bonus for one kind of hit that has no stat (Echo Skill DMG from the main echo), in percent
   typeBonus?: Partial<Record<HitType, number>>,
   // Raises the multiplier of some lines (Jinhsi's Intro +50%), by section or label start, as a fraction
@@ -112,7 +141,8 @@ export type FromStat = { stat: keyof WuwaStats, above?: number, upTo: number, pe
 // What some lines get on their own (Lily's Eternal Bloom Crit from Energy Regen), by section or label start: Crit and DMG
 // Bonus in percent, multiplier in points added to the line's multiplier, amplify in percent on top of the other DMG
 // Amplified, atkPct in percent of the base ATK. Everything here only ever helps, so the search's
-// upper bounds stay valid
+// upper bounds stay valid. Negative Status, Tune and Hack lines only take the DEF ignore, taken and amplify of a buff that names
+// them, by type or label start
 export type LineBuff = LineScope & {
   // Only the parts that count as one of these (Resonance Skill DMG from Hsin's S6), every part without it
   types?: HitType[],
@@ -240,7 +270,7 @@ export function characterHits(charId: string): SkillHit[] {
     key: keys[i],
     label: hit.label,
     section: hit.section as Section,
-    terms: hit.terms as [HitType, ScalingStat, number[]][],
+    terms: (hit.terms as [HitType, ScalingStat, number[]][]).map(([type, stat, values]) => [fixedKindOfLine(hit.label) ?? type, stat, values]),
   }))
 }
 
@@ -270,8 +300,15 @@ export function defaultRotation(charId: string): Rotation {
   } else {
     for (const hit of hits) if (hit.section === 'skill' || hit.section === 'liberation') counts[hit.key] = 1
   }
-  return { counts, skillLevel: DEFAULT_SKILL_LEVEL }
+  const statusStacks: Rotation['statusStacks'] = {}
+  for (const [kind, line] of Object.entries(DEFAULT_STATUS_LINES[charId] ?? {}) as [StatusKind, { count: number, stacks: number }][]) {
+    counts[`status:${kind}`] = line.count
+    statusStacks[kind] = line.stacks
+  }
+  return { counts, skillLevel: DEFAULT_SKILL_LEVEL, ...(Object.keys(statusStacks).length > 0 ? { statusStacks } : {}) }
 }
+
+export const statusStacksOf = (rotation: Rotation, kind: StatusKind) => rotation.statusStacks?.[kind] ?? STATUSES[kind].stacks
 
 function levelIndex(level: number): number {
   return Math.max(1, Math.min(MAX_SKILL_LEVEL, level)) - 1
@@ -282,10 +319,13 @@ export function hitMultiplier(hit: SkillHit, level: number): number {
   return hit.terms.reduce((sum, [, , values]) => sum + (values[levelIndex(level)] ?? 0), 0)
 }
 
+// Whether a line's multiplier is of the fixed Tune base instead of a stat
+export const isFixedLine = (hit: SkillHit) => hit.terms.some(([type]) => isFixed(type))
+
 // What a line counts as and scales on, e.g. "Basic · ATK" or "Skill + Liberation · HP"
 export function describeHit(hit: SkillHit): string {
   const types = [...new Set(hit.terms.map(([type]) => TYPE_LABELS[type]))].join(' + ')
-  const stats = [...new Set(hit.terms.map(([, stat]) => stat.toUpperCase()))].join(' + ')
+  const stats = [...new Set(hit.terms.map(([type, stat]) => (isFixed(type) ? 'fixed base' : stat.toUpperCase())))].join(' + ')
   return `${types} · ${stats}`
 }
 
@@ -298,6 +338,13 @@ const TYPE_LABELS: Record<HitType, string> = {
   outro: 'Outro',
   echo: 'Echo Skill',
   none: 'Other',
+  tune: 'Tune DMG',
+  hack: 'Hack DMG',
+  frazzle: 'Spectro Frazzle',
+  erosion: 'Aero Erosion',
+  burst: 'Fusion Burst',
+  chafe: 'Glacio Chafe',
+  flare: 'Electro Flare',
 }
 
 // count: how many times its lines land, for multiplier points; buffs: the line buffs all its lines get
@@ -314,7 +361,8 @@ type Group = {
   // DEF ignore and extra damage taken of these lines alone, against the setup's factor
   scale: number,
 }
-type Prepared = { groups: Group[], factor: number }
+// fixed: the lines no stat changes, before the setup's factor; total: a multiplier on the whole rotation (Tune Strain)
+type Prepared = { groups: Group[], factor: number, fixed: number, total: number }
 
 function resMultiplier(res: number): number {
   if (res < 0) return 1 - res / 2
@@ -329,7 +377,10 @@ function prepare(setup: DamageSetup): Prepared {
   const cached = prepared.get(setup)
   if (cached) return cached
   const { rotation, enemy } = setup
-  const amplifyFor = (type: HitType) => enemy.amplify + (setup.amplify?.all ?? 0) + (setup.amplify?.[type] ?? 0)
+  const boost = baseTuneBreakBoost(setup.charId) + (setup.tuneBreakBoost ?? 0)
+  const fromBoost = (setup.amplifyPerBoost ?? []).reduce((sum, { per, max }) => sum + Math.min(max, per * boost), 0)
+  const amplifyFor = (type: HitType) => enemy.amplify + fromBoost + (setup.amplify?.all ?? 0) + (setup.amplify?.[type] ?? 0)
+  const amplifyForStatus = (kind: StatusKind | undefined) => (kind ? (setup.amplify?.[kind] ?? 0) + (setup.amplify?.status ?? 0) : 0)
   const groups = new Map<string, Group>()
   // What these lines' own DEF ignore and extra damage taken add to the setup's factor
   const lineFactor = (buffs: LineBuff[]) => {
@@ -338,6 +389,22 @@ function prepare(setup: DamageSetup): Prepared {
   }
   const own = 800 + 8 * setup.characterLevel
   const defFactor = (ignore: number) => own / (own + (8 * enemy.level + 792) * Math.max(0, 1 - ignore / 100))
+  // A fixed line: multiplier in percent of the kind's base, counted for every hit
+  const fixedDamage = (kind: FixedKind, multiplier: number, hit?: SkillHit) => {
+    const buffs = (setup.lineBuffs ?? []).filter((buff) =>
+      buff.types ? buff.types.includes(kind) && (!hit || lineReaches(buff, hit)) : hit && buff.labelStart && lineReaches(buff, hit)
+    )
+    const scale = hit ? lineScaleFor(hit, setup.lineScale?.filter((entry) => entry.labelStart)) : 1
+    const amplify = (isStatus(kind) ? amplifyForStatus(kind) : boost) + buffs.reduce((sum, buff) => sum + (buff.amplify ?? 0), 0)
+    return fixedBase(kind, setup.characterLevel, enemy.tuneClass) * multiplier / 100 * scale * (1 + amplify / 100) * lineFactor(buffs)
+  }
+  let fixed = 0
+  for (const line of fixedLines(setup.charId)) {
+    const count = rotation.counts[line.key] ?? 0
+    if (count <= 0) continue
+    const multiplier = isStatus(line.kind) ? statusMultiplier(line.kind, statusStacksOf(rotation, line.kind)) : TUNE_BREAK_MULTIPLIER
+    fixed += fixedDamage(line.kind, count * multiplier)
+  }
   const extraHits = (setup.extraHits ?? []).filter((hit) => !rotation.only || rotation.only === hit.key)
   const lines = [
     ...characterHits(setup.charId).map((hit) => ({ hit, count: rotation.counts[hit.key] ?? 0 })),
@@ -347,14 +414,29 @@ function prepare(setup: DamageSetup): Prepared {
     if (counted <= 0) continue
     const count = (setup.extraCasts ?? []).reduce((sum, entry) => (lineReaches(entry, hit) ? sum + entry.casts : sum), counted)
     const coordinated = isCoordinatedAttack(hit)
+    const status = countsAsStatus(setup.charId, hit)
     for (const [i, [type, stat, values]] of hit.terms.entries()) {
+      if (isFixed(type)) {
+        fixed += fixedDamage(type, count * (values[levelIndex(rotation.skillLevel)] ?? 0), hit)
+        continue
+      }
       const reached = (setup.lineBuffs ?? []).map((buff) => lineReaches(buff, hit) && (!buff.types || buff.types.includes(type)))
       const buffs = (setup.lineBuffs ?? []).filter((_, index) => reached[index])
       const buffKey = reached.map(Number).join('')
-      const key = `${type}:${stat}:${coordinated}:${buffKey}`
+      const key = `${type}:${stat}:${coordinated}:${status ?? ''}:${buffKey}`
       const extra = (setup.typeBonus?.[type] ?? 0) + (coordinated ? setup.coordinatedDmg ?? 0 : 0)
       const group = groups.get(key)
-        ?? { bonus: TYPE_BONUS[type], stat, multiplier: 0, elemental: true, extra, amplify: amplifyFor(type), count: 0, buffs, scale: lineFactor(buffs) }
+        ?? {
+          bonus: TYPE_BONUS[type],
+          stat,
+          multiplier: 0,
+          elemental: true,
+          extra,
+          amplify: amplifyFor(type) + amplifyForStatus(status),
+          count: 0,
+          buffs,
+          scale: lineFactor(buffs),
+        }
       // Multiplier points go to a line once, not once per part
       if (i === 0) group.count += count
       group.multiplier += count * (values[levelIndex(rotation.skillLevel)] ?? 0) * lineScaleFor(hit, setup.lineScale)
@@ -374,20 +456,20 @@ function prepare(setup: DamageSetup): Prepared {
     }
   }
   const factor = defFactor(enemy.defIgnore) * resMultiplier((enemy.res - enemy.resShred) / 100)
-  const result = { groups: [...groups.values()], factor }
+  const result = { groups: [...groups.values()], factor, fixed, total: 1 + TUNE_STRAIN_PER_POINT / 100 * boost * (setup.tuneStrain ?? 0) }
   prepared.set(setup, result)
   return result
 }
 
 export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): number {
-  const { groups, factor } = prepare(setup)
+  const { groups, factor, fixed, total: overall } = prepare(setup)
   const level = setup.rotation.skillLevel
   let stats = screenStats
   if (setup.statsFromStats?.length) {
     stats = { ...screenStats }
     for (const entry of setup.statsFromStats) stats[entry.to] += valueOf(entry, screenStats, level)
   }
-  let total = 0
+  let total = fixed
   for (const group of groups) {
     let { multiplier, amplify } = group
     let scaling = stats[group.stat]
@@ -404,7 +486,7 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
     const crit = 1 + Math.min(Math.max(critRate, 0), 100) / 100 * (critDmg - 100) / 100
     total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit * group.scale
   }
-  return total * factor
+  return total * factor * overall
 }
 
 // What a line's skill section is called, for the Rotation card and the damage breakdown
@@ -425,13 +507,19 @@ const ECHO_LINE = 'echo:'
 export function rotationLines(charId: string, rotation: Rotation, extraHits: ExtraHit[] = []): DamageLine[] {
   const echo = rotation.echo
   return [
-    ...extraHits.map(({ key, label, count }) => ({ key, label, group: SECTION_LABELS.sequence, count })),
+    ...extraHits.map(({ key, label, count }) => ({
+      key,
+      label,
+      group: key.startsWith('kit:') ? 'Kit' : SECTION_LABELS.sequence,
+      count,
+    })),
     ...characterHits(charId).map((hit) => ({
       key: hit.key,
       label: hit.label,
       group: SECTION_LABELS[hit.section] ?? hit.section,
       count: rotation.counts[hit.key] ?? 0,
     })),
+    ...fixedLines(charId).map(({ key, label, group }) => ({ key, label, group, count: rotation.counts[key] ?? 0 })),
     ...(echo
       ? echoSkillHits(echo.id).map((hit) => ({
         key: `${ECHO_LINE}${hit.key}`,

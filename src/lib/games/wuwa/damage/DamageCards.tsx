@@ -21,16 +21,33 @@ import {
   type EnemySettings,
   hasEchoSkill,
   hitMultiplier,
+  isFixedLine,
   mainEchoBonus,
   MAX_SKILL_LEVEL,
   type Rotation,
   SECTION_LABELS,
+  statusStacksOf,
 } from 'lib/games/wuwa/damage/damage'
+import {
+  DEFAULT_TUNE_CLASS,
+  fixedLines,
+  isStatus,
+  type StatusKind,
+  statusMultiplier,
+  TUNE_BREAK_MULTIPLIER,
+  type TuneClass,
+} from 'lib/games/wuwa/damage/statusDamage'
 import { ECHO_DEFINITIONS } from 'lib/games/wuwa/data/gameData'
 import { statLabel } from 'lib/games/wuwa/types'
 
 // The Damage row of the WuWa optimizer, like ZZZ's and Genshin's: the enemy, and how many times each skill's damage
 // lines land in a rotation.
+
+const TUNE_CLASSES: { value: TuneClass, label: string }[] = [
+  { value: 'common', label: 'Common' },
+  { value: 'elite', label: 'Elite' },
+  { value: 'overlord', label: 'Overlord, Calamity' },
+]
 
 export function EnemyCard({ enemy, onChange }: { enemy: EnemySettings, onChange: (enemy: EnemySettings) => void }) {
   const set = (changes: Partial<EnemySettings>) => onChange({ ...enemy, ...changes })
@@ -57,6 +74,14 @@ export function EnemyCard({ enemy, onChange }: { enemy: EnemySettings, onChange:
         <CommittedNumberInput size='xs' label='RES shred %' value={enemy.resShred} onChange={(value) => set({ resShred: number(value) })} />
       </Group>
       <CommittedNumberInput size='xs' label='DMG Amplified %' min={0} value={enemy.amplify} onChange={(value) => set({ amplify: number(value) })} />
+      <Select
+        size='xs'
+        label='Class, for Tune and Hack damage'
+        allowDeselect={false}
+        value={enemy.tuneClass ?? DEFAULT_TUNE_CLASS}
+        onChange={(value) => set({ tuneClass: (value ?? DEFAULT_TUNE_CLASS) as TuneClass })}
+        data={TUNE_CLASSES}
+      />
       <Text size='xs' c='dimmed'>DMG Amplified is the same for every loadout: it changes the damage shown, never the ranking.</Text>
     </FormCard>
   )
@@ -85,7 +110,8 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange }: {
     else delete counts[key]
     onChange({ ...rotation, counts })
   }
-  const total = hits.reduce((sum, hit) => sum + (rotation.counts[hit.key] ?? 0) * hitMultiplier(hit, rotation.skillLevel), 0)
+  // Tune and Hack lines are a percent of something else, so they stay out of the total
+  const total = hits.filter((hit) => !isFixedLine(hit)).reduce((sum, hit) => sum + (rotation.counts[hit.key] ?? 0) * hitMultiplier(hit, rotation.skillLevel), 0)
 
   if (hits.length === 0) {
     return (
@@ -140,9 +166,63 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange }: {
             ))}
           </Stack>
         ))}
+        <FixedLines charId={charId} rotation={rotation} setCount={setCount} onChange={onChange} />
         <EchoSkillLines charId={charId} rotation={rotation} mainEcho={mainEcho} onChange={onChange} />
       </div>
     </FormCard>
+  )
+}
+
+// Negative Status hits, each with the stacks it lands at, and Tune Break: a fixed amount no echo changes
+function FixedLines({ charId, rotation, setCount, onChange }: {
+  charId: string,
+  rotation: Rotation,
+  setCount: (key: string, count: number) => void,
+  onChange: (rotation: Rotation) => void,
+}) {
+  const setStacks = (kind: StatusKind, stacks: number) => onChange({ ...rotation, statusStacks: { ...rotation.statusStacks, [kind]: stacks } })
+  return (
+    <Stack gap={4}>
+      <Text size='xs' fw={600}>Negative Status and Tune Break</Text>
+      {fixedLines(charId).map(({ key, label, kind }) => {
+        const stacks = isStatus(kind) ? statusStacksOf(rotation, kind) : 0
+        const multiplier = isStatus(kind) ? statusMultiplier(kind, stacks) : TUNE_BREAK_MULTIPLIER
+        return (
+          <Stack key={key} gap={4}>
+            <div className={classes.hitRow}>
+              <Text size='xs' className={classes.hitLabel} title={`${label} (fixed damage)`}>{label}</Text>
+              <Text size='xs' c='dimmed' ta='right'>{`${multiplier.toFixed(1)}%`}</Text>
+              <CommittedNumberInput
+                size='xs'
+                min={0}
+                max={99}
+                hideControls
+                aria-label={`${label} count`}
+                placeholder='0'
+                value={rotation.counts[key] ?? ''}
+                onChange={(value) => setCount(key, Number(value) || 0)}
+              />
+            </div>
+            {isStatus(kind) && (
+              <div className={classes.hitRow}>
+                <Text size='xs' c='dimmed' className={classes.hitLabel}>{charId === 'hiyuki' ? 'at a stack limit of' : 'at this many stacks'}</Text>
+                <span />
+                <CommittedNumberInput
+                  size='xs'
+                  min={1}
+                  max={60}
+                  hideControls
+                  aria-label={`${label} stacks`}
+                  value={stacks}
+                  onChange={(value) => setStacks(kind, Number(value) || 1)}
+                />
+              </div>
+            )}
+          </Stack>
+        )
+      })}
+      <Text size='xs' c='dimmed'>A fixed amount: ATK, CRIT and DMG Bonus don&apos;t change it, so it never changes which loadout is best.</Text>
+    </Stack>
   )
 }
 

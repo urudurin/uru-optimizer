@@ -47,6 +47,6 @@ describe('extra combat buffs', () => {
   it('WuWa: DMG Bonus goes to the Resonator\'s element, the rest to the setup', () => {
     const buffs = { atkPct: 10, elementDmg: 20, amplify: 15, resShred: 10 }
     expect(withWuwaExtraBuffs({ atkPct: 5 }, buffs, 'spectroDmg')).toEqual({ atkPct: 15, spectroDmg: 20 })
-    expect(wuwaExtraEnemy(buffs)).toEqual({ amplify: 15, defIgnore: 0, resShred: 10 })
+    expect(wuwaExtraEnemy(buffs)).toEqual({ amplify: 15, defIgnore: 0, resShred: 10, tuneBreakBoost: 0 })
   })
 })

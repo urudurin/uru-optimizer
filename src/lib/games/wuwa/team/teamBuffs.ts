@@ -3,7 +3,7 @@ import {
   teammateFourPieces,
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
-import type { HitType } from 'lib/games/wuwa/damage/damage'
+import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
@@ -23,6 +23,7 @@ import {
   type WuwaBuffSetting,
   type WuwaTeamBuff,
 } from 'lib/games/wuwa/team/buffs'
+import { STATUS_TEAM_BUFFS } from 'lib/games/wuwa/team/statusBuffs'
 import type {
   CharacterState,
   Echo,
@@ -56,17 +57,18 @@ export type WuwaAppliedBuff = {
 export type WuwaTeamResult = {
   bonus: Bonus,
   // DMG Amplified (for every hit or one kind), DEF ignore and RES shred, in percent, for rotation damage
-  amplify: Partial<Record<HitType | 'all', number>>,
+  amplify: Partial<Record<AmplifyKind, number>>,
   // Echo Skill DMG Bonus, in percent, for rotation damage
   echoDmg: number,
   defIgnore: number,
   resShred: number,
+  tuneBreakBoost: number,
   // Stats the receiver already gets from a teammate's set, by set: left out of their own full-set bonus for that set
   sharedSets: Record<string, Bonus>,
   applied: WuwaAppliedBuff[],
 }
 
-export const NO_WUWA_TEAM: WuwaTeamResult = { bonus: {}, amplify: {}, echoDmg: 0, defIgnore: 0, resShred: 0, sharedSets: {}, applied: [] }
+export const NO_WUWA_TEAM: WuwaTeamResult = { bonus: {}, amplify: {}, echoDmg: 0, defIgnore: 0, resShred: 0, tuneBreakBoost: 0, sharedSets: {}, applied: [] }
 
 export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
   return `${giverId}:${buff.id}`
@@ -104,7 +106,9 @@ export function wuwaTeamBuffsFor(
     const giverStats = toDisplayStats(computeWuwaStats(giver, worn).stats)
     const setBuffs = teammateFourPieces(fullSetsOf(worn), setup.overrides?.[id])
       .flatMap((setId) => (SET_TEAM_BUFFS[setId] ?? []).map((buff) => ({ buff, setId })))
-    const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...(SEQUENCE_TEAM_BUFFS[id] ?? [])].map((buff) => ({ buff, setId: undefined }))
+    const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...(STATUS_TEAM_BUFFS[id] ?? []), ...(SEQUENCE_TEAM_BUFFS[id] ?? [])].map((
+      buff,
+    ) => ({ buff, setId: undefined }))
     for (const { buff, setId } of [...own, ...setBuffs]) {
       const key = settingKey(buff, id)
       const setting = setup.settings[key] ?? defaultSetting(buff, id)
@@ -139,11 +143,11 @@ export function wuwaTeamBuffsFor(
       const stats = result.sharedSets[setId] ??= {}
       stats[shared] = (stats[shared] ?? 0) + value
     }
-    if (buff.stat === 'echoDmg' || buff.stat === 'defIgnore' || buff.stat === 'resShred') result[buff.stat] += value
+    if (buff.stat === 'echoDmg' || buff.stat === 'defIgnore' || buff.stat === 'resShred' || buff.stat === 'tuneBreakBoost') result[buff.stat] += value
     else if (buff.stat === 'elementDmg') {
       if (receiverElement) result.bonus[receiverElement] = (result.bonus[receiverElement] ?? 0) + value
     } else if (buff.stat.startsWith('amplify:')) {
-      const kind = buff.stat.slice('amplify:'.length) as HitType | 'all'
+      const kind = buff.stat.slice('amplify:'.length) as AmplifyKind
       result.amplify[kind] = (result.amplify[kind] ?? 0) + value
     } else {
       const stat = buff.stat as keyof Bonus

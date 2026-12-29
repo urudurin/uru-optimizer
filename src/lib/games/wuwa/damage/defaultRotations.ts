@@ -4,8 +4,9 @@
 // the datamine's skill text; how many strings fit in between is our guess.
 //
 // Lines that exclude each other (press or hold, two forms of one attack, two modes) are never counted together, and Dodge
-// Counters are left out. So are Tune Break and Hack lines (Tune Rupture, Tune Concord, Hack Response): they depend on the
-// enemy's Off-Tune Level and the team, not on the rotation. Add them by hand if you want them. Some lines already hold every
+// Counters are left out. A Resonator who responds to Tune Rupture or Hack counts one Response, for one
+// Tune Break by the team in that time; Tune Concord Responses and Tune Break itself are left for you to add. Negative Status
+// lines are in statusDamage.ts DEFAULT_STATUS_LINES. Some lines already hold every
 // hit of a skill (Cantarella's Diffusion is all 21 Dreamweavers), so those count once.
 
 type Counts = Record<string, number>
@@ -175,7 +176,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Resonance Skill - It\'s Big Boomin\' Time!': 1, 'Resonance Skill - Come \'n\' Get Me!': 1 },
     liberation: { 'Mk. 31 HMG': 5, 'Mk. 31 HMG 1st Enhancement': 5, 'Mk. 31 HMG 2nd Enhancement': 10, 'BOOM! Fireworks!': 1 },
     intro: { 'Yo, It\'s Big Boomin\' Time!': 1 },
-    forte: { 'Rat-tat-tat!: Huntress': 1, 'Bang-bang-bang!: Guts': 1 },
+    forte: { 'Hack Response - Meltdown': 1, 'Rat-tat-tat!: Huntress': 1, 'Bang-bang-bang!: Guts': 1 },
   },
   // Overshock held for Apex Resonance: the ground string twice, each hit with a Thunder Bane
   'rover-electro': {
@@ -241,7 +242,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     },
     liberation: { 'Heavenfall Edict: Overdrive': 1, 'Heavenfall Edict: Finale': 1 },
     intro: { 'Songs Across the Universe': 1 },
-    forte: { 'Seraphic Duet: Overture': 2, 'Seraphic Duet: Encore': 1 },
+    forte: { 'Tune Rupture Response - Starburst': 1, 'Seraphic Duet: Overture': 2, 'Seraphic Duet: Encore': 1 },
   },
   // Finale instead of Crescent Moon Waltz Stage 4, which would spend the Bloodthirst before Voracity: Eclipse
   'anna': {
@@ -254,7 +255,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Resonance Skill - Rosette Voracity': 1, 'Resonance Skill - Voracity: Thorncage': 1 },
     liberation: { Skill: 1 },
     intro: INTRO,
-    forte: { 'Resonance Skill - Pyre of Desire': 1, 'Resonance Skill - Voracity: Eclipse': 1 },
+    forte: { 'Tune Rupture Response - Bloom of Voracity': 1, 'Resonance Skill - Pyre of Desire': 1, 'Resonance Skill - Voracity: Eclipse': 1 },
   },
   // Mid-air strings to fill Bravo (the Intro Skill skips the first stage), then Returned from Ashes
   'brant': {
@@ -335,7 +336,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Optimal Solution': 1, 'Distributed Array': 1 },
     liberation: { Skill: 1 },
     intro: INTRO,
-    forte: { 'Syntony Field': 1, 'Heavy Attack - Geopotential Shift': 1, 'Heavy Attack - Inversion': 1 },
+    forte: { 'Tune Rupture Response - Particle Jet': 1, 'Syntony Field': 1, 'Heavy Attack - Geopotential Shift': 1, 'Heavy Attack - Inversion': 1 },
   },
   // Marcato follows the active Resonator's attacks for 10s
   'mortefi': {
@@ -523,7 +524,12 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Resonance Skill - Rod Technique': 1 },
     liberation: { Skill: 1 },
     intro: INTRO,
-    forte: { ...stages('Basic Attack - Wave Chaser Stage', 1, 3, 2), 'Basic Attack - Moby Jr.\'s Shock': 1, 'Moby Jr. Coordinated Attack': 8 },
+    forte: {
+      'Tune Rupture Response - Chambered Round': 1,
+      ...stages('Basic Attack - Wave Chaser Stage', 1, 3, 2),
+      'Basic Attack - Moby Jr.\'s Shock': 1,
+      'Moby Jr. Coordinated Attack': 8,
+    },
   },
   // Algorithm Compaction up to Multithreading, which turns Netrunner into Old Net Deep Dive
   'lucy': {
@@ -541,6 +547,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     },
     liberation: { 'Resonance Liberation - Old Net Deep Dive: Override': 1, 'Spoofing Program: Ping': 1, 'Spoofing Program: Synapse Burnout': 1 },
     intro: { 'Intro Skill - Outdated Hallucination': 1 },
+    forte: { 'Hack Response - Data Crash': 1 },
   },
   // The three Aureoles of Execution in turn, the Ichor Deposit set off by Gavel of Earthshaker
   'luuk-herssen': {
@@ -572,7 +579,12 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Lynae-Style Palettes': 1, 'Additive Color': 1 },
     liberation: { 'Prismatic Overblast': 1, 'Basic Attack - To a Vivid Tomorrow!': 1 },
     intro: { 'Time to Show Some Colors!': 1 },
-    forte: { ...stages('Basic Attack - Polychrome Leap', 1, 3, 2), 'Basic Attack - Visual Impact': 1, 'Basic Attack - Iridescent Splash': 1 },
+    forte: {
+      'Tune Rupture Response - Spectral Analysis': 1,
+      ...stages('Basic Attack - Polychrome Leap', 1, 3, 2),
+      'Basic Attack - Visual Impact': 1,
+      'Basic Attack - Iridescent Splash': 1,
+    },
   },
   // Absolution: 60 Divine Voice is four Starflashes, one after each Chamuel's Star string
   'phoebe': {

@@ -31,7 +31,8 @@ import type { ElementDmgKey } from 'lib/games/wuwa/types'
 // Conditions start met, like the kits, except the ones a normal fight often misses (offByDefault). Counts of extra hits
 // are for one rotation (damage/defaultRotations.ts) and are our estimate where the text gives none.
 // Left out: healing, shields, energy and Concerto Energy, cooldowns and extra charges (raise the rotation's counts by hand),
-// interruption, Tune Break, Negative Status damage, and boosts to the Outro Skill's own hit, which has no line.
+// interruption, and boosts to the Outro Skill's own hit, which has no line.
+// What Sequences do for Negative Status, Tune and Hack damage is mostly in damage/statusKits.ts and team/statusBuffs.ts.
 // Five Sequences change a kit entry instead: Lupa S3's Glory, Phrolova S2, Galbrena S2, Aemeath S3, Youhu S2 (combatEffects.ts).
 
 type Per<T> = T | ((n: number) => T)
@@ -927,7 +928,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     all(4, 'Team DMG Bonus +20% for 20s after inflicting Hack - Shifting', { toggle: 'After Hack - Shifting', stat: 'elementDmg', value: 20 }),
     own(6, 'Targets with Hack take 40% more Heavy Attack DMG and 60% more Hack DMG from her', {
       toggle: 'Target has Hack',
-      buffs: [{ types: ['heavy'], taken: 40 }, { labelStart: 'Hack Response - Data Crash', taken: 60 }],
+      buffs: [{ types: ['heavy'], taken: 40 }, { types: ['hack'], taken: 60 }],
     }),
   ],
   'hiyuki': [

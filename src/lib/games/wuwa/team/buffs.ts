@@ -1,4 +1,4 @@
-import type { HitType } from 'lib/games/wuwa/damage/damage'
+import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -15,8 +15,8 @@ import type {
 // Buffs to stats the calculator has (ATK%, Crit, Energy Regen, element and skill-type DMG Bonus) go to the stat
 // calculator; DMG Amplified from Outro Skills (OUTRO_BUFFS: for everything, one element, or one kind of hit) and DEF
 // ignore / RES shred go to rotation damage only. Amplification of one kind of hit changes which loadout ranks best
-// (Sanhua's Basic Attack 38% favours Basic Attack DMG Bonus). Not here: Coordinated Attack, Fusion Burst, Glacio Chafe,
-// Aero Erosion and Frazzle amplification, which our rotation has no lines for.
+// (Sanhua's Basic Attack 38% favours Basic Attack DMG Bonus). Negative Status amplification and Tune Break Boost are in
+// team/statusBuffs.ts. Not here: Coordinated Attack amplification.
 
 export type WuwaBuffToggle =
   | { kind: 'switch', label: string }
@@ -34,9 +34,9 @@ export type WuwaBuffContext = {
 }
 
 // DMG Amplified for every hit or one kind, and enemy DEF ignore / RES shred, in percent: rotation damage only
-export type AmplifyKey = 'amplify:all' | `amplify:${Exclude<HitType, 'none'>}`
+export type AmplifyKey = `amplify:${Exclude<AmplifyKind, 'none'>}`
 // echoDmg: Echo Skill DMG Bonus, rotation damage only. elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
-export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg'
+export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg' | 'tuneBreakBoost'
 
 export type WuwaTeamBuff = {
   id: string,
@@ -293,9 +293,18 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
 }
 
 // Sonata sets whose full effect helps the team, counted while the teammate wears the full set in the save or has it picked
-// as an override, once per set.
-// From BinData/phantom/phantomfetter.json (branch 4.0). Not here: Reel of Spliced Memories (Tune Break Boost)
+// as an override, once per set. From BinData/phantom/phantomfetter.json (branch 4.0).
 export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
+  // "Inflicting Tune Rupture - Shifting or Tune Strain - Shifting on enemies increases the Tune Break Boost of Resonators in the
+  // team by 20 for 30s"
+  'reel-of-spliced-memories': [{
+    id: 'set-reel-of-spliced-memories',
+    label: 'Reel of Spliced Memories 5pc: Tune Break Boost +20 for the team',
+    stat: 'tuneBreakBoost',
+    toggle: { kind: 'switch', label: 'After Tune Rupture or Tune Strain' },
+    value: (c) => (on(c) ? 20 : 0),
+    confidence: 'sourced',
+  }],
   // "Increases the ATK of all party members by 15% for 30s upon healing allies"
   'rejuvenating-glow': [
     {

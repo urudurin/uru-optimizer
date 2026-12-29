@@ -52,11 +52,13 @@ describe('default rotations', () => {
     expect(problems).toEqual([])
   })
 
-  it('leave out Dodge Counters and Tune Break and Hack lines, and count one Intro Skill', () => {
+  it('leave out Dodge Counters and Tune Concord Responses, count one Tune Rupture or Hack Response for those with one, and one Intro Skill', () => {
     for (const id of IDS) {
       const { counts } = defaultRotation(id)
       const keys = Object.keys(counts)
-      expect(keys.filter((key) => /Dodge Counter|Tune (Rupture|Concord|Strain)|Hack Response|Cripple Movement/.test(key)), id).toEqual([])
+      expect(keys.filter((key) => /Dodge Counter|Tune Concord|Cripple Movement|tune:break/.test(key)), id).toEqual([])
+      const response = characterHits(id).find((hit) => /^(Tune Rupture|Hack) Response/.test(hit.label))
+      if (response) expect(counts[response.key], id).toBe(1)
       const intros = keys.filter((key) => key.startsWith('intro:')).reduce((sum, key) => sum + counts[key], 0)
       // Calcharo's Intro Skill after his Liberation is one of the Liberation's lines
       expect(intros, id).toBe(id === 'calcharo' ? 0 : 1)
