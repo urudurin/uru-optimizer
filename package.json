@@ -78,7 +78,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "@webgpu/types": "^0.1.74",
-    "dprint": "^0.67.1",
+    "dprint": "^0.67.2",
     "gh-pages": "^6.3.0",
     "i18next-hmr": "^3.3.5",
     "i18next-resources-for-ts": "^2.1.2",
