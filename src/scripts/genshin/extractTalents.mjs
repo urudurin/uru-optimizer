@@ -33,6 +33,15 @@ const round = (value) => Math.round(value * 1000000) / 10000
 const SCALING = { 'Max HP': 'hp', 'ATK': 'atk', 'DEF': 'def', 'Elemental Mastery': 'elementalMastery' }
 const NOT_DAMAGE = /Bonus|Increase|Interval|Reduction|Conversion|Ratio|Absorption|Stamina|Duration|CD|Cost|Limit|Maximum|Per |Threshold|Decrease/
 
+// Labels that number the parameters differently from the stats file, which leaves some out: label index -> stats index.
+// Checked against the parameters genshin-optimizer's own character sheets read (extractHitPaths.mjs, DEBUG=1)
+const PARAM_INDEXES = {
+  KamisatoAyaka: { auto: { 6: 4, 7: 5, 8: 6, 9: 7, 10: 8, 11: 9 } },
+  Clorinde: { auto: { 9: 7, 10: 8, 11: 9, 12: 10, 13: 11, 14: 12 } },
+  Diona: { auto: { 6: 5, 7: 6, 8: 7, 9: 8, 10: 9 } },
+  Sigewinne: { skill: { 6: 5, 7: 6, 8: 7 } },
+}
+
 // "{{0, percent(fixed: 1)}}% Max HP+{{1, percent}}%" -> [{ index, stat, separator }]
 function parseEncoding(encoding) {
   // "(a% ATK+b% Elemental Mastery)×3": the whole hit lands 3 times
@@ -63,13 +72,13 @@ function categoryOf(talent, label) {
   return 'normal'
 }
 
-function talentHits(talent, params, labels, encodings) {
+function talentHits(talent, params, labels, encodings, indexes = {}) {
   const hits = []
   for (const key of Object.keys(labels)) {
     const label = labels[key]
     const encoding = encodings[key]
-    if (!label || !encoding || !/DMG|Shot|Charged Attack|Judgment/.test(label) || NOT_DAMAGE.test(label)) continue
-    const terms = parseEncoding(encoding)
+    if (!label || !encoding || !/DMG|DoT|Shot|Charged Attack|Judgment/.test(label) || (NOT_DAMAGE.test(label) && !/DMG Per (Wave|Gem)$/.test(label))) continue
+    const terms = parseEncoding(encoding)?.map((term) => ({ ...term, index: indexes[term.index] ?? term.index }))
     if (!terms || terms.some((term) => !params[term.index])) {
       if (process.env.DEBUG) console.log('dropped', talent, label, encoding)
       continue
@@ -124,7 +133,7 @@ for (const [key, params] of Object.entries(all.char.skillParam)) {
   }
   const loc = JSON.parse(readFileSync(labelFile, 'utf8'))
   const hits = ['auto', 'skill', 'burst'].flatMap((talent) =>
-    talentHits(talent, params[talent] ?? [], loc[talent]?.skillParams ?? {}, loc[talent]?.skillParamsEncoding ?? {})
+    talentHits(talent, params[talent] ?? [], loc[talent]?.skillParams ?? {}, loc[talent]?.skillParamsEncoding ?? {}, PARAM_INDEXES[id]?.[talent])
   )
   // Which talent C3 raises by 3 levels (C5 raises the other)
   const c3 = Object.values(loc.constellation3?.description ?? {}).join(' ')

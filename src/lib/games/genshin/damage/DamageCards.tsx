@@ -24,6 +24,7 @@ import {
   transformativeBase,
   transformativeLines,
 } from 'lib/games/genshin/damage/damage'
+import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import type {
   Element,
@@ -34,6 +35,7 @@ import { CommittedNumberInput } from 'lib/games/shared/ui/CommittedNumberInput'
 import classes from 'lib/games/shared/ui/optimizer/RotationHits.module.css'
 import { SavedRotations } from 'lib/games/shared/ui/optimizer/SavedRotations'
 import { FormCard } from 'lib/games/shared/ui/OptimizerForm'
+import { useState } from 'react'
 
 // The Damage row of the Genshin optimizer, like ZZZ's (zzz/damage/DamageCards.tsx): the enemy, and how many times each
 // talent hit lands in a rotation, with talent levels, an infusion switch and an amplifying reaction.
@@ -76,6 +78,8 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
   damage?: number,
   onChange: (rotation: Rotation) => void,
 }) {
+  // Bumped by an import, which saves rotations without the Saved list knowing
+  const [imports, setImports] = useState(0)
   const hits = characterHits(character.id)
   const categories = [...new Set(hits.map((hit) => hit.category))]
   const setCount = (key: string, count: number) => {
@@ -118,7 +122,14 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
         ))}
         <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(character.id, teamElements, team, character.constellation))}>Default</Button>
         <Button size='xs' variant='subtle' onClick={() => onChange({ ...rotation, counts: {} })}>Clear</Button>
-        <SavedRotations game='genshin' characterId={character.id} rotation={rotation} onLoad={onChange} />
+        <SavedRotations key={imports} game='genshin' characterId={character.id} rotation={rotation} onLoad={onChange} />
+        <ImportRotation
+          character={character}
+          onImport={(imported) => {
+            setImports((n) => n + 1)
+            if (imported) onChange({ ...imported, talents: rotation.talents, polestar: rotation.polestar })
+          }}
+        />
       </Group>
       <Text size='xs' c='dimmed'>
         {rotation.talents
