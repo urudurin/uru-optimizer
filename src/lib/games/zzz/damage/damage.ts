@@ -465,8 +465,9 @@ export function polarityFlatPerAp(skillLevel: number): number {
 
 // attribute: the anomaly a Vortex comes from
 // share: an Abloom worth a fixed share of the attribute's anomaly (Velina's), or a Polarity Disorder's share of Disorder (Kafka's)
+// fixed: an Abloom with a multiplier of its own, in percent of ATK, whatever the anomaly (Promeia's)
 // flat: a Polarity Disorder's flat damage per point of Anomaly Proficiency, [at skill level 0, growth per level]
-export type AnomalyHit = { key: string, kind: AnomalyKind, label: string, attribute?: string, share?: number, flat?: [number, number] }
+export type AnomalyHit = { key: string, kind: AnomalyKind, label: string, attribute?: string, share?: number, fixed?: number, flat?: [number, number] }
 
 // Kafka's special Disorders (in-game text at Core Skill level 7): shares of her Shock's Disorder plus Anomaly Proficiency, the
 // same shape as Yanagi's. Lightning Surge counts as Disorder DMG; its bounces to other enemies aren't counted
@@ -479,13 +480,14 @@ const KAFKA_DISORDER: AnomalyHit[] = [
   { key: 'anomaly:surge:chain', kind: 'polarity', label: 'Lightning Surge (Mindscape 4, 60%, once per Stun)', share: 0.6, flat: [0, 0] },
 ]
 
-// Promeia's Abloom (in-game text at Core Skill level 7): shares of the anomaly on the target, taken as her own Shatter. On another
-// attribute's anomaly the share is of that one, which isn't modelled
+// Promeia's Abloom (in-game text at Core Skill level 7): fixed multipliers that replace the anomaly's own, so they are the same on
+// every attribute's anomaly, a teammate's too (zzz_calculator's fixedAnomalyMultiplier and zenless-optimizer-0delay, both MIT).
+// Taken with her own stats, Ice DMG and the enemy's RES to her attribute whichever anomaly is on the enemy
 const PROMEIA_ABLOOM: AnomalyHit[] = [
-  { key: 'anomaly:abloom:trial', kind: 'abloom', label: 'Abloom (Merciless Judgment, 635%)', attribute: 'Ice', share: 6.35 },
-  { key: 'anomaly:abloom:chain', kind: 'abloom', label: 'Abloom (Chain Attack, 100%)', attribute: 'Ice', share: 1 },
-  { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate, 250%)', attribute: 'Ice', share: 2.5 },
-  { key: 'anomaly:abloom:special', kind: 'abloom', label: 'Abloom (Mindscape 6, 200%, once per 15s)', attribute: 'Ice', share: 2 },
+  { key: 'anomaly:abloom:trial', kind: 'abloom', label: 'Abloom (Merciless Judgment, 635%)', fixed: 635 },
+  { key: 'anomaly:abloom:chain', kind: 'abloom', label: 'Abloom (Chain Attack, 100%)', fixed: 100 },
+  { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate, 250%)', fixed: 250 },
+  { key: 'anomaly:abloom:special', kind: 'abloom', label: 'Abloom (Mindscape 6, 200%, once per 15s)', fixed: 200 },
 ]
 
 // Velina's Abloom (in-game text at Core Skill level 7, the user's screenshots): a fixed share of a Windswept, 1250% of
@@ -513,9 +515,9 @@ const PHOENIX_ABLOOM: AnomalyHit[] = [
   { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate, x5.97)', attribute: 'Fire', share: 5.97 },
 ]
 
-// A fixed-share Abloom's multiplier in percent of ATK: the share times that attribute's single-hit anomaly multiplier
+// A fixed Abloom's multiplier in percent of ATK: its own, or the share times that attribute's single-hit anomaly multiplier
 export function abloomShareMultiplier(hit: AnomalyHit): number {
-  return (hit.share ?? 0) * (ABLOOM[hit.attribute ?? 'Wind']?.perHit ?? 0)
+  return hit.fixed ?? (hit.share ?? 0) * (ABLOOM[hit.attribute ?? 'Wind']?.perHit ?? 0)
 }
 
 // The anomalies an agent of this attribute triggers, as rotation lines. A Wind agent can set off Vortex from every other
@@ -662,13 +664,13 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
     const count = rotation.counts[hit.key] ?? 0
     const buff = 1 + (bonus.buff ?? 0) / 100
     const add = (bonus.add ?? 0) + (hit.kind === 'disorder' || hit.kind === 'polarity' ? (bonus.addPerSecondLeft ?? 0) * secondsLeft : 0)
-    if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share) {
+    if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share && !hit.fixed) {
       const perPoint = count * ariaAbloomPerAm(hit.attribute ?? element) * buff
       perAm.atk += perPoint
       perAm.atkBonus += perPoint * (bonus.dmg ?? 0) / 100
       continue
     }
-    if (hit.kind === 'abloom' && !hit.share) {
+    if (hit.kind === 'abloom' && !hit.share && !hit.fixed) {
       perAp.atk += count * abloomPerAp(hit.attribute ?? element) * buff
       perAp.atkBonus += count * abloomPerAp(hit.attribute ?? element) * buff * (bonus.dmg ?? 0) / 100
       continue
@@ -681,7 +683,7 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
     const share = hit.kind === 'polarity' ? polarityShareOf(agentId, hit) : 1
     const base = hit.kind === 'polarity'
       ? share * anomalyMultiplier(agentId, element, 'disorder', rotation.disorderAfter)
-      : hit.share
+      : hit.share || hit.fixed
       ? abloomShareMultiplier(hit)
       : anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute)
     const unbuffed = count * (base + share * add)
@@ -794,6 +796,8 @@ const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skil
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // Sunna's Cat's Gaze when she triggers it herself (Mindscape 6); what other agents trigger is in team/buffs.ts
   '1491': [{ key: 'CatsGaze', category: 'special', hits: [[300, 0]], label: 'Cat\'s Gaze (triggered by Sunna, Mindscape 6)' }],
+  // Sigrid's Mindscape 1; its kit effect says how many (ZzzCombatEffect.extraHits)
+  '1591': [{ key: 'ConvergingSpearExtra', category: 'basic', hits: [[100, 0]], label: 'Converging Spear extra hit (Mindscape 1)' }],
   // Pyrois' Core Skill: Unbound Swordstorm's heavy attack on a Contaminated enemy, Eternal Imprisonment's Totalize on a
   // Stunned one
   '1551': [
@@ -933,7 +937,7 @@ const DEFAULT_COUNTS: Record<string, Record<string, number>> = {
     'ChainAttackGangOperation:0': 1,
     'UltimateOphidiophobia:0': 1,
   },
-  // Promeia: the two Trials by Cold she enters with, on an enemy with her own Ice anomaly
+  // Promeia: the two Trials by Cold she enters with, on an enemy with an anomaly on it
   '1541': {
     'EXSpecialAttackExecutionGlacialDeath:0': 1,
     'SpecialAttackExecutionLayeredFrost:0': 1,

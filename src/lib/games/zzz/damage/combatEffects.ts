@@ -4,6 +4,7 @@ import {
   type DefIgnoreFromStat,
   type HitScoped,
   type KindBonus,
+  type Rotation,
   SCREENSHOT_SKILL_KEYS,
 } from 'lib/games/zzz/damage/damage'
 import {
@@ -31,7 +32,11 @@ import {
 // still a placeholder (Aria, Velina, Nangong Yu, Norma, Pyrois, Remielle) have kits from the user's in-game screenshots.
 // Personal, non-commercial use.
 
-export type ZzzEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number }
+// start: where stacks begin, when that isn't the most
+export type ZzzEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number, start?: number }
+
+// Hits a Mindscape adds to the rotation, by hit key, while the rotation has the hit that sets them off
+export type ExtraHits = { key: string, count: number, needs: string[] }
 
 export type ZzzCombatContext = {
   mindscape: number,
@@ -78,6 +83,8 @@ export type ZzzCombatEffect = {
   kindPenRatio?: (context: ZzzCombatContext) => HitScoped,
   kindSheerDmg?: (context: ZzzCombatContext) => HitScoped,
   hitAdd?: (context: ZzzCombatContext) => HitScoped,
+  // Hits it adds to the rotation (withExtraHits)
+  extraHits?: (context: ZzzCombatContext) => ExtraHits,
   // DEF ignore that grows with a stat (DamageSetup.defIgnoreFromStat); one per agent
   defIgnoreFromStat?: (context: ZzzCombatContext) => DefIgnoreFromStat,
   // The enemy takes more DMG, in percent (added to the team's)
@@ -135,8 +142,11 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
   return scale
 }
 
+const corrodeBones = (count: boolean | number): ExtraHits => ({ key: 'CorrodeBone:0', count: Number(count), needs: ['CorrodeBone:0'] })
+
 // Sigrid's Converging Spear stages, and the hits her Core Skill calls Unbridled Spear attacks
 const SIGRID_CONVERGING = ['BasicAttackConvergingSpear1stStage', 'BasicAttackConvergingSpear2ndStage', 'BasicAttackConvergingSpear3rdStage']
+const SIGRID_EXTRA = 'ConvergingSpearExtra'
 const SIGRID_UNBRIDLED = ['BasicAttackFrostTippedSpear:3', 'exSpecial', 'assistFollowUp', 'chain', 'ult', 'dodgeCounter']
 
 // By agent id
@@ -670,7 +680,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  // Sigrid. Her Dash Attack is Physical but counts as Ice here. Not counted: Mindscape 1's extra 100% ATK on some Converging Spears
+  // Sigrid. Her Dash Attack is Physical but counts as Ice here.
   '1591': [
     {
       id: 'sigrid-core-crit',
@@ -690,7 +700,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'sigrid-tempered',
       label: 'Chain Attack: Tempered, Converging Spear DMG +20%',
       toggle: { kind: 'switch', label: 'After a Chain Attack' },
-      skills: () => Object.fromEntries(SIGRID_CONVERGING.map((key) => [key, 20])),
+      skills: () => Object.fromEntries([...SIGRID_CONVERGING, SIGRID_EXTRA].map((key) => [key, 20])),
       confidence: 'sourced',
     },
     {
@@ -716,10 +726,19 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'sigrid-m1-extra',
+      label:
+        'Mindscape 1: a Converging Spear after a 3rd stage deals 100% of ATK more when she already had one stored. Starts at our estimate of two in the default rotation',
+      minMindscape: 1,
+      toggle: { kind: 'stacks', label: 'Times in the rotation', max: 99, start: 2 },
+      extraHits: ({ setting }) => ({ key: `${SIGRID_EXTRA}:0`, count: Number(setting), needs: SIGRID_CONVERGING.map((key) => `${key}:0`) }),
+      confidence: 'unverified',
+    },
+    {
       id: 'sigrid-m2-pen',
       label: 'Mindscape 2: Unbridled Spear and Converging Spear hits get PEN Ratio +24%',
       minMindscape: 2,
-      kindPenRatio: () => Object.fromEntries([...SIGRID_UNBRIDLED, ...SIGRID_CONVERGING].map((key) => [key, 24])),
+      kindPenRatio: () => Object.fromEntries([...SIGRID_UNBRIDLED, ...SIGRID_CONVERGING, SIGRID_EXTRA].map((key) => [key, 24])),
       confidence: 'sourced',
     },
     {
@@ -738,8 +757,8 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  // Cissia: squad buffs in team/buffs.ts too. Not counted: Daze; the extra Corrode Bones of Mindscapes 1, 2, 4 and 6 are counts to
-  // set in the rotation
+  // Cissia: squad buffs in team/buffs.ts too. Not counted: Daze. The extra Corrode Bones of her Mindscapes are counted per
+  // rotation, on top of the Rotation card's; how many is our estimate for the default rotation
   '1521': [
     {
       id: 'cissia-core-def',
@@ -784,6 +803,38 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'cissia-m1-corrode',
+      label: 'Mindscape 1: 3 more Venom at the start of a fight, one Corrode Bone each. Starts at 0, since it is once per fight',
+      minMindscape: 1,
+      toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 3, start: 0 },
+      extraHits: ({ setting }) => corrodeBones(setting),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m2-corrode',
+      label: 'Mindscape 2: 3 more Corrode Bones per Chain Attack or Ultimate on a stunned enemy (the Enemy card\'s Stunned switch)',
+      minMindscape: 2,
+      toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 99, start: 6 },
+      extraHits: ({ setting, enemyStunned }) => corrodeBones(enemyStunned ? setting : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m4-corrode',
+      label: 'Mindscape 4: Serpent\'s Kiss triggers a Corrode Bone for each EX Special, Chain Attack or Ultimate before it, up to 3 a time',
+      minMindscape: 4,
+      toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 99, start: 4 },
+      extraHits: ({ setting }) => corrodeBones(setting),
+      confidence: 'sourced',
+    },
+    {
+      id: 'cissia-m6-corrode',
+      label: 'Mindscape 6: one more Corrode Bone every 3s at most, after earlier ones. Starts at our estimate of 6 in about 20s',
+      minMindscape: 6,
+      toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 99, start: 6 },
+      extraHits: ({ setting }) => corrodeBones(setting),
+      confidence: 'unverified',
+    },
+    {
       id: 'cissia-m2-kiss',
       label: 'Mindscape 2: Serpent\'s Kiss DMG +35%',
       minMindscape: 2,
@@ -821,7 +872,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Mindscape 2: Anomaly Proficiency +40, and Merciless Judgment\'s Abloom 635% -> 755%',
       minMindscape: 2,
       stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 40 }],
-      anomalies: () => ({ 'anomaly:abloom:trial': { add: 1.2 * 500 } }),
+      anomalies: () => ({ 'anomaly:abloom:trial': { add: 120 } }),
       confidence: 'sourced',
     },
     {
@@ -2284,6 +2335,7 @@ export type ZzzResolvedCombat = {
   kindPenRatio: HitScoped,
   kindSheerDmg: HitScoped,
   hitAdd: HitScoped,
+  extraHits: ExtraHits[],
   defIgnoreFromStat?: DefIgnoreFromStat,
   dmgTaken: number,
   veilVulnerabilityCap: number,
@@ -2292,7 +2344,16 @@ export type ZzzResolvedCombat = {
 }
 
 export function defaultEffectSetting(effect: ZzzCombatEffect): boolean | number {
-  return effect.toggle?.kind === 'stacks' ? effect.toggle.max : !effect.offByDefault
+  return effect.toggle?.kind === 'stacks' ? effect.toggle.start ?? effect.toggle.max : !effect.offByDefault
+}
+
+// The rotation with the hits the kit adds
+export function withExtraHits(rotation: Rotation, extraHits: ExtraHits[]): Rotation {
+  const added = extraHits.filter(({ needs }) => needs.some((key) => (rotation.counts[key] ?? 0) > 0))
+  if (added.length === 0) return rotation
+  const counts = { ...rotation.counts }
+  for (const { key, count } of added) counts[key] = (counts[key] ?? 0) + count
+  return { ...rotation, counts }
 }
 
 // The gear the rotation is worked out with: the W-Engine picked for the search and the sets the set filter picks
@@ -2353,6 +2414,7 @@ export function resolveZzzCombat(
     kindPenRatio: {},
     kindSheerDmg: {},
     hitAdd: {},
+    extraHits: [],
     dmgTaken: 0,
     veilVulnerabilityCap: 0,
     sheerDmg: 0,
@@ -2399,6 +2461,8 @@ export function resolveZzzCombat(
     addScoped(resolved.kindPenRatio, effect.kindPenRatio?.(context))
     addScoped(resolved.kindSheerDmg, effect.kindSheerDmg?.(context))
     addScoped(resolved.hitAdd, effect.hitAdd?.(context))
+    const extra = effect.extraHits?.(context)
+    if (extra && extra.count > 0) resolved.extraHits.push(extra)
     resolved.defIgnoreFromStat = effect.defIgnoreFromStat?.(context) ?? resolved.defIgnoreFromStat
     resolved.dmgTaken += effect.dmgTaken?.(context) ?? 0
     resolved.veilVulnerabilityCap = Math.max(resolved.veilVulnerabilityCap, effect.veilVulnerabilityCap?.(context) ?? 0)

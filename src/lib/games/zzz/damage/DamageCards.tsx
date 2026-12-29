@@ -45,7 +45,7 @@ function anomalyText(agentId: string, element: string, hit: AnomalyHit, rotation
     const flat = polarityFlat(agentId, hit, rotation.skillLevel)
     return flat ? `${share.toFixed(1)}% + ${Number(flat.toFixed(2))} x AP` : `${share.toFixed(1)}%`
   }
-  if (hit.share) return `${abloomShareMultiplier(hit).toFixed(1)}%`
+  if (hit.share || hit.fixed) return `${abloomShareMultiplier(hit).toFixed(1)}%`
   if (hit.kind === 'abloom') {
     return abloomScalesWithMastery(agentId)
       ? `${(ariaAbloomPerAm(hit.attribute ?? element) * 10).toFixed(2)}% / 10 AM`
@@ -261,7 +261,7 @@ export function KitEffectsCard({ name, applied, onSetting }: {
                     label={effect.toggle.label}
                     min={0}
                     max={effect.toggle.max}
-                    value={typeof setting === 'number' ? setting : effect.toggle.max}
+                    value={typeof setting === 'number' ? setting : effect.toggle.start ?? effect.toggle.max}
                     onChange={(value) => onSetting(effect.id, Math.max(0, Number(value) || 0))}
                   />
                 )}

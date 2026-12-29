@@ -1,6 +1,7 @@
 import {
   KIT_EFFECTS,
   resolveZzzCombat,
+  withExtraHits,
 } from 'lib/games/zzz/damage/combatEffects'
 import {
   agentHits,
@@ -22,6 +23,7 @@ import {
   zzzDamageSetup,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
+import { ZzzStats } from 'lib/games/zzz/types'
 import {
   describe,
   expect,
@@ -109,8 +111,8 @@ describe('December ZZZ kits', () => {
   })
 
   it('Promeia: Abloom with DEF ignore, Anomaly Mastery and her Mindscapes', () => {
-    // 635% of Shatter's 500%, x (1 + 0.35% x 100) from 250 Anomaly Mastery, 40% DEF ignore
-    const abloom = (share: number) => 2000 * share * 5 * 3 * 2 * 1.35
+    // A fixed 635% of ATK (not of the anomaly), x (1 + 0.35% x 100) from 250 Anomaly Mastery, 40% DEF ignore
+    const abloom = (multiplier: number) => 2000 * multiplier * 3 * 2 * 1.35
     expect(skillDamageOf('1541', 'Ice', 0, 'anomaly:abloom:trial')).toBeCloseTo(abloom(6.35) * def(0.4), 4)
     expect(skillDamageOf('1541', 'Ice', 2, 'anomaly:abloom:trial')).toBeCloseTo(abloom(7.55) * def(0.6), 4)
     expect(skillDamageOf('1541', 'Ice', 6, 'anomaly:abloom:chain')).toBeCloseTo(abloom(1) * def(0.6) * 1.15, 4)
@@ -139,6 +141,42 @@ describe('December ZZZ kits', () => {
     expect(ignore(0, 2)).toBeCloseTo(def(0.11), 6)
     expect(ignore(0, 4)).toBeCloseTo(def(0.25), 6)
     expect(ignore(1, 4)).toBeCloseTo(def(0.35), 6)
+  })
+
+  it('Sigrid: Mindscape 1 adds a 100% of ATK hit with the Converging Spear bonuses', () => {
+    const counts = (mindscape: number, rotation = defaultRotation('1591'), settings = {}) =>
+      withExtraHits(rotation, resolveZzzCombat('1591', mindscape, settings).extraHits).counts['ConvergingSpearExtra:0']
+    expect(counts(0)).toBeUndefined()
+    expect(counts(1)).toBe(2)
+    expect(counts(1, defaultRotation('1591'), { 'sigrid-m1-extra': 5 })).toBe(5)
+    // No Converging Spear, no extra hit
+    expect(counts(1, one('UltimateFrozenHeavens:0'))).toBeUndefined()
+    expect(skillDamageOf('1591', 'Ice', 2, 'ConvergingSpearExtra:0')).toBeCloseTo(2000 * 1 * 1.2 * 1.5 * def(0.24), 0)
+  })
+
+  it('Cissia: her Mindscapes add Corrode Bones to the rotation\'s 12', () => {
+    const bones = (mindscape: number, stunned = false, settings = {}, rotation = defaultRotation('1521')) =>
+      withExtraHits(rotation, resolveZzzCombat('1521', mindscape, settings, undefined, stunned).extraHits).counts['CorrodeBone:0']
+    expect(bones(0, true)).toBe(12)
+    expect(bones(1)).toBe(12)
+    expect(bones(1, false, { 'cissia-m1-corrode': 3 })).toBe(15)
+    expect(bones(2)).toBe(12)
+    expect(bones(2, true)).toBe(18)
+    expect(bones(4)).toBe(16)
+    expect(bones(6, true)).toBe(28)
+    // The rotation itself is left alone, and one without Corrode Bones stays without
+    expect(defaultRotation('1521').counts['CorrodeBone:0']).toBe(12)
+    expect(bones(6, true, {}, one('UltimateOphidiophobia:0'))).toBeUndefined()
+  })
+
+  it('Shining Aria: DMG +25% only while the Enemy card says stunned', () => {
+    const gear = { refinement: 1, sets: [{ setId: 'shining-aria', pieces: 4 as const }], specialty: 'Attack', element: 'Ice' }
+    const dmg = (stunned: boolean) =>
+      resolveZzzCombat('1591', 0, {}, gear, stunned).statEffects.filter((effect) => effect.stat === ZzzStats.ELEMENT_DMG).reduce(
+        (sum, effect) => sum + effect.value,
+        0,
+      )
+    expect(dmg(true) - dmg(false)).toBe(25)
   })
 
   it('Starlight Billy: Sheer Force hits with Starlight and Mindscape 6', () => {

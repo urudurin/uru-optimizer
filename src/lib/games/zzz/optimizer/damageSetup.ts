@@ -4,7 +4,10 @@ import {
   keepOverridesFor,
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
-import { resolveZzzCombat } from 'lib/games/zzz/damage/combatEffects'
+import {
+  resolveZzzCombat,
+  withExtraHits,
+} from 'lib/games/zzz/damage/combatEffects'
 import {
   addAnomalyBonuses,
   type DamageSetup,
@@ -174,6 +177,8 @@ export function zzzDamageSetup(
     return { combatEffects, setupFor }
   }
   const { combatEffects, setupFor } = teamPartsFor(teamResult)
-  const damageSetup = setupFor(rotation)
-  return { team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
+  // With the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
+  const fullRotation = withExtraHits(rotation, kit.extraHits)
+  const damageSetup = setupFor(fullRotation)
+  return { fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
 }

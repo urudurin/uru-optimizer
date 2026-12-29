@@ -107,10 +107,9 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
   'shining-aria': [{
     pieces: 4,
     effects: [{
-      id: 'shining-aria-stunned',
-      label: 'Shining Aria 4pc: DMG +25% against stunned enemies',
-      toggle: { kind: 'switch', label: 'Enemy stunned' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      id: 'shining-aria-4',
+      label: 'Shining Aria 4pc: DMG +25% against a stunned enemy (the Enemy card\'s Stunned switch)',
+      stats: ({ enemyStunned }) => [{ stat: ZzzStats.ELEMENT_DMG, value: enemyStunned ? 25 : 0 }],
       confidence: 'sourced',
     }],
   }],

@@ -426,7 +426,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The agent's own kit effects, counted only when ranking by rotation damage
   const byDamage = sortBy === 'damage'
   // What the squad gives this agent and the damage setup, the same for every build (optimizer/damageSetup.ts)
-  const { team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
+  const { fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
     agent,
     settings,
     { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), fourPieceSet: fourPieceSet ?? undefined, twoPieceSet: twoPieceSet ?? undefined },
@@ -601,7 +601,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       const damageWith = (overrides: typeof team.overrides) => {
         const parts = teamPartsFor(zzzTeamBuffsFor(agent.id, { ...team, overrides }, { builds, discs }, fourPieceSet ?? undefined))
         const stats = computeStats({ ...computeInput, teamEffects: parts.combatEffects, discs: best.discs }).stats
-        return rotationDamage(stats, parts.setupFor(rotation))
+        return rotationDamage(stats, parts.setupFor(fullRotation))
       }
       const mates = teammates.flatMap((id) => {
         const build = builds.find((b) => b.agentId === id)
@@ -622,8 +622,8 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const bestStats = best && computeInput ? computeStats({ ...computeInput, discs: best.discs }).stats : undefined
   const breakdown = bestStats && byDamage
     ? splitDamage(
-      rotationLines(agent.id, agent.element, rotation, teamElements, teamResult.teamHits),
-      (line) => rotationDamage(bestStats, setupFor(singleLineRotation(rotation, line))),
+      rotationLines(agent.id, agent.element, fullRotation, teamElements, teamResult.teamHits),
+      (line) => rotationDamage(bestStats, setupFor(singleLineRotation(fullRotation, line))),
     )
     : undefined
   const rankRow = statRows.find((row) => row.key === sortBy) ?? statRows[0]
