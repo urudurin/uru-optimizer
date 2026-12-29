@@ -158,6 +158,16 @@ function fourPieceSets(worn: Artifact[]): string[] {
   return [...counts].filter(([, count]) => count >= 4).map(([setId]) => setId)
 }
 
+// The 4-pieces the teammates wear, overrides counted
+export function teamFourPieces(
+  { teammates, overrides }: Pick<TeamSetup, 'teammates' | 'overrides'>,
+  data: { characters: GenshinCharacter[], artifacts: Artifact[] },
+): string[] {
+  const artifactsById = new Map(data.artifacts.map((a) => [a.id, a]))
+  return data.characters.filter((c) => teammates.includes(c.id))
+    .flatMap((c) => teammateFourPieces(fourPieceSets(wornArtifacts(c, artifactsById)), overrides?.[c.id]))
+}
+
 export function resonanceElements(members: GenshinCharacter[]): Element[] {
   if (members.length < 4) return []
   const counts = new Map<Element, number>()

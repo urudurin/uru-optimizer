@@ -2,7 +2,11 @@ import {
   COMBAT_2PC_BONUSES,
   SET_4PC_EFFECTS,
 } from 'lib/games/genshin/damage/combatEffects'
-import { hasTalentData } from 'lib/games/genshin/damage/damage'
+import {
+  characterHits,
+  hasTalentData,
+  rotationModes,
+} from 'lib/games/genshin/damage/damage'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import talentData from 'lib/games/genshin/data/generated/talents.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
@@ -14,10 +18,21 @@ import {
   weightsFromPriority as genshinWeights,
 } from 'lib/games/genshin/data/statPriorities'
 import type { MainStatSlot } from 'lib/games/genshin/optimizer/artifactOptimizer'
-import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
-import type { GenshinStatKey } from 'lib/games/genshin/types'
+import {
+  genshinDamageDefaults,
+  genshinRole,
+} from 'lib/games/genshin/optimizer/damageSetup'
+import {
+  type BuffContext,
+  SET_4PC_BUFFS,
+} from 'lib/games/genshin/team/buffs'
+import type {
+  GenshinCharacter,
+  GenshinStatKey,
+} from 'lib/games/genshin/types'
 import { metadataProblems } from 'lib/games/shared/characterMetadata'
 import { weightsFromPriority } from 'lib/games/shared/gearScore'
+import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
 import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
@@ -84,10 +99,10 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     const problems: string[] = []
     for (const [id, rec] of Object.entries(GENSHIN_RECOMMENDATIONS)) {
       if (!genshinIds.includes(id) && !hasTalentData(id)) problems.push(`${id}: not a character`)
-      for (const [slot, mains] of Object.entries(rec.parts)) {
+      for (const [slot, mains] of [...Object.entries(rec.parts), ...Object.entries(rec.offField?.parts ?? {})]) {
         for (const main of mains ?? []) if (!MAIN_STAT_OPTIONS[slot as MainStatSlot]?.includes(main)) problems.push(`${id}: ${slot} ${main}`)
       }
-      for (const option of rec.sets) {
+      for (const option of [...rec.sets, ...(rec.offField?.sets ?? [])]) {
         if (option.length < 1 || option.length > 2) problems.push(`${id}: set option ${option.join('+')}`)
         for (const set of option) if (!sets.has(set)) problems.push(`${id}: set ${set}`)
       }
@@ -96,7 +111,9 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
         if (mate.fourPiece && !sets.has(mate.fourPiece)) problems.push(`${id}: teammate set ${mate.fourPiece}`)
       }
       const metadata = genshinMetadata(id)
-      if (!metadata.simulation || metadata.parts !== rec.parts) problems.push(`${id}: not in the metadata`)
+      if (!metadata.simulation || metadata.parts !== (rec.offField?.usual ? rec.offField.parts ?? rec.parts : rec.parts)) {
+        problems.push(`${id}: not in the metadata`)
+      }
     }
     expect(problems).toEqual([])
     expect(genshinMetadata('Xiangling').simulation?.teammates.map((mate) => mate.id)).toEqual(['Bennett', 'Xingqiu', 'Sucrose'])
@@ -105,11 +122,80 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(genshinMetadata('Somnia').simulation).toBeUndefined()
   })
 
+  it('recommends Anastasya\'s sets by role, Heart of the Furnace once per team', () => {
+    const anastasya: GenshinCharacter = {
+      id: 'Anastasya',
+      name: 'Anastasya',
+      element: 'Cryo',
+      level: 90,
+      constellation: 0,
+      artifactIds: {},
+      stats: {},
+      statsDate: '',
+    }
+    const danica: GenshinCharacter = { ...anastasya, id: 'Danica', name: 'Danica', element: 'Electro' }
+    const sets = (onField: boolean, fourPiece?: string) => {
+      const teammateOverrides: TeammateOverrides = fourPiece ? { Danica: { fourPiece } } : {}
+      const settings = { onField, teammates: ['Danica'], teammateOverrides }
+      const role = genshinRole(settings, { characters: [anastasya, danica], artifacts: [] })
+      return genshinMetadata('Anastasya', 0, role).simulation!.sets.map((option) => option.join('+'))
+    }
+    expect(sets(true)).toEqual(['EpochalAdvent', 'DisenchantmentInDeepShadow'])
+    expect(sets(false)).toEqual(['HeartOfTheFurnace', 'EpochalAdvent', 'TenacityOfTheMillelith', 'NoblesseOblige'])
+    expect(sets(false, 'HeartOfTheFurnace')).toEqual(['EpochalAdvent', 'TenacityOfTheMillelith', 'NoblesseOblige'])
+    // Everyone else has one list
+    expect(genshinMetadata('HuTao', 0, { onField: false, teamSets: [] }).simulation?.roles).toBeUndefined()
+  })
+
+  it('keeps the two roles of dual-role characters apart: sets, main stats and where they start', () => {
+    const role = (id: string, onField: boolean, ...teamSets: string[]) => genshinMetadata(id, 0, { onField, teamSets }).simulation!
+    const dual = Object.keys(GENSHIN_RECOMMENDATIONS).filter((id) => GENSHIN_RECOMMENDATIONS[id].offField)
+    expect(dual.sort()).toEqual(
+      ['Anastasya', 'Danica', 'Dehya', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', 'Xilonen'],
+    )
+    // The user's ranking for Danica
+    expect(role('Danica', true).sets).toEqual([['DisenchantmentInDeepShadow']])
+    expect(role('Danica', false).sets).toEqual([['TenacityOfTheMillelith'], ['HeartOfTheFurnace']])
+    expect(role('Danica', false, 'HeartOfTheFurnace').sets).toEqual([['TenacityOfTheMillelith']])
+    // Hyperbloom Raiden: full Elemental Mastery, and the benchmark's substats follow
+    expect(role('RaidenShogun', false).parts.goblet).toEqual(['elementalMastery'])
+    expect(role('RaidenShogun', false).substats).toContain('elementalMastery')
+    expect(Object.keys(genshinMetadata('RaidenShogun', 0, { onField: false, teamSets: [] }).stats)[0]).toBe('elementalMastery')
+    // Xilonen wants CRIT only on the field
+    expect(role('Xilonen', true).substats).toContain('critRate')
+    expect(role('Xilonen', false).substats).not.toContain('critRate')
+    expect(role('RaidenShogun', true).parts.goblet[0]).toBe('electroDmg')
+    // Those usually off the field start there, with that build, and their rotation buttons agree
+    for (const id of dual) {
+      const usual = ['Danica', 'Mitya', 'Xilonen'].includes(id)
+      expect(genshinDamageDefaults(id).onField, id).toBe(!usual)
+      expect(genshinMetadata(id).simulation!.roles!.map((entry) => entry.active), id).toEqual([!usual, usual])
+      const modes = rotationModes(id, ['Dendro', 'Hydro'])
+      if (modes.length > 0) expect(modes.map((mode) => mode.onField).sort(), id).toEqual([false, true])
+      const keys = new Set(characterHits(id).map((hit) => hit.key))
+      for (const mode of modes) {
+        for (const key of Object.keys(mode.counts)) expect(key.startsWith('reaction:') || keys.has(key), `${id} ${key}`).toBe(true)
+      }
+    }
+    expect(rotationModes('RaidenShogun', ['Pyro'])).toEqual([])
+  })
+
+  it('counts Scroll of the Hero of Cinder City for the elements that react, more from Natlan', () => {
+    const [buff] = SET_4PC_BUFFS.ScrollOfTheHeroOfCinderCity
+    const value = (giver: [string, string], receiver: string) =>
+      buff.value({ giver: { id: giver[0], element: giver[1] }, receiver: { element: receiver } } as unknown as BuffContext)
+    expect(value(['Xilonen', 'Geo'], 'Pyro')).toBe(40)
+    expect(value(['Diona', 'Cryo'], 'Pyro')).toBe(12)
+    expect(value(['Xilonen', 'Geo'], 'Geo')).toBe(40)
+    expect(value(['Xilonen', 'Geo'], 'Dendro')).toBe(0)
+  })
+
   it('recommends a build for every Genshin character with talent data, on stats they want', () => {
     const problems: string[] = []
     const wanted = (id: string, main: GenshinStatKey) => {
       const weights = genshinMetadata(id).stats
       return main.endsWith('Dmg') && main !== 'critDmg' || main === 'healingBonus' || (weights[main] ?? 0) > 0
+        || (GENSHIN_RECOMMENDATIONS[id].substats ?? []).includes(main)
     }
     for (const id of Object.keys(talentData.characters)) {
       const rec = GENSHIN_RECOMMENDATIONS[id]

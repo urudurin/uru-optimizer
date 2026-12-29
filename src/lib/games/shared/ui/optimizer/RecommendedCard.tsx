@@ -32,6 +32,17 @@ export function RecommendedCard({ game, metadata, choice, onChoice, onApply, slo
   imports: ParsedImports | undefined,
 }) {
   const sets = metadata.simulation?.sets ?? []
+  // One list, or one per role (main DPS, sub DPS) with the one in use marked
+  const setLists = metadata.simulation?.roles ?? [{ label: '', sets, parts: metadata.parts, active: true }]
+  // Roles that want other main stats show their own
+  const mainsDiffer = new Set(setLists.map((list) => JSON.stringify(list.parts))).size > 1
+  const mainLines = (parts: Record<string, string[]>) =>
+    slots.map((slot) => (
+      <Text key={slot.key} size='xs'>
+        <Text span size='xs' c='dimmed'>{`${slot.label} `}</Text>
+        {(parts[slot.key] ?? []).map(statLabel).join(' / ') || 'any'}
+      </Text>
+    ))
   const substats = Object.entries(metadata.stats).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1])
   const team = metadata.simulation?.teammates ?? []
   const hasMains = slots.some((slot) => (metadata.parts[slot.key]?.length ?? 0) > 0)
@@ -48,19 +59,20 @@ export function RecommendedCard({ game, metadata, choice, onChoice, onApply, slo
         />
       )}
       <Stack gap={2}>
-        {sets.map((option, i) => (
-          <Text key={i} size='xs'>
-            <Text span size='xs' c='dimmed'>{i === 0 ? 'Sets ' : 'Or '}</Text>
-            {setLabel(option)}
-          </Text>
+        {setLists.map((list) => (
+          <Stack key={list.label} gap={2}>
+            {list.label && <Text size='xs' fw={600}>{list.active ? `${list.label}, in use` : list.label}</Text>}
+            {list.sets.map((option, i) => (
+              <Text key={i} size='xs'>
+                <Text span size='xs' c='dimmed'>{i === 0 ? 'Sets ' : 'Or '}</Text>
+                {setLabel(option)}
+              </Text>
+            ))}
+            {mainsDiffer && mainLines(list.parts)}
+          </Stack>
         ))}
         {hasMains
-          ? slots.map((slot) => (
-            <Text key={slot.key} size='xs'>
-              <Text span size='xs' c='dimmed'>{`${slot.label} `}</Text>
-              {(metadata.parts[slot.key] ?? []).map(statLabel).join(' / ') || 'any'}
-            </Text>
-          ))
+          ? !mainsDiffer && mainLines(metadata.parts)
           : <Text size='xs' c='dimmed'>No main stat recommendation yet: any main stat.</Text>}
         {substats.length > 0 && (
           <Text size='xs'>

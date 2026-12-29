@@ -63,6 +63,7 @@ import {
   genshinDamageDefaults,
   type GenshinDamageSettings,
   genshinDamageSetup,
+  genshinRole,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import { artifactSearch } from 'lib/games/genshin/optimizer/optimizerClient'
 import {
@@ -422,8 +423,11 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   // The Recommended build card: the character's metadata (with imported presets laid over it) and the picked set option
   presetImportStore('genshin')((s) => s.stored)
   presetImportStore('genshin')((s) => s.enabled)
-  const metadata = genshinMetadata(character.id, character.constellation)
-  const [recommendedChoice, setRecommendedChoice] = useState(0)
+  const metadata = genshinMetadata(character.id, character.constellation, genshinRole(settings, { characters, artifacts }))
+  // A pick counts for the set list it was made on (main DPS and sub DPS lists differ)
+  const setListKey = JSON.stringify(metadata.simulation?.sets ?? [])
+  const [recommended, setRecommended] = useState({ setListKey, choice: 0 })
+  const recommendedChoice = recommended.setListKey === setListKey ? recommended.choice : 0
   function applyRecommended() {
     const option = metadata.simulation?.sets[recommendedChoice]
     updateSettings({
@@ -758,7 +762,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
               game='genshin'
               metadata={metadata}
               choice={recommendedChoice}
-              onChoice={setRecommendedChoice}
+              onChoice={(choice) => setRecommended({ setListKey, choice })}
               onApply={applyRecommended}
               slots={MAIN_STAT_SLOTS.map((slot) => ({ key: slot, label: SLOT_LABELS[slot] }))}
               statLabel={statLabel}

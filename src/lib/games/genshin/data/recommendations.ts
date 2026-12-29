@@ -14,6 +14,20 @@ import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 export type GenshinRecommendation = {
   parts: Partial<Record<MainStatSlot, GenshinStatKey[]>>,
   sets: string[][],
+  // With offField: the on-field role's substats, most wanted first, when they aren't the character's weighted ones
+  // (statPriorities.ts)
+  substats?: GenshinStatKey[],
+  // For characters played both ways: the entry itself is the on-field build, offField what changes off the field.
+  // usual: they start there (their default rotation is off the field)
+  offField?: {
+    sets: string[][],
+    parts?: Partial<Record<MainStatSlot, GenshinStatKey[]>>,
+    substats?: GenshinStatKey[],
+    label?: string,
+    usual?: boolean,
+  },
+  // Sets left out of either list when a teammate already wears them (their effect counts once)
+  unlessInTeam?: string[],
   teammates?: SimulationTeammate[],
   // When it was written, if later than RECOMMENDATIONS_REVIEWED
   reviewed?: string,
@@ -40,8 +54,12 @@ const FIRST: Record<string, GenshinRecommendation> = {
     teammates: [{ id: 'Yelan' }, bennett, kazuha],
   },
   Mavuika: {
+    reviewed: '2026-12-29',
     parts: { sands: ['atkPct'], goblet: ['pyroDmg'], circlet: CRIT },
     sets: [['ObsidianCodex']],
+    // Obsidian Codex only works on the field; her Rings are Skill DMG
+    offField: { sets: [['ScrollOfTheHeroOfCinderCity'], ['GoldenTroupe']] },
+    unlessInTeam: ['ScrollOfTheHeroOfCinderCity'],
     teammates: [bennett, { id: 'Xilonen' }, { id: 'Citlali' }],
   },
   Gaming: {
@@ -73,8 +91,15 @@ const FIRST: Record<string, GenshinRecommendation> = {
     teammates: [{ id: 'Xiangling' }, bennett, kazuha],
   },
   SangonomiyaKokomi: {
-    parts: { sands: ['hpPct', 'energyRecharge'], goblet: ['hpPct', 'hydroDmg'], circlet: ['healingBonus'] },
-    sets: [['OceanHuedClam'], ['TenacityOfTheMillelith']],
+    reviewed: '2026-12-29',
+    parts: { sands: ['hpPct'], goblet: ['hydroDmg', 'hpPct'], circlet: ['healingBonus'] },
+    sets: [['OceanHuedClam'], ['HeartOfDepth']],
+    offField: {
+      label: 'Healer (off field)',
+      sets: [['TenacityOfTheMillelith'], ['OceanHuedClam']],
+      parts: { sands: ['hpPct', 'energyRecharge'], goblet: ['hpPct'], circlet: ['healingBonus'] },
+    },
+    unlessInTeam: ['TenacityOfTheMillelith'],
   },
   Nilou: {
     parts: { sands: ['hpPct'], goblet: ['hpPct'], circlet: ['hpPct'] },
@@ -124,10 +149,16 @@ const FIRST: Record<string, GenshinRecommendation> = {
     sets: [['EmblemOfSeveredFate'], ['BlizzardStrayer']],
   },
   // Added Dec 29 2026: Epochal Advent is made for Cryo Stellar Glimmer DMG; Danica brings Electro for Stellar-Conduct
+  // Her sets by role are the user's own ranking (Dec 29 2026)
   Anastasya: {
+    reviewed: '2026-12-29',
     parts: { sands: ['atkPct'], goblet: ['atkPct', 'elementalMastery', 'cryoDmg'], circlet: CRIT },
-    sets: [['DisenchantmentInDeepShadow'], ['EpochalAdvent'], ['HeartOfTheFurnace']],
-    teammates: [{ id: 'Danica', fourPiece: 'HeartOfTheFurnace' }],
+    sets: [['EpochalAdvent'], ['DisenchantmentInDeepShadow']],
+    offField: {
+      sets: [['HeartOfTheFurnace'], ['EpochalAdvent'], ['TenacityOfTheMillelith'], ['NoblesseOblige']],
+    },
+    unlessInTeam: ['HeartOfTheFurnace'],
+    teammates: [{ id: 'Danica', fourPiece: 'TenacityOfTheMillelith' }],
   },
   // Lohen, Mitya, Valeriy, Nicole, Varka, Prune and Jahoda: added Dec 29 2026
   Lohen: {
@@ -142,14 +173,25 @@ const FIRST: Record<string, GenshinRecommendation> = {
 
   // Electro
   Danica: {
-    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct', 'elementalMastery'], circlet: ['atkPct', ...CRIT] },
-    sets: [['HeartOfTheFurnace'], ['DisenchantmentInDeepShadow'], ['NoblesseOblige']],
+    reviewed: '2026-12-29',
+    // Sets by role: the user's ranking (Dec 29 2026)
+    parts: { sands: ['atkPct'], goblet: ['atkPct', 'elementalMastery'], circlet: CRIT },
+    sets: [['DisenchantmentInDeepShadow']],
+    offField: {
+      sets: [['TenacityOfTheMillelith'], ['HeartOfTheFurnace']],
+      parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct', ...CRIT] },
+      usual: true,
+    },
+    unlessInTeam: ['HeartOfTheFurnace'],
   },
 
   Mitya: {
     reviewed: '2026-12-29',
     parts: { sands: ['elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery', ...CRIT] },
-    sets: [['DisenchantmentInDeepShadow'], ['GildedDreams'], ['HeartOfTheFurnace']],
+    // Overloaded on the field, Steady off it
+    sets: [['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']],
+    offField: { sets: [['GildedDreams'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']], usual: true },
+    unlessInTeam: ['HeartOfTheFurnace'],
   },
   Valeriy: {
     reviewed: '2026-12-29',
@@ -234,7 +276,11 @@ const REST: Record<string, GenshinRecommendation> = {
   ),
   Thoma: build(['hpPct', 'energyRecharge'], ['hpPct'], ['hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
   Bennett: build(['energyRecharge', 'hpPct'], ['hpPct', 'pyroDmg'], ['healingBonus', 'hpPct', 'critRate'], [['NoblesseOblige']]),
-  Dehya: build(['atkPct', 'hpPct'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['CrimsonWitchOfFlames'], ['TenacityOfTheMillelith']]),
+  Dehya: {
+    ...build(['atkPct', 'hpPct'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['CrimsonWitchOfFlames']]),
+    offField: { label: 'Support (off field)', sets: [['TenacityOfTheMillelith'], ['GoldenTroupe']] },
+    unlessInTeam: ['TenacityOfTheMillelith'],
+  },
   Lyney: build(['atkPct'], ['pyroDmg'], CRIT, [['MarechausseeHunter']], bennett, member('Xiangling'), kazuha),
   Chevreuse: build(['hpPct', 'energyRecharge'], ['hpPct'], ['healingBonus', 'hpPct'], [['NoblesseOblige'], ['SongOfDaysPast']]),
   Durin: build(['atkPct'], ['pyroDmg', 'atkPct'], CRIT, [['ADayCarvedFromRisingWinds'], ['EmblemOfSeveredFate'], ['NoblesseOblige']]),
@@ -269,15 +315,23 @@ const REST: Record<string, GenshinRecommendation> = {
     member('Nahida', 'DeepwoodMemories'),
     kazuha,
   ),
-  RaidenShogun: build(
-    ['energyRecharge', 'atkPct'],
-    ['electroDmg', 'atkPct'],
-    CRIT,
-    [['EmblemOfSeveredFate']],
-    member('KujouSara', 'NoblesseOblige'),
-    kazuha,
-    member('Bennett', 'TenacityOfTheMillelith'),
-  ),
+  RaidenShogun: {
+    ...build(
+      ['energyRecharge', 'atkPct'],
+      ['electroDmg', 'atkPct'],
+      CRIT,
+      [['EmblemOfSeveredFate']],
+      member('KujouSara', 'NoblesseOblige'),
+      kazuha,
+      member('Bennett', 'TenacityOfTheMillelith'),
+    ),
+    offField: {
+      label: 'Sub DPS (off field, Hyperbloom team)',
+      sets: [['FlowerOfParadiseLost'], ['GildedDreams']],
+      parts: { sands: ['elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery'] },
+      substats: ['elementalMastery', 'energyRecharge'],
+    },
+  },
   KujouSara: build(['energyRecharge', 'atkPct'], ['electroDmg'], ['atkPct', ...CRIT], [['NoblesseOblige'], ['EmblemOfSeveredFate']]),
   YaeMiko: build(
     ['atkPct', 'elementalMastery'],
@@ -331,15 +385,23 @@ const REST: Record<string, GenshinRecommendation> = {
   TravelerCryo: build(['atkPct', 'energyRecharge'], ['cryoDmg', 'atkPct'], CRIT, [['EpochalAdvent'], ['NoblesseOblige']]),
   Kaeya: build(['atkPct', 'energyRecharge'], ['cryoDmg'], CRIT, [['EmblemOfSeveredFate'], ['BlizzardStrayer']]),
   KamisatoAyaka: build(['atkPct'], ['cryoDmg'], CRIT, [['BlizzardStrayer']], shenhe, member('SangonomiyaKokomi', 'TenacityOfTheMillelith'), kazuha),
-  Ganyu: build(
-    ['atkPct', 'elementalMastery'],
-    ['cryoDmg'],
-    CRIT,
-    [['BlizzardStrayer'], ['WanderersTroupe']],
-    shenhe,
-    member('SangonomiyaKokomi', 'TenacityOfTheMillelith'),
-    kazuha,
-  ),
+  Ganyu: {
+    ...build(
+      ['atkPct', 'elementalMastery'],
+      ['cryoDmg'],
+      CRIT,
+      [['BlizzardStrayer'], ['WanderersTroupe']],
+      shenhe,
+      member('SangonomiyaKokomi', 'TenacityOfTheMillelith'),
+      kazuha,
+    ),
+    // Her Burst does the work while someone else is out
+    offField: {
+      sets: [['NoblesseOblige'], ['BlizzardStrayer']],
+      parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['cryoDmg'], circlet: CRIT },
+    },
+    unlessInTeam: ['NoblesseOblige'],
+  },
   Qiqi: build(['atkPct', 'energyRecharge'], ['atkPct'], ['healingBonus', 'atkPct'], [['OceanHuedClam'], ['TenacityOfTheMillelith']]),
   Diona: build(['energyRecharge', 'hpPct'], ['hpPct'], ['healingBonus', 'hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
   Rosaria: build(['atkPct', 'energyRecharge'], ['cryoDmg'], CRIT, [['EmblemOfSeveredFate'], ['BlizzardStrayer'], ['NoblesseOblige']]),
@@ -412,7 +474,11 @@ const REST: Record<string, GenshinRecommendation> = {
     member('Fischl', 'GoldenTroupe'),
     zhongli,
   ),
-  Nahida: build(['elementalMastery'], ['dendroDmg', 'elementalMastery'], [...CRIT, 'elementalMastery'], [['DeepwoodMemories'], ['GildedDreams']]),
+  Nahida: {
+    ...build(['elementalMastery'], ['dendroDmg', 'elementalMastery'], [...CRIT, 'elementalMastery'], [['DeepwoodMemories'], ['GildedDreams']]),
+    offField: { sets: [['DeepwoodMemories'], ['GoldenTroupe'], ['GildedDreams']] },
+    unlessInTeam: ['DeepwoodMemories'],
+  },
   Alhaitham: build(
     ['elementalMastery', 'atkPct'],
     ['dendroDmg'],
@@ -445,7 +511,17 @@ const REST: Record<string, GenshinRecommendation> = {
   YunJin: build(['energyRecharge', 'defPct'], ['defPct'], ['defPct'], [['HuskOfOpulentDreams'], ['NoblesseOblige']]),
   Chiori: build(['defPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['HuskOfOpulentDreams']], member('AratakiItto'), member('Gorou'), member('Zhongli')),
   Kachina: build(['defPct', 'energyRecharge'], ['geoDmg'], CRIT, [['HuskOfOpulentDreams'], ['GoldenTroupe']]),
-  Xilonen: build(['defPct', 'energyRecharge'], ['defPct'], ['healingBonus', 'defPct'], [['HuskOfOpulentDreams'], ['ArchaicPetra']]),
+  Xilonen: {
+    ...build(['defPct'], ['geoDmg', 'defPct'], CRIT, [['ObsidianCodex'], ['HuskOfOpulentDreams']]),
+    substats: [...CRIT, 'defPct', 'def', 'energyRecharge'],
+    offField: {
+      label: 'Support (off field)',
+      sets: [['ScrollOfTheHeroOfCinderCity'], ['ArchaicPetra']],
+      parts: { sands: ['defPct', 'energyRecharge'], goblet: ['defPct'], circlet: ['healingBonus', 'defPct'] },
+      usual: true,
+    },
+    unlessInTeam: ['ScrollOfTheHeroOfCinderCity', 'ArchaicPetra'],
+  },
   Zibai: build(
     ['defPct'],
     ['defPct', 'geoDmg'],

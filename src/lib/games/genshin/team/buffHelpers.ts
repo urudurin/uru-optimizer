@@ -31,3 +31,10 @@ export const needsAscension = (level: number) => (context: BuffContext) =>
   ascensionOf(context.giver) < level ? `Needs ${context.giver.name} at ascension ${level}` : undefined
 export const needsConstellation = (level: number) => (context: BuffContext) =>
   context.giver.constellation < level ? `Needs ${context.giver.name} at C${level}` : undefined
+
+// Scroll of the Hero of Cinder City (genshin-optimizer): 12%, and 28% more while the wearer is in Nightsoul's Blessing,
+// which only Natlan characters have
+const NIGHTSOUL = new Set([
+  ...['Chasca', 'Citlali', 'Iansan', 'Ifa', 'Kachina', 'Kinich', 'Mavuika', 'Mualani', 'Ororon', 'TravelerPyro', 'Varesa', 'Xilonen'],
+])
+export const cinderCityBonus = (wearerId: string) => (NIGHTSOUL.has(wearerId) ? 40 : 12)

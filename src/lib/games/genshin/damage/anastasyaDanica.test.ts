@@ -87,7 +87,7 @@ describe('Anastasya and Danica', () => {
     expect(critDmg(0, off.combatSettings)).toBe(0)
     expect(critDmg(1, rotationModes('Anastasya', [], 1)[1].combatSettings)).toBe(12)
     expect(setupFor(character('Anastasya', 'Cryo'), [], off.combatSettings).damageSetup.reactionBonus?.stellarconduct).toBe(28.5)
-    expect(rotationModes('Danica')).toEqual([])
+    expect(rotationModes('HuTao')).toEqual([])
   })
 
   it('treats replaced Normal Attacks as Normal Attack DMG and Doom as Skill DMG', () => {

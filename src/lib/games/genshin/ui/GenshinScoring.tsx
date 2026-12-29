@@ -15,6 +15,7 @@ import {
 import {
   genshinDamageDefaults,
   genshinDamageSetup,
+  genshinRole,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import type {
@@ -61,7 +62,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     { kind: 'damage', setup: setup.damageSetup },
     setup.teamBuffs,
     setup.combat,
-    genshinBenchmarkVariants(worn, genshinMetadata(character.id).simulation),
+    genshinBenchmarkVariants(worn, genshinMetadata(character.id, 0, genshinRole(settings, { characters: roster, artifacts })).simulation),
   )
   if (!score) return <>{fallback}</>
 

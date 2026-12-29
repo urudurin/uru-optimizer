@@ -19,6 +19,7 @@ import {
 import {
   ascensionOf,
   burstLevel,
+  cinderCityBonus,
   needsAscension,
   needsConstellation,
   onlyFor,
@@ -163,6 +164,11 @@ export type TeamBuff = {
   own?: boolean | 'final',
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
+
+// A Geo or Anemo wearer only reacts with Pyro, Hydro, Electro and Cryo; the wearer's own element always counts
+const cinderCityReaches = (giver: GenshinCharacter, receiver: GenshinCharacter) =>
+  giver.element === receiver.element
+  || !(['Geo', 'Anemo'].includes(giver.element ?? '') && ['Geo', 'Anemo', 'Dendro'].includes(receiver.element ?? ''))
 
 export type BuffSource = { name: string, buffs: TeamBuff[] }
 
@@ -1924,6 +1930,21 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       value: () => 20,
       toggle: { kind: 'switch', label: 'After the wearer\'s Skill hits' },
       nonStacking: 'millelith',
+      confidence: 'sourced',
+    },
+  ],
+  ScrollOfTheHeroOfCinderCity: [
+    {
+      id: 'cinder-city-4pc',
+      label:
+        'Scroll of the Hero of Cinder City 4-piece: DMG Bonus +12% for the elements in the wearer\'s reaction, +28% more from a Natlan wearer in Nightsoul\'s Blessing',
+      target: 'team',
+      stage: 'premod',
+      stat: ({ receiver }) => (receiver.element ? ELEMENT_DMG_STAT[receiver.element] : undefined),
+      value: ({ giver, receiver }) => (cinderCityReaches(giver, receiver) ? cinderCityBonus(giver.id) : 0),
+      blockedBy: ({ giver, receiver }) => (cinderCityReaches(giver, receiver) ? undefined : `${giver.element} and ${receiver.element} don't react`),
+      toggle: { kind: 'switch', label: 'After a reaction with this character\'s element' },
+      nonStacking: 'cinder-city',
       confidence: 'sourced',
     },
   ],

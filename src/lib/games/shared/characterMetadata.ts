@@ -26,6 +26,8 @@ export type SimulationMetadata<Rotation> = {
   rotation: Rotation,
   // Set options, each a list of set ids worn together
   sets: string[][],
+  // For characters played in more than one role: every role's set options and main stats, the active one being sets and parts
+  roles?: { label: string, sets: string[][], parts: Record<string, string[]>, active: boolean }[],
   // Main stat options per slot (or WuWa cost)
   parts: Record<string, string[]>,
   // The substats the benchmark places rolls in

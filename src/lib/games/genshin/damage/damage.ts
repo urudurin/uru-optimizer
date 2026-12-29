@@ -797,6 +797,64 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
       },
     ]
   }
+  if (characterId === 'Danica') {
+    return [
+      {
+        id: 'royal-guard',
+        label: 'Royal Guard',
+        description: 'Maid: Royal Guard, off the field: the Storm Anchor follows the others, Will to Protect and her Burst',
+        onField: false,
+        counts: standard(),
+        combatSettings: { 'danica-form': 2 },
+      },
+      // Three Storm Anchor strings; each fills Will to Cleanse once (4 x 25) and the Burst fills it once more. Our estimate
+      {
+        id: 'cleaner',
+        label: 'Cleaner',
+        description: 'Maid: Cleaner, on the field: Storm Anchor Normal Attacks, Will to Purge each time it fills, and her Burst',
+        onField: true,
+        counts: {
+          ...Object.fromEntries(
+            Object.entries(standard()).filter(([key]) => !key.includes('Coordinated Attack') && !key.includes('Will to Protect')),
+          ),
+          ...Object.fromEntries(
+            characterHits('Danica').filter((hit) => hit.key.startsWith('skill:Storm Anchor Normal Attack')).map((hit) => [hit.key, 3]),
+          ),
+          'skill:Will to Purge Stellar-Conduct DMG': 4,
+        },
+        combatSettings: { 'danica-form': 1 },
+      },
+    ]
+  }
+  if (characterId === 'Mavuika') {
+    return [
+      { id: 'on-field', label: 'On field', description: 'Flamestrider attacks and her Burst', onField: true, counts: standard(), combatSettings: {} },
+      // A Ring about every 2s for 16s. Our estimate
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Tap Skill: Rings of Searing Radiance follow the others, and her Burst',
+        onField: false,
+        counts: { 'skill:Skill DMG': 1, 'skill:Ring of Searing Radiance DMG': 8, 'burst:Skill DMG': 1 },
+        combatSettings: {},
+      },
+    ]
+  }
+  // Hyperbloom needs Dendro and Hydro teammates; without them she has only her Default
+  if (characterId === 'RaidenShogun' && teamElements.includes('Dendro') && teamElements.includes('Hydro')) {
+    return [
+      { id: 'on-field', label: 'On field', description: 'Musou Isshin: her Burst', onField: true, counts: standard(), combatSettings: {} },
+      // Her Eye strikes about once a second for 20s and sets off most of the Dendro Cores. Our estimate
+      {
+        id: 'hyperbloom',
+        label: 'Hyperbloom',
+        description: 'Off the field: the Eye of Stormy Judgment sets off Dendro Cores',
+        onField: false,
+        counts: { 'skill:Skill DMG': 1, 'skill:Coordinated ATK DMG': 20, 'reaction:hyperbloom': 15 },
+        combatSettings: {},
+      },
+    ]
+  }
   if (characterId !== 'Anastasya') return []
   const kind = anastasyaKind(teamElements)
   return [

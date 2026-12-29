@@ -88,6 +88,8 @@ Review of every Genshin kit (Dec 29 2026), genshin-optimizer (MIT, Copyright (c)
 
 Recommended builds for every Genshin character (Dec 29 2026): `genshin/data/recommendations.ts` is our own table from general game knowledge, not copied from any guide, checked against our own damage calculator, unverified until reviewed. The newest characters' entries were also compared by hand with the builds Stellar Optimizer (stellaroptimizer.com) works out for eight teams and its Danica, Mitya and Tsaritsa pages, and corrected where they disagreed; none of its code, rotations or tables are in this repo. Scaling stats in `data/statPriorities.ts` come from the talent data. The 4-piece effects of Gilded Dreams, Long Night's Oath, Finale of the Deep Galleries, Echoes of an Offering, Scarlet Proof, Celestial Gift and Empyrean Sojourn are from genshin-optimizer's artifact sheets (MIT), read over the network and not saved.
 
+Builds by role (Dec 29 2026, `offField` in the same table): Anastasya's and Danica's sets are the user's own ranking; the other eight characters' are ours, unverified, with some sets and main stats compared by hand with Stellar Optimizer's results for eight more teams. The off-field hit counts for Danica (Cleaner), Mavuika and Raiden (Hyperbloom) are our estimates. Scroll of the Hero of Cinder City's 4-piece values come from genshin-optimizer's sheet (MIT).
+
 ## Imported presets (any game)
 
 Users can import a presets file of their own, for example notes taken from a guide site such as Prydwen or a community

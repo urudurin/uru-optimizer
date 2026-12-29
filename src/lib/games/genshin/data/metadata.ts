@@ -96,6 +96,44 @@ export function genshinImports() {
 }
 
 // The character's metadata, with the user's imported presets laid over it when there are some (shared/presetImports.ts)
-export function genshinMetadata(characterId: string, constellation = 0): GenshinMetadata {
-  return withImported(baseGenshinMetadata(characterId, constellation), genshinImports()?.byCharacter[characterId])
+// role: whether they're on the field and the 4-pieces their teammates wear, for characters whose sets depend on it
+// (recommendations.ts offField); the usual one without it
+export type GenshinRole = { onField: boolean, teamSets: string[] }
+
+export function genshinMetadata(characterId: string, constellation = 0, role?: GenshinRole): GenshinMetadata {
+  return withImported(withRole(baseGenshinMetadata(characterId, constellation), role), genshinImports()?.byCharacter[characterId])
+}
+
+// Whether a character starts on the field: most do, a few are usually played off it
+export const usuallyOnField = (characterId: string) => !GENSHIN_RECOMMENDATIONS[characterId]?.offField?.usual
+
+function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
+  const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]
+  const simulation = metadata.simulation
+  if (!recommended?.offField || !simulation) return metadata
+  const { offField, unlessInTeam = [] } = recommended
+  const { onField, teamSets } = role ?? { onField: usuallyOnField(metadata.characterId), teamSets: [] }
+  const free = (sets: string[][]) => {
+    const left = sets.filter((option) => !option.some((id) => unlessInTeam.includes(id) && teamSets.includes(id)))
+    return left.length > 0 ? left : sets
+  }
+  const main = { sets: free(recommended.sets), parts: recommended.parts }
+  const sub = { sets: free(offField.sets), parts: offField.parts ?? recommended.parts }
+  const active = onField ? main : sub
+  // A role's own substats, most wanted first, also stand in for the character's weights
+  const substats = onField ? recommended.substats : offField.substats
+  return {
+    ...metadata,
+    ...(substats ? { stats: Object.fromEntries(substats.map((stat, i) => [stat, 1 - i / 10])) } : {}),
+    parts: active.parts,
+    simulation: {
+      ...simulation,
+      ...active,
+      substats: substats ?? simulation.substats,
+      roles: [
+        { label: 'Main DPS (on field)', ...main, active: onField },
+        { label: offField.label ?? 'Sub DPS (off field)', ...sub, active: !onField },
+      ],
+    },
+  }
 }

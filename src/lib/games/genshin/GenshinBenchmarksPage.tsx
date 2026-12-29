@@ -18,6 +18,7 @@ import {
 import {
   genshinDamageDefaults,
   genshinDamageSetup,
+  genshinRole,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
@@ -95,7 +96,9 @@ export function GenshinBenchmarksPage() {
   const id = character?.id ?? ''
   const constellation = character?.constellation ?? 0
   const scoring = useScoringSetup('genshin', id, genshinScoringDefaults(id, constellation), genshinDamageDefaults(id, constellation))
-  const metadata = character ? genshinMetadata(id, constellation) : undefined
+  const metadata = character
+    ? genshinMetadata(id, constellation, genshinRole(scoring.settings, { characters: roster, artifacts }))
+    : undefined
   const worn = character ? Object.values(character.artifactIds).flatMap((artifactId) => artifacts.find((a) => a.id === artifactId) ?? []) : []
 
   const key = JSON.stringify([character, scoring.settings, worn.map((a) => a.id), metadata?.source, metadata?.simulation])

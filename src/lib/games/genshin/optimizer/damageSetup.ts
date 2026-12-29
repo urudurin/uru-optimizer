@@ -14,7 +14,11 @@ import {
   stellarContribution,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import {
+  genshinMetadata,
+  type GenshinRole,
+  usuallyOnField,
+} from 'lib/games/genshin/data/metadata'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import {
   withGenshinExtraBuffs,
@@ -23,6 +27,7 @@ import {
 import {
   type TeamBuffResult,
   teamBuffsFor,
+  teamFourPieces,
 } from 'lib/games/genshin/team/teamBuffs'
 import type {
   Artifact,
@@ -57,7 +62,7 @@ export type GenshinDamageSettings = {
 export function genshinDamageDefaults(characterId: string, constellation = 0): GenshinDamageSettings {
   return {
     teammates: [],
-    onField: true,
+    onField: usuallyOnField(characterId),
     teamSettings: {},
     teammateOverrides: {},
     extraBuffs: {},
@@ -71,6 +76,14 @@ export function genshinDamageDefaults(characterId: string, constellation = 0): G
 // without one (shared/scoringOverrides.ts scoringDefaults)
 export function genshinScoringDefaults(characterId: string, constellation = 0): GenshinDamageSettings {
   return scoringDefaults(genshinDamageDefaults(characterId, constellation), genshinMetadata(characterId, constellation).simulation)
+}
+
+// The character's role in this setup, which some recommended sets depend on (data/metadata.ts)
+export function genshinRole(
+  { teammates, teammateOverrides, onField }: Pick<GenshinDamageSettings, 'teammates' | 'teammateOverrides' | 'onField'>,
+  data: { characters: GenshinCharacter[], artifacts: Artifact[] },
+): GenshinRole {
+  return { onField, teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, data) }
 }
 
 function addByKey<K extends string>(own: Partial<Record<K, number>>, team: Partial<Record<K, number>>): Partial<Record<K, number>> {

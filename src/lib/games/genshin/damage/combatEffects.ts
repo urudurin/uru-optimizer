@@ -9,6 +9,7 @@ import {
 } from 'lib/games/genshin/damage/damage'
 import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
+import { cinderCityBonus } from 'lib/games/genshin/team/buffHelpers'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import { ownShares } from 'lib/games/genshin/team/ownShare'
 import {
@@ -282,6 +283,13 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     label: 'ATK +20% after the Burst (the wearer too)',
     toggle: { kind: 'switch', label: 'After the Burst' },
     premod: () => ({ atkPct: 20 }),
+    confidence: 'sourced',
+  }],
+  ScrollOfTheHeroOfCinderCity: [{
+    id: 'cinder-city-4pc-self',
+    label: 'Own element DMG +12% after a reaction, +28% more in Nightsoul\'s Blessing (the wearer too)',
+    toggle: { kind: 'switch', label: 'After a reaction' },
+    premod: ({ character }): Stats => (character.element ? { [ELEMENT_DMG_STAT[character.element]]: cinderCityBonus(character.id) } : {}),
     confidence: 'sourced',
   }],
   TenacityOfTheMillelith: [{
