@@ -44,6 +44,11 @@ function describeStat(stat: BuffStat, value: number): string {
   if (stat === 'bloomBonus') return `+${value.toFixed(1)}% Bloom DMG`
   if (stat === 'vaporizeBonus') return `+${value.toFixed(1)}% Vaporize DMG`
   if (stat === 'stellarSwirlBase') return `+${value.toFixed(1)}% Stellar Swirl base multiplier`
+  if (stat === 'extraHit') return `Extra hits of ${value.toFixed(1)}% ATK`
+  if (stat === 'reactionBonus') return `+${value.toFixed(1)}% reaction DMG`
+  if (stat === 'reactionCrit') return `+${value.toFixed(1)}% reaction CRIT Rate`
+  if (stat === 'reactionFlat') return `+${Math.round(value)} reaction DMG per trigger`
+  if (stat === 'hitBuff') return `+${value.toFixed(1)}% on some hits`
   if (stat === 'hitFlat') return `+${Math.round(value)} DMG per hit`
   if (isSpecialStat(stat)) {
     const [field, kind] = stat.split(':')
@@ -59,7 +64,8 @@ function describeStat(stat: BuffStat, value: number): string {
 
 // A counted team buff's value, e.g. "+20% ATK" (the Teammates card and the buffs analysis)
 export function describeValue(entry: AppliedBuff): string {
-  return entry.stat ? describeStat(entry.stat, entry.value) : ''
+  const flat = entry.flat ? ` + ${Math.round(entry.flat)}` : ''
+  return entry.stat ? `${describeStat(entry.stat, entry.value)}${flat}` : ''
 }
 
 function BuffControl({ entry, onChange }: { entry: AppliedBuff, onChange: (value: BuffSetting) => void }) {
@@ -115,6 +121,7 @@ export function GenshinTeamCards({ character, characters, team, result, onTeamma
     ...Object.entries(result.premod) as [GenshinStatKey, number][],
     ...Object.entries(result.total) as [GenshinStatKey, number][],
     ...(result.debuffs.defShred ? [['defShred', result.debuffs.defShred] as [BuffStat, number]] : []),
+    ...(result.debuffs.defIgnore ? [['defIgnore', result.debuffs.defIgnore] as [BuffStat, number]] : []),
     ...Object.entries(result.debuffs.resShred).map(([element, value]) => [`resShred:${element}`, value] as [BuffStat, number]),
     ...(result.lunarBonus ? [['lunarBonus', result.lunarBonus] as [BuffStat, number]] : []),
     ...(result.bloomBonus ? [['bloomBonus', result.bloomBonus] as [BuffStat, number]] : []),

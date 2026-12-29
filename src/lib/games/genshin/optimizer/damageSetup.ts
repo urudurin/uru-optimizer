@@ -7,6 +7,7 @@ import {
   DEFAULT_ENEMY,
   type EnemySettings,
   hexereiCount,
+  partyElement,
   type Rotation,
   rotationTalents,
   type SpecialKind,
@@ -72,6 +73,12 @@ export function genshinScoringDefaults(characterId: string, constellation = 0): 
   return scoringDefaults(genshinDamageDefaults(characterId, constellation), genshinMetadata(characterId, constellation).simulation)
 }
 
+function addByKey<K extends string>(own: Partial<Record<K, number>>, team: Partial<Record<K, number>>): Partial<Record<K, number>> {
+  const total = { ...own }
+  for (const [key, value] of Object.entries(team) as [K, number][]) total[key] = (total[key] ?? 0) + value
+  return total
+}
+
 // The character's own and the team's amounts per Lunar or Stellar kind, added up
 function addByKind<T>(
   own: Partial<Record<SpecialKind, T>>,
@@ -95,7 +102,7 @@ export function genshinDamageSetup(
   const team = { teammates, onField, settings: teamSettings, overrides: keepOverridesFor(teammateOverrides, teammates) }
   const teamResult = teamBuffsFor(character, team, { characters, artifacts })
   const teamBuffs = withGenshinExtraBuffs({ premod: teamResult.premod, total: teamResult.total }, extraBuffs)
-  const talents = rotationTalents(character, rotation)
+  const teamElements = teamResult.members.flatMap((member) => member.element ?? [])
   // The Lunar and Stellar kinds this team can trigger; the page only offers those
   const reactionsInTeam = teamReactions([character.id, ...teammates])
   // The character's own combat effects: their kit, and the 4-piece filter's set (every build has it)
@@ -103,12 +110,25 @@ export function genshinDamageSetup(
     sets: fourPieceSet ? [fourPieceSet] : [],
     settings: combatSettings,
     hexerei: hexereiCount([character.id, ...teammates]),
+    party: {
+      elements: [...(character.element ? [character.element] : []), ...teamElements],
+      moonsign: teamResult.moonsign,
+      reactions: reactionsInTeam,
+    },
   }
   const resolvedCombat = resolveCombat(character, combat, setCountsOf(fourPieceSet ? Array(4).fill(fourPieceSet) : []))
+  const levels = rotationTalents(character, rotation)
+  const boost = rotation.talents ? { auto: 0, skill: 0, burst: 0 } : resolvedCombat.talentBoost
+  const talents = {
+    auto: Math.min(15, levels.auto + boost.auto),
+    skill: Math.min(15, levels.skill + boost.skill),
+    burst: Math.min(15, levels.burst + boost.burst),
+  }
   // The damage setup for a team's buffs; Teammate set upgrades try it with other teammate sets
   const damageSetupFor = (teamResult: TeamBuffResult) => {
     const kitDebuffs = {
       defShred: teamResult.debuffs.defShred + resolvedCombat.debuffs.defShred,
+      defIgnore: (teamResult.debuffs.defIgnore ?? 0) + resolvedCombat.debuffs.defIgnore,
       resShred: { ...teamResult.debuffs.resShred },
     }
     for (const [element, value] of Object.entries(resolvedCombat.debuffs.resShred) as [keyof typeof kitDebuffs.resShred, number][]) {
@@ -124,7 +144,7 @@ export function genshinDamageSetup(
       enemy,
       debuffs,
       // Lunar Reaction DMG from the team (Moonsign: Ascendant Gleam) adds to every Lunar kind
-      reactionBonus: {
+      reactionBonus: addByKey(teamResult.reactionBonus, {
         ...resolvedCombat.reactions,
         // Bloom DMG from teammates (Nilou's Bountiful Cores)
         ...(teamResult.bloomBonus ? { bloom: (resolvedCombat.reactions.bloom ?? 0) + teamResult.bloomBonus } : {}),
@@ -141,8 +161,14 @@ export function genshinDamageSetup(
             + (kind.startsWith('lunar') ? teamResult.lunarBonus : 0) + value,
           ]),
         ),
-      },
-      hitBuffs: resolvedCombat.hitBuffs,
+      }),
+      hitBuffs: [...resolvedCombat.hitBuffs, ...teamResult.hitBuffs],
+      reactionCrit: addByKey(resolvedCombat.reactionCrit, teamResult.reactionCrit),
+      reactionFlat: teamResult.reactionFlat,
+      reactionBonusFromStat: resolvedCombat.reactionsFromStat,
+      // Jahoda's robots only take an element in Ascendant Gleam; her lines aren't counted without it
+      partyElement: partyElement(teamElements),
+      teamHits: teamResult.teamHits,
       teamReactions: reactionsInTeam,
       baseBonus: teamResult.baseBonus,
       elevation: addByKind(resolvedCombat.elevation, teamResult.specialElevation, (a = 0, b = 0) => a + b),

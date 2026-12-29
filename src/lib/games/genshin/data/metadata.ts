@@ -70,7 +70,7 @@ function baseGenshinMetadata(characterId: string, constellation: number): Genshi
       : 'Default for characters not in our table: an ATK crit damage dealer')
       + (recommended ? '; main stats, sets and team from our own data/recommendations.ts (unverified)' : ''),
     confidence: recommended ? 'unverified' : priority.confidence,
-    reviewed: recommended ? RECOMMENDATIONS_REVIEWED : STAT_REVIEWED,
+    reviewed: recommended ? recommended.reviewed ?? RECOMMENDATIONS_REVIEWED : STAT_REVIEWED,
   }
   cache.set(key, metadata)
   return metadata

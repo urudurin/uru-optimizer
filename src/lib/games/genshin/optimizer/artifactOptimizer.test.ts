@@ -237,6 +237,39 @@ describe('optimizeArtifacts', () => {
     expect(outcome.builds[0].stats.burstDmg).toBeGreaterThan(0)
   })
 
+  it('finds the same top 5 with DMG and bonuses that grow with a stat above a point, up to a cap', () => {
+    const target: OptimizerTarget = {
+      kind: 'damage',
+      setup: {
+        characterId: 'RaidenShogun',
+        characterLevel: 90,
+        element: 'Electro',
+        rotation: {
+          counts: { 'auto:1-Hit DMG': 2, 'skill:Skill DMG': 1, 'burst:Musou no Hitotachi Base DMG': 1, 'reaction:hyperbloom': 2 },
+          infusion: false,
+          reaction: 'none',
+          reactionShare: 100,
+        },
+        talents: { auto: 9, skill: 9, burst: 9 },
+        enemy: { level: 100, res: 10 },
+        debuffs: { defShred: 0, resShred: {} },
+        hitBuffs: [
+          { categories: ['normal'], infuse: true, addFromStat: { stat: 'def', per: 0.5, over: 800, cap: 900 }, addHits: 1 },
+          { categories: ['skill'], fromEm: { stat: 'hp', over: 0, dmgPer: 0.002, critDmgPer: 0.001, critDmgCap: 30 } },
+          { categories: ['burst'], addFromStat: { stat: 'elementalMastery', per: 0.002, cap: 0.4, by: 'atk' } },
+        ],
+        reactionCrit: { hyperbloom: 20 },
+        reactionBonusFromStat: [{ keys: ['hyperbloom'], stat: 'hp', per: 0.002, cap: 50 }],
+      },
+    }
+    const outcome = optimizeArtifacts({ character: raiden, artifacts, filters: noFilters, minStats: {}, target, limit: 5 })
+    if (!outcome.ok) throw new Error(outcome.reason)
+    const expected = bruteForce(artifacts, target, {}, noFilters).slice(0, 5)
+    expect(expected[0]).toBeGreaterThan(0)
+    expect(outcome.truncated).toBe(false)
+    expect(outcome.builds.map((b) => b.score)).toEqual(expected.map((score) => expect.closeTo(score, 6)))
+  })
+
   it('respects main stat filters and leaves out artifacts others wear', () => {
     const worn = artifacts.map((a) => (a.slot === 'circlet' ? { ...a, equippedBy: 'Bennett' } : a))
     const filters: OptimizerFilters = { mainStats: { sands: ['energyRecharge'] }, twoPieceSets: [], excludeEquippedByOthers: true }

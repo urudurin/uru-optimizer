@@ -4,6 +4,7 @@ import {
 } from 'lib/games/genshin/damage/combatEffects'
 import { hasTalentData } from 'lib/games/genshin/damage/damage'
 import stats from 'lib/games/genshin/data/generated/stats.json'
+import talentData from 'lib/games/genshin/data/generated/talents.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
@@ -14,6 +15,7 @@ import {
 } from 'lib/games/genshin/data/statPriorities'
 import type { MainStatSlot } from 'lib/games/genshin/optimizer/artifactOptimizer'
 import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
+import type { GenshinStatKey } from 'lib/games/genshin/types'
 import { metadataProblems } from 'lib/games/shared/characterMetadata'
 import { weightsFromPriority } from 'lib/games/shared/gearScore'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
@@ -81,7 +83,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     const sets = new Set([SET_2PC_BONUSES, COMBAT_2PC_BONUSES, SET_4PC_EFFECTS, SET_4PC_BUFFS].flatMap(Object.keys))
     const problems: string[] = []
     for (const [id, rec] of Object.entries(GENSHIN_RECOMMENDATIONS)) {
-      if (!genshinIds.includes(id)) problems.push(`${id}: not a character`)
+      if (!genshinIds.includes(id) && !hasTalentData(id)) problems.push(`${id}: not a character`)
       for (const [slot, mains] of Object.entries(rec.parts)) {
         for (const main of mains ?? []) if (!MAIN_STAT_OPTIONS[slot as MainStatSlot]?.includes(main)) problems.push(`${id}: ${slot} ${main}`)
       }
@@ -99,8 +101,31 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(problems).toEqual([])
     expect(genshinMetadata('Xiangling').simulation?.teammates.map((mate) => mate.id)).toEqual(['Bennett', 'Xingqiu', 'Sucrose'])
     // Characters without a recommendation keep any main stat and no simulation
-    expect(genshinMetadata('Amber').parts).toEqual({})
-    expect(genshinMetadata('Amber').simulation).toBeUndefined()
+    expect(genshinMetadata('Somnia').parts).toEqual({})
+    expect(genshinMetadata('Somnia').simulation).toBeUndefined()
+  })
+
+  it('recommends a build for every Genshin character with talent data, on stats they want', () => {
+    const problems: string[] = []
+    const wanted = (id: string, main: GenshinStatKey) => {
+      const weights = genshinMetadata(id).stats
+      return main.endsWith('Dmg') && main !== 'critDmg' || main === 'healingBonus' || (weights[main] ?? 0) > 0
+    }
+    for (const id of Object.keys(talentData.characters)) {
+      const rec = GENSHIN_RECOMMENDATIONS[id]
+      if (!rec) {
+        problems.push(`${id}: no recommendation`)
+        continue
+      }
+      if (rec.sets.length === 0) problems.push(`${id}: no set`)
+      for (const slot of ['sands', 'goblet', 'circlet'] as const) {
+        if (!rec.parts[slot]?.length) problems.push(`${id}: no ${slot}`)
+        // The first pick is a stat the substat weights want too
+        else if (!wanted(id, rec.parts[slot][0])) problems.push(`${id}: ${slot} ${rec.parts[slot][0]} isn't in the weights`)
+      }
+      if ((rec.teammates?.length ?? 0) > 3) problems.push(`${id}: more than 3 teammates`)
+    }
+    expect(problems).toEqual([])
   })
 
   it('works out WuWa main stats per cost that the cost can have', () => {

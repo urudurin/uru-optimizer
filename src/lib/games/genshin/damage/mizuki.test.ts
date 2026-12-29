@@ -91,8 +91,8 @@ describe('Mizuki (KQM quick guide)', () => {
     const { damage, stats } = lineDamage(2, { [keyOf('Witch\'s Revelation: direct Stellar Swirl (Radiance)')]: 1 }, ['stellarswirl'])
     const em = stats.elementalMastery!
     const crit = 1 + (stats.critRate! / 100) * (stats.critDmg! / 100)
-    // Dreamdrifter: Stellar Swirl +0.042% per EM at Skill level 9
-    expect(damage).toBeCloseTo(10 * em * (1 + (6 * em) / (em + 2000) + 0.00042 * em) * crit * 1.05, 0)
+    // Dreamdrifter: Stellar Swirl +0.042% per EM at Skill level 9; her Scarlet Proof 4-piece: +40%
+    expect(damage).toBeCloseTo(10 * em * (1 + (6 * em) / (em + 2000) + 0.00042 * em + 0.4) * crit * 1.05, 0)
   })
 
   it('adds C1\'s 1,100% EM to at most 3 Swirls', () => {
@@ -112,7 +112,7 @@ describe('Mizuki C1 on Stellar Swirl (in-game text)', () => {
     const withoutC1 = lineDamage(0, { 'reaction:stellarswirl': 4 }, ['stellarswirl'])
     const em = withC1.stats.elementalMastery!
     const crit = 1 + (withC1.stats.critRate! / 100) * (withC1.stats.critDmg! / 100)
-    // Stellar Swirl's multiplier: the Stellar EM bracket, Dreamdrifter's 0.042% per EM, CRIT; Anemo RES 10%
-    expect(withC1.damage - withoutC1.damage).toBeCloseTo(3 * 5.5 * em * 0.9 * (1 + (6 * em) / (em + 2000) + 0.00042 * em) * crit, 0)
+    // Stellar Swirl's multiplier: the Stellar EM bracket, Dreamdrifter's 0.042% per EM, Scarlet Proof's 40%, CRIT; Anemo RES 10%
+    expect(withC1.damage - withoutC1.damage).toBeCloseTo(3 * 5.5 * em * 0.9 * (1 + (6 * em) / (em + 2000) + 0.00042 * em + 0.4) * crit, 0)
   })
 })

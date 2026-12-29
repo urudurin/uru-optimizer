@@ -2,13 +2,30 @@ import {
   ANASTASYA_NEW_WORLD,
   DANICA_GUARD_ATK,
   DANICA_GUARD_CAP,
+  NICOLE_GRACE_ATK,
+  NICOLE_GRACE_CAP,
+  type ReactionBonusKey,
+  VALERIY_DIRECTIVE,
+  VALERIY_MOMENTUM,
 } from 'lib/games/genshin/damage/combatEffects'
 import {
   type DamageElement,
   HEXEREI,
+  type HitBuff,
+  MOONSIGN,
+  NICOLE_PROJECTION,
   type SpecialKind,
 } from 'lib/games/genshin/damage/damage'
-import { inferAscension } from 'lib/games/genshin/stats/computeStats'
+import {
+  ascensionOf,
+  burstLevel,
+  needsAscension,
+  needsConstellation,
+  onlyFor,
+  receiverElement,
+  skillLevel,
+} from 'lib/games/genshin/team/buffHelpers'
+import { MORE_BUFFS } from 'lib/games/genshin/team/moreBuffs'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -44,7 +61,8 @@ export type BuffToggle =
 export type BuffSetting = boolean | number | string
 
 // What a buff changes on the enemy instead of the receiver: DEF shred, or RES shred of one element or all of them
-export type EnemyDebuffKey = 'defShred' | `resShred:${DamageElement | 'all'}`
+// (defIgnore: DEF the receiver's own hits ignore)
+export type EnemyDebuffKey = 'defShred' | 'defIgnore' | `resShred:${DamageElement | 'all'}`
 // lunarBonus: Lunar Reaction DMG Bonus for every Lunar kind (Moonsign: Ascendant Gleam), for the rotation damage. For
 // one Lunar or Stellar kind: its DMG Bonus, flat DMG added to each of its hits (genshin-optimizer's <kind>_dmgInc), and
 // CRIT Rate and CRIT DMG for it only, and elevation (its own multiplier)
@@ -58,19 +76,38 @@ export type SpecialStat =
 // hitFlat: flat DMG added to each of the receiver's hits of flatElements, for as many hits as a stacks toggle says (no
 // stacks: every hit) (Shenhe's Icy Quill, Vodyanitsa's Lead Vocal)
 // vaporizeBonus: Vaporize DMG Bonus for the receiver's Vaporize reactions (Mona's Hexerei Astral Glow of Mercury)
+// extraHit: hits the receiver deals because of the giver, percent of the receiver's ATK each, as many as its stacks toggle
+// says (Nicole's Arcane Projections)
+// reactionBonus: DMG Bonus for the reactions in reactionKeys (Mona's C1). reactionCrit: CRIT Rate for transformative ones,
+// at a CRIT DMG of 100% (Nahida's C2). reactionFlat: flat DMG on them, as many times as flatTriggers (Lauma's Pale Hymn)
+// hitBuff: a buff to some of the receiver's hits, from hitBuffOf (Xianyun's Plunging Attack CRIT Rate)
 // stellarSwirlBase: percent on triggered Stellar Swirls' base multiplier (Anastasya's A4)
-export type BuffStat = GenshinStatKey | EnemyDebuffKey | 'lunarBonus' | 'stellarSwirlBase' | 'bloomBonus' | 'vaporizeBonus' | 'hitFlat' | SpecialStat
+export type BuffStat =
+  | GenshinStatKey
+  | EnemyDebuffKey
+  | 'lunarBonus'
+  | 'stellarSwirlBase'
+  | 'bloomBonus'
+  | 'vaporizeBonus'
+  | 'hitFlat'
+  | 'extraHit'
+  | 'reactionBonus'
+  | 'reactionCrit'
+  | 'reactionFlat'
+  | 'hitBuff'
+  | SpecialStat
 
 export function isSpecialStat(stat: BuffStat): stat is SpecialStat {
   return stat.startsWith('special')
 }
 
 export function isDebuff(stat: BuffStat): stat is EnemyDebuffKey {
-  return stat === 'defShred' || stat.startsWith('resShred:')
+  return stat === 'defShred' || stat === 'defIgnore' || stat.startsWith('resShred:')
 }
 
 export function debuffLabel(stat: EnemyDebuffKey): string {
   if (stat === 'defShred') return 'enemy DEF shred'
+  if (stat === 'defIgnore') return 'enemy DEF ignored'
   const element = stat.slice('resShred:'.length)
   return element === 'all' ? 'enemy RES shred (all)' : `enemy ${element} RES shred`
 }
@@ -83,10 +120,15 @@ export type BuffContext = {
   receiver: GenshinCharacter,
   // The toggle's value: true/false, a stack count, or an element
   setting: BuffSetting,
+  // Every member's element, the receiver included
+  elements: Element[],
   // Highest Elemental Mastery among the teammates
   teamMaxElementalMastery: number,
   // Hexerei characters in the party (damage/damage.ts hexereiCount), the receiver included
   hexerei: number,
+  // The party's Moonsign level, and the Lunar and Stellar kinds it can trigger
+  moonsign: number,
+  reactions: SpecialKind[],
 }
 
 export type TeamBuff = {
@@ -105,34 +147,26 @@ export type TeamBuff = {
   nonStacking?: string,
   // For hitFlat: the elements of the hits it reaches, and a fixed hit count when its stacks toggle counts something else
   flatElements?: DamageElement[],
+  // or kinds of attack, by their DMG Bonus stat (Yun Jin)
+  flatCategories?: GenshinStatKey[],
   flatTriggers?: number,
   // For specialFlat: its stacks toggle is how many hits get the flat DMG (Lauma's Pale Hymn, Illuga's Nightingale's Song)
   capsHits?: boolean,
+  // For extraHit: the hit's name, and flat DMG each one adds
+  hitName?: string,
+  hitFlatDmg?: (context: BuffContext) => number,
+  // For reactionBonus, reactionCrit and reactionFlat
+  reactionKeys?: ReactionBonusKey[],
+  // For hitBuff: the buff for the worked-out value
+  hitBuffOf?: (value: number) => HitBuff,
+  // The giver gets it too and no kit entry says so: team/ownShare.ts makes one. 'final': it grows with the giver's stats
+  own?: boolean | 'final',
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
 export type BuffSource = { name: string, buffs: TeamBuff[] }
 
 const SWIRL_ELEMENTS: Element[] = ['Pyro', 'Hydro', 'Electro', 'Cryo']
-
-function ascensionOf(character: GenshinCharacter): number {
-  return character.ascension ?? inferAscension(character.level)
-}
-
-// The burst's level with the constellation that adds 3 levels to it
-function burstLevel(character: GenshinCharacter, boostedAt: 3 | 5): number {
-  const level = character.talents?.burst ?? 9
-  return Math.min(15, level + (character.constellation >= boostedAt ? 3 : 0))
-}
-
-function skillLevel(character: GenshinCharacter, boostedAt: 3 | 5): number {
-  return Math.min(15, (character.talents?.skill ?? 9) + (character.constellation >= boostedAt ? 3 : 0))
-}
-
-// The receiver's own element when it is one of these (shreds and bonuses that only reach some elements)
-const receiverElement = (context: BuffContext, elements: Element[]) =>
-  context.receiver.element && elements.includes(context.receiver.element) ? context.receiver.element : undefined
-const onlyFor = (elements: Element[]) => (context: BuffContext) => receiverElement(context, elements) ? undefined : `Only for ${elements.join(' and ')} members`
 
 // Talent scalings by level 1-15 (genshin-optimizer skillParam): Shenhe's Burst Cryo and Physical RES shred, Xilonen's
 // Skill RES shred, Faruzan's Burst Anemo DMG Bonus, Gorou's Skill DEF, Iansan's Burst ATK cap
@@ -143,11 +177,6 @@ const GOROU_SKILL_DEF = [206.16, 221.622, 237.084, 257.7, 273.162, 288.624, 309.
 // Shenhe's Icy Quill DMG Bonus, percent of her ATK by Skill level (the user's screenshot: 82.2% at level 10)
 const SHENHE_QUILL_ATK = [45.66, 49.08, 52.5, 57.07, 60.49, 63.92, 68.48, 73.05, 77.62, 82.18, 86.75, 91.31, 97.02, 102.73, 108.43]
 const IANSAN_BURST_ATK_CAP = [330, 370, 410, 450, 490, 530, 570, 610, 650, 690, 730, 770, 810, 850, 890]
-
-const needsAscension = (level: number) => (context: BuffContext) =>
-  ascensionOf(context.giver) < level ? `Needs ${context.giver.name} at ascension ${level}` : undefined
-const needsConstellation = (level: number) => (context: BuffContext) =>
-  context.giver.constellation < level ? `Needs ${context.giver.name} at C${level}` : undefined
 
 // By level 1-15, from genshin-optimizer's skillParam data
 const BENNETT_BURST_ATK = [0.56, 0.602, 0.644, 0.7, 0.742, 0.784, 0.84, 0.896, 0.952, 1.008, 1.064, 1.12, 1.19, 1.26, 1.33]
@@ -365,6 +394,355 @@ const DANICA_BUFFS: TeamBuff[] = [
   },
 ]
 
+// Varka, Lohen, Prune, Nicole, Valeriy, Mitya and Jahoda, from genshin-optimizer's Dec 2026 sheets
+const pruneAtk = ({ giver, giverStats, giverBaseAtk, hexerei }: BuffContext) =>
+  (giverStats.atk ?? 0) + giverBaseAtk * ((giver.constellation >= 2 ? 0.4 : 0) + (hexerei >= 2 ? 0.6 : 0))
+
+const VARKA_BUFFS: TeamBuff[] = [
+  {
+    id: 'varka-c4-anemo',
+    label: 'C4: Anemo DMG +20% for 10s after he Swirls',
+    target: 'team',
+    stage: 'premod',
+    stat: 'anemoDmg',
+    value: ({ giver }) => (giver.constellation >= 4 ? 20 : 0),
+    blockedBy: needsConstellation(4),
+    toggle: { kind: 'switch', label: 'After he Swirls' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'varka-c4-element',
+    label: 'C4: DMG +20% of the element he swirls',
+    target: 'team',
+    stage: 'premod',
+    stat: ({ setting }) => ELEMENT_DMG_STAT[setting as Element],
+    value: ({ giver }) => (giver.constellation >= 4 ? 20 : 0),
+    blockedBy: needsConstellation(4),
+    toggle: { kind: 'element', label: 'Swirled element', options: SWIRL_ELEMENTS },
+    confidence: 'sourced',
+  },
+]
+
+const LOHEN_BUFFS: TeamBuff[] = [
+  {
+    id: 'lohen-a4',
+    label: 'A4: ATK +15% for a member who triggers a Cryo reaction while he is in Masterstroke',
+    target: 'others',
+    stage: 'premod',
+    stat: 'atkPct',
+    value: ({ giver }) => (ascensionOf(giver) >= 4 ? 15 : 0),
+    blockedBy: needsAscension(4),
+    toggle: { kind: 'switch', label: 'After such a reaction' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'lohen-c2',
+    label: 'C2: Elemental Mastery +200 after Evilsbane Blade',
+    target: 'others',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver }) => (giver.constellation >= 2 ? 200 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'switch', label: 'After Evilsbane Blade' },
+    confidence: 'sourced',
+  },
+]
+
+const nicoleGrace = ({ giver, giverStats }: BuffContext) => {
+  const level = skillLevel(giver, 3) - 1
+  return Math.min(NICOLE_GRACE_CAP[level], (giverStats.atk ?? 0) * NICOLE_GRACE_ATK[level] / 100) + (giver.constellation >= 2 ? 300 : 0)
+}
+// Her ATK with her own Grace of Kenosis and Guidance of Theosis
+const nicoleAtk = (context: BuffContext) => (context.giverStats.atk ?? 0) + nicoleGrace(context) + (ascensionOf(context.giver) >= 4 ? 300 : 0)
+const nicoleHexerei = (context: BuffContext) => (context.hexerei >= 2 && HEXEREI.has(context.receiver.id) ? 3 * nicoleAtk(context) : 0)
+
+// At C6 every member gets Guidance of Theosis, not only the active one
+const guidance = (giver: GenshinCharacter) => ascensionOf(giver) >= 1
+const C6_ALL: BuffToggle = { kind: 'switch', label: 'After her Skill' }
+const NICOLE_BUFFS: TeamBuff[] = [
+  {
+    id: 'nicole-grace',
+    label: 'Grace of Kenosis: ATK from a share of Nicole\'s, capped by Skill level (C2: +300 more)',
+    target: 'team',
+    stage: 'total',
+    stat: 'atk',
+    value: nicoleGrace,
+    toggle: C6_ALL,
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-guidance',
+    label: 'Guidance of Theosis: ATK +300 for the active member (3s on the field, Hexerei at once)',
+    target: 'active',
+    stage: 'total',
+    stat: 'atk',
+    value: ({ giver }) => (guidance(giver) ? 300 : 0),
+    blockedBy: needsAscension(1),
+    toggle: C6_ALL,
+    nonStacking: 'nicole-guidance',
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-guidance-c6',
+    label: 'C6: Guidance of Theosis reaches the whole team: ATK +300',
+    target: 'team',
+    stage: 'total',
+    stat: 'atk',
+    value: ({ giver }) => (giver.constellation >= 6 && guidance(giver) ? 300 : 0),
+    blockedBy: needsConstellation(6),
+    toggle: C6_ALL,
+    nonStacking: 'nicole-guidance',
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-c2-res',
+    label: 'C2: Guidance of Theosis lowers the RES of the active member\'s element by 25%',
+    target: 'active',
+    stage: 'premod',
+    stat: ({ receiver }) => (receiver.element ? `resShred:${receiver.element}` : undefined),
+    value: ({ giver }) => (giver.constellation >= 2 && guidance(giver) ? 25 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: C6_ALL,
+    nonStacking: 'nicole-c2-res',
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-c6-res',
+    label: 'C6: C2\'s RES shred for the whole team\'s elements',
+    target: 'team',
+    stage: 'premod',
+    stat: ({ receiver }) => (receiver.element ? `resShred:${receiver.element}` : undefined),
+    value: ({ giver }) => (giver.constellation >= 6 && guidance(giver) ? 25 : 0),
+    blockedBy: needsConstellation(6),
+    toggle: C6_ALL,
+    nonStacking: 'nicole-c2-res',
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-c6-def',
+    label: 'C6: members with Guidance of Theosis ignore 40% of DEF',
+    target: 'team',
+    stage: 'premod',
+    stat: 'defIgnore',
+    value: ({ giver }) => (giver.constellation >= 6 && guidance(giver) ? 40 : 0),
+    blockedBy: needsConstellation(6),
+    toggle: C6_ALL,
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-c4',
+    label: 'C4: Pathfinder\'s Blessing: 8 hits add 70% of Nicole\'s ATK',
+    target: 'team',
+    stage: 'premod',
+    stat: 'hitFlat',
+    flatElements: ['Pyro', 'Hydro', 'Electro', 'Cryo', 'Anemo', 'Geo', 'Dendro', 'Physical'],
+    flatTriggers: 8,
+    value: (context) => (context.giver.constellation >= 4 && guidance(context.giver) ? 0.7 * nicoleAtk(context) : 0),
+    blockedBy: needsConstellation(4),
+    toggle: { kind: 'switch', label: 'Pathfinder\'s Blessing' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-projection',
+    label:
+      'Silent Contemplation: the active member\'s hits summon Arcane Projections, a share of their own ATK by her Burst level (Hexerei with 2 in the party: +300% of Nicole\'s ATK)',
+    hitName: 'Arcane Projection',
+    target: 'active',
+    stage: 'premod',
+    stat: 'extraHit',
+    value: ({ giver }) => NICOLE_PROJECTION[burstLevel(giver, 5) - 1],
+    hitFlatDmg: nicoleHexerei,
+    toggle: { kind: 'stacks', label: 'Projections (every 3s)', max: () => 4, step: 1 },
+    confidence: 'sourced',
+  },
+  {
+    id: 'nicole-c1',
+    label: 'C1: Arcane Projection: Unity, 600% of the active member\'s ATK every 6s',
+    hitName: 'Arcane Projection: Unity',
+    target: 'active',
+    stage: 'premod',
+    stat: 'extraHit',
+    value: ({ giver }) => (giver.constellation >= 1 ? 600 : 0),
+    hitFlatDmg: nicoleHexerei,
+    blockedBy: needsConstellation(1),
+    toggle: { kind: 'stacks', label: 'Times', max: () => 4, step: 1 },
+    confidence: 'sourced',
+  },
+]
+
+// Offensive Directive's share of his ATK: 15 stacks, one per hit. Stellar-Conduct DMG gets three times as much
+const valeriyShare = ({ giver, giverStats, setting }: BuffContext) => {
+  const level = Math.min(15, (giver.talents?.auto ?? 9) + (giver.constellation >= 3 ? 3 : 0)) - 1
+  const momentum = ascensionOf(giver) >= 4 && typeof setting === 'number' ? setting : 0
+  return (giverStats.atk ?? 0) * (VALERIY_DIRECTIVE[level] + VALERIY_MOMENTUM * momentum) / 100
+}
+const MOMENTUM: BuffToggle = { kind: 'stacks', label: 'Impact Momentum used (40 or more)', max: (giver) => (giver.constellation >= 4 ? 130 : 100), step: 5 }
+const directiveReason = (stellar: boolean) => ({ receiver, reactions, setting }: BuffContext) =>
+  reactions.includes('stellarconduct') !== stellar
+    ? stellar ? 'Needs a team that triggers Stellar-Conduct' : 'In Radiance: Stellar-Conduct only Stellar-Conduct DMG gets it'
+    : stellar && receiver.element !== 'Electro'
+    ? 'Only for Electro Stellar-Conduct DMG'
+    : setting === 0
+    ? 'Turned off'
+    : undefined
+const VALERIY_BUFFS: TeamBuff[] = [
+  {
+    id: 'valeriy-directive-electro',
+    label: 'Offensive Directive: the active member\'s Electro hits add a share of Valeriy\'s ATK, 15 hits',
+    target: 'active',
+    stage: 'premod',
+    stat: 'hitFlat',
+    flatElements: ['Electro'],
+    flatTriggers: 15,
+    value: (context) => (directiveReason(false)(context) ? 0 : valeriyShare(context)),
+    blockedBy: directiveReason(false),
+    toggle: MOMENTUM,
+    confidence: 'sourced',
+  },
+  {
+    id: 'valeriy-directive-stellar',
+    label: 'Offensive Directive in Radiance: the active member\'s Electro Stellar-Conduct hits add a share of Valeriy\'s ATK, 15 hits',
+    target: 'active',
+    stage: 'premod',
+    stat: 'specialFlat:stellarconduct',
+    flatTriggers: 15,
+    capsHits: true,
+    value: (context) => (directiveReason(true)(context) ? 0 : 3 * valeriyShare(context)),
+    blockedBy: directiveReason(true),
+    toggle: MOMENTUM,
+    confidence: 'sourced',
+  },
+  {
+    id: 'valeriy-c2',
+    label: 'C2: Elemental Mastery +100 for 18s after his Skill',
+    target: 'team',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver }) => (giver.constellation >= 2 ? 100 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'switch', label: 'After his Skill' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'valeriy-c6-rate',
+    label: 'C6: Electro CRIT Rate +10% on enemies hit by his shells (Electro members)',
+    target: 'team',
+    stage: 'premod',
+    stat: (context) => (receiverElement(context, ['Electro']) ? 'critRate' : undefined),
+    value: ({ giver }) => (giver.constellation >= 6 ? 10 : 0),
+    blockedBy: (context) => needsConstellation(6)(context) ?? onlyFor(['Electro'])(context),
+    toggle: { kind: 'switch', label: 'Enemy hit' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'valeriy-c6-dmg',
+    label: 'C6: Electro Stellar-Conduct CRIT DMG +40% on enemies hit by his shells (Electro members)',
+    target: 'team',
+    stage: 'premod',
+    stat: (context) => (receiverElement(context, ['Electro']) ? 'specialCritDmg:stellarconduct' : undefined),
+    value: ({ giver }) => (giver.constellation >= 6 ? 40 : 0),
+    blockedBy: (context) => needsConstellation(6)(context) ?? onlyFor(['Electro'])(context),
+    toggle: { kind: 'switch', label: 'Enemy hit' },
+    confidence: 'sourced',
+  },
+]
+
+const MITYA_BUFFS: TeamBuff[] = [
+  {
+    id: 'mitya-a1',
+    label: 'A1 (Steady State Core): Elemental Mastery +30 per Gradient Beacon he holds',
+    target: 'team',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver, setting }) => (ascensionOf(giver) >= 1 && typeof setting === 'number' ? 30 * setting : 0),
+    blockedBy: needsAscension(1),
+    toggle: { kind: 'stacks', label: 'Gradient Beacons', max: (giver) => (giver.constellation >= 1 ? 5 : 4), step: 1 },
+    confidence: 'sourced',
+  },
+  {
+    id: 'mitya-c1',
+    label: 'C1: the active member\'s CRIT DMG +40% while the Detection Core is present',
+    target: 'active',
+    stage: 'premod',
+    stat: 'critDmg',
+    value: ({ giver }) => (giver.constellation >= 1 ? 40 : 0),
+    blockedBy: needsConstellation(1),
+    toggle: { kind: 'switch', label: 'Detection Core present' },
+    confidence: 'sourced',
+  },
+  ...(['Cryo', 'Electro'] as const).map((element): TeamBuff => ({
+    id: `mitya-c2-${element.toLowerCase()}`,
+    label: `C2: enemy ${element} RES -20% in the Polestar Field with a Detection Core`,
+    target: 'team',
+    stage: 'premod',
+    stat: `resShred:${element}`,
+    value: ({ giver }) => (giver.constellation >= 2 ? 20 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'switch', label: 'In the Polestar Field' },
+    confidence: 'sourced',
+  })),
+  {
+    id: 'mitya-c2-steady',
+    label: 'C2 (Steady State Core): Elemental Mastery +123',
+    target: 'team',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver }) => (giver.constellation >= 2 ? 123 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'switch', label: 'Steady State Core' },
+    confidence: 'sourced',
+  },
+  {
+    id: 'mitya-c2-overloaded',
+    label: 'C2 (Overloaded Core): the active member\'s Elemental Mastery +234, instead of the Steady State one',
+    target: 'active',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver }) => (giver.constellation >= 2 ? 234 : 0),
+    blockedBy: needsConstellation(2),
+    toggle: { kind: 'switch', label: 'Overloaded Core', offByDefault: true },
+    confidence: 'sourced',
+  },
+  {
+    id: 'mitya-c6',
+    label: 'C6: Stellar-Conduct DMG elevated by 20%',
+    target: 'team',
+    stage: 'premod',
+    stat: 'specialElevation:stellarconduct',
+    value: ({ giver }) => (giver.constellation >= 6 ? 20 : 0),
+    blockedBy: needsConstellation(6),
+    confidence: 'sourced',
+  },
+]
+
+const jahodaC6 = ({ giver, receiver, moonsign }: BuffContext) => giver.constellation >= 6 && moonsign >= 2 && MOONSIGN.has(receiver.id)
+const jahodaC6Reason = (context: BuffContext) =>
+  needsConstellation(6)(context) ?? (context.moonsign < 2 ? 'Needs 2 Moonsign characters in the party' : 'Only for Moonsign members')
+const JAHODA_BUFFS: TeamBuff[] = [
+  {
+    id: 'jahoda-a4',
+    label: 'A4: the active member\'s Elemental Mastery +100 when her robots heal them above 70% HP',
+    target: 'active',
+    stage: 'premod',
+    stat: 'elementalMastery',
+    value: ({ giver }) => (ascensionOf(giver) >= 4 ? 100 : 0),
+    blockedBy: needsAscension(4),
+    toggle: { kind: 'switch', label: 'Healed above 70% HP' },
+    confidence: 'sourced',
+  },
+  ...([['critRate', 5, 'CRIT Rate'], ['critDmg', 40, 'CRIT DMG']] as const).map(([stat, amount, name]): TeamBuff => ({
+    id: `jahoda-c6-${stat}`,
+    label: `C6 (Ascendant Gleam): Moonsign members' ${name} +${amount}% after her flask fills`,
+    target: 'team',
+    stage: 'premod',
+    stat,
+    value: (context) => (jahodaC6(context) ? amount : 0),
+    blockedBy: jahodaC6Reason,
+    toggle: { kind: 'switch', label: 'Flask filled' },
+    confidence: 'sourced',
+  })),
+]
+
 const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
   Columbina: [{
     id: 'columbina-burst-lunar',
@@ -530,31 +908,31 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
     confidence: 'confirmed',
   }, {
     id: 'illuga-a1-crit',
-    label: 'Torchforger\'s Covenant: Lightkeeper\'s Oath, Geo DMG CRIT Rate +5% and CRIT DMG +10% after his Skill or Burst',
+    label: 'Torchforger\'s Covenant: Lightkeeper\'s Oath, Geo DMG CRIT Rate +5% and CRIT DMG +10% after his Skill or Burst (+10% and +30% at C6)',
     target: 'others',
     stage: 'premod',
     stat: 'critRate',
-    value: (c) => (ascensionOf(c.giver) >= 1 && c.receiver.element === 'Geo' ? 5 : 0),
+    value: (c) => (ascensionOf(c.giver) >= 1 && c.receiver.element === 'Geo' ? (c.giver.constellation >= 6 ? 10 : 5) : 0),
     blockedBy: (c) => needsAscension(1)(c) ?? (c.receiver.element === 'Geo' ? undefined : 'Only for Geo DMG (Geo members)'),
     toggle: { kind: 'switch', label: 'Lightkeeper\'s Oath' },
     confidence: 'confirmed',
   }, {
     id: 'illuga-a1-crit-dmg',
-    label: 'Torchforger\'s Covenant: Lightkeeper\'s Oath, Geo DMG CRIT DMG +10%',
+    label: 'Torchforger\'s Covenant: Lightkeeper\'s Oath, Geo DMG CRIT DMG +10% (+30% at C6)',
     target: 'others',
     stage: 'premod',
     stat: 'critDmg',
-    value: (c) => (ascensionOf(c.giver) >= 1 && c.receiver.element === 'Geo' ? 10 : 0),
+    value: (c) => (ascensionOf(c.giver) >= 1 && c.receiver.element === 'Geo' ? (c.giver.constellation >= 6 ? 30 : 10) : 0),
     blockedBy: (c) => needsAscension(1)(c) ?? (c.receiver.element === 'Geo' ? undefined : 'Only for Geo DMG (Geo members)'),
     toggle: { kind: 'switch', label: 'Lightkeeper\'s Oath' },
     confidence: 'confirmed',
   }, {
     id: 'illuga-a1-em',
-    label: 'Torchforger\'s Covenant: at Moonsign: Ascendant Gleam, Lightkeeper\'s Oath also gives Elemental Mastery +50',
+    label: 'Torchforger\'s Covenant: at Moonsign: Ascendant Gleam, Lightkeeper\'s Oath also gives Elemental Mastery +50 (+80 at C6)',
     target: 'others',
     stage: 'premod',
     stat: 'elementalMastery',
-    value: ({ giver }) => (ascensionOf(giver) >= 1 ? 50 : 0),
+    value: ({ giver }) => (ascensionOf(giver) >= 1 ? (giver.constellation >= 6 ? 80 : 50) : 0),
     blockedBy: needsAscension(1),
     toggle: { kind: 'switch', label: 'Lightkeeper\'s Oath at Ascendant Gleam' },
     confidence: 'confirmed',
@@ -623,6 +1001,12 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     toggle: { kind: 'stacks', label: 'Astral Glow of Mercury stacks', max: () => 3, step: 1 },
     confidence: 'confirmed',
   }],
+  Varka: VARKA_BUFFS,
+  Lohen: LOHEN_BUFFS,
+  Nicole: NICOLE_BUFFS,
+  Valeriy: VALERIY_BUFFS,
+  Mitya: MITYA_BUFFS,
+  Jahoda: JAHODA_BUFFS,
   Anastasya: ANASTASYA_BUFFS,
   Danica: DANICA_BUFFS,
   Bennett: [
@@ -889,6 +1273,26 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     confidence: 'sourced',
   }],
   Prune: [{
+    id: 'prune-tolling-rally',
+    label: 'Tolling Rally: DMG +0.025% per point of her ATK above 2,000, up to 50% (her C2 and Hexerei ATK included)',
+    target: 'others',
+    stage: 'premod',
+    stat: 'allDmg',
+    value: (context) => (ascensionOf(context.giver) >= 4 ? Math.min(50, Math.max(0, pruneAtk(context) - 2000) * 0.025) : 0),
+    blockedBy: ({ giver }) => (ascensionOf(giver) < 4 ? 'Needs Prune at ascension 4' : 'Needs Prune above 2,000 ATK'),
+    toggle: { kind: 'switch', label: 'After her elemental Oathhammer hits' },
+    confidence: 'sourced',
+  }, {
+    id: 'prune-c6',
+    label: 'C6: the active member\'s ATK +350 after a member with Tolling Rally triggers a reaction',
+    target: 'active',
+    stage: 'premod',
+    stat: 'atk',
+    value: ({ giver }) => (giver.constellation >= 6 && ascensionOf(giver) >= 4 ? 350 : 0),
+    blockedBy: needsConstellation(6),
+    toggle: { kind: 'switch', label: 'After such a reaction' },
+    confidence: 'sourced',
+  }, {
     id: 'prune-hexerei',
     label: 'Hexerei: with 2 Hexerei in the party, a Hexerei Anemo member\'s ATK +30% after they trigger Swirl or Stellar Swirl with Tolling Rally',
     target: 'others',
@@ -1096,11 +1500,11 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     },
     {
       id: 'venti-c2',
-      label: 'C2: the enemy\'s Anemo and Physical RES -12% after his Skill hits',
+      label: 'C2: the enemy\'s Anemo and Physical RES -12% after his Skill hits (-24% with 2 Hexerei in the party)',
       target: 'team',
       stage: 'premod',
       stat: (c) => (c.receiver.element === 'Anemo' ? 'resShred:Anemo' : 'resShred:Physical'),
-      value: ({ giver }) => (giver.constellation >= 2 ? 12 : 0),
+      value: ({ giver, hexerei }) => (giver.constellation >= 2 ? (hexerei >= 2 ? 24 : 12) : 0),
       blockedBy: needsConstellation(2),
       toggle: { kind: 'switch', label: 'Hit by his Skill' },
       confidence: 'sourced',
@@ -1290,21 +1694,21 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     },
     {
       id: 'nahida-c2-lunarbloom-crit-rate',
-      label: 'C2: Lunar-Bloom CRIT Rate +20%',
+      label: 'C2: Lunar-Bloom CRIT Rate +10%',
       target: 'team',
       stage: 'premod',
       stat: 'specialCritRate:lunarbloom',
-      value: ({ giver }) => (giver.constellation >= 2 ? 20 : 0),
+      value: ({ giver }) => (giver.constellation >= 2 ? 10 : 0),
       blockedBy: needsConstellation(2),
       confidence: 'sourced',
     },
     {
       id: 'nahida-c2-lunarbloom-crit-dmg',
-      label: 'C2: Lunar-Bloom CRIT DMG +30%',
+      label: 'C2: Lunar-Bloom CRIT DMG +20%',
       target: 'team',
       stage: 'premod',
       stat: 'specialCritDmg:lunarbloom',
-      value: ({ giver }) => (giver.constellation >= 2 ? 30 : 0),
+      value: ({ giver }) => (giver.constellation >= 2 ? 20 : 0),
       blockedBy: needsConstellation(2),
       confidence: 'sourced',
     },
@@ -1312,7 +1716,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
 }
 
 // The Lunar characters' buffs go with any others they have (Mona's Hexerei is in the list above)
-for (const [id, buffs] of Object.entries(LUNAR_KIT_BUFFS)) CHARACTER_BUFFS[id] = [...(CHARACTER_BUFFS[id] ?? []), ...buffs]
+for (const [id, buffs] of [...Object.entries(LUNAR_KIT_BUFFS), ...Object.entries(MORE_BUFFS)]) CHARACTER_BUFFS[id] = [...(CHARACTER_BUFFS[id] ?? []), ...buffs]
 
 const byRefinement = (r1: number, step: number) => (giver: GenshinCharacter) => r1 + step * ((giver.weapon?.refinement ?? 1) - 1)
 
@@ -1394,7 +1798,37 @@ export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
 }
 
 // By GOOD set key, for a wearer with 4 pieces
+const ownElementDmg = ({ receiver }: BuffContext) => (receiver.element ? ELEMENT_DMG_STAT[receiver.element] : undefined)
+const needsHexerei = ({ giver }: BuffContext) => (HEXEREI.has(giver.id) ? undefined : 'Needs a Hexerei wearer')
+
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
+  // The wearer's element +20% for the party; with 2 Hexerei members +40%, for the element on the field too
+  CelestialGift: [
+    {
+      id: 'celestial-gift-wearer-element',
+      label: 'Celestial Gift 4-piece: DMG of the wearer\'s element +20%, or +40% with 2 Hexerei members',
+      target: 'team',
+      stage: 'premod',
+      stat: ownElementDmg,
+      value: ({ giver, receiver, hexerei }) => (HEXEREI.has(giver.id) && giver.element === receiver.element ? (hexerei >= 2 ? 40 : 20) : 0),
+      blockedBy: (context) => needsHexerei(context) ?? 'Only for the wearer\'s element',
+      toggle: { kind: 'switch', label: 'After the wearer\'s Skill' },
+      nonStacking: 'celestial-gift',
+      confidence: 'sourced',
+    },
+    {
+      id: 'celestial-gift-active-element',
+      label: 'Celestial Gift 4-piece: DMG of the active character\'s element +40% with 2 Hexerei members',
+      target: 'active',
+      stage: 'premod',
+      stat: ownElementDmg,
+      value: ({ giver, hexerei }) => (HEXEREI.has(giver.id) && hexerei >= 2 ? 40 : 0),
+      blockedBy: (context) => needsHexerei(context) ?? 'Needs 2 Hexerei members',
+      toggle: { kind: 'switch', label: 'After the wearer\'s Skill' },
+      nonStacking: 'celestial-gift',
+      confidence: 'sourced',
+    },
+  ],
   HeartOfTheFurnace: STELLAR_KINDS.map((kind): TeamBuff => ({
     id: `heart-of-the-furnace-${kind}`,
     label: `Heart of the Furnace 4-piece: ${STELLAR_LABELS[kind]} DMG +50% for the team`,

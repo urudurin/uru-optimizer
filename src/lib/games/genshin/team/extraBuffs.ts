@@ -48,6 +48,7 @@ export function withGenshinExtraDebuffs(debuffs: EnemyDebuffs, buffs: ExtraBuffs
   const defShred = buffs?.defShred ?? 0
   const resShred = buffs?.resShred ?? 0
   return {
+    ...debuffs,
     defShred: debuffs.defShred + defShred,
     resShred: resShred ? { ...debuffs.resShred, all: (debuffs.resShred.all ?? 0) + resShred } : debuffs.resShred,
   }

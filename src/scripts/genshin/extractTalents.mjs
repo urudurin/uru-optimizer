@@ -47,6 +47,43 @@ const PARAM_INDEXES = {
 const CATEGORIES = {
   Anastasya: [['skill', /^\d-Hit Cryo DMG/, 'normal'], ['burst', /^Doom \d-Hit Cryo DMG/, 'skill']],
   Danica: [['skill', /^Storm Anchor Normal Attack/, 'normal']],
+  Varka: [['skill', /^Sturm und Drang \d-Hit/, 'normal'], ['skill', /^(Sturm und Drang Charged|Azure Devour)/, 'charged']],
+  Lohen: [['skill', /^\d-Hit/, 'normal'], ['skill', /^Charged/, 'charged'], ['skill', /Plunge/, 'plunging']],
+  Valeriy: [['auto', /^Direct-Fire Mortar/, 'charged']],
+  Mitya: [['auto', /^Gradient Detonation DMG/, 'charged']],
+  // Older characters
+  Tartaglia: [['skill', /^\d-Hit/, 'normal'], ['skill', /^Charged/, 'charged']],
+  Ganyu: [['auto', /^Frostflake/, 'charged']],
+  AratakiItto: [['auto', /^(Arataki Kesagiri|Saichimonji)/, 'charged']],
+  Yelan: [['auto', /^Breakthrough Barb/, 'charged']],
+  KamisatoAyato: [['skill', /^Shunsuiken/, 'normal']],
+  Tighnari: [['auto', /^(Wreath|Clusterbloom)/, 'charged']],
+  Cyno: [['burst', /^\d-Hit/, 'normal'], ['burst', /^Charged/, 'charged'], ['burst', /Plunge/, 'plunging']],
+  Ningguang: [['auto', /Star Jade/, 'charged']],
+  Yoimiya: [['auto', /^Kindling/, 'charged']],
+  Lyney: [['auto', /^(Prop Arrow|Pyrotechnic|Spiritbreath)/, 'charged']],
+  Sigewinne: [['auto', /^Mini-Stration/, 'charged']],
+  Sethos: [['auto', /^Shadowpiercing/, 'charged']],
+  Clorinde: [['skill', /^(Swift Hunt|Impale)/, 'normal']],
+  Gaming: [['skill', /Cloudstrider/, 'plunging']],
+  Xianyun: [['skill', /^Driftcloud/, 'plunging']],
+  Mualani: [['skill', /^Sharky/, 'normal']],
+  Chasca: [['skill', /^Multitarget/, 'normal'], ['skill', /Shadowhunt/, 'charged']],
+  Mavuika: [
+    ['skill', /^Flamestrider Normal/, 'normal'],
+    ['skill', /^Flamestrider Charged/, 'charged'],
+    ['skill', /^Flamestrider Plunge/, 'plunging'],
+    ['skill', /^Flamestrider Sprint/, 'other'],
+  ],
+  Iansan: [['auto', /^Swift/, 'charged']],
+  Varesa: [['burst', /^Volcano/, 'plunging']],
+  Ifa: [['skill', /^Tonicshot/, 'normal']],
+  Skirk: [['skill', /^\d-Hit/, 'normal'], ['skill', /^Charged/, 'charged'], ['skill', /Plunge/, 'plunging']],
+  Lauma: [['auto', /^Spiritcall/, 'charged']],
+  Flins: [['skill', /^\d-Hit/, 'normal'], ['skill', /^Charged/, 'charged']],
+  Nefer: [['skill', /\(Nefer\)$/, 'charged']],
+  Zibai: [['skill', /^Lunar Phase Shift \d-Hit DMG/, 'normal'], ['skill', /^Lunar Phase Shift Charged/, 'charged']],
+  Sandrone: [['auto', /Power Overdrive/, 'charged']],
 }
 
 // Characters whose "a/b" Stellar lines keep the whole name on both sides ("5-Hit Stellar Swirl DMG"). The ones from before
@@ -59,7 +96,7 @@ function parseEncoding(encoding) {
   const grouped = /^\((.*)\)\s*[*×](\d+)$/.exec(encoding)
   if (grouped) return parseEncoding(grouped[1])?.map((term) => ({ ...term, times: term.times * Number(grouped[2]) }))
   const terms = []
-  const pattern = /\{\{(\d+), percent[^}]*\}\}%(?: (Max HP|ATK|DEF|Elemental Mastery))?(?: each| per \w+|\/Strike)?(?: ?[*×](\d+))?([+/]|$)?/g
+  const pattern = /\{\{(\d+), percent[^}]*\}\}%(?: (Max HP|ATK|DEF|Elemental Mastery))?(?: each| per \w+|\/Strike|\/Beacon)?(?: ?[*×](\d+))?([+/]|$)?/g
   let match
   let end = 0
   while ((match = pattern.exec(encoding))) {
@@ -152,11 +189,16 @@ for (const [key, params] of Object.entries(all.char.skillParam)) {
   const hits = ['auto', 'skill', 'burst'].flatMap((talent) =>
     talentHits(id, talent, params[talent] ?? [], loc[talent]?.skillParams ?? {}, loc[talent]?.skillParamsEncoding ?? {}, PARAM_INDEXES[id]?.[talent])
   )
-  // Which talent C3 raises by 3 levels (C5 raises the other)
-  const c3 = Object.values(loc.constellation3?.description ?? {}).join(' ')
-  const c3Talent = loc.burst?.name && c3.includes(loc.burst.name) ? 'burst' : 'skill'
+  // Which talents C3 and C5 raise by 3 levels: for some characters one of them is the Normal Attack
+  const raised = (constellation) => {
+    const text = Object.values(loc[constellation]?.description ?? {}).join(' ')
+    return ['burst', 'skill', 'auto'].find((talent) => loc[talent]?.name && text.includes(loc[talent].name))
+      ?? (/Normal Attack/.test(text) ? 'auto' : undefined)
+  }
+  const c3 = raised('constellation3') ?? 'skill'
+  const c5 = raised('constellation5') ?? (c3 === 'skill' ? 'burst' : 'skill')
   const data = all.char.data[key]
-  characters[id] = { c3: c3Talent, catalyst: data?.weaponType === 'catalyst' || undefined, hits }
+  characters[id] = { c3, c5, catalyst: data?.weaponType === 'catalyst' || undefined, hits }
 }
 
 const output = {

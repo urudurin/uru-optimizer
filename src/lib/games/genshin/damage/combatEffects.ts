@@ -1,10 +1,16 @@
-import type {
-  HitBuff,
-  SpecialKind,
-  TransformativeReaction,
+import {
+  HEXEREI,
+  type HitBuff,
+  type OwnSpecialFlat,
+  type ReactionFromStat,
+  type SpecialKind,
+  type TalentLevels,
+  type TransformativeReaction,
 } from 'lib/games/genshin/damage/damage'
+import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
+import { ownShares } from 'lib/games/genshin/team/ownShare'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -61,7 +67,11 @@ export type CombatContext = {
   setting: BuffSetting,
   // Hexerei characters in the party, the character included
   hexerei: number,
+  party: CombatParty,
 }
+
+// The party, the character included: its elements, Moonsign level and the Lunar and Stellar kinds it can trigger
+export type CombatParty = { elements: Element[], moonsign: number, reactions: SpecialKind[] }
 
 export type CombatEffect = {
   id: string,
@@ -70,20 +80,26 @@ export type CombatEffect = {
   premod?: (context: CombatContext) => Stats,
   final?: (stats: ScreenStats, context: CombatContext) => Stats,
   reactions?: (context: CombatContext) => Partial<Record<ReactionBonusKey, number>>,
-  debuffs?: (context: CombatContext) => { defShred?: number, resShred?: Partial<Record<Element | 'Physical', number>> },
+  debuffs?: (context: CombatContext) => { defShred?: number, defIgnore?: number, resShred?: Partial<Record<Element | 'Physical' | 'all', number>> },
+  // Talent levels the kit adds in combat (Lohen's High Spirits), unless the rotation sets its own levels
+  talentBoost?: (context: CombatContext) => Partial<TalentLevels>,
   hits?: (context: CombatContext) => HitBuff[],
   // Elevation of Lunar or Stellar kinds, in percent (damage/damage.ts DamageSetup.elevation)
   elevation?: (context: CombatContext) => Partial<Record<SpecialKind, number>>,
   // CRIT Rate and CRIT DMG for Lunar or Stellar kinds only, in percent (Silverdawn)
   specialCrit?: (context: CombatContext) => Partial<Record<SpecialKind, { rate?: number, dmg?: number }>>,
   // Flat DMG on Lunar or Stellar hits from the character's own ATK (damage/damage.ts DamageSetup.specialFlatPerAtk)
-  specialFlatPerAtk?: (context: CombatContext) => Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  specialFlatPerAtk?: (context: CombatContext) => Partial<Record<SpecialKind, OwnSpecialFlat>>,
   // Percent on triggered Stellar Swirls' base multiplier (damage/damage.ts DamageSetup.stellarSwirlBase)
   stellarSwirlBase?: (context: CombatContext) => number,
   // Reaction DMG Bonus per point of Elemental Mastery, in percent (damage/damage.ts DamageSetup.reactionBonusPerEm)
   reactionsPerEm?: (context: CombatContext) => Partial<Record<ReactionBonusKey, number>>,
   // Flat DMG on some reactions per point of EM, for at most a number of triggers (damage/damage.ts DamageSetup.reactionFlatPerEm)
   reactionFlats?: (context: CombatContext) => Partial<Record<TransformativeReaction, { perEm: number, hits: number }>>,
+  // CRIT Rate for transformative reactions that normally have none (damage/damage.ts DamageSetup.reactionCrit)
+  reactionCrit?: (context: CombatContext) => Partial<Record<ReactionBonusKey, number>>,
+  // Reaction DMG Bonus from the build's own stats (damage/damage.ts DamageSetup.reactionBonusFromStat)
+  reactionsFromStat?: (context: CombatContext) => ReactionFromStat[],
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
@@ -157,6 +173,29 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     toggle: { kind: 'switch', label: 'After Stellar Glimmer DMG' },
     premod: () => ({ atkPct: 12 }),
     reactions: () => stellar(50),
+    confidence: 'sourced',
+  }],
+  ScarletProof: [{
+    id: 'scarlet-proof-4pc',
+    label: 'CRIT Rate +16% and Stellar Swirl DMG +40% for 10s after a Stellar Swirl',
+    toggle: { kind: 'switch', label: 'After a Stellar Swirl' },
+    // Only in a team that can trigger one
+    premod: ({ party }): Stats => (party.reactions.includes('stellarswirl') ? { critRate: 16 } : {}),
+    reactions: () => ({ stellarswirl: 40 }),
+    confidence: 'sourced',
+  }],
+  CelestialGift: [{
+    id: 'celestial-gift-4pc',
+    label: 'Hexerei wearer, after the Skill: own element DMG +20%, or +40% with 2 Hexerei members (the wearer too)',
+    toggle: { kind: 'switch', label: 'After the Skill' },
+    premod: ({ character, hexerei }): Stats =>
+      character.element && HEXEREI.has(character.id) ? { [ELEMENT_DMG_STAT[character.element]]: hexerei >= 2 ? 40 : 20 } : {},
+    confidence: 'sourced',
+  }],
+  EmpyreanSojourn: [{
+    id: 'empyrean-sojourn-4pc',
+    label: 'Elemental Skill and Burst DMG +25%',
+    premod: () => ({ skillDmg: 25, burstDmg: 25 }),
     confidence: 'sourced',
   }],
   DisenchantmentInDeepShadow: [
@@ -297,6 +336,45 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     },
     confidence: 'sourced',
   }],
+  GildedDreams: [{
+    id: 'gilded-dreams-4pc',
+    label: 'After an Elemental Reaction: ATK +14% per other member of the wearer\'s element, Elemental Mastery +50 per member of another element',
+    toggle: { kind: 'switch', label: 'After a reaction' },
+    premod: ({ character, party }) => {
+      const same = party.elements.filter((element) => element === character.element).length
+      return { atkPct: 14 * Math.max(0, same - 1), elementalMastery: 50 * (party.elements.length - same) }
+    },
+    confidence: 'sourced',
+  }],
+  LongNightsOath: [{
+    id: 'long-nights-oath-4pc',
+    label: 'Plunging Attack DMG +15% per stack after plunging, Charged Attack or Skill hits, up to 5',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 5 },
+    premod: ({ setting }) => ({ plungingDmg: 15 * stacks(setting) }),
+    confidence: 'sourced',
+  }],
+  FinaleOfTheDeepGalleries: [
+    {
+      id: 'deep-galleries-normal',
+      label: 'At 0 Energy: Normal Attack DMG +60% (off for 6s after dealing Burst DMG)',
+      toggle: { kind: 'switch', label: 'No Burst DMG for 6s' },
+      premod: () => ({ normalDmg: 60 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'deep-galleries-burst',
+      label: 'At 0 Energy: Burst DMG +60% (off for 6s after dealing Normal Attack DMG)',
+      toggle: { kind: 'switch', label: 'No Normal Attack DMG for 6s' },
+      premod: () => ({ burstDmg: 60 }),
+      confidence: 'sourced',
+    },
+  ],
+  EchoesOfAnOffering: [{
+    id: 'echoes-of-an-offering-4pc',
+    label: 'Normal Attack hits add 70% of ATK at a rising chance: 50.2% of hits on average, so 35.1% of ATK each',
+    hits: () => [{ categories: ['normal'], addTerms: { atk: 70 * 0.50204 } }],
+    confidence: 'sourced',
+  }],
   DesertPavilionChronicle: [{
     id: 'desert-pavilion-4pc',
     label: 'Normal, Charged and Plunging Attack DMG +40% after a Charged Attack hits',
@@ -369,6 +447,26 @@ export const DANICA_GUARD_ATK = [5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10, 10.6, 
 export const DANICA_GUARD_CAP = [220, 240, 260, 280, 300, 320, 340, 360, 380, 400, 424, 448, 472, 496, 520]
 const DANICA_PURGE_DMG = [39.04, 41.97, 44.9, 48.8, 51.73, 54.66, 58.56, 62.46, 66.37, 70.27, 74.18, 78.08, 82.96, 87.84, 92.72]
 const DANICA_PURGE = ['Will to Purge Stellar-Conduct DMG', 'C2: Cleansing Edict, Will to Purge Stellar-Conduct DMG']
+// Nicole's Grace of Kenosis by Skill level: percent of her ATK, and the most it gives (team/buffs.ts uses them too)
+export const NICOLE_GRACE_ATK = [8.25, 9, 9.75, 10.5, 11.25, 12, 12.75, 13.5, 14.25, 15, 15.9, 16.8, 17.7, 18.6, 19.5]
+export const NICOLE_GRACE_CAP = [330, 360, 390, 420, 450, 480, 510, 540, 570, 600, 636, 672, 708, 744, 780]
+// Valeriy's Offensive Directive on Electro DMG by Normal Attack level, percent of his ATK; three times that on
+// Stellar-Conduct DMG, like the share per point of Impact Momentum
+export const VALERIY_DIRECTIVE = [24.32, 26.144, 27.968, 30.4, 32.224, 34.048, 36.48, 38.912, 41.344, 43.776, 46.208, 48.64, 51.68, 54.72, 57.76]
+export const VALERIY_MOMENTUM = 0.3
+
+// Varka's hits in Sturm und Drang
+const VARKA_STURM = {
+  strings: ['1-Hit DMG', ...[2, 3, 4, 5].flatMap((n) => [`${n}-Hit DMG (1)`, `${n}-Hit DMG (2)`]), 'Charged Attack DMG (1)', 'Charged Attack DMG (2)']
+    .map((label) => `Sturm und Drang ${label}`),
+  specials: ['Four Winds\' Ascension DMG (1)', 'Four Winds\' Ascension DMG (2)', 'Azure Devour DMG (1) ×2', 'Azure Devour DMG (2) ×2'].flatMap((label) => [
+    label,
+    `C1: ${label}`,
+  ]),
+}
+const VARKA_HITS = [...VARKA_STURM.strings, ...VARKA_STURM.specials]
+const PARTY_ELEMENTS = ['Pyro', 'Hydro', 'Electro', 'Cryo'] as const
+
 // What Anastasya's C2 raises to 130% in Blessing of Honor: her Blessed Spear attacks, the Burst and Doom
 const STELLAR_NAMES = ['Stellar-Conduct', 'Stellar Swirl']
 const ANASTASYA_HONOR = [
@@ -419,6 +517,17 @@ const MAVUIKA_SUNFELL = [1.6, 1.72, 1.84, 2, 2.12, 2.24, 2.4, 2.56, 2.72, 2.88, 
 const MAVUIKA_FLAME_NORMAL = [0.258, 0.279, 0.3, 0.33, 0.351, 0.375, 0.408, 0.441, 0.474, 0.51, 0.546, 0.582, 0.618, 0.654, 0.69]
 const MAVUIKA_FLAME_CHARGED = [0.516, 0.558, 0.6, 0.66, 0.702, 0.75, 0.816, 0.882, 0.948, 1.02, 1.092, 1.164, 1.236, 1.308, 1.38]
 const SKIRK_SERPENT = [19.323, 20.773, 22.222, 24.154, 25.603, 27.053, 28.985, 30.917, 32.85, 34.782, 36.714, 38.647, 41.062, 43.478, 45.893]
+// Her Seven-Phase Flash Normal Attacks, and C6's extra one (damage/extraHitLines.ts)
+const SKIRK_SEVEN_PHASE = [
+  '1-Hit DMG',
+  '2-Hit DMG',
+  '3-Hit DMG (1)',
+  '3-Hit DMG (2)',
+  '4-Hit DMG (1)',
+  '4-Hit DMG (2)',
+  '5-Hit DMG',
+  'C6: Normal Attack coordinated DMG',
+]
 const SKIRK_VOID_NORMAL = [
   [6.6, 7.2, 7.8, 8.4, 9, 9.6, 10.2, 10.8, 11.4, 12, 12.6, 13.2, 13.8, 14.4, 15],
   [8.8, 9.6, 10.4, 11.2, 12, 12.8, 13.6, 14.4, 15.2, 16, 16.8, 17.6, 18.4, 19.2, 20],
@@ -438,6 +547,8 @@ const NEFER_PHANTASM = [
   'Phantasm Performance 1-Hit DMG (Shades)',
   'Phantasm Performance 2-Hit DMG (Shades)',
   'Phantasm Performance 3-Hit DMG (Shades)',
+  'C6: Phantasm Performance 2-Hit Lunar-Bloom DMG (Nefer)',
+  'C6: Phantasm Performance extra Lunar-Bloom DMG',
 ]
 // Odette's Snow Swan's Dream Stellar Glimmer DMG Bonus by Burst level (genshin-optimizer skillParam; the effect itself
 // matches the user's screenshot of her Burst)
@@ -897,7 +1008,213 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     },
     confidence: 'sourced',
   }],
+  // Varka, Lohen, Prune, Nicole, Valeriy, Mitya and Jahoda: from genshin-optimizer's Dec 2026 sheets and the in-game text
+  // in its English files
+  Varka: [
+    {
+      id: 'varka-a1',
+      label:
+        'A1: Anemo DMG and the party element\'s DMG +10% per 1,000 ATK, up to 25%. Sturm und Drang hits x1.4 with 2 Anemo or 2 members of that element, x2.2 with both',
+      final: (s, { character, party }) => {
+        const element = PARTY_ELEMENTS.find((e) => party.elements.includes(e))
+        if (!element || !ascended(character, 1)) return {}
+        const bonus = Math.min(25, (s.atk ?? 0) / 100)
+        return { anemoDmg: bonus, [ELEMENT_DMG_STAT[element]]: bonus }
+      },
+      hits: ({ character, party }) => {
+        const element = PARTY_ELEMENTS.find((e) => party.elements.includes(e))
+        if (!element || !ascended(character, 1)) return []
+        const pairs = [element, 'Anemo'].filter((e) => party.elements.filter((member) => member === e).length >= 2).length
+        return pairs === 0 ? [] : [{ labels: VARKA_HITS, scale: pairs === 1 ? 0.4 : 1.2 }]
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'varka-a4',
+      label: 'Azure Fang\'s Oath: Sturm und Drang hits deal +7.5% DMG per stack (C6: CRIT DMG +20% per stack too)',
+      toggle: { kind: 'stacks', label: 'Stacks (Swirls by the party)', max: 4 },
+      hits: ({ character, setting }) => (ascended(character, 4) ? [{ labels: VARKA_HITS, dmgBonus: 7.5 * stacks(setting) }] : []),
+      premod: ({ character, setting }) => (character.constellation >= 6 && ascended(character, 4) ? { critDmg: 20 * stacks(setting) } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'varka-c4',
+      label: 'C4: Anemo DMG and the swirled element\'s DMG +20% after he Swirls',
+      toggle: { kind: 'switch', label: 'After he Swirls' },
+      premod: ({ character, party }) => {
+        if (character.constellation < 4) return {}
+        const element = PARTY_ELEMENTS.find((e) => party.elements.includes(e))
+        return { anemoDmg: 20, ...(element ? { [ELEMENT_DMG_STAT[element]]: 20 } : {}) }
+      },
+      confidence: 'sourced',
+    },
+  ],
+  Nicole: [
+    {
+      id: 'nicole-grace',
+      label: 'Grace of Kenosis: ATK from a share of hers, capped by Skill level (C2: +300 more), and Guidance of Theosis: ATK +300 (C6: ignores 40% DEF)',
+      toggle: { kind: 'switch', label: 'After her Skill' },
+      final: (s, { character }) => {
+        const level = skillLevel(character, 3) - 1
+        return {
+          atk: Math.min(NICOLE_GRACE_CAP[level], (s.atk ?? 0) * NICOLE_GRACE_ATK[level] / 100)
+            + (ascended(character, 4) ? 300 : 0) + (character.constellation >= 2 ? 300 : 0),
+        }
+      },
+      debuffs: ({ character }) => ({
+        defIgnore: character.constellation >= 6 ? 40 : 0,
+        resShred: character.constellation >= 2 && ascended(character, 4) ? { Pyro: 25 } : {},
+      }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'nicole-hexerei',
+      label: 'Hexerei: with 2 Hexerei in the party, her own Arcane Projections add 300% of her ATK',
+      hits: ({ hexerei }) => hexerei >= 2 ? [{ labels: ['Arcane Projection DMG', 'C1: Arcane Projection: Unity DMG'], addTerms: { atk: 300 } }] : [],
+      confidence: 'sourced',
+    },
+    {
+      id: 'nicole-c4',
+      label: 'C4: Pathfinder\'s Blessing: her attacks, Skill and Burst add 70% of her ATK',
+      toggle: { kind: 'switch', label: 'Pathfinder\'s Blessing' },
+      hits: ({ character }) => character.constellation >= 4 ? [{ categories: ['normal', 'charged', 'plunging', 'skill', 'burst'], addTerms: { atk: 70 } }] : [],
+      confidence: 'sourced',
+    },
+  ],
+  Valeriy: [
+    {
+      id: 'valeriy-directive',
+      label:
+        'Offensive Directive on himself: his Electro hits add a share of his ATK (not in Radiance: Stellar-Conduct, where only Stellar-Conduct DMG gets it)',
+      toggle: { kind: 'stacks', label: 'Impact Momentum used (0: off the field)', max: 130 },
+      hits: ({ character, setting, party }) => {
+        if (party.reactions.includes('stellarconduct')) return []
+        const momentum = ascended(character, 4) ? Math.min(character.constellation >= 4 ? 130 : 100, stacks(setting)) : 0
+        const level = Math.min(15, (character.talents?.auto ?? 9) + (character.constellation >= 3 ? 3 : 0)) - 1
+        return [{
+          categories: ['normal', 'charged', 'plunging', 'skill', 'burst'],
+          elementalOnly: true,
+          addTerms: { atk: VALERIY_DIRECTIVE[level] + VALERIY_MOMENTUM * momentum },
+        }]
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'valeriy-c2',
+      label: 'C2: Elemental Mastery +100 after his Skill',
+      toggle: { kind: 'switch', label: 'After his Skill' },
+      premod: ({ character }) => (character.constellation >= 2 ? { elementalMastery: 100 } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'valeriy-c6',
+      label: 'C6: Point-Blank Bombardment and Thunderburst Shell DMG +100%, and Electro CRIT Rate +10% on enemies they hit',
+      toggle: { kind: 'switch', label: 'Enemy hit' },
+      hits: ({ character }) =>
+        character.constellation >= 6
+          ? [
+            { labels: ['Direct-Fire Mortar: Point-Blank Bombardment DMG', 'Thunderburst Shell DMG'], dmgBonus: 100 },
+            { categories: ['normal', 'charged', 'plunging', 'skill', 'burst'], elementalOnly: true, critRate: 10 },
+          ]
+          : [],
+      confidence: 'sourced',
+    },
+  ],
+  Mitya: [
+    {
+      id: 'mitya-beacons',
+      label: 'A1 (Steady State): Elemental Mastery +30 per Gradient Beacon he holds',
+      toggle: { kind: 'stacks', label: 'Gradient Beacons (4, 5 at C1; 0 when Overloaded)', max: 5 },
+      premod: ({ character, setting }) =>
+        ascended(character, 1) ? { elementalMastery: 30 * Math.min(character.constellation >= 1 ? 5 : 4, stacks(setting)) } : {},
+      confidence: 'sourced',
+    },
+    {
+      id: 'mitya-a4',
+      label: 'A4: CRIT Rate +5% per stack after making a Gradient Beacon',
+      toggle: { kind: 'stacks', label: 'Stacks', max: 4 },
+      premod: ({ character, setting }) => (ascended(character, 4) ? { critRate: 5 * stacks(setting) } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'mitya-core',
+      label:
+        'Detection Core. C2: Cryo and Electro RES -20% in the Polestar Field, Elemental Mastery +123 (Steady State) or +234 on the field (Overloaded). C6: Steady State Core hits x1.15',
+      toggle: { kind: 'stacks', label: '1 Overloaded, 2 Steady State', max: 2 },
+      premod: ({ character, setting }) => (character.constellation >= 2 ? { elementalMastery: stacks(setting) === 1 ? 234 : 123 } : {}),
+      debuffs: ({ character }) => (character.constellation >= 2 ? { resShred: { Cryo: 20, Electro: 20 } } : {}),
+      hits: ({ character, setting }) =>
+        character.constellation >= 6 && stacks(setting) === 2
+          ? [{
+            labels: ['Steady State Core DMG', 'Steady State Core Gradient Beacon Consumption DMG', 'Steady State Core Detonation DMG'],
+            scale: 0.15,
+          }]
+          : [],
+      confidence: 'sourced',
+    },
+    {
+      id: 'mitya-c1',
+      label: 'C1: CRIT DMG +40% while he is on the field with a Detection Core',
+      toggle: { kind: 'switch', label: 'Mitya on the field', offByDefault: true },
+      premod: ({ character }) => (character.constellation >= 1 ? { critDmg: 40 } : {}),
+      confidence: 'sourced',
+    },
+    {
+      id: 'mitya-c6',
+      label: 'C6: Stellar-Conduct DMG elevated by 20%',
+      elevation: ({ character }) => (character.constellation >= 6 ? { stellarconduct: 20 } : {}),
+      confidence: 'sourced',
+    },
+  ],
+  Jahoda: [
+    {
+      id: 'jahoda-a1',
+      label: 'A1: robots deal x1.3 when Pyro is the party\'s most common element (C2 in Ascendant Gleam: or the second)',
+      hits: ({ character, party }) => {
+        const counts = PARTY_ELEMENTS.map((element) => ({ element, count: party.elements.filter((e) => e === element).length }))
+          .filter((entry) => entry.count > 0).sort((a, b) => b.count - a.count)
+        const tracked = counts.slice(0, character.constellation >= 2 && party.moonsign >= 2 ? 2 : 1)
+        return ascended(character, 1) && tracked.some((entry) => entry.element === 'Pyro')
+          ? [{ labels: ['Purrsonal Coordinated Assistance Robot DMG'], scale: 0.3 }]
+          : []
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'jahoda-c6',
+      label: 'C6 (Ascendant Gleam): CRIT Rate +5% and CRIT DMG +40% after the flask fills',
+      toggle: { kind: 'switch', label: 'Flask filled' },
+      premod: ({ character, party }) => (character.constellation >= 6 && party.moonsign >= 2 ? { critRate: 5, critDmg: 40 } : {}),
+      confidence: 'sourced',
+    },
+  ],
   Lohen: [{
+    id: 'lohen-will',
+    label: 'Will to Win: Etched Into Bone and Soul and the Burst deal +0.4% per point used',
+    toggle: { kind: 'stacks', label: 'Will to Win (at most 100, 300 at C1)', max: 300 },
+    hits: ({ character, setting }) => [{
+      labels: ['Etched Into Bone and Soul DMG ×4', 'Skill DMG ×6'],
+      scale: 0.004 * Math.min(character.constellation >= 1 ? 300 : 100, stacks(setting)),
+    }],
+    confidence: 'sourced',
+  }, {
+    id: 'lohen-a4',
+    label: 'A4: ATK +15% after a teammate triggers a Cryo reaction in Masterstroke',
+    toggle: { kind: 'switch', label: 'After such a reaction' },
+    premod: ({ character }) => (ascended(character, 4) ? { atkPct: 15 } : {}),
+    confidence: 'sourced',
+  }, {
+    id: 'lohen-high-spirits',
+    label: 'High Spirits: Skill level +1 for 9-15s after his Skill',
+    toggle: { kind: 'switch', label: 'After his Skill' },
+    talentBoost: () => ({ skill: 1 }),
+    confidence: 'sourced',
+  }, {
+    id: 'lohen-c6',
+    label: 'C6: Etched Into Bone and Soul and the Burst (in Masterstroke) get CRIT DMG +175%',
+    hits: ({ character }) => (character.constellation >= 6 ? [{ labels: ['Etched Into Bone and Soul DMG ×4', 'Skill DMG ×6'], critDmg: 175 }] : []),
+    confidence: 'sourced',
+  }, {
     id: 'lohen-hexerei',
     label:
       'Hexerei: with 2 Hexerei in the party, Normal and Charged Attack DMG +40% after Etched Into Bone and Soul hits or his Burst, with Will to Win at 50% or more',
@@ -906,6 +1223,18 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     confidence: 'sourced',
   }],
   Prune: [{
+    id: 'prune-c2',
+    label: 'C2: ATK +10% during her Burst, and +5% per Bell or Oathhammer hit, up to 40%',
+    toggle: { kind: 'stacks', label: 'Hits', max: 6 },
+    premod: ({ character, setting }) => (character.constellation >= 2 ? { atkPct: 10 + 5 * stacks(setting) } : {}),
+    confidence: 'sourced',
+  }, {
+    id: 'prune-c6',
+    label: 'C6: ATK +350 after a member with Tolling Rally triggers a reaction',
+    toggle: { kind: 'switch', label: 'After such a reaction' },
+    premod: ({ character }) => (character.constellation >= 6 && ascended(character, 4) ? { atk: 350 } : {}),
+    confidence: 'sourced',
+  }, {
     id: 'prune-hexerei',
     label: 'Hexerei: with 2 Hexerei in the party, ATK +60% after a Hexerei member with Tolling Rally triggers a reaction',
     toggle: { kind: 'switch', label: 'After such a reaction' },
@@ -1069,7 +1398,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
       toggle: { kind: 'stacks', label: 'Void Rifts absorbed', max: 3 },
       hits: ({ character, setting }) => {
         const n = stacks(setting)
-        return n > 0 ? [{ categories: ['normal', 'skill'], dmgBonus: SKIRK_VOID_NORMAL[n - 1][burstLevel(character, 3) - 1] }] : []
+        return n > 0 ? [{ categories: ['normal'], dmgBonus: SKIRK_VOID_NORMAL[n - 1][burstLevel(character, 3) - 1] }] : []
       },
       confidence: 'sourced',
     },
@@ -1090,7 +1419,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
       hits: ({ character, setting }) => {
         const n = stacks(setting)
         if (!ascended(character, 4) || n === 0) return []
-        return [{ categories: ['skill'], scale: [0.1, 0.2, 0.7][n - 1] }, { categories: ['burst'], scale: [0.05, 0.15, 0.6][n - 1] }]
+        return [{ labels: SKIRK_SEVEN_PHASE, talent: 'skill', scale: [0.1, 0.2, 0.7][n - 1] }, { categories: ['burst'], scale: [0.05, 0.15, 0.6][n - 1] }]
       },
       premod: ({ character, setting }) => character.constellation >= 4 && ascended(character, 4) ? { atkPct: [0, 10, 20, 40][stacks(setting)] ?? 0 } : {},
       confidence: 'sourced',
@@ -1677,6 +2006,7 @@ export type CombatSetup = {
   settings: Record<string, BuffSetting>,
   // Hexerei characters in the party (damage/damage.ts hexereiCount), for Hexerei effects
   hexerei?: number,
+  party?: CombatParty,
 }
 
 export type AppliedEffect = { effect: CombatEffect, sourceName: string, setting: BuffSetting, counted: boolean }
@@ -1687,14 +2017,17 @@ export type ResolvedCombat = {
   // Bonuses from the final stats, added after everything else
   finals: ((stats: ScreenStats) => Stats)[],
   reactions: Partial<Record<ReactionBonusKey, number>>,
-  debuffs: { defShred: number, resShred: Partial<Record<Element | 'Physical', number>> },
+  debuffs: { defShred: number, defIgnore: number, resShred: Partial<Record<Element | 'Physical' | 'all', number>> },
+  talentBoost: TalentLevels,
   hitBuffs: HitBuff[],
   elevation: Partial<Record<SpecialKind, number>>,
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
-  specialFlatPerAtk: Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  specialFlatPerAtk: Partial<Record<SpecialKind, OwnSpecialFlat>>,
   stellarSwirlBase: number,
   reactionsPerEm: Partial<Record<ReactionBonusKey, number>>,
   reactionFlats: Partial<Record<TransformativeReaction, { perEm: number, hits: number }>>,
+  reactionCrit: Partial<Record<ReactionBonusKey, number>>,
+  reactionsFromStat: ReactionFromStat[],
 }
 
 export function defaultEffectSetting(effect: CombatEffect): BuffSetting {
@@ -1702,11 +2035,16 @@ export function defaultEffectSetting(effect: CombatEffect): BuffSetting {
   return !effect.toggle?.offByDefault
 }
 
+// A character's own kit effects: the hand-written ones, and their buffs to the party that reach them too
+export function kitEffectsOf(id: string): CombatEffect[] {
+  return [...(KIT_EFFECTS[id] ?? []), ...(MORE_KITS[id] ?? []), ...ownShares(id)]
+}
+
 // The effects that count for this character: their kit, and 4-piece sets in combat.sets that the artifacts have 4 of
 // (setCounts; the optimizer passes the 4-piece filter's set with 4)
 export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, setCounts: Map<string, number>): ResolvedCombat {
   const candidates: { effect: CombatEffect, sourceName: string }[] = [
-    ...(KIT_EFFECTS[character.id] ?? []).map((effect) => ({ effect, sourceName: character.name })),
+    ...kitEffectsOf(character.id).map((effect) => ({ effect, sourceName: character.name })),
     ...(WEAPON_EFFECTS[character.weapon?.id ?? ''] ?? []).map((effect) => ({ effect, sourceName: character.weapon?.name ?? 'Weapon' })),
     ...combat.sets.filter((id) => (setCounts.get(id) ?? 0) >= 4).flatMap((id) =>
       (SET_4PC_EFFECTS[id] ?? []).map((effect) => ({ effect, sourceName: '4-piece set' }))
@@ -1717,7 +2055,8 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     premod: {},
     finals: [],
     reactions: {},
-    debuffs: { defShred: 0, resShred: {} },
+    debuffs: { defShred: 0, defIgnore: 0, resShred: {} },
+    talentBoost: { auto: 0, skill: 0, burst: 0 },
     hitBuffs: [],
     elevation: {},
     specialCrit: {},
@@ -1725,13 +2064,21 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     stellarSwirlBase: 0,
     reactionsPerEm: {},
     reactionFlats: {},
+    reactionCrit: {},
+    reactionsFromStat: [],
   }
   for (const { effect, sourceName } of candidates) {
     const setting = combat.settings[effect.id] ?? defaultEffectSetting(effect)
     const counted = on(setting) && !(effect.toggle?.kind === 'stacks' && stacks(setting) === 0)
     resolved.applied.push({ effect, sourceName, setting, counted })
     if (!counted) continue
-    const context = { character, setting, refinement: character.weapon?.refinement ?? 1, hexerei: combat.hexerei ?? 0 }
+    const context = {
+      character,
+      setting,
+      refinement: character.weapon?.refinement ?? 1,
+      hexerei: combat.hexerei ?? 0,
+      party: combat.party ?? { elements: character.element ? [character.element] : [], moonsign: 0, reactions: [] },
+    }
     for (const [stat, value] of Object.entries(effect.premod?.(context) ?? {}) as [GenshinStatKey, number][]) {
       resolved.premod[stat] = (resolved.premod[stat] ?? 0) + value
     }
@@ -1748,6 +2095,10 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
       const old = resolved.reactionFlats[reaction]
       resolved.reactionFlats[reaction] = { perEm: (old?.perEm ?? 0) + flat.perEm, hits: Math.max(old?.hits ?? 0, flat.hits) }
     }
+    for (const [key, value] of Object.entries(effect.reactionCrit?.(context) ?? {}) as [ReactionBonusKey, number][]) {
+      resolved.reactionCrit[key] = (resolved.reactionCrit[key] ?? 0) + value
+    }
+    resolved.reactionsFromStat.push(...(effect.reactionsFromStat?.(context) ?? []))
     for (const [kind, value] of Object.entries(effect.elevation?.(context) ?? {}) as [SpecialKind, number][]) {
       resolved.elevation[kind] = (resolved.elevation[kind] ?? 0) + value
     }
@@ -1760,7 +2111,9 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     resolved.stellarSwirlBase += effect.stellarSwirlBase?.(context) ?? 0
     const debuffs = effect.debuffs?.(context)
     resolved.debuffs.defShred += debuffs?.defShred ?? 0
-    for (const [element, value] of Object.entries(debuffs?.resShred ?? {}) as [Element | 'Physical', number][]) {
+    resolved.debuffs.defIgnore += debuffs?.defIgnore ?? 0
+    for (const [talent, levels] of Object.entries(effect.talentBoost?.(context) ?? {}) as [keyof TalentLevels, number][]) resolved.talentBoost[talent] += levels
+    for (const [element, value] of Object.entries(debuffs?.resShred ?? {}) as [Element | 'Physical' | 'all', number][]) {
       resolved.debuffs.resShred[element] = (resolved.debuffs.resShred[element] ?? 0) + value
     }
   }

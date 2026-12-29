@@ -1,4 +1,5 @@
 import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
+import { EXTRA_HIT_LINES } from 'lib/games/genshin/damage/extraHitLines'
 import talentData from 'lib/games/genshin/data/generated/talents.json'
 import {
   type Element,
@@ -50,7 +51,10 @@ export type TalentHit = {
   key: string,
   label: string,
   talent: Talent,
-  category: 'normal' | 'charged' | 'plunging' | 'skill' | 'burst',
+  // 'other': extra hits that are no kind of attack, so no kind's DMG Bonus reaches them
+  category: 'normal' | 'charged' | 'plunging' | 'skill' | 'burst' | 'other',
+  // Its element when it isn't the character's own: 'party' is the teammates' (LINE_ELEMENTS)
+  element?: LineElement,
   // [scaling stat, percent at talent levels 1-15]
   terms: [ScalingStat, number[]][],
   // A plain normal, charged or plunging attack: Physical unless the character is a catalyst user or infused
@@ -65,7 +69,8 @@ export type TalentHit = {
 
 // Lunar and Stellar damage dealt directly by talents: the reaction it counts as, its factor and the RES it uses
 // Flat DMG added to each hit of some elements, for at most a number of hits in the rotation
-export type HitFlat = { flat: number, triggers: number, elements: DamageElement[] }
+// categories: only hits of these kinds, by their DMG Bonus stat (Yun Jin's Normal Attacks); no elements then means any
+export type HitFlat = { flat: number, triggers: number, elements: DamageElement[], categories?: GenshinStatKey[] }
 
 export type SpecialKind = 'lunarcharged' | 'lunarbloom' | 'lunarcrystallize' | 'stellarconduct' | 'stellarswirl'
 const SPECIAL: Record<SpecialKind, { pattern: RegExp, factor: number, resist?: DamageElement }> = {
@@ -97,6 +102,7 @@ export const BENEDICTIONS: Record<string, Benediction> = {
   Vesna: { kinds: ['stellarswirl'], stat: 'atk', perPoint: 0.007, cap: 14 },
   Anastasya: { kinds: STELLAR_BOTH, stat: 'atk', perPoint: 0.007, cap: 14 },
   Danica: { kinds: ['stellarconduct'], stat: 'atk', perPoint: 0.007, cap: 14 },
+  Mitya: { kinds: ['stellarconduct'], stat: 'elementalMastery', perPoint: 0.028, cap: 14 },
 }
 
 export function benedictionValue(benediction: Benediction, stats: Partial<Record<GenshinStatKey, number>>): number {
@@ -116,9 +122,43 @@ export function hexereiCount(ids: string[]): number {
   return new Set(ids.filter((id) => HEXEREI.has(id))).size
 }
 
-// The party's Moonsign level: one per Lunar character (1 Nascent Gleam, 2+ Ascendant Gleam)
+// Moonsign characters (genshin-optimizer's isMoonsign): the Lunar seven, and three who raise the level without a Lunar
+// reaction of their own
+export const MOONSIGN = new Set(['Ineffa', 'Flins', 'Nefer', 'Lauma', 'Linnea', 'Zibai', 'Columbina', 'Aino', 'Illuga', 'Jahoda'])
+
+// The party's Moonsign level: one per Moonsign character (1 Nascent Gleam, 2+ Ascendant Gleam)
 export function moonsignLevel(ids: string[]): number {
-  return ids.filter((id) => BENEDICTIONS[id]?.kinds.some((kind) => kind.startsWith('lunar'))).length
+  return ids.filter((id) => MOONSIGN.has(id)).length
+}
+
+// Hits that take the element of a Pyro, Hydro, Electro or Cryo teammate (Varka's right claymore, swirled elements,
+// Jahoda's flask): 'party', or the character's own without such a teammate. 'partyOrPhysical': Physical without one
+// 'physical': Skill and Burst lines that deal Physical DMG
+export type LineElement = 'party' | 'partyOrPhysical' | 'physical'
+const LINE_ELEMENTS: Record<string, [RegExp, LineElement][]> = {
+  Varka: [
+    [/^Sturm und Drang (1-Hit DMG|[23]-Hit DMG \(2\)|[45]-Hit DMG \(1\)|Charged Attack DMG \(1\))$/, 'partyOrPhysical'],
+    [/^(C1: )?(Four Winds' Ascension|Azure Devour) DMG \(1\)/, 'partyOrPhysical'],
+    [/^Skill 1-Hit DMG$/, 'party'],
+  ],
+  Prune: [[/^Clang Clang!|Oathhammer/, 'party']],
+  Jahoda: [[/^Meowball|Robot DMG$/, 'party']],
+  // The element their Burst or Skill absorbs
+  TravelerAnemo: [[/^Additional Elemental DMG$|extra DMG$/, 'party']],
+  Venti: [[/^Additional Elemental DMG$/, 'party']],
+  Sucrose: [[/^Additional Elemental DMG$/, 'party']],
+  KaedeharaKazuha: [[/^Additional Elemental DMG$|absorbed DMG$/, 'party']],
+  Sayu: [[/ Elemental DMG$/, 'party']],
+  Eula: [[/Lightfall Sword/, 'physical']],
+  Xinyan: [[/^Skill DMG$/, 'physical']],
+  ShikanoinHeizou: [[/^Windmuster Iris/, 'party']],
+  Lynette: [[/^Vivid Shot/, 'party']],
+  Chasca: [[/(Shining|Radiant) /, 'party']],
+}
+
+// That element: the first of Pyro, Hydro, Electro and Cryo among the teammates (the order these talents share)
+export function partyElement(teamElements: Element[]): Element | undefined {
+  return (['Pyro', 'Hydro', 'Electro', 'Cryo'] as const).find((element) => teamElements.includes(element))
 }
 
 // Stellar-Conduct's Polestar Field by its recorded hits (0-12, KQM): the multiplier on Stellar-Conduct damage and the
@@ -140,6 +180,20 @@ const SPECIAL_LINES: Record<string, Record<string, SpecialKind>> = {
     'Phantasm Performance 2-Hit DMG (Shades)': 'lunarbloom',
     'Phantasm Performance 3-Hit DMG (Shades)': 'lunarbloom',
   },
+  // Considered Stellar-Conduct reaction DMG (the in-game Detection Core tooltip)
+  Mitya: {
+    'Steady State Core Gradient Beacon Consumption DMG': 'stellarconduct',
+    'Steady State Core Detonation DMG': 'stellarconduct',
+  },
+  // The rest from genshin-optimizer's sheets
+  Flins: { 'Thunderous Symphony DMG': 'lunarcharged', 'Thunderous Symphony Additional DMG': 'lunarcharged' },
+  Linnea: { 'Lumi Heavy Overdrive Hammer DMG': 'lunarcrystallize', 'Lumi Million Ton Crush DMG': 'lunarcrystallize' },
+  Zibai: {
+    'Spirit Steed\'s Stride 2-Hit DMG': 'lunarcrystallize',
+    'Lunar Phase Shift 4-Hit Additional DMG': 'lunarcrystallize',
+    'Skill 2-Hit DMG': 'lunarcrystallize',
+  },
+  Columbina: { 'Moondew Cleanse DMG ×3': 'lunarbloom' },
 }
 
 function specialKind(label: string, characterId?: string): SpecialKind | undefined {
@@ -150,7 +204,8 @@ function specialKind(label: string, characterId?: string): SpecialKind | undefin
 
 type TalentFile = {
   characters: Record<string, {
-    c3: 'skill' | 'burst',
+    c3: Talent,
+    c5: Talent,
     catalyst?: boolean,
     hits: { label: string, talent: string, category: string, terms: (string | number[])[][], physical?: boolean }[],
   }>,
@@ -173,7 +228,13 @@ export type EnemyDebuffs = {
   defShred: number,
   // By element, plus 'all' for every element (Zhongli)
   resShred: Partial<Record<DamageElement | 'all', number>>,
+  // DEF the receiver's hits ignore, on top of the shred (Nicole C6)
+  defIgnore?: number,
 }
+
+// Hits a teammate's kit makes the character deal, of their own element: percent of their ATK plus flat DMG, count times
+// (Nicole's Arcane Projections). No kind of attack, so no kind's DMG Bonus
+export type TeamHit = { key: string, label: string, atk: number, flat: number, count: number }
 
 export const NO_DEBUFFS: EnemyDebuffs = { defShred: 0, resShred: {} }
 
@@ -191,6 +252,8 @@ export type Rotation = {
   reactionShare: number,
   // Inside a Stellar-Conduct Polestar Field, and the hits it has recorded (0-12)
   polestar?: { active: boolean, hits: number },
+  // Only this line counts, for the damage breakdown: leaves out the other teammates' hits (DamageSetup.teamHits)
+  only?: string,
 }
 
 export type DamageSetup = {
@@ -205,6 +268,9 @@ export type DamageSetup = {
   reactionBonus?: Partial<Record<ReactionBonusKey, number>>,
   // Buffs to some hits only (Raiden's Resolve, Nahida's Tri-Karma bonus), from damage/combatEffects.ts
   hitBuffs?: HitBuff[],
+  // The element of the lines that take a teammate's (partyElement)
+  partyElement?: Element,
+  teamHits?: TeamHit[],
   // The Lunar and Stellar kinds the team can trigger (teamReactions); missing means every kind
   teamReactions?: SpecialKind[],
   // Base DMG increase per Lunar or Stellar kind from teammates' passives (team/teamBuffs.ts), in percent. The character's
@@ -219,14 +285,20 @@ export type DamageSetup = {
   // Flat DMG added to some reactions per point of the character's Elemental Mastery (percent of EM), for at most a number
   // of triggers (Mizuki C1: Swirl and Stellar Swirl + 1,100% EM, 3 times)
   reactionFlatPerEm?: Partial<Record<TransformativeReaction, { perEm: number, hits: number }>>,
+  // Transformative reactions that don't normally CRIT: their CRIT Rate, in percent, at a CRIT DMG of 100% (Nahida C2)
+  reactionCrit?: Partial<Record<ReactionBonusKey, number>>,
+  // Flat DMG teammates add to such reactions, for at most a number of triggers (Lauma's Pale Hymn)
+  reactionFlat?: Partial<Record<ReactionBonusKey, { flat: number, hits: number }>>,
+  // Reaction DMG Bonus from the build's own stats (Nilou's Max HP, Ineffa's ATK)
+  reactionBonusFromStat?: ReactionFromStat[],
   // Per Lunar or Stellar kind: flat damage added to each hit, and CRIT Rate / CRIT DMG for it, from teammates
   specialFlat?: Partial<Record<SpecialKind, number>>,
   // How many hits of a kind get that flat DMG, when it runs out (Lauma's Pale Hymn stacks); every hit when left out
   specialFlatHits?: Partial<Record<SpecialKind, number>>,
   specialCrit?: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
-  // Per Lunar or Stellar kind: flat DMG from the character's own ATK (percent of it), for at most a number of hits
-  // (Danica's C2)
-  specialFlatPerAtk?: Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  // Per Lunar or Stellar kind: flat DMG from the character's own ATK or another stat (percent of it), for at most a number
+  // of hits (Danica's C2)
+  specialFlatPerAtk?: Partial<Record<SpecialKind, OwnSpecialFlat>>,
   // Percent on the base multiplier of triggered Stellar Swirls, not of talent hits (Anastasya's A4)
   stellarSwirlBase?: number,
   // Stellar Swirl contribution scores of the teammates who can trigger it (stellarContribution)
@@ -243,41 +315,92 @@ export function stellarContribution(level: number, stats: Partial<Record<Genshin
   return reactionLevelMultiplier(level) * (1 + 6 * em / (em + 2000) + bonus) * crit
 }
 
+export type OwnSpecialFlat = { perAtk: number, hits: number, stat?: ScalingStat }
+// Percent of DMG Bonus per point of a stat above a floor, up to a cap, for these reactions
+export type ReactionFromStat = { keys: ReactionBonusKey[], stat: GenshinStatKey, per: number, over?: number, cap?: number }
+// Grows with a stat above a floor, up to a cap
+export type FromStat = { stat: GenshinStatKey, per: number, over?: number, cap?: number }
+
 // A buff to some hits only, as data (it goes to the search's worker)
 export type HitBuff = {
   // The hits it reaches: by label, by kind, or both (a hit matches either), minus excluded labels
   labels?: string[],
   categories?: TalentHit['category'][],
   excludeLabels?: string[],
+  // Only lines of this talent, when labels repeat across talents
+  talent?: Talent,
   // Raises the hit's own multiplier by this fraction (Neuvillette's Judgment x160% is 0.6)
   scale?: number,
   // Adds percent of a stat to each hit (Raiden's Resolve, Redhorn's DEF)
   addTerms?: Partial<Record<ScalingStat, number>>,
+  // At most this many hits get addTerms and addFromStat (Shenhe's Icy Quill)
+  addHits?: number,
+  // Flat DMG per hit from a stat above a floor, up to a cap (Clorinde's A1); by: times this stat too (Sayu's C6)
+  addFromStat?: FromStat & { by?: GenshinStatKey },
   // DMG Bonus, CRIT Rate, CRIT DMG and DEF ignore for these hits, in percent
   dmgBonus?: number,
   critRate?: number,
   critDmg?: number,
   defIgnore?: number,
-  // DMG Bonus and CRIT Rate per point of Elemental Mastery above a floor, up to caps (Nahida's A4)
-  fromEm?: { over: number, dmgPer?: number, dmgCap?: number, critPer?: number, critCap?: number },
+  // DMG Bonus and CRIT Rate per point of Elemental Mastery (or stat) above a floor, up to caps (Nahida's A4)
+  fromEm?: {
+    over: number,
+    stat?: GenshinStatKey,
+    dmgPer?: number,
+    dmgCap?: number,
+    critPer?: number,
+    critCap?: number,
+    critDmgPer?: number,
+    critDmgCap?: number,
+  },
   // These hits deal x(1 + per x the stat, up to cap), worked out per build, for at most hits of them (Durin's A4: 3% per
   // 100 ATK up to 75%, 10 hits)
   scaleFromStat?: { stat: GenshinStatKey, per: number, cap: number, hits?: number },
   // For the Lunar and Stellar lines it reaches (which skip the bonuses above): reaction DMG Bonus, and CRIT Rate and
   // CRIT DMG per point of ATK up to caps, in percent (Danica's Will to Purge)
-  special?: { bonus?: number, critFromAtk?: { rate: number, rateCap: number, dmg: number, dmgCap: number } },
+  // terms: percent of a stat added to the line's multiplier (Nefer C1). flat: added after it, like specialFlat (Zibai A1).
+  // scale: x(1 + per x the stat above the floor, up to the cap) (Odette A4)
+  special?: {
+    bonus?: number,
+    critFromAtk?: { rate: number, rateCap: number, dmg: number, dmgCap: number },
+    critDmg?: number,
+    terms?: Partial<Record<ScalingStat, number>>,
+    flat?: Partial<Record<ScalingStat, number>>,
+    scale?: FromStat,
+  },
   // Leaves out Physical lines (Epochal Advent's Cryo CRIT Rate)
   elementalOnly?: boolean,
+  // Only Physical lines (Mika's C6)
+  physicalOnly?: boolean,
+  // These attacks deal the character's element (an infusion only some attacks have)
+  infuse?: boolean,
 }
+
+const fromStat = (source: FromStat, get: (stat: GenshinStatKey) => number) =>
+  Math.min(source.cap ?? Infinity, Math.max(0, get(source.stat) - (source.over ?? 0)) * source.per)
 
 function buffReaches(buff: HitBuff, hit: TalentHit): boolean {
   if (buff.excludeLabels?.includes(hit.label)) return false
-  if (buff.elementalOnly && hit.physical) return false
+  const physical = hit.physical || hit.element === 'physical'
+  if (buff.talent && buff.talent !== hit.talent) return false
+  if ((buff.elementalOnly && physical) || (buff.physicalOnly && !physical)) return false
+  if (buff.physicalOnly && !buff.labels && !buff.categories) return true
   return !!buff.labels?.includes(hit.label) || !!buff.categories?.includes(hit.category)
 }
 
+// An infusion makes a plain attack elemental, from the rotation's switch or a buff
+const isInfused = (buffs: HitBuff[], hit: TalentHit, infusion: boolean) =>
+  hit.physical && (infusion || buffs.some((buff) => buff.infuse && buffReaches({ ...buff, elementalOnly: false }, hit)))
+
+// Which buffs reach a hit, by their place in the list
+function reachingBuffs(buffs: HitBuff[], hit: TalentHit, infusion: boolean): number[] {
+  const dealt = isInfused(buffs, hit, infusion) ? { ...hit, physical: false } : hit
+  return buffs.flatMap((buff, i) => (buffReaches(buff, dealt) ? [i] : []))
+}
+
 // The DMG Bonus stat for each kind of hit
-const CATEGORY_DMG: Record<TalentHit['category'], GenshinStatKey> = {
+const CATEGORY_DMG: Record<TalentHit['category'], GenshinStatKey | undefined> = {
+  other: undefined,
   normal: 'normalDmg',
   charged: 'chargedDmg',
   plunging: 'plungingDmg',
@@ -321,7 +444,7 @@ export function migrateRotationCounts(id: string, counts: Record<string, number>
 export function characterHits(characterId: string): TalentHit[] {
   const data = characterData(characterId)
   if (!data) return []
-  const extras = EXTRA_HITS[characterId] ?? []
+  const extras = extraHitsOf(characterId)
   const hits = [...data.hits, ...extras.map((extra) => ({ ...extra, terms: extra.terms as (string | number[])[][], physical: false }))]
   const keys = hitKeys(hits)
   return hits.map((hit, i) => ({
@@ -333,6 +456,7 @@ export function characterHits(characterId: string): TalentHit[] {
     physical: !!hit.physical && !data.catalyst,
     times: Number(/×(\d+)$/.exec(hit.label)?.[1] ?? 1),
     special: specialKind(hit.label, characterId),
+    element: LINE_ELEMENTS[characterId]?.find(([pattern]) => pattern.test(hit.label))?.[1],
     ...(i >= data.hits.length ? { extra: true } : {}),
   }))
 }
@@ -340,7 +464,7 @@ export function characterHits(characterId: string): TalentHit[] {
 // Hits talents.json doesn't have (genshin-optimizer's sheets leave them out), written by hand from KQM's guides, with
 // how many the default rotation has: stellar 'with' only when the team can trigger Stellar Swirl (Radiance), 'without'
 // only when it can't
-type ExtraHit = {
+export type ExtraHit = {
   label: string,
   talent: Talent,
   category: TalentHit['category'],
@@ -356,7 +480,38 @@ const scaledLine = (characterId: string, label: string, scale: number): [Scaling
     stat as unknown as ScalingStat,
     (values as unknown as number[]).map((value) => value * scale),
   ])
+// A line that isn't in the talent data, with a multiplier for every level
+const extraHit = (
+  label: string,
+  talent: Talent,
+  category: TalentHit['category'],
+  terms: [ScalingStat, number[]][],
+  minConstellation = 0,
+): ExtraHit => ({ label, talent, category, terms, defaultCount: 0, minConstellation })
+
+// Nicole's Arcane Projections by Burst level, percent of the triggering character's ATK (genshin-optimizer skillParam)
+export const NICOLE_PROJECTION = [99, 108, 117, 126, 135, 144, 153, 162, 171, 180, 190.8, 201.6, 212.4, 223.2, 234]
+
+const extraHitsOf = (characterId: string): ExtraHit[] => [...(EXTRA_HITS[characterId] ?? []), ...(EXTRA_HIT_LINES[characterId] ?? [])]
+
 const EXTRA_HITS: Record<string, ExtraHit[]> = {
+  // Varka, Lohen, Prune, Mitya and Nicole, from genshin-optimizer's sheets; their counts come from DEFAULT_COUNTS
+  Varka: [
+    ...['Four Winds\' Ascension DMG (1)', 'Four Winds\' Ascension DMG (2)', 'Azure Devour DMG (1) ×2', 'Azure Devour DMG (2) ×2'].map((label) =>
+      extraHit(`C1: ${label}`, 'skill', label.startsWith('Azure') ? 'charged' : 'skill', scaledLine('Varka', label, 2), 1)
+    ),
+    extraHit('C2: additional strike', 'skill', 'other', [['atk', flatAllLevels(800)]], 2),
+  ],
+  Lohen: [extraHit('C2: Evilsbane Blade', 'skill', 'other', [['atk', flatAllLevels(500)]], 2)],
+  Prune: [
+    extraHit('A1: Banehunter Oathhammer DMG', 'burst', 'burst', [['atk', flatAllLevels(150)]]),
+    extraHit('C4: Banehunter Oathhammer ricochet DMG', 'burst', 'burst', [['atk', flatAllLevels(80)]], 4),
+  ],
+  Mitya: [extraHit('C4: Detection Core Stellar-Conduct DMG', 'skill', 'skill', [['elementalMastery', flatAllLevels(300)]], 4)],
+  Nicole: [
+    extraHit('Arcane Projection DMG', 'burst', 'other', [['atk', NICOLE_PROJECTION]]),
+    extraHit('C1: Arcane Projection: Unity DMG', 'burst', 'other', [['atk', flatAllLevels(600)]], 1),
+  ],
   // Mizuki, from the in-game text (the user's screenshots, Nov 7 2026; confirmed). Vast Be the Dream (her Additional
   // Talent, Lucid Revelation): when she Swirls or Stellar Swirls in Dreamdrifter, her next periodic AoE Anemo hit deals
   // 1,000% of her EM more, once every 2.5s (about 4 per Skill: Dreamdrifter lasts up to 10s with her A1's 2 x 2.5s); in
@@ -431,14 +586,13 @@ const EXTRA_HITS: Record<string, ExtraHit[]> = {
   ],
 }
 
-// Talent levels with the constellations that add 3 levels (C3 to one of skill and burst, C5 to the other)
+// Talent levels with the constellations that add 3 levels to one talent each (C3 and C5; for some the Normal Attack)
 export function boostedTalents(character: GenshinCharacter): TalentLevels {
   const base = character.talents ?? { auto: 9, skill: 9, burst: 9 }
-  const c3 = characterData(character.id)?.c3 ?? 'skill'
-  const c5 = c3 === 'skill' ? 'burst' : 'skill'
+  const { c3, c5 } = characterData(character.id) ?? { c3: 'skill', c5: 'burst' }
   const boost = (talent: Talent) => (character.constellation >= 3 && talent === c3) || (character.constellation >= 5 && talent === c5) ? 3 : 0
   return {
-    auto: Math.min(15, base.auto),
+    auto: Math.min(15, base.auto + boost('auto')),
     skill: Math.min(15, base.skill + boost('skill')),
     burst: Math.min(15, base.burst + boost('burst')),
   }
@@ -489,6 +643,65 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
       ...(constellation >= 6 ? { [`burst:C6: Doom 3-Hit ${kind} DMG`]: 1 } : {}),
     }
   },
+  // One 12s Sturm und Drang: three strings of Normal Attacks and the two uses of Four Winds' Ascension, one as Azure
+  // Devour. C1's extra use deals double, C2 adds a strike to each, and at C6 each one brings a free one of the other
+  Varka: (_, constellation) => {
+    const free = constellation >= 6 ? 1 : 0
+    const strings = Object.fromEntries(
+      characterHits('Varka').filter((hit) => /^Sturm und Drang \d-Hit/.test(hit.label)).map((hit) => [hit.key, 3]),
+    )
+    return {
+      'skill:Skill DMG': 1,
+      ...strings,
+      'skill:Four Winds\' Ascension DMG (1)': 1 + free,
+      'skill:Four Winds\' Ascension DMG (2)': 1 + free,
+      'skill:Azure Devour DMG (1) ×2': 1 + 2 * free,
+      'skill:Azure Devour DMG (2) ×2': 1 + 2 * free,
+      ...(constellation >= 1 ? { 'skill:C1: Four Winds\' Ascension DMG (1)': 1, 'skill:C1: Four Winds\' Ascension DMG (2)': 1 } : {}),
+      ...(constellation >= 2 ? { 'skill:C2: additional strike': constellation >= 6 ? 6 : 3 } : {}),
+      'burst:Skill 1-Hit DMG': 1,
+      'burst:Skill 2-Hit DMG': 1,
+    }
+  },
+  // One 13s Masterstroke: three strings, Etched Into Bone and Soul as often as it allows (3, 5 at C6) and the Burst
+  Lohen: (_, constellation) => ({
+    ...Object.fromEntries(characterHits('Lohen').filter((hit) => /^skill:\d-Hit/.test(hit.key)).map((hit) => [hit.key, 3])),
+    'skill:Etched Into Bone and Soul DMG ×4': constellation >= 6 ? 5 : 3,
+    'burst:Skill DMG ×6': 1,
+    ...(constellation >= 2 ? { 'skill:C2: Evilsbane Blade': 3 } : {}),
+  }),
+  // Off the field: the Witchlure Bell about every 2s of its 12s (16s at C6), each Swirl bringing an Oathhammer
+  Prune: (_, constellation) => {
+    const bells = constellation >= 6 ? 8 : 6
+    return {
+      'skill:Ring-A-Ding-Ding! Hexhunter Chime DMG': 1,
+      'skill:Clang Clang! Witch-tribution Comes! DMG': 1,
+      'burst:Skill DMG': 1,
+      'burst:Witchlure Bell DMG': bells,
+      'burst:A1: Banehunter Oathhammer DMG': bells,
+      ...(constellation >= 4 ? { 'burst:C4: Banehunter Oathhammer ricochet DMG': bells + 1 } : {}),
+    }
+  },
+  Nicole: () => ({ 'skill:Skill DMG': 1, 'burst:Skill DMG': 1 }),
+  // One Point-Blank Bombardment, the Skill, and the Burst's shells about once a second for 12s
+  Valeriy: () => ({
+    'auto:Direct-Fire Mortar: Point-Blank Bombardment DMG': 1,
+    'skill:Skill DMG': 1,
+    'burst:Skill DMG': 1,
+    'burst:Thunderburst Shell DMG': 12,
+  }),
+  // Detection Core: Steady State, off the field in a Stellar-Conduct team: the Core about every 3s of its 25s, about 10
+  // Beacons past the limit consumed (one is made every 1.5s), and the ones he holds detonated at the end
+  Mitya: (_, constellation) => ({
+    'skill:Tap Skill DMG': 1,
+    'skill:Steady State Core DMG': 8,
+    'skill:Steady State Core Gradient Beacon Consumption DMG': 10,
+    'skill:Steady State Core Detonation DMG': constellation >= 1 ? 5 : 4,
+    'burst:Skill DMG': 1,
+    ...(constellation >= 4 ? { 'skill:C4: Detection Core Stellar-Conduct DMG': 3 } : {}),
+  }),
+  // Without Ascendant Gleam: the full flask bursts, and the robots only heal
+  Jahoda: () => ({ 'skill:Filled Treasure Flask DMG': 1, 'burst:Skill DMG': 1 }),
   // Off the field (Maid: Royal Guard): the Storm Anchor's coordinated attacks, one Will to Protect and the Burst
   Danica: () => ({
     'skill:Skill DMG': 1,
@@ -512,7 +725,7 @@ export function defaultRotation(characterId: string, teamElements: Element[] = [
   const stellar = teamKinds.includes('stellarswirl')
   for (const hit of characterHits(characterId)) {
     if (hit.extra) {
-      const extra = EXTRA_HITS[characterId]?.find((e) => e.label === hit.label)
+      const extra = extraHitsOf(characterId).find((e) => e.label === hit.label)
       if (!extra || constellation < (extra.minConstellation ?? 0)) continue
       if ((extra.stellar === 'with' && !stellar) || (extra.stellar === 'without' && stellar)) continue
       counts[hit.key] = extra.defaultCount
@@ -538,6 +751,52 @@ export type RotationMode = {
 }
 
 export function rotationModes(characterId: string, teamElements: Element[] = [], constellation = 0): RotationMode[] {
+  const standard = () => defaultRotation(characterId, teamElements, [], constellation).counts
+  if (characterId === 'Mitya') {
+    return [
+      {
+        id: 'steady',
+        label: 'Steady',
+        description: 'Detection Core: Steady State (tap Skill), off the field',
+        onField: false,
+        counts: standard(),
+        combatSettings: { 'mitya-core': 2, 'mitya-beacons': constellation >= 1 ? 5 : 4, 'mitya-c1': false },
+      },
+      // About 12 Beacons over 15s on the field in three Charged Attacks (C6: a 34% chance to make another each)
+      {
+        id: 'overloaded',
+        label: 'Overloaded',
+        description: 'Detection Core: Overloaded (hold Skill), on the field: Gradient Detonation uses the Gradient Beacons',
+        onField: true,
+        counts: {
+          'skill:Hold Skill DMG': 1,
+          'auto:Gradient Detonation DMG': 3,
+          'auto:Gradient Detonation Stellar-Conduct DMG': constellation >= 6 ? 16 : 12,
+          'burst:Skill DMG': 1,
+          ...(constellation >= 4 ? { 'skill:C4: Detection Core Stellar-Conduct DMG': constellation >= 6 ? 3 : 2 } : {}),
+        },
+        combatSettings: { 'mitya-core': 1, 'mitya-beacons': 0, 'mitya-c1': true },
+      },
+    ]
+  }
+  if (characterId === 'Jahoda') {
+    return [
+      { id: 'no-gleam', label: 'No Gleam', description: 'Without a second Moonsign character', onField: true, counts: standard(), combatSettings: {} },
+      // The Burst's two robots (12s, about one shot each every 2.4s) and the flask's Meowballs, both of the enemy's element
+      {
+        id: 'ascendant-gleam',
+        label: 'Ascendant Gleam',
+        description: 'With another Moonsign character: Meowballs and attacking robots, in the element of a Pyro, Hydro, Electro or Cryo teammate',
+        onField: false,
+        counts: {
+          'skill:Meowball DMG': constellation >= 1 ? 7.5 : 5,
+          'burst:Skill DMG': 1,
+          'burst:Purrsonal Coordinated Assistance Robot DMG': teamElements.length > 0 && partyElement(teamElements) === 'Electro' ? 15 : 10,
+        },
+        combatSettings: {},
+      },
+    ]
+  }
   if (characterId !== 'Anastasya') return []
   const kind = anastasyaKind(teamElements)
   return [
@@ -704,7 +963,9 @@ export function reactionLevelMultiplier(level: number): number {
 type ElementTerms = {
   element: DamageElement,
   // The hit kind's DMG Bonus (Normal Attack DMG...)
-  typeStat: GenshinStatKey,
+  typeStat?: GenshinStatKey,
+  // Flat DMG of teammates' hits, summed over them (DamageSetup.teamHits)
+  flat?: number,
   terms: [ScalingStat, number][],
   dmgStat?: GenshinStatKey,
   res: number,
@@ -720,6 +981,8 @@ type ElementTerms = {
   defIgnore: number,
   fromEm: NonNullable<HitBuff['fromEm']>[],
   scaleFromStat: NonNullable<HitBuff['scaleFromStat']>[],
+  // Flat DMG from stats, with how many hits get it
+  added: { source: NonNullable<HitBuff['addFromStat']>, hits: number }[],
 }
 
 // transformative: summed reaction multiplier x level multiplier x RES over the rotation, before Elemental Mastery
@@ -741,6 +1004,10 @@ export type PreparedDamage = {
     perEm: number,
     special: boolean,
     kind?: SpecialKind,
+    key: ReactionBonusKey,
+    // CRIT multiplier of a reaction that normally has none, and teammates' flat DMG over its triggers
+    crit: number,
+    flat: number,
     count: number,
     res: number,
     contribution: boolean,
@@ -753,11 +1020,18 @@ export type PreparedDamage = {
     hits: number,
     res: number,
     critFromAtk: NonNullable<NonNullable<HitBuff['special']>['critFromAtk']>[],
+    critDmg: number,
+    // Flat DMG by stat over all its hits, RES included, and multipliers that grow with a stat
+    flat: [ScalingStat, number][],
+    scale: FromStat[],
   }[],
   specialFlat: Partial<Record<SpecialKind, number>>,
   specialFlatHits: Partial<Record<SpecialKind, number>>,
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
-  specialFlatPerAtk: Partial<Record<SpecialKind, { perAtk: number, hits: number }>>,
+  specialFlatPerAtk: Partial<Record<SpecialKind, OwnSpecialFlat>>,
+  bonusFromStat: ReactionFromStat[],
+  // The rotation's main reaction (Vaporize, Spread...)
+  reaction: Reaction,
   stellarContributors: number[],
   characterLevel: number,
   // The Base DMG increase per Lunar or Stellar kind: from teammates, and the character's own passive
@@ -844,6 +1118,13 @@ function resMultiplier(res: number): number {
   return 1 / (4 * res + 1)
 }
 
+// The element a hit deals: its own, a teammate's (party) for some, or Physical
+export function elementOfHit(hit: TalentHit, element: Element | undefined, party: Element | undefined, infusion: boolean): DamageElement {
+  if (hit.element === 'physical' || (hit.physical && !infusion)) return 'Physical'
+  if (hit.element) return party ?? (hit.element === 'partyOrPhysical' ? 'Physical' : element ?? 'Physical')
+  return element ?? 'Physical'
+}
+
 // Everything that's the same for every build, worked out once
 export function prepareDamage(setup: DamageSetup): PreparedDamage {
   const { rotation, enemy, element } = setup
@@ -859,6 +1140,16 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   const hitCounts = new Map<string, number>()
   const hitBuffs = setup.hitBuffs ?? []
   const reactionBonus = (key: ReactionBonusKey) => (setup.reactionBonus?.[key] ?? 0) / 100
+  // Added terms with a hit limit are shared out over every hit they reach
+  const addShares = hitBuffs.map((buff, index) => {
+    if (buff.addHits === undefined) return 1
+    const hits = characterHits(setup.characterId).reduce(
+      (sum, hit) =>
+        sum + (!hit.special && reachingBuffs(hitBuffs, hit, rotation.infusion).includes(index) ? Math.max(0, rotation.counts[hit.key] ?? 0) * hit.times : 0),
+      0,
+    )
+    return hits > 0 ? Math.min(1, buff.addHits / hits) : 0
+  })
   // Direct Lunar and Stellar damage, by kind and the hit buffs made for such lines ("stellarconduct|0")
   const special = new Map<string, Map<ScalingStat, number>>()
   // Direct Lunar and Stellar hits per group, for flat damage added to each
@@ -875,13 +1166,18 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       for (const [stat, value] of Object.entries(hitMultiplier(hit, setup.talents)) as [ScalingStat, number][]) {
         terms.set(stat, (terms.get(stat) ?? 0) + count * value * scale)
       }
+      for (const i of own) {
+        for (const [stat, value] of Object.entries(hitBuffs[i].special?.terms ?? {}) as [ScalingStat, number][]) {
+          terms.set(stat, (terms.get(stat) ?? 0) + count * hit.times * value * scale)
+        }
+      }
       special.set(key, terms)
       specialHits.set(key, (specialHits.get(key) ?? 0) + count * (hit.times ?? 1))
       continue
     }
-    const hitElement: DamageElement = hit.physical && !rotation.infusion ? 'Physical' : (element ?? 'Physical')
-    const reaching = hitBuffs.flatMap((buff, i) => (buffReaches(buff, hit) ? [i] : []))
-    const key = `${hitElement}|${CATEGORY_DMG[hit.category]}|${reaching.join(',')}`
+    const reaching = reachingBuffs(hitBuffs, hit, rotation.infusion)
+    const hitElement = elementOfHit(hit, element, setup.partyElement, isInfused(hitBuffs, hit, rotation.infusion))
+    const key = `${hitElement}|${CATEGORY_DMG[hit.category] ?? ''}|${reaching.join(',')}`
     const terms = byElement.get(key) ?? new Map<ScalingStat, number>()
     const scale = 1 + reaching.reduce((sum, i) => sum + (hitBuffs[i].scale ?? 0), 0)
     for (const [stat, value] of Object.entries(hitMultiplier(hit, setup.talents)) as [ScalingStat, number][]) {
@@ -890,14 +1186,14 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     // Added terms land on each hit of the line
     for (const i of reaching) {
       for (const [stat, value] of Object.entries(hitBuffs[i].addTerms ?? {}) as [ScalingStat, number][]) {
-        terms.set(stat, (terms.get(stat) ?? 0) + count * hit.times * value)
+        terms.set(stat, (terms.get(stat) ?? 0) + count * hit.times * value * addShares[i])
       }
     }
     byElement.set(key, terms)
     hitCounts.set(key, (hitCounts.get(key) ?? 0) + count * hit.times)
   }
-  const groups = [...byElement].map(([key, terms]): ElementTerms => {
-    const [hitElement, typeStat, reachingText] = key.split('|') as [DamageElement, GenshinStatKey, string]
+  const groupOf = ([key, terms]: [string, Map<ScalingStat, number>]): ElementTerms => {
+    const [hitElement, typeStat, reachingText] = key.split('|') as [DamageElement, GenshinStatKey | '', string]
     const reaching = reachingText ? reachingText.split(',').map((i) => hitBuffs[Number(i)]) : []
     const shred = (debuffs.resShred[hitElement] ?? 0) + (debuffs.resShred.all ?? 0)
     const reacts = hitElement !== 'Physical'
@@ -907,7 +1203,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       : 0
     return {
       element: hitElement,
-      typeStat,
+      typeStat: typeStat || undefined,
       terms: [...terms],
       dmgStat: hitElement === 'Physical' ? 'physicalDmg' : ELEMENT_DMG_STAT[hitElement],
       res: resMultiplier((enemy.res - shred) / 100),
@@ -921,10 +1217,23 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       defIgnore: reaching.reduce((sum, buff) => sum + (buff.defIgnore ?? 0), 0),
       fromEm: reaching.flatMap((buff) => (buff.fromEm ? [buff.fromEm] : [])),
       scaleFromStat: reaching.flatMap((buff) => (buff.scaleFromStat ? [buff.scaleFromStat] : [])),
+      added: (reachingText ? reachingText.split(',').map(Number) : []).flatMap((i) => {
+        const source = hitBuffs[i].addFromStat
+        return source ? [{ source, hits: (hitCounts.get(key) ?? 0) * addShares[i] }] : []
+      }),
     }
-  })
+  }
+  const groups = [...byElement].map(groupOf)
+  // Teammates' hits of the character's own element
+  for (const hit of setup.teamHits ?? []) {
+    if (hit.count <= 0 || (rotation.only !== undefined && rotation.only !== hit.key)) continue
+    groups.push({ ...groupOf([`${element ?? 'Physical'}||`, new Map([['atk', hit.count * hit.atk]])]), flat: hit.count * hit.flat, hits: 0 })
+  }
   const characterFactor = setup.characterLevel + 100
-  const def = characterFactor / (characterFactor + (enemy.level + 100) * Math.max(0, 1 - debuffs.defShred / 100))
+  const defWithIgnore = (ignore: number) =>
+    characterFactor
+    / (characterFactor + (enemy.level + 100) * Math.max(0, 1 - debuffs.defShred / 100) * Math.max(0, 1 - (ignore + (debuffs.defIgnore ?? 0)) / 100))
+  const def = defWithIgnore(0)
   const transformative: PreparedDamage['transformative'] = []
   for (const line of transformativeLines(element, setup.teamReactions)) {
     const count = rotation.counts[line.key] ?? 0
@@ -943,6 +1252,9 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       perEm: (setup.reactionBonusPerEm?.[bonusKey] ?? 0) / 100,
       special: !!TRANSFORMATIVE[line.reaction].special,
       kind,
+      key: bonusKey,
+      crit: 1 + Math.min(100, setup.reactionCrit?.[bonusKey] ?? 0) / 100,
+      flat: (setup.reactionFlat?.[bonusKey]?.flat ?? 0) * Math.min(count, setup.reactionFlat?.[bonusKey]?.hits ?? 0) * res,
       count,
       res,
       contribution: kind === 'stellarswirl',
@@ -961,6 +1273,14 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       terms: [...terms].map(([stat, value]): [ScalingStat, number] => [stat, value * scale]),
       bonus: reactionBonus(kind) + reaching.reduce((sum, buff) => sum + (buff.special?.bonus ?? 0), 0) / 100,
       critFromAtk: reaching.flatMap((buff) => (buff.special?.critFromAtk ? [buff.special.critFromAtk] : [])),
+      critDmg: reaching.reduce((sum, buff) => sum + (buff.special?.critDmg ?? 0), 0),
+      flat: reaching.flatMap((buff) =>
+        (Object.entries(buff.special?.flat ?? {}) as [ScalingStat, number][]).map(([stat, value]): [ScalingStat, number] => [
+          stat,
+          value * (specialHits.get(key) ?? 0) * res,
+        ])
+      ),
+      scale: reaching.flatMap((buff) => (buff.special?.scale ? [buff.special.scale] : [])),
       // Reaction DMG Bonus per point of EM reaches the direct hits of its kind too (Mizuki's Dreamdrifter on direct Stellar Swirl)
       perEm: (setup.reactionBonusPerEm?.[kind as ReactionBonusKey] ?? 0) / 100,
       kind,
@@ -971,8 +1291,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   return {
     groups,
     def,
-    defWithIgnore: (ignore: number) =>
-      characterFactor / (characterFactor + (enemy.level + 100) * Math.max(0, 1 - debuffs.defShred / 100) * Math.max(0, 1 - ignore / 100)),
+    defWithIgnore,
     reactionShare: Math.max(0, Math.min(100, rotation.reactionShare)) / 100,
     transformative,
     special: specialGroups,
@@ -984,6 +1303,8 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     specialFlatHits: setup.specialFlatHits ?? {},
     specialCrit: setup.specialCrit ?? {},
     specialFlatPerAtk: setup.specialFlatPerAtk ?? {},
+    bonusFromStat: setup.reactionBonusFromStat ?? [],
+    reaction: rotation.reaction,
     stellarContributors: setup.stellarContributors ?? [],
     characterLevel: setup.characterLevel,
   }
@@ -996,38 +1317,50 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
   const allDmg = get('allDmg')
   let total = 0
   // Flat DMG per hit from teammates, spread over the hits of its elements, at most its trigger count of them
-  const flatShares = prepared.hitFlats.map((hitFlat) => {
-    const hits = prepared.groups.reduce((sum, group) => sum + (hitFlat.elements.includes(group.element) ? group.hits : 0), 0)
-    return { elements: hitFlat.elements, share: hits > 0 ? hitFlat.flat * Math.min(1, hitFlat.triggers / hits) : 0 }
+  const flatShares = prepared.hitFlats.map(({ flat, triggers, elements, categories }) => {
+    const reaches = (group: ElementTerms) =>
+      categories
+        ? !!group.typeStat && categories.includes(group.typeStat) && (elements.length === 0 || elements.includes(group.element))
+        : elements.includes(group.element)
+    const hits = prepared.groups.reduce((sum, group) => sum + (reaches(group) ? group.hits : 0), 0)
+    return { reaches, share: hits > 0 ? flat * Math.min(1, triggers / hits) : 0 }
   })
+  // Reaction DMG Bonus that grows with the build's stats
+  const bonusFor = (key: ReactionBonusKey) =>
+    prepared.bonusFromStat.reduce((sum, bonus) => sum + (bonus.keys.includes(key) ? fromStat(bonus, get) / 100 : 0), 0)
+  const mainBonus = prepared.reaction === 'none' ? 0 : bonusFor(prepared.reaction)
   for (const group of prepared.groups) {
-    let base = 0
+    let base = group.flat ?? 0
     for (const [stat, multiplier] of group.terms) base += multiplier / 100 * get(stat)
-    for (const flat of flatShares) if (flat.share > 0 && flat.elements.includes(group.element)) base += group.hits * flat.share
+    for (const { source, hits } of group.added) base += fromStat(source, get) * hits * (source.by ? get(source.by) : 1)
+    for (const flat of flatShares) if (flat.share > 0 && flat.reaches(group)) base += group.hits * flat.share
     if (group.catalyze > 0) {
       const em = get('elementalMastery')
-      base += prepared.reactionShare * group.hits * group.catalyze * (1 + 5 * em / (em + 1200) + group.reactionBonus)
+      base += prepared.reactionShare * group.hits * group.catalyze * (1 + 5 * em / (em + 1200) + group.reactionBonus + mainBonus)
     }
     let amplify = 1
     if (group.amplifies > 0) {
       const em = get('elementalMastery')
-      amplify = 1 + prepared.reactionShare * (group.amplifies * (1 + 2.78 * em / (em + 1400) + group.reactionBonus) - 1)
+      amplify = 1 + prepared.reactionShare * (group.amplifies * (1 + 2.78 * em / (em + 1400) + group.reactionBonus + mainBonus) - 1)
     }
     let dmgBonus = group.dmgBonus
     let groupCrit = critRate + group.critRate
+    let groupCritDmg = critDmg + group.critDmg
     for (const scale of group.scaleFromStat) {
       const share = scale.hits !== undefined && group.hits > 0 ? Math.min(1, scale.hits / group.hits) : 1
       base *= 1 + Math.min(scale.cap, get(scale.stat) * scale.per) * share
     }
     for (const fromEm of group.fromEm) {
-      const over = Math.max(0, get('elementalMastery') - fromEm.over)
+      const over = Math.max(0, get(fromEm.stat ?? 'elementalMastery') - fromEm.over)
       dmgBonus += Math.min(fromEm.dmgCap ?? Infinity, over * (fromEm.dmgPer ?? 0))
       groupCrit += Math.min(fromEm.critCap ?? Infinity, over * (fromEm.critPer ?? 0))
+      groupCritDmg += Math.min(fromEm.critDmgCap ?? Infinity, over * (fromEm.critDmgPer ?? 0))
     }
-    const crit = 1 + Math.min(Math.max(groupCrit, 0), 100) / 100 * (critDmg + group.critDmg) / 100
+    const crit = 1 + Math.min(Math.max(groupCrit, 0), 100) / 100 * groupCritDmg / 100
     // total is multiplied by the shared DEF multiplier at the end; hits with DEF ignore of their own get the difference
     const defRatio = group.defIgnore > 0 && prepared.def > 0 ? prepared.defWithIgnore(group.defIgnore) / prepared.def : 1
-    total += base * (1 + ((group.dmgStat ? get(group.dmgStat) : 0) + get(group.typeStat) + allDmg + dmgBonus) / 100) * group.res * amplify * crit
+    total += base * (1 + ((group.dmgStat ? get(group.dmgStat) : 0) + (group.typeStat ? get(group.typeStat) : 0) + allDmg + dmgBonus) / 100) * group.res
+      * amplify * crit
       * defRatio
   }
   let transformative = 0
@@ -1044,11 +1377,11 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
       return 1 + ((prepared.baseBonus[kind] ?? 0) + (own?.kinds.includes(kind) ? ownValue : 0)) / 100
     }
     // CRIT with a kind's own CRIT Rate and CRIT DMG on top
-    const critFor = (kind: SpecialKind | undefined, fromAtk: PreparedDamage['special'][number]['critFromAtk'] = []) => {
+    const critFor = (kind: SpecialKind | undefined, fromAtk: PreparedDamage['special'][number]['critFromAtk'] = [], lineCritDmg = 0) => {
       const extra = kind ? prepared.specialCrit[kind] : undefined
-      if (!extra && fromAtk.length === 0) return crit
+      if (!extra && fromAtk.length === 0 && lineCritDmg === 0) return crit
       let rate = critRate + (extra?.rate ?? 0)
-      let dmg = critDmg + (extra?.dmg ?? 0)
+      let dmg = critDmg + (extra?.dmg ?? 0) + lineCritDmg
       for (const bonus of fromAtk) {
         rate += Math.min(bonus.rateCap, get('atk') * bonus.rate)
         dmg += Math.min(bonus.dmgCap, get('atk') * bonus.dmg)
@@ -1067,15 +1400,16 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
       if (!fromAtk && (!flat || cap === undefined)) return flat
       const hits = kindHits(kind)
       if (hits <= 0) return 0
-      return flat * Math.min(1, (cap ?? Infinity) / hits) + (fromAtk ? fromAtk.perAtk / 100 * get('atk') * Math.min(1, fromAtk.hits / hits) : 0)
+      return flat * Math.min(1, (cap ?? Infinity) / hits) + (fromAtk ? fromAtk.perAtk / 100 * get(fromAtk.stat ?? 'atk') * Math.min(1, fromAtk.hits / hits) : 0)
     }
     const elevated = (kind: SpecialKind | undefined) => (kind ? 1 + (prepared.elevation[kind] ?? 0) / 100 : 1)
     for (const reaction of prepared.transformative) {
       if (!reaction.special) {
-        transformative += (reaction.base + reaction.flatEm * em) * (1 + fromEm + reaction.bonus + reaction.perEm * em)
+        transformative += (reaction.base + reaction.flat + reaction.flatEm * em)
+          * (1 + fromEm + reaction.bonus + bonusFor(reaction.key) + reaction.perEm * em) * reaction.crit
         continue
       }
-      const multiplier = 1 + specialFromEm + reaction.bonus + reaction.perEm * em
+      const multiplier = 1 + specialFromEm + reaction.bonus + bonusFor(reaction.key) + reaction.perEm * em
       let value = (reaction.base * baseFactor(reaction.kind) + flatFor(reaction.kind) * reaction.count * reaction.res + reaction.flatEm * em) * multiplier
         * critFor(reaction.kind) * elevated(reaction.kind)
       if (reaction.contribution && prepared.stellarContributors.length > 0) {
@@ -1089,8 +1423,11 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
     for (const group of prepared.special) {
       let base = 0
       for (const [stat, multiplier] of group.terms) base += multiplier / 100 * get(stat)
-      transformative += (base * baseFactor(group.kind) + flatFor(group.kind) * group.hits * group.res) * (1 + specialFromEm + group.bonus + group.perEm * em)
-        * critFor(group.kind, group.critFromAtk) * elevated(group.kind)
+      for (const scale of group.scale) base *= 1 + fromStat(scale, get)
+      let flat = flatFor(group.kind) * group.hits * group.res
+      for (const [stat, percent] of group.flat) flat += percent / 100 * get(stat)
+      transformative += (base * baseFactor(group.kind) + flat) * (1 + specialFromEm + group.bonus + bonusFor(group.kind) + group.perEm * em)
+        * critFor(group.kind, group.critFromAtk, group.critDmg) * elevated(group.kind)
     }
   }
   return total * prepared.def + transformative
@@ -1107,10 +1444,17 @@ export const HIT_CATEGORY_LABELS: Record<string, string> = {
   plunging: 'Plunging Attack',
   skill: 'Elemental Skill',
   burst: 'Elemental Burst',
+  other: 'Other hits',
 }
 
 // The rotation's counted lines, talent hits and reactions, for the damage breakdown (shared/damageBreakdown.ts)
-export function rotationLines(characterId: string, element: Element | undefined, rotation: Rotation, team?: SpecialKind[]): DamageLine[] {
+export function rotationLines(
+  characterId: string,
+  element: Element | undefined,
+  rotation: Rotation,
+  team?: SpecialKind[],
+  teamHits: TeamHit[] = [],
+): DamageLine[] {
   return [
     ...characterHits(characterId).map((hit) => ({
       key: hit.key,
@@ -1119,10 +1463,11 @@ export function rotationLines(characterId: string, element: Element | undefined,
       count: rotation.counts[hit.key] ?? 0,
     })),
     ...transformativeLines(element, team).map((line) => ({ key: line.key, label: line.label, group: 'Reactions', count: rotation.counts[line.key] ?? 0 })),
+    ...teamHits.map((hit) => ({ key: hit.key, label: hit.label, group: 'Teammates', count: hit.count })),
   ]
 }
 
 // The rotation with only one line in it
 export function singleLineRotation(rotation: Rotation, line: DamageLine): Rotation {
-  return { ...rotation, counts: { [line.key]: line.count } }
+  return { ...rotation, counts: { [line.key]: line.count }, only: line.key }
 }

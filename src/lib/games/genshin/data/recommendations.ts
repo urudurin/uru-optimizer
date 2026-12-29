@@ -6,7 +6,7 @@ import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 // DPS score's benchmark may use (each option a list of set ids worn together: one id = 4-piece, two = 2 + 2), and for
 // some a Default scoring team. Hand-written from general game knowledge, never copied from a guide site (CLAUDE.md);
 // guide builds belong in the user's imported presets file, which wins over these. Every entry is unverified until the
-// user reviews it. Characters not listed keep "any main stat" and their own sets.
+// user reviews it. Characters not listed (Somnia, no talent data yet) keep "any main stat" and their own sets.
 //
 // Teams list teammates whose buffs we model (team/buffs.ts) where we can; a teammate's fourPiece is the set they wear
 // in the score (a teammate override). Teammates come from the roster, with their own gear, weapon and constellation.
@@ -15,6 +15,8 @@ export type GenshinRecommendation = {
   parts: Partial<Record<MainStatSlot, GenshinStatKey[]>>,
   sets: string[][],
   teammates?: SimulationTeammate[],
+  // When it was written, if later than RECOMMENDATIONS_REVIEWED
+  reviewed?: string,
 }
 
 export const RECOMMENDATIONS_REVIEWED = '2026-11-07'
@@ -25,7 +27,7 @@ const sucrose: SimulationTeammate = { id: 'Sucrose', fourPiece: 'ViridescentVene
 const kazuha: SimulationTeammate = { id: 'KaedeharaKazuha', fourPiece: 'ViridescentVenerer' }
 const geoCore: SimulationTeammate[] = [{ id: 'Gorou' }, { id: 'Albedo' }, { id: 'Zhongli' }]
 
-export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
+const FIRST: Record<string, GenshinRecommendation> = {
   // Pyro
   Xiangling: {
     parts: { sands: ['atkPct', 'energyRecharge', 'elementalMastery'], goblet: ['pyroDmg'], circlet: CRIT },
@@ -46,6 +48,12 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
     parts: { sands: ['atkPct', 'elementalMastery'], goblet: ['pyroDmg'], circlet: CRIT },
     sets: [['MarechausseeHunter']],
     teammates: [bennett, { id: 'Furina' }, { id: 'Xianyun' }],
+  },
+
+  Nicole: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct', ...CRIT] },
+    sets: [['CelestialGift'], ['NoblesseOblige'], ['TenacityOfTheMillelith']],
   },
 
   // Hydro
@@ -117,9 +125,15 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
   },
   // Added Dec 29 2026: Epochal Advent is made for Cryo Stellar Glimmer DMG; Danica brings Electro for Stellar-Conduct
   Anastasya: {
-    parts: { sands: ['atkPct'], goblet: ['cryoDmg', 'atkPct'], circlet: CRIT },
-    sets: [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']],
+    parts: { sands: ['atkPct'], goblet: ['atkPct', 'elementalMastery', 'cryoDmg'], circlet: CRIT },
+    sets: [['DisenchantmentInDeepShadow'], ['EpochalAdvent'], ['HeartOfTheFurnace']],
     teammates: [{ id: 'Danica', fourPiece: 'HeartOfTheFurnace' }],
+  },
+  // Lohen, Mitya, Valeriy, Nicole, Varka, Prune and Jahoda: added Dec 29 2026
+  Lohen: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['atkPct'], goblet: ['cryoDmg'], circlet: CRIT },
+    sets: [['ADayCarvedFromRisingWinds'], ['EpochalAdvent'], ['BlizzardStrayer']],
   },
   Skirk: {
     parts: { sands: ['atkPct'], goblet: ['cryoDmg'], circlet: CRIT },
@@ -128,8 +142,19 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
 
   // Electro
   Danica: {
-    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['electroDmg', 'atkPct'], circlet: CRIT },
+    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct', 'elementalMastery'], circlet: ['atkPct', ...CRIT] },
     sets: [['HeartOfTheFurnace'], ['DisenchantmentInDeepShadow'], ['NoblesseOblige']],
+  },
+
+  Mitya: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery', ...CRIT] },
+    sets: [['DisenchantmentInDeepShadow'], ['GildedDreams'], ['HeartOfTheFurnace']],
+  },
+  Valeriy: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct', 'electroDmg'], circlet: ['atkPct', ...CRIT] },
+    sets: [['HeartOfTheFurnace'], ['NoblesseOblige']],
   },
 
   // Dendro
@@ -143,8 +168,295 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
   },
 
   // Anemo
+  // His A1 wants a second Anemo and two of one other element
+  Varka: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['atkPct'], goblet: ['atkPct', 'anemoDmg'], circlet: CRIT },
+    sets: [['ADayCarvedFromRisingWinds'], ['GladiatorsFinale']],
+    teammates: [{ id: 'Prune', fourPiece: 'ViridescentVenerer' }, bennett, { id: 'Durin' }],
+  },
+  Prune: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct', 'anemoDmg'], circlet: ['atkPct', ...CRIT] },
+    sets: [['ViridescentVenerer'], ['HeartOfTheFurnace'], ['ADayCarvedFromRisingWinds']],
+  },
+  Jahoda: {
+    reviewed: '2026-12-29',
+    parts: { sands: ['energyRecharge', 'atkPct'], goblet: ['atkPct'], circlet: ['healingBonus', 'atkPct'] },
+    sets: [['ViridescentVenerer'], ['NoblesseOblige']],
+  },
   YumemizukiMizuki: {
     parts: { sands: ['elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery'] },
-    sets: [['ViridescentVenerer']],
+    sets: [['ViridescentVenerer'], ['ScarletProof']],
   },
 }
+
+// Everyone else, added Dec 29 2026: main stats from what their damage, heals or buffs scale on (data/statPriorities.ts
+// and the talent data), sets by which 4-piece fits that, and a scoring team only for well-known teams
+type Mains = GenshinStatKey[]
+const HEAL: Mains = ['healingBonus']
+const build = (sands: Mains, goblet: Mains, circlet: Mains, sets: string[][], ...teammates: SimulationTeammate[]): GenshinRecommendation => ({
+  reviewed: '2026-12-29',
+  parts: { sands, goblet, circlet },
+  sets,
+  ...(teammates.length > 0 ? { teammates } : {}),
+})
+const member = (id: string, fourPiece?: string): SimulationTeammate => (fourPiece ? { id, fourPiece } : { id })
+const zhongli = member('Zhongli', 'TenacityOfTheMillelith')
+const shenhe = member('Shenhe', 'NoblesseOblige')
+const furina = member('Furina', 'GoldenTroupe')
+
+const REST: Record<string, GenshinRecommendation> = {
+  // Pyro
+  TravelerPyro: build(['atkPct', 'energyRecharge'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
+  Amber: build(['atkPct', 'energyRecharge'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
+  Diluc: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['CrimsonWitchOfFlames'], ['MarechausseeHunter']], bennett, furina, member('Xianyun')),
+  Klee: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['ADayCarvedFromRisingWinds'], ['CrimsonWitchOfFlames']], bennett, sucrose, member('Durin')),
+  Xinyan: build(['atkPct'], ['physicalDmg', 'pyroDmg'], CRIT, [['PaleFlame'], ['BloodstainedChivalry', 'PaleFlame']]),
+  HuTao: build(
+    ['hpPct', 'elementalMastery'],
+    ['pyroDmg'],
+    CRIT,
+    [['CrimsonWitchOfFlames'], ['ShimenawasReminiscence']],
+    member('Yelan'),
+    member('Xingqiu'),
+    zhongli,
+  ),
+  Yanfei: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['CrimsonWitchOfFlames'], ['WanderersTroupe']], bennett, member('Xingqiu'), zhongli),
+  Yoimiya: build(
+    ['atkPct', 'elementalMastery'],
+    ['pyroDmg'],
+    CRIT,
+    [['ShimenawasReminiscence'], ['CrimsonWitchOfFlames']],
+    member('YunJin'),
+    member('Xingqiu'),
+    bennett,
+  ),
+  Thoma: build(['hpPct', 'energyRecharge'], ['hpPct'], ['hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
+  Bennett: build(['energyRecharge', 'hpPct'], ['hpPct', 'pyroDmg'], ['healingBonus', 'hpPct', 'critRate'], [['NoblesseOblige']]),
+  Dehya: build(['atkPct', 'hpPct'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['CrimsonWitchOfFlames'], ['TenacityOfTheMillelith']]),
+  Lyney: build(['atkPct'], ['pyroDmg'], CRIT, [['MarechausseeHunter']], bennett, member('Xiangling'), kazuha),
+  Chevreuse: build(['hpPct', 'energyRecharge'], ['hpPct'], ['healingBonus', 'hpPct'], [['NoblesseOblige'], ['SongOfDaysPast']]),
+  Durin: build(['atkPct'], ['pyroDmg', 'atkPct'], CRIT, [['ADayCarvedFromRisingWinds'], ['EmblemOfSeveredFate'], ['NoblesseOblige']]),
+
+  // Hydro
+  TravelerHydro: build(['atkPct', 'hpPct'], ['hydroDmg'], CRIT, [['HeartOfDepth', 'NymphsDream'], ['GoldenTroupe']]),
+  Barbara: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['OceanHuedClam'], ['MaidenBeloved']]),
+  Mona: build(['energyRecharge', 'atkPct'], ['hydroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige'], ['ADayCarvedFromRisingWinds']]),
+  Tartaglia: build(['atkPct'], ['hydroDmg'], CRIT, [['HeartOfDepth'], ['NymphsDream']], member('Xiangling'), bennett, kazuha),
+  Candace: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['NoblesseOblige'], ['EmblemOfSeveredFate']]),
+  Neuvillette: build(['hpPct'], ['hydroDmg', 'hpPct'], CRIT, [['MarechausseeHunter']], furina, kazuha, zhongli),
+  Furina: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], CRIT, [['GoldenTroupe']]),
+  Sigewinne: build(['hpPct'], ['hpPct', 'hydroDmg'], ['healingBonus', ...CRIT], [['OceanHuedClam'], ['SongOfDaysPast']]),
+  Mualani: build(['hpPct', 'elementalMastery'], ['hydroDmg'], CRIT, [['ObsidianCodex']], member('Mavuika'), member('Xilonen'), member('Citlali')),
+  Dahlia: build(['hpPct', 'energyRecharge'], ['hpPct'], ['hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
+  Aino: build(['energyRecharge', 'elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['SilkenMoonsSerenade'], ['Instructor']]),
+  Columbina: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade']]),
+  Vodyanitsa: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['HeartOfTheFurnace'], [
+    'EmblemOfSeveredFate',
+  ]]),
+
+  // Electro
+  TravelerElectro: build(['energyRecharge', 'atkPct'], ['electroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
+  Lisa: build(['atkPct', 'elementalMastery'], ['electroDmg'], CRIT, [['GoldenTroupe'], ['ThunderingFury'], ['ADayCarvedFromRisingWinds']]),
+  Fischl: build(['atkPct'], ['electroDmg'], CRIT, [['GoldenTroupe'], ['ThunderingFury', 'GladiatorsFinale']]),
+  Keqing: build(
+    ['atkPct', 'elementalMastery'],
+    ['electroDmg'],
+    CRIT,
+    [['ThunderingFury'], ['ADayCarvedFromRisingWinds']],
+    member('Fischl', 'GoldenTroupe'),
+    member('Nahida', 'DeepwoodMemories'),
+    kazuha,
+  ),
+  RaidenShogun: build(
+    ['energyRecharge', 'atkPct'],
+    ['electroDmg', 'atkPct'],
+    CRIT,
+    [['EmblemOfSeveredFate']],
+    member('KujouSara', 'NoblesseOblige'),
+    kazuha,
+    member('Bennett', 'TenacityOfTheMillelith'),
+  ),
+  KujouSara: build(['energyRecharge', 'atkPct'], ['electroDmg'], ['atkPct', ...CRIT], [['NoblesseOblige'], ['EmblemOfSeveredFate']]),
+  YaeMiko: build(
+    ['atkPct', 'elementalMastery'],
+    ['electroDmg'],
+    CRIT,
+    [['GoldenTroupe'], ['GildedDreams'], ['ADayCarvedFromRisingWinds']],
+    member('Fischl', 'GoldenTroupe'),
+    member('Nahida', 'DeepwoodMemories'),
+    kazuha,
+  ),
+  KukiShinobu: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['FlowerOfParadiseLost'], ['GildedDreams']]),
+  Dori: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['NoblesseOblige'], ['OceanHuedClam']]),
+  Cyno: build(
+    ['atkPct', 'elementalMastery'],
+    ['electroDmg'],
+    CRIT,
+    [['GildedDreams'], ['ThunderingFury'], ['ADayCarvedFromRisingWinds']],
+    member('Nahida', 'DeepwoodMemories'),
+    furina,
+    member('Baizhu'),
+  ),
+  Sethos: build(['elementalMastery', 'atkPct'], ['electroDmg', 'elementalMastery'], CRIT, [['WanderersTroupe'], ['GildedDreams'], [
+    'ADayCarvedFromRisingWinds',
+  ]]),
+  Clorinde: build(
+    ['atkPct'],
+    ['electroDmg'],
+    CRIT,
+    [['FragmentOfHarmonicWhimsy'], ['ThunderingFury']],
+    member('Chevreuse'),
+    member('Fischl', 'GoldenTroupe'),
+    bennett,
+  ),
+  Ororon: build(['atkPct', 'energyRecharge'], ['electroDmg'], CRIT, [['ThunderingFury', 'GladiatorsFinale'], ['NoblesseOblige'], [
+    'ADayCarvedFromRisingWinds',
+  ]]),
+  Iansan: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['NoblesseOblige']]),
+  Alyosha: build(['energyRecharge', 'atkPct'], ['electroDmg', 'atkPct'], CRIT, [['NoblesseOblige'], ['EmblemOfSeveredFate'], ['DisenchantmentInDeepShadow']]),
+  Ineffa: build(['atkPct'], ['atkPct', 'electroDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['GladiatorsFinale']]),
+  Flins: build(
+    ['atkPct'],
+    ['atkPct', 'electroDmg'],
+    CRIT,
+    [['NightOfTheSkysUnveiling']],
+    member('Ineffa', 'SilkenMoonsSerenade'),
+    member('Columbina', 'AubadeOfMorningstarAndMoon'),
+    sucrose,
+  ),
+
+  // Cryo
+  TravelerCryo: build(['atkPct', 'energyRecharge'], ['cryoDmg', 'atkPct'], CRIT, [['EpochalAdvent'], ['NoblesseOblige']]),
+  Kaeya: build(['atkPct', 'energyRecharge'], ['cryoDmg'], CRIT, [['EmblemOfSeveredFate'], ['BlizzardStrayer']]),
+  KamisatoAyaka: build(['atkPct'], ['cryoDmg'], CRIT, [['BlizzardStrayer']], shenhe, member('SangonomiyaKokomi', 'TenacityOfTheMillelith'), kazuha),
+  Ganyu: build(
+    ['atkPct', 'elementalMastery'],
+    ['cryoDmg'],
+    CRIT,
+    [['BlizzardStrayer'], ['WanderersTroupe']],
+    shenhe,
+    member('SangonomiyaKokomi', 'TenacityOfTheMillelith'),
+    kazuha,
+  ),
+  Qiqi: build(['atkPct', 'energyRecharge'], ['atkPct'], ['healingBonus', 'atkPct'], [['OceanHuedClam'], ['TenacityOfTheMillelith']]),
+  Diona: build(['energyRecharge', 'hpPct'], ['hpPct'], ['healingBonus', 'hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
+  Rosaria: build(['atkPct', 'energyRecharge'], ['cryoDmg'], CRIT, [['EmblemOfSeveredFate'], ['BlizzardStrayer'], ['NoblesseOblige']]),
+  Eula: build(
+    ['atkPct'],
+    ['physicalDmg'],
+    CRIT,
+    [['PaleFlame'], ['BloodstainedChivalry', 'PaleFlame']],
+    member('RaidenShogun', 'EmblemOfSeveredFate'),
+    member('Rosaria', 'NoblesseOblige'),
+    zhongli,
+  ),
+  Aloy: build(['atkPct'], ['cryoDmg'], CRIT, [['BlizzardStrayer'], ['NoblesseOblige']]),
+  Shenhe: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['NoblesseOblige'], ['GladiatorsFinale', 'ShimenawasReminiscence']]),
+  Layla: build(['hpPct'], ['hpPct'], ['hpPct'], [['TenacityOfTheMillelith'], ['NoblesseOblige']]),
+  Mika: build(['hpPct', 'energyRecharge'], ['hpPct'], ['healingBonus', 'hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
+  Freminet: build(['atkPct'], ['physicalDmg', 'cryoDmg'], CRIT, [['PaleFlame'], ['BlizzardStrayer']]),
+  Wriothesley: build(['atkPct', 'elementalMastery'], ['cryoDmg'], CRIT, [['MarechausseeHunter'], ['BlizzardStrayer']], shenhe, furina, kazuha),
+  Charlotte: build(['atkPct', 'energyRecharge'], ['atkPct'], ['healingBonus', 'atkPct'], [['NoblesseOblige'], ['OceanHuedClam']]),
+  Citlali: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['Instructor'], ['TenacityOfTheMillelith']]),
+  Escoffier: build(['atkPct', 'energyRecharge'], ['atkPct', 'cryoDmg'], CRIT, [['GoldenTroupe'], ['NoblesseOblige']]),
+  Sandrone: build(['atkPct'], ['atkPct', 'cryoDmg'], CRIT, [['DisenchantmentInDeepShadow'], ['EpochalAdvent'], ['HeartOfTheFurnace']]),
+  Odette: build(['atkPct'], ['atkPct', 'elementalMastery', 'cryoDmg'], CRIT, [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
+
+  // Anemo
+  TravelerAnemo: build(['energyRecharge', 'atkPct'], ['anemoDmg'], CRIT, [['ViridescentVenerer']]),
+  Jean: build(['atkPct', 'energyRecharge'], ['atkPct', 'anemoDmg'], ['healingBonus', ...CRIT], [['ViridescentVenerer']]),
+  Venti: build(['elementalMastery', 'atkPct', 'energyRecharge'], ['elementalMastery', 'anemoDmg'], ['elementalMastery', ...CRIT], [['ViridescentVenerer']]),
+  Xiao: build(
+    ['atkPct'],
+    ['anemoDmg'],
+    CRIT,
+    [['VermillionHereafter'], ['MarechausseeHunter'], ['LongNightsOath']],
+    member('Faruzan', 'TenacityOfTheMillelith'),
+    furina,
+    member('Xianyun', 'ViridescentVenerer'),
+  ),
+  Sucrose: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
+  KaedeharaKazuha: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
+  Sayu: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer']]),
+  ShikanoinHeizou: build(['atkPct', 'elementalMastery'], ['anemoDmg'], CRIT, [['ViridescentVenerer'], ['GoldenTroupe']]),
+  Wanderer: build(
+    ['atkPct'],
+    ['anemoDmg'],
+    CRIT,
+    [['DesertPavilionChronicle'], ['ShimenawasReminiscence']],
+    member('Faruzan', 'TenacityOfTheMillelith'),
+    bennett,
+    member('Zhongli'),
+  ),
+  Faruzan: build(['energyRecharge', 'atkPct'], ['anemoDmg', 'atkPct'], ['atkPct', 'critRate'], [['TenacityOfTheMillelith'], ['NoblesseOblige'], [
+    'EmblemOfSeveredFate',
+  ]]),
+  Lynette: build(['atkPct', 'energyRecharge'], ['anemoDmg'], CRIT, [['ViridescentVenerer'], ['EmblemOfSeveredFate']]),
+  Xianyun: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct', 'healingBonus'], [['ViridescentVenerer'], ['NoblesseOblige']]),
+  Chasca: build(['atkPct'], ['anemoDmg', 'atkPct'], CRIT, [['ObsidianCodex']], bennett, furina, member('Ororon')),
+  LanYan: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['ViridescentVenerer'], ['TenacityOfTheMillelith']]),
+  Ifa: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer']]),
+  Vesna: build(['atkPct'], ['elementalMastery', 'atkPct', 'anemoDmg'], CRIT, [['ScarletProof'], ['ViridescentVenerer'], ['HeartOfTheFurnace']]),
+
+  // Dendro
+  TravelerDendro: build(['energyRecharge', 'atkPct'], ['dendroDmg'], CRIT, [['DeepwoodMemories'], ['EmblemOfSeveredFate']]),
+  Collei: build(['atkPct', 'energyRecharge'], ['dendroDmg'], CRIT, [['DeepwoodMemories'], ['EmblemOfSeveredFate']]),
+  Tighnari: build(
+    ['elementalMastery', 'atkPct'],
+    ['dendroDmg'],
+    CRIT,
+    [['WanderersTroupe'], ['DeepwoodMemories'], ['GildedDreams']],
+    member('YaeMiko', 'GoldenTroupe'),
+    member('Fischl', 'GoldenTroupe'),
+    zhongli,
+  ),
+  Nahida: build(['elementalMastery'], ['dendroDmg', 'elementalMastery'], [...CRIT, 'elementalMastery'], [['DeepwoodMemories'], ['GildedDreams']]),
+  Alhaitham: build(
+    ['elementalMastery', 'atkPct'],
+    ['dendroDmg'],
+    CRIT,
+    [['GildedDreams'], ['DeepwoodMemories']],
+    member('Nahida', 'DeepwoodMemories'),
+    member('KukiShinobu'),
+    member('Xingqiu'),
+  ),
+  Yaoyao: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
+  Kaveh: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['FlowerOfParadiseLost'], ['GildedDreams']]),
+  Baizhu: build(['hpPct', 'energyRecharge'], ['hpPct'], ['healingBonus', 'hpPct'], [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
+  Kirara: build(['hpPct'], ['hpPct'], ['hpPct'], [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
+  Lauma: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['SilkenMoonsSerenade'], ['DeepwoodMemories']]),
+  Nefer: build(
+    ['elementalMastery'],
+    ['elementalMastery', 'dendroDmg'],
+    CRIT,
+    [['NightOfTheSkysUnveiling']],
+    member('Lauma', 'SilkenMoonsSerenade'),
+    member('Aino'),
+    member('Nahida', 'DeepwoodMemories'),
+  ),
+
+  // Geo
+  TravelerGeo: build(['atkPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['EmblemOfSeveredFate'], ['ArchaicPetra']]),
+  Ningguang: build(['atkPct'], ['geoDmg'], CRIT, [['NighttimeWhispersInTheEchoingWoods'], ['WanderersTroupe'], ['ArchaicPetra']]),
+  Zhongli: build(['hpPct'], ['hpPct', 'geoDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['ArchaicPetra']]),
+  Gorou: build(['energyRecharge', 'defPct'], ['defPct', 'geoDmg'], ['defPct', 'critRate'], [['NoblesseOblige'], ['HuskOfOpulentDreams']]),
+  YunJin: build(['energyRecharge', 'defPct'], ['defPct'], ['defPct'], [['HuskOfOpulentDreams'], ['NoblesseOblige']]),
+  Chiori: build(['defPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['HuskOfOpulentDreams']], member('AratakiItto'), member('Gorou'), member('Zhongli')),
+  Kachina: build(['defPct', 'energyRecharge'], ['geoDmg'], CRIT, [['HuskOfOpulentDreams'], ['GoldenTroupe']]),
+  Xilonen: build(['defPct', 'energyRecharge'], ['defPct'], ['healingBonus', 'defPct'], [['HuskOfOpulentDreams'], ['ArchaicPetra']]),
+  Zibai: build(
+    ['defPct'],
+    ['defPct', 'geoDmg'],
+    CRIT,
+    [['NightOfTheSkysUnveiling'], ['HuskOfOpulentDreams']],
+    member('Linnea', 'SilkenMoonsSerenade'),
+    member('Columbina', 'AubadeOfMorningstarAndMoon'),
+    member('Illuga'),
+  ),
+  Illuga: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', ...CRIT], [['SilkenMoonsSerenade'], ['Instructor']]),
+  Linnea: build(['defPct', 'energyRecharge'], ['defPct', 'geoDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['HuskOfOpulentDreams']]),
+}
+
+export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = { ...FIRST, ...REST }

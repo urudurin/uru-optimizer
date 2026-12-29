@@ -2122,6 +2122,7 @@
       "skill.holdDmg": ["skill:Hold Skill DMG"],
       "skill.steadyDmg": ["skill:Steady State Core DMG"],
       "skill.steadyConsumptionDmg": ["skill:Steady State Core Gradient Beacon Consumption DMG"],
+      "skill.steadyDetonationDmg": ["skill:Steady State Core Detonation DMG"],
       "burst.skillDmg": ["burst:Skill DMG"],
       "burst.skillDmgAtk": ["burst:Skill DMG"],
       "burst.skillDmgEleMas": ["burst:Skill DMG"]

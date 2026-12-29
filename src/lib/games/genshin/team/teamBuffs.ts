@@ -1,11 +1,16 @@
+import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
 import {
   BENEDICTIONS,
   benedictionValue,
   type EnemyDebuffs,
   hexereiCount,
+  type HitBuff,
   type HitFlat,
+  MOONSIGN,
   moonsignLevel,
   type SpecialKind,
+  type TeamHit,
+  teamReactions,
 } from 'lib/games/genshin/damage/damage'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
@@ -81,6 +86,8 @@ export type AppliedBuff = {
   setting: BuffSetting,
   stat?: BuffStat,
   value: number,
+  // For extraHit: the flat DMG each hit adds
+  flat?: number,
   // Counted in the totals
   counted: boolean,
   // Why not, when it isn't
@@ -98,6 +105,13 @@ export type TeamBuffResult = TeamBuffTotals & {
   vaporizeBonus: number,
   // Flat DMG per hit of some elements, for a number of hits (Shenhe's Icy Quill, Vodyanitsa's Lead Vocal)
   hitFlats: HitFlat[],
+  // Reaction DMG Bonus, CRIT Rate and flat DMG by reaction, and buffs to some of the receiver's hits
+  reactionBonus: Partial<Record<ReactionBonusKey, number>>,
+  reactionCrit: Partial<Record<ReactionBonusKey, number>>,
+  reactionFlat: Partial<Record<ReactionBonusKey, { flat: number, hits: number }>>,
+  hitBuffs: HitBuff[],
+  // Hits the receiver deals because of a teammate (Nicole's Arcane Projections)
+  teamHits: TeamHit[],
   // The party's Moonsign level, and the Lunar and Stellar Base DMG increase teammates' passives give, by kind
   moonsign: number,
   baseBonus: Partial<Record<SpecialKind, number>>,
@@ -179,12 +193,12 @@ export function teamBuffsFor(
   // Moonsign: one level per Lunar character in the party; Ascendant Gleam (2+) lets non-Moonsign teammates buff Lunar DMG
   const moonsign = moonsignLevel([receiver.id, ...teammates.map((c) => c.id)])
   const hexerei = hexereiCount([receiver.id, ...teammates.map((c) => c.id)])
-  const isMoonsign = (id: string) => BENEDICTIONS[id]?.kinds.some((kind) => kind.startsWith('lunar')) ?? false
+  const reactions = teamReactions([receiver.id, ...teammates.map((c) => c.id)])
   const candidates: { buff: TeamBuff, sourceName: string, giver?: (typeof givers)[number] }[] = []
   for (const giver of givers) {
     const { character } = giver
     for (const buff of CHARACTER_BUFFS[character.id] ?? []) candidates.push({ buff, sourceName: character.name, giver })
-    if (moonsign >= 2 && !isMoonsign(character.id)) { for (const buff of ANY_MEMBER_BUFFS) candidates.push({ buff, sourceName: character.name, giver }) }
+    if (moonsign >= 2 && !MOONSIGN.has(character.id)) { for (const buff of ANY_MEMBER_BUFFS) candidates.push({ buff, sourceName: character.name, giver }) }
     for (const buff of WEAPON_BUFFS[character.weapon?.id ?? ''] ?? []) {
       candidates.push({ buff, sourceName: `${character.name}'s ${character.weapon?.name}`, giver })
     }
@@ -214,13 +228,16 @@ export function teamBuffsFor(
       giverBaseAtk: giver?.baseAtk ?? 0,
       receiver,
       setting,
+      elements: [receiver, ...teammates].flatMap((c) => c.element ?? []),
       teamMaxElementalMastery,
       hexerei,
+      moonsign,
+      reactions,
     }
     const stat = typeof buff.stat === 'function' ? buff.stat(context) : buff.stat
     const value = stat ? buff.value(context) : 0
     if (!stat || value <= 0) return { ...base, stat, value: 0, counted: false, reason: buff.blockedBy?.(context) ?? 'Doesn\'t apply' }
-    return { ...base, stat, value, counted: true }
+    return { ...base, stat, value, counted: true, ...(stat === 'extraHit' ? { flat: buff.hitFlatDmg?.(context) ?? 0 } : {}) }
   })
 
   // Buffs that don't stack: only the biggest of each group counts
@@ -246,6 +263,11 @@ export function teamBuffsFor(
   let vaporizeBonus = 0
   let stellarSwirlBase = 0
   const hitFlats: HitFlat[] = []
+  const teamHits: TeamHit[] = []
+  const reactionBonus: TeamBuffResult['reactionBonus'] = {}
+  const reactionCrit: TeamBuffResult['reactionCrit'] = {}
+  const reactionFlat: TeamBuffResult['reactionFlat'] = {}
+  const hitBuffs: HitBuff[] = []
   const specialBonus: Partial<Record<SpecialKind, number>> = {}
   const specialFlat: Partial<Record<SpecialKind, number>> = {}
   const specialFlatHits: Partial<Record<SpecialKind, number>> = {}
@@ -265,13 +287,41 @@ export function teamBuffsFor(
       vaporizeBonus += entry.value
       continue
     }
+    if (entry.stat === 'reactionBonus' || entry.stat === 'reactionCrit') {
+      const totals = entry.stat === 'reactionBonus' ? reactionBonus : reactionCrit
+      for (const key of entry.buff.reactionKeys ?? []) totals[key] = (totals[key] ?? 0) + entry.value
+      continue
+    }
+    if (entry.stat === 'reactionFlat') {
+      for (const key of entry.buff.reactionKeys ?? []) {
+        const old = reactionFlat[key]
+        reactionFlat[key] = { flat: (old?.flat ?? 0) + entry.value, hits: Math.max(old?.hits ?? 0, entry.buff.flatTriggers ?? Infinity) }
+      }
+      continue
+    }
+    if (entry.stat === 'hitBuff') {
+      if (entry.buff.hitBuffOf) hitBuffs.push(entry.buff.hitBuffOf(entry.value))
+      continue
+    }
     if (entry.stat === 'stellarSwirlBase') {
       stellarSwirlBase += entry.value
       continue
     }
+    if (entry.stat === 'extraHit') {
+      teamHits.push({
+        key: `team:${entry.key}`,
+        label: `${entry.sourceName}: ${entry.buff.hitName ?? entry.buff.label}`,
+        atk: entry.value,
+        flat: entry.flat ?? 0,
+        count: typeof entry.setting === 'number' ? entry.setting : 1,
+      })
+      continue
+    }
     if (entry.stat === 'hitFlat') {
       const triggers = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : Infinity)
-      if (entry.value > 0 && triggers > 0) hitFlats.push({ flat: entry.value, triggers, elements: entry.buff.flatElements ?? [] })
+      if (entry.value > 0 && triggers > 0) {
+        hitFlats.push({ flat: entry.value, triggers, elements: entry.buff.flatElements ?? [], categories: entry.buff.flatCategories })
+      }
       continue
     }
     if (isSpecialStat(entry.stat)) {
@@ -280,7 +330,8 @@ export function teamBuffsFor(
       else if (field === 'specialElevation') specialElevation[kind] = (specialElevation[kind] ?? 0) + entry.value
       else if (field === 'specialFlat') {
         specialFlat[kind] = (specialFlat[kind] ?? 0) + entry.value
-        if (entry.buff.capsHits && typeof entry.setting === 'number') specialFlatHits[kind] = Math.max(specialFlatHits[kind] ?? 0, entry.setting)
+        const cap = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : undefined)
+        if (entry.buff.capsHits && cap !== undefined) specialFlatHits[kind] = Math.max(specialFlatHits[kind] ?? 0, cap)
       } else {
         const crit = specialCrit[kind] ??= { rate: 0, dmg: 0 }
         if (field === 'specialCritRate') crit.rate += entry.value
@@ -290,6 +341,7 @@ export function teamBuffsFor(
     }
     if (isDebuff(entry.stat)) {
       if (entry.stat === 'defShred') debuffs.defShred += entry.value
+      else if (entry.stat === 'defIgnore') debuffs.defIgnore = (debuffs.defIgnore ?? 0) + entry.value
       else {
         const element = entry.stat.slice('resShred:'.length) as keyof EnemyDebuffs['resShred']
         debuffs.resShred[element] = (debuffs.resShred[element] ?? 0) + entry.value
@@ -315,6 +367,11 @@ export function teamBuffsFor(
     bloomBonus,
     vaporizeBonus,
     hitFlats,
+    reactionBonus,
+    reactionCrit,
+    reactionFlat,
+    hitBuffs,
+    teamHits,
     moonsign,
     baseBonus,
     specialBonus,

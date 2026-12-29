@@ -9,6 +9,7 @@
   "characters": {
     "KamisatoAyaka": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -347,6 +348,7 @@
     },
     "Jean": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -666,6 +668,7 @@
     },
     "Lisa": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -978,6 +981,7 @@
     },
     "TravelerAnemo": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -1293,6 +1297,7 @@
     },
     "TravelerGeo": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -1551,6 +1556,7 @@
     },
     "TravelerElectro": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -1863,6 +1869,7 @@
     },
     "TravelerDendro": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -2194,6 +2201,7 @@
     },
     "TravelerHydro": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -2514,6 +2522,7 @@
     },
     "TravelerPyro": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -2818,6 +2827,7 @@
     },
     "TravelerCryo": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -3203,6 +3213,7 @@
     },
     "Barbara": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -3444,6 +3455,7 @@
     },
     "Kaeya": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -3783,6 +3795,7 @@
     },
     "Diluc": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -4124,6 +4137,7 @@
     },
     "Razor": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -4441,6 +4455,7 @@
     },
     "Amber": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -4698,6 +4713,7 @@
     },
     "Venti": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG (1)",
@@ -5099,6 +5115,7 @@
     },
     "Xiangling": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -5458,6 +5475,7 @@
     },
     "Beidou": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -5803,6 +5821,7 @@
     },
     "Xingqiu": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -6206,6 +6225,7 @@
     },
     "Xiao": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG (1)",
@@ -6574,6 +6594,7 @@
     },
     "Ningguang": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -6615,7 +6636,7 @@
         {
           "label": "DMG per Star Jade",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -6781,6 +6802,7 @@
     },
     "Klee": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -7045,6 +7067,7 @@
     },
     "Zhongli": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -7356,6 +7379,7 @@
     },
     "Fischl": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -7667,6 +7691,7 @@
     },
     "Bennett": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -8023,6 +8048,7 @@
     },
     "Tartaglia": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -8305,7 +8331,7 @@
         {
           "label": "1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8332,7 +8358,7 @@
         {
           "label": "2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8359,7 +8385,7 @@
         {
           "label": "3-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8386,7 +8412,7 @@
         {
           "label": "4-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8413,7 +8439,7 @@
         {
           "label": "5-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8440,7 +8466,7 @@
         {
           "label": "6-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8467,7 +8493,7 @@
         {
           "label": "6-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -8494,13 +8520,13 @@
         {
           "label": "Charged Attack DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [["atk", [60.2, 65.1, 70, 77, 81.9, 87.5, 95.2, 102.9, 110.6, 119, 127.4, 135.8, 144.2, 152.6, 161]]]
         },
         {
           "label": "Charged Attack DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -8569,6 +8595,7 @@
     },
     "Noelle": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -8854,6 +8881,7 @@
     },
     "Qiqi": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -9267,6 +9295,7 @@
     },
     "Chongyun": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -9578,6 +9607,7 @@
     },
     "Ganyu": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -9770,7 +9800,7 @@
         {
           "label": "Frostflake Arrow DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             ["atk", [128, 137.6, 147.2, 160, 169.6, 179.2, 192, 204.8, 217.6, 230.4, 243.2, 256, 272, 288, 304]]
           ]
@@ -9778,7 +9808,7 @@
         {
           "label": "Frostflake Arrow Bloom DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -9925,6 +9955,7 @@
     },
     "Albedo": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -10281,6 +10312,7 @@
     },
     "Diona": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -10604,6 +10636,7 @@
     },
     "Mona": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -10835,6 +10868,7 @@
     },
     "Keqing": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -11174,6 +11208,7 @@
     },
     "Sucrose": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -11445,6 +11480,7 @@
     },
     "Xinyan": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -11770,6 +11806,7 @@
     },
     "Rosaria": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -12040,6 +12077,7 @@
     },
     "HuTao": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -12392,6 +12430,7 @@
     },
     "KaedeharaKazuha": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -12723,6 +12762,7 @@
     },
     "Yanfei": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -13091,6 +13131,7 @@
     },
     "Yoimiya": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG ×2",
@@ -13255,7 +13296,7 @@
         {
           "label": "Kindling Arrow DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -13389,6 +13430,7 @@
     },
     "Thoma": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -13659,6 +13701,7 @@
     },
     "Eula": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -14094,6 +14137,7 @@
     },
     "RaidenShogun": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -14717,6 +14761,7 @@
     },
     "Sayu": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -15129,6 +15174,7 @@
     },
     "SangonomiyaKokomi": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -15385,6 +15431,7 @@
     },
     "Gorou": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -15687,6 +15734,7 @@
     },
     "KujouSara": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -15998,6 +16046,7 @@
     },
     "AratakiItto": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -16114,7 +16163,7 @@
         {
           "label": "Arataki Kesagiri Combo Slash DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -16141,7 +16190,7 @@
         {
           "label": "Arataki Kesagiri Final Slash DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -16168,7 +16217,7 @@
         {
           "label": "Saichimonji Slash DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -16307,6 +16356,7 @@
     },
     "YaeMiko": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -16650,6 +16700,7 @@
     },
     "ShikanoinHeizou": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -17045,6 +17096,7 @@
     },
     "Yelan": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -17188,7 +17240,7 @@
         {
           "label": "Breakthrough Barb DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "hp",
@@ -17381,6 +17433,7 @@
     },
     "Kirara": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -17772,6 +17825,7 @@
     },
     "Aloy": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG (1)",
@@ -18009,6 +18063,7 @@
     },
     "Shenhe": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -18386,6 +18441,7 @@
     },
     "YunJin": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -18769,6 +18825,7 @@
     },
     "KukiShinobu": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -19161,6 +19218,7 @@
     },
     "KamisatoAyato": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -19417,7 +19475,7 @@
         {
           "label": "Shunsuiken 1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -19444,7 +19502,7 @@
         {
           "label": "Shunsuiken 2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -19471,7 +19529,7 @@
         {
           "label": "Shunsuiken 3-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -19553,6 +19611,7 @@
     },
     "Collei": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -19855,6 +19914,7 @@
     },
     "Dori": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -20192,6 +20252,7 @@
     },
     "Tighnari": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -20328,7 +20389,7 @@
         {
           "label": "Wreath Arrow DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -20355,7 +20416,7 @@
         {
           "label": "Clusterbloom Arrow DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -20532,6 +20593,7 @@
     },
     "Nilou": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -21004,6 +21066,7 @@
     },
     "Cyno": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -21314,7 +21377,7 @@
         {
           "label": "1-Hit DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21341,7 +21404,7 @@
         {
           "label": "2-Hit DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21368,7 +21431,7 @@
         {
           "label": "3-Hit DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21395,7 +21458,7 @@
         {
           "label": "4-Hit DMG (1)",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21422,7 +21485,7 @@
         {
           "label": "4-Hit DMG (2)",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21449,7 +21512,7 @@
         {
           "label": "5-Hit DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -21476,7 +21539,7 @@
         {
           "label": "Charged Attack DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -21503,7 +21566,7 @@
         {
           "label": "Plunge DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -21530,7 +21593,7 @@
         {
           "label": "Low Plunge DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -21557,7 +21620,7 @@
         {
           "label": "High Plunge DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -21585,6 +21648,7 @@
     },
     "Candace": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -21929,6 +21993,7 @@
     },
     "Nahida": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -22241,6 +22306,7 @@
     },
     "Layla": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -22532,6 +22598,7 @@
     },
     "Wanderer": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -22800,6 +22867,7 @@
     },
     "Faruzan": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -23083,6 +23151,7 @@
     },
     "Yaoyao": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -23421,6 +23490,7 @@
     },
     "Alhaitham": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -23953,6 +24023,7 @@
     },
     "Dehya": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -24405,6 +24476,7 @@
     },
     "Mika": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -24720,6 +24792,7 @@
     },
     "Kaveh": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -24991,6 +25064,7 @@
     },
     "Baizhu": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -25275,6 +25349,7 @@
     },
     "Lynette": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -25621,7 +25696,8 @@
       ]
     },
     "Lyney": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -25870,7 +25946,7 @@
         {
           "label": "Prop Arrow DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -25897,7 +25973,7 @@
         {
           "label": "Pyrotechnic Strike DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             ["atk", [212, 227.9, 243.8, 265, 280.9, 296.8, 318, 339.2, 360.4, 381.6, 402.8, 424, 450.5, 477, 503.5]]
           ]
@@ -25905,7 +25981,7 @@
         {
           "label": "Spiritbreath Thorn DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -25981,7 +26057,8 @@
       ]
     },
     "Freminet": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -26381,7 +26458,8 @@
       ]
     },
     "Wriothesley": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -26686,7 +26764,8 @@
       ]
     },
     "Neuvillette": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -27005,6 +27084,7 @@
     },
     "Charlotte": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -27345,6 +27425,7 @@
     },
     "Furina": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -27717,6 +27798,7 @@
     },
     "Chevreuse": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -28117,6 +28199,7 @@
     },
     "Navia": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -28445,6 +28528,7 @@
     },
     "Gaming": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -28701,7 +28785,7 @@
         {
           "label": "Plunging Attack: Charmed Cloudstrider DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -28756,6 +28840,7 @@
     },
     "Xianyun": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -28993,7 +29078,7 @@
         {
           "label": "Driftcloud Wave DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             ["atk", [116, 124.7, 133.4, 145, 153.7, 162.4, 174, 185.6, 197.2, 208.8, 220.4, 232, 246.5, 261, 275.5]]
           ]
@@ -29001,7 +29086,7 @@
         {
           "label": "Driftcloud Wave DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             ["atk", [148, 159.1, 170.2, 185, 196.1, 207.2, 222, 236.8, 251.6, 266.4, 281.2, 296, 314.5, 333, 351.5]]
           ]
@@ -29009,7 +29094,7 @@
         {
           "label": "Driftcloud Wave DMG (3)",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -29053,6 +29138,7 @@
     },
     "Chiori": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -29479,6 +29565,7 @@
     },
     "Sigewinne": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -29587,7 +29674,7 @@
         {
           "label": "Mini-Stration Bubble DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             ["atk", [24.8, 26.66, 28.52, 31, 32.86, 34.72, 37.2, 39.68, 42.16, 44.64, 47.12, 49.6, 52.7, 55.8, 58.9]]
           ]
@@ -29741,7 +29828,8 @@
       ]
     },
     "Arlecchino": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -30146,7 +30234,8 @@
       ]
     },
     "Sethos": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -30283,7 +30372,7 @@
         {
           "label": "Shadowpiercing Shot DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             ["atk", [140, 150.5, 161, 175, 185.5, 196, 210, 224, 238, 252, 266, 280, 297.5, 315, 332.5]],
             [
@@ -30423,6 +30512,7 @@
     },
     "Clorinde": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -30763,7 +30853,7 @@
         {
           "label": "Swift Hunt DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -30790,7 +30880,7 @@
         {
           "label": "Swift Hunt DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -30817,7 +30907,7 @@
         {
           "label": "Impale the Night DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -30844,7 +30934,7 @@
         {
           "label": "Impale the Night DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -30871,7 +30961,7 @@
         {
           "label": "Impale the Night DMG (3) ×3",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -30934,6 +31024,7 @@
     },
     "Emilie": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -31263,6 +31354,7 @@
     },
     "Kachina": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -31601,6 +31693,7 @@
     },
     "Kinich": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -31921,6 +32014,7 @@
     },
     "Mualani": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -32122,7 +32216,7 @@
         {
           "label": "Sharky's Bite Base DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "hp",
@@ -32177,6 +32271,7 @@
     },
     "Xilonen": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -32595,6 +32690,7 @@
     },
     "Chasca": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -32821,13 +32917,13 @@
         {
           "label": "Multitarget Fire Tap DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [["atk", [36, 38.7, 41.4, 45, 47.7, 50.4, 54, 57.6, 61.2, 64.8, 68.4, 72, 76.5, 81, 85.5]]]
         },
         {
           "label": "Shadowhunt Shell DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             ["atk", [48.8, 52.46, 56.12, 61, 64.66, 68.32, 73.2, 78.08, 82.96, 87.84, 92.72, 97.6, 103.7, 109.8, 115.9]]
           ]
@@ -32835,7 +32931,7 @@
         {
           "label": "Shining Shadowhunt Shell DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -32923,6 +33019,7 @@
     },
     "Ororon": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -33181,6 +33278,7 @@
     },
     "Mavuika": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -33428,7 +33526,7 @@
         {
           "label": "Flamestrider Normal Attack 1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -33455,7 +33553,7 @@
         {
           "label": "Flamestrider Normal Attack 2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -33482,7 +33580,7 @@
         {
           "label": "Flamestrider Normal Attack 3-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -33509,7 +33607,7 @@
         {
           "label": "Flamestrider Normal Attack 4-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -33536,7 +33634,7 @@
         {
           "label": "Flamestrider Normal Attack 5-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -33563,7 +33661,7 @@
         {
           "label": "Flamestrider Sprint DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "other",
           "terms": [
             [
               "atk",
@@ -33590,7 +33688,7 @@
         {
           "label": "Flamestrider Charged Attack Cyclic DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -33601,7 +33699,7 @@
         {
           "label": "Flamestrider Charged Attack Final DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             ["atk", [137.6, 148.8, 160, 176, 187.2, 200, 217.6, 235.2, 252.8, 272, 291.2, 310.4, 329.6, 348.8, 368]]
           ]
@@ -33609,7 +33707,7 @@
         {
           "label": "Flamestrider Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -33664,6 +33762,7 @@
     },
     "Citlali": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -33974,6 +34073,7 @@
     },
     "LanYan": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -34314,6 +34414,7 @@
     },
     "YumemizukiMizuki": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -34605,6 +34706,7 @@
     },
     "Iansan": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -34721,7 +34823,7 @@
         {
           "label": "Swift Stormflight DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -34887,6 +34989,7 @@
     },
     "Varesa": {
       "c3": "burst",
+      "c5": "auto",
       "catalyst": true,
       "hits": [
         {
@@ -35386,7 +35489,7 @@
         {
           "label": "Volcano Kablam DMG",
           "talent": "burst",
-          "category": "burst",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -35414,6 +35517,7 @@
     },
     "Escoffier": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -35695,6 +35799,7 @@
     },
     "Ifa": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -35896,7 +36001,7 @@
         {
           "label": "Tonicshot DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -35978,6 +36083,7 @@
     },
     "Skirk": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -36262,7 +36368,7 @@
         {
           "label": "1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36289,7 +36395,7 @@
         {
           "label": "2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36316,7 +36422,7 @@
         {
           "label": "3-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36343,7 +36449,7 @@
         {
           "label": "3-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36370,7 +36476,7 @@
         {
           "label": "4-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36397,7 +36503,7 @@
         {
           "label": "4-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36424,7 +36530,7 @@
         {
           "label": "5-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -36451,7 +36557,7 @@
         {
           "label": "Charged Attack DMG ×3",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -36478,7 +36584,7 @@
         {
           "label": "Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -36505,7 +36611,7 @@
         {
           "label": "Low Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -36532,7 +36638,7 @@
         {
           "label": "High Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -36614,6 +36720,7 @@
     },
     "Dahlia": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -36953,6 +37060,7 @@
     },
     "Ineffa": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -37270,6 +37378,7 @@
     },
     "Lauma": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -37359,7 +37468,7 @@
         {
           "label": "Spiritcall Prayer DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -37537,6 +37646,7 @@
     },
     "Flins": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -37793,7 +37903,7 @@
         {
           "label": "1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -37820,7 +37930,7 @@
         {
           "label": "2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -37847,7 +37957,7 @@
         {
           "label": "3-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -37874,7 +37984,7 @@
         {
           "label": "4-Hit DMG ×2",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -37901,7 +38011,7 @@
         {
           "label": "5-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -37928,7 +38038,7 @@
         {
           "label": "Charged Attack DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -38118,6 +38228,7 @@
     },
     "Aino": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -38411,6 +38522,7 @@
     },
     "Nefer": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -38687,7 +38799,7 @@
         {
           "label": "Phantasm Performance 1-Hit DMG (Nefer)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -38734,7 +38846,7 @@
         {
           "label": "Phantasm Performance 2-Hit DMG (Nefer)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -38909,6 +39021,7 @@
     },
     "Durin": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -39474,6 +39587,7 @@
     },
     "Jahoda": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -39791,6 +39905,7 @@
     },
     "Columbina": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -40166,6 +40281,7 @@
     },
     "Zibai": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -40450,7 +40566,7 @@
         {
           "label": "Lunar Phase Shift 1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "def",
@@ -40477,7 +40593,7 @@
         {
           "label": "Lunar Phase Shift 2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "def",
@@ -40504,7 +40620,7 @@
         {
           "label": "Lunar Phase Shift 3-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -40551,7 +40667,7 @@
         {
           "label": "Lunar Phase Shift 4-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "def",
@@ -40578,7 +40694,7 @@
         {
           "label": "Lunar Phase Shift Charged Attack DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -40761,6 +40877,7 @@
     },
     "Illuga": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -41159,6 +41276,7 @@
     },
     "Varka": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -41582,7 +41700,7 @@
         {
           "label": "Sturm und Drang 1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41609,7 +41727,7 @@
         {
           "label": "Sturm und Drang 2-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41636,7 +41754,7 @@
         {
           "label": "Sturm und Drang 2-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41663,7 +41781,7 @@
         {
           "label": "Sturm und Drang 3-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41690,7 +41808,7 @@
         {
           "label": "Sturm und Drang 3-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41717,7 +41835,7 @@
         {
           "label": "Sturm und Drang 4-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41744,7 +41862,7 @@
         {
           "label": "Sturm und Drang 4-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41771,7 +41889,7 @@
         {
           "label": "Sturm und Drang 5-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41798,7 +41916,7 @@
         {
           "label": "Sturm und Drang 5-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -41825,7 +41943,7 @@
         {
           "label": "Sturm und Drang Charged Attack DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -41852,7 +41970,7 @@
         {
           "label": "Sturm und Drang Charged Attack DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -41933,7 +42051,7 @@
         {
           "label": "Azure Devour DMG (1) ×2",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -41960,7 +42078,7 @@
         {
           "label": "Azure Devour DMG (2) ×2",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -42042,6 +42160,7 @@
     },
     "Lohen": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -42326,7 +42445,7 @@
         {
           "label": "1-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42353,7 +42472,7 @@
         {
           "label": "2-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42380,7 +42499,7 @@
         {
           "label": "3-Hit DMG ×3",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42407,7 +42526,7 @@
         {
           "label": "4-Hit DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42434,7 +42553,7 @@
         {
           "label": "5-Hit DMG (1)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42461,7 +42580,7 @@
         {
           "label": "5-Hit DMG (2)",
           "talent": "skill",
-          "category": "skill",
+          "category": "normal",
           "terms": [
             [
               "atk",
@@ -42488,7 +42607,7 @@
         {
           "label": "Charged Attack DMG ×2",
           "talent": "skill",
-          "category": "skill",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -42515,7 +42634,7 @@
         {
           "label": "Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -42542,7 +42661,7 @@
         {
           "label": "Low Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -42569,7 +42688,7 @@
         {
           "label": "High Plunge DMG",
           "talent": "skill",
-          "category": "skill",
+          "category": "plunging",
           "terms": [
             [
               "atk",
@@ -42630,6 +42749,7 @@
     },
     "Linnea": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -42843,6 +42963,7 @@
     },
     "Nicole": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -43099,6 +43220,7 @@
     },
     "Prune": {
       "c3": "burst",
+      "c5": "skill",
       "catalyst": true,
       "hits": [
         {
@@ -43408,7 +43530,8 @@
       ]
     },
     "Sandrone": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -43568,7 +43691,7 @@
         {
           "label": "DMG When in Power Overdrive",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [["atk", [43, 46.5, 50, 55, 58.5, 62.5, 68, 73.5, 79, 85, 91, 97, 103, 109, 115]]]
         },
         {
@@ -43797,6 +43920,7 @@
     },
     "Mitya": {
       "c3": "skill",
+      "c5": "auto",
       "catalyst": true,
       "hits": [
         {
@@ -43998,7 +44122,7 @@
         {
           "label": "Gradient Detonation DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             ["atk", [168, 180.6, 193.2, 210, 222.6, 235.2, 252, 268.8, 285.6, 302.4, 319.2, 336, 357, 378, 399]]
           ]
@@ -44081,6 +44205,17 @@
           "terms": [["elementalMastery", [80, 86, 92, 100, 106, 112, 120, 128, 136, 144, 152, 160, 170, 180, 190]]]
         },
         {
+          "label": "Steady State Core Detonation DMG",
+          "talent": "skill",
+          "category": "skill",
+          "terms": [
+            [
+              "elementalMastery",
+              [92, 98.9, 105.8, 115, 121.9, 128.8, 138, 147.2, 156.4, 165.6, 174.8, 184, 195.5, 207, 218.5]
+            ]
+          ]
+        },
+        {
           "label": "Skill DMG",
           "talent": "burst",
           "category": "burst",
@@ -44130,7 +44265,8 @@
       ]
     },
     "Valeriy": {
-      "c3": "skill",
+      "c3": "auto",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -44247,7 +44383,7 @@
         {
           "label": "Direct-Fire Mortar: Point-Blank Bombardment DMG",
           "talent": "auto",
-          "category": "normal",
+          "category": "charged",
           "terms": [
             [
               "atk",
@@ -44424,6 +44560,7 @@
     },
     "Vodyanitsa": {
       "c3": "skill",
+      "c5": "burst",
       "catalyst": true,
       "hits": [
         {
@@ -44735,6 +44872,7 @@
     },
     "Vesna": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -45192,6 +45330,7 @@
     },
     "Danica": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -45800,6 +45939,7 @@
     },
     "Alyosha": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -46130,6 +46270,7 @@
     },
     "Anastasya": {
       "c3": "burst",
+      "c5": "skill",
       "hits": [
         {
           "label": "1-Hit DMG",
@@ -47189,6 +47330,7 @@
     },
     "Odette": {
       "c3": "skill",
+      "c5": "burst",
       "hits": [
         {
           "label": "1-Hit DMG",

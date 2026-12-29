@@ -185,7 +185,7 @@ describe('team buffs', () => {
     const laumaEm = computeGenshinStats(lauma, []).stats.elementalMastery ?? 0
     expect(result.specialFlat.lunarbloom).toBeCloseTo(3.77808 * laumaEm, 6)
     // Nahida C2 and Lauma A1 CRIT for Lunar-Bloom
-    expect(result.specialCrit.lunarbloom).toEqual({ rate: 30, dmg: 50 })
+    expect(result.specialCrit.lunarbloom).toEqual({ rate: 20, dmg: 40 })
     // Columbina's domain: Lunar Reaction DMG at burst level 9 (Ascendant Gleam adds its own on top)
     expect(result.applied.find((a) => a.buff.id === 'columbina-burst-lunar')).toMatchObject({ value: 37, counted: true })
     // Teammates' stats for Stellar Swirl contribution

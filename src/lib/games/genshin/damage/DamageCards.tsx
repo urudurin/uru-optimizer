@@ -12,10 +12,12 @@ import {
   characterHits,
   defaultRotation,
   describeMultiplier,
+  elementOfHit,
   type EnemyDebuffs,
   type EnemySettings,
   HIT_CATEGORY_LABELS,
   hitMultiplier,
+  partyElement,
   type Reaction,
   reactionsFor,
   type Rotation,
@@ -23,6 +25,7 @@ import {
   rotationModes,
   type SpecialKind,
   type Talent,
+  type TalentHit,
   type TalentLevels,
   transformativeBase,
   transformativeLines,
@@ -95,6 +98,11 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
     onChange({ ...rotation, counts })
   }
   const element: Element | undefined = character.element
+  // Named on the line when it isn't the character's own
+  const shownElement = (hit: TalentHit) => {
+    const dealt = hit.special ? element : elementOfHit(hit, element, partyElement(teamElements ?? []), rotation.infusion)
+    return dealt === element ? undefined : dealt
+  }
   const reactions = reactionsFor(element)
   const triggers = transformativeLines(element, team)
   const polestar = team.includes('stellarconduct')
@@ -226,7 +234,7 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
                   className={classes.hitLabel}
                   title={hit.special ? `${hit.label}: Lunar or Stellar damage, no DEF or DMG Bonus, can CRIT` : hit.label}
                 >
-                  {hit.physical && !rotation.infusion ? `${hit.label} (Physical)` : hit.label}
+                  {shownElement(hit) ? `${hit.label} (${shownElement(hit)})` : hit.label}
                 </Text>
                 <Text size='xs' c='dimmed' ta='right'>{describeMultiplier(hitMultiplier(hit, talents))}</Text>
                 <CommittedNumberInput

@@ -69,7 +69,10 @@ describe('combat effects', () => {
 
   it('counts 4-piece effects only for picked sets worn 4 times, and combat-only 2-pieces', () => {
     const raiden = character('RaidenShogun', { element: 'Electro' })
-    const emblem: CombatSetup = { sets: ['EmblemOfSeveredFate'], settings: {} }
+    // Her Skill's Eye (its own Burst DMG Bonus) off, to see the sets alone
+    const settings = { 'raiden-eye-own': false }
+    const none: CombatSetup = { sets: [], settings }
+    const emblem: CombatSetup = { sets: ['EmblemOfSeveredFate'], settings }
     const four = computeGenshinStats(raiden, wearing('EmblemOfSeveredFate', 4), {}, undefined, emblem).stats
     expect(four.burstDmg).toBeCloseTo(Math.min(75, four.energyRecharge! * 0.25), 6)
     expect(computeGenshinStats(raiden, wearing('EmblemOfSeveredFate', 3), {}, undefined, emblem).stats.burstDmg ?? 0).toBe(0)
@@ -194,7 +197,7 @@ describe('hit-specific and weapon combat effects', () => {
     }, new Map())
     expect(mist5.premod.cryoDmg).toBe(56)
     const raiden = character('RaidenShogun', { element: 'Electro', weapon: weapon('TheCatch', 5) })
-    const caught = resolveCombat(raiden, { sets: [], settings: { 'raiden-resolve': 0 } }, new Map())
+    const caught = resolveCombat(raiden, { sets: [], settings: { 'raiden-resolve': 0, 'raiden-eye-own': false } }, new Map())
     expect(caught.premod.burstDmg).toBe(32)
     expect(caught.hitBuffs).toContainEqual({ categories: ['burst'], critRate: 12 })
   })
@@ -241,8 +244,10 @@ describe('hit-specific and weapon combat effects', () => {
   })
   it('gives Odette\'s Snow Swan\'s Dream to her Stellar Glimmer reactions, by Burst level', () => {
     const odette = character('Odette', { element: 'Cryo' })
-    expect(resolveCombat(odette, none, new Map()).reactions).toEqual({ stellarconduct: 46, stellarswirl: 46 })
-    expect(resolveCombat(odette, { sets: [], settings: { 'odette-snow-swan': false } }, new Map()).reactions).toEqual({})
+    // And A1's 15% per Marvelous Splendor stack, 4 stacks
+    expect(resolveCombat(odette, none, new Map()).reactions).toEqual({ stellarconduct: 46 + 60, stellarswirl: 46 + 60 })
+    const off = { 'odette-snow-swan': false, 'odette-a1-own': false }
+    expect(Object.values(resolveCombat(odette, { sets: [], settings: off }, new Map()).reactions).filter(Boolean)).toEqual([])
     // C2 (from the user's screenshot): ATK +7% per Splendor stack, 8 stacks with C1, and Cryo RES -20%
     const c2 = resolveCombat(character('Odette', { element: 'Cryo', constellation: 2 }), none, new Map())
     expect(c2.premod.atkPct).toBe(56)
