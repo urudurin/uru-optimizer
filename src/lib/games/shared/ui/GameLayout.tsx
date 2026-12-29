@@ -57,6 +57,7 @@ export type GamePageLabel =
   | 'Optimization'
   | 'Tools'
   | 'Showcase'
+  | 'QuickSetup'
   | 'Teams'
   | 'Benchmarks'
 

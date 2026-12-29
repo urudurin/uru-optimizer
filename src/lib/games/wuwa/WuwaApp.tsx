@@ -1,6 +1,7 @@
 import {
   IconCards,
   IconChartBar,
+  IconListCheck,
   IconTrendingUp,
   IconUpload,
   IconUser,
@@ -20,10 +21,11 @@ import { WuwaCharactersPage } from 'lib/games/wuwa/WuwaCharactersPage'
 import { WuwaDataPage } from 'lib/games/wuwa/WuwaDataPage'
 import { WuwaEchoesPage } from 'lib/games/wuwa/WuwaEchoesPage'
 import { WuwaOptimizerPage } from 'lib/games/wuwa/WuwaOptimizerPage'
+import { WuwaSetupPage } from 'lib/games/wuwa/WuwaSetupPage'
 import { WuwaTeamsPage } from 'lib/games/wuwa/WuwaTeamsPage'
 import { useShallow } from 'zustand/react/shallow'
 
-const PAGES = ['optimizer', 'characters', 'echoes', 'data', 'benchmarks', 'teams'] as const
+const PAGES = ['optimizer', 'characters', 'echoes', 'data', 'setup', 'benchmarks', 'teams'] as const
 type WuwaPage = (typeof PAGES)[number]
 
 const ICON_SIZE = 18
@@ -42,6 +44,7 @@ const GROUPS: GameNavGroup<WuwaPage>[] = [
   {
     label: 'Tools',
     items: [
+      { key: 'setup', label: 'QuickSetup', icon: <IconListCheck size={ICON_SIZE} /> },
       { key: 'benchmarks', label: 'Benchmarks', icon: <IconChartBar size={ICON_SIZE} /> },
       { key: 'teams', label: 'Teams', icon: <IconUsersGroup size={ICON_SIZE} /> },
     ],
@@ -71,7 +74,8 @@ export function WuwaApp() {
       {page === 'characters' && <WuwaCharactersPage />}
       {page === 'optimizer' && <WuwaOptimizerPage onImport={goToImport} />}
       {page === 'echoes' && <WuwaEchoesPage onImport={goToImport} />}
-      {page === 'data' && <WuwaDataPage />}
+      {page === 'data' && <WuwaDataPage onSetup={() => setPage('setup')} />}
+      {page === 'setup' && <WuwaSetupPage onImport={goToImport} />}
       {page === 'teams' && <WuwaTeamsPage />}
       {page === 'benchmarks' && <WuwaBenchmarksPage />}
     </GameLayout>

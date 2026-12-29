@@ -51,7 +51,7 @@ function readJson(text: string): unknown {
   }
 }
 
-export function WuwaDataPage() {
+export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
   const echoes = useWuwaStore((s) => s.echoes)
   const characters = useWuwaStore((s) => s.characters)
   const teams = useWuwaStore((s) => s.teams)
@@ -102,6 +102,7 @@ export function WuwaDataPage() {
   }
 
   const hasData = echoes.length > 0 || characters.length > 0
+  const unarmed = characters.filter((c) => !c.weaponId).length
 
   return (
     <Stack gap='lg'>
@@ -161,6 +162,14 @@ export function WuwaDataPage() {
               { key: 'characters', label: 'Resonators', value: formatNumber(characters.length) },
             ]}
           />
+          {unarmed > 0 && (
+            <Stack gap={6} mt='sm'>
+              <Text size='xs' c='dimmed'>
+                {`${unarmed} ${unarmed === 1 ? 'Resonator has' : 'Resonators have'} no weapon, so their damage and echo scores aren't right yet.`}
+              </Text>
+              <Button size='xs' variant='default' onClick={onSetup}>Quick setup</Button>
+            </Stack>
+          )}
         </Panel>
       </SimpleGrid>
 

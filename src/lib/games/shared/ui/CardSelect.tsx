@@ -124,7 +124,7 @@ export function CardSelect({ label, value, options, onChange, filters = [], titl
           ? (
             <CloseButton
               size='xs'
-              aria-label={`Clear ${label ?? title}`}
+              aria-label={`Clear ${label || title}`}
               onClick={(e) => {
                 e.stopPropagation()
                 onChange(null)

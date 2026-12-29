@@ -26,7 +26,7 @@ const IMPORT_STEP: Record<string, GuideStep> = {
   wuwa: {
     title: 'Import your account',
     text:
-      'Import / Save: an echo scan from the WutheringTools scanner, or the user-data file exported from WuwaEchoScorer. A scan has no weapons, levels or Sequences, so set those on the Resonators page. Resonators can also be added and edited by hand on the Resonators page.',
+      'Import / Save: an echo scan from the WutheringTools scanner, or the user-data file exported from WuwaEchoScorer. A scan has no weapons, levels or Sequences, so set those on the Quick setup page. Resonators can also be added and edited by hand on the Resonators page.',
   },
 }
 

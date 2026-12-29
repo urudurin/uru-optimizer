@@ -177,7 +177,7 @@ export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: I
   const unarmed = imported.filter((c) => !c.weaponId)
   if (unarmed.length > 0) {
     warnings.push(
-      `The scan has no weapons, levels or Sequences. Set them on the Resonators page for: ${listNames(unarmed.map((c) => characterName(c.charId)))}`,
+      `The scan has no weapons, levels or Sequences. Set them on the Quick setup page for: ${listNames(unarmed.map((c) => characterName(c.charId)))}`,
     )
   }
   if (unsure.length > 0) {
