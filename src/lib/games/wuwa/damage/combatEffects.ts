@@ -941,6 +941,51 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     lineBuffs: () => [{ labelStart: 'Awakening Spring', critRate: 80, dmgBonus: 240 }, { section: 'intro', critRate: 80, dmgBonus: 240 }],
     confidence: 'sourced',
   }],
+  // The last five without a kit (datamine 4.0 skill text, Dec 29 2026). Heals and shields aren't counted
+  'verina': [{
+    id: 'verina-gift-of-nature',
+    label: 'Gift of Nature: ATK +20% for the team, herself included, for 20s after Starflower Blooms, her Liberation or her Outro',
+    toggle: { kind: 'switch', label: 'After Starflower Blooms or Liberation' },
+    bonus: () => ({ atkPct: 20 }),
+    confidence: 'sourced',
+  }],
+  'baizhi': [{
+    id: 'baizhi-euphonia',
+    label: 'Harmonic Range: ATK +15% for 20s after picking up Euphonia (her Resonance Skill\'s field)',
+    toggle: { kind: 'switch', label: 'Picks up Euphonia' },
+    bonus: () => ({ atkPct: 15 }),
+    confidence: 'sourced',
+  }],
+  'aalto': [
+    {
+      id: 'aalto-gate-of-quandary',
+      label: 'Gate of Quandary: ATK +10% for bullets that pass through it (Normal Attacks and Mist Bullets), for 10s after his Liberation',
+      toggle: { kind: 'switch', label: 'Shooting through the Gate' },
+      lineBuffs: () => [{ section: 'normal', atkPct: 10 }, { section: 'skill', atkPct: 10 }, { section: 'forte', atkPct: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'aalto-perfect-performance',
+      label: 'Perfect Performance: Heavy Attack always crits, once every 30s (counts for every aimed shot in the rotation)',
+      toggle: { kind: 'switch', label: 'Once every 30s' },
+      lineBuffs: () => [{ labelStart: 'Aimed Shot', critRate: 100 }, { labelStart: 'Fully Charged Aimed Shot', critRate: 100 }],
+      confidence: 'sourced',
+    },
+  ],
+  'augusta': [{
+    id: 'augusta-crown-of-wills',
+    label: 'Crown of Wills: Electro DMG +15%, until Everbright Protector ends',
+    toggle: { kind: 'switch', label: 'Has Crown of Wills' },
+    bonus: () => ({ electroDmg: 15 }),
+    confidence: 'sourced',
+  }],
+  'buling': [{
+    id: 'buling-thunder-spell',
+    label: 'Thunder Spell: Resonance Skill DMG +10% (Yin and Yang) or +25% (Heaven, Earth, Mind) for the team, herself included',
+    toggle: { kind: 'stacks', label: 'Intro Skills cast in her Array', max: 2 },
+    bonus: ({ setting }) => ({ skillDmg: [0, 10, 25][stacks(setting)] ?? 0 }),
+    confidence: 'sourced',
+  }],
   'jingran': [
     {
       id: 'jingran-nether-to-light',

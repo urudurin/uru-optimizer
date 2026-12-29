@@ -110,4 +110,6 @@ WuWa default rotations (Dec 29 2026, `wuwa/damage/defaultRotations.ts`): our own
 
 WuWa boosts on single lines (Dec 29 2026, `wuwa/damage/combatEffects.ts`): multiplier, DMG Amplified and ATK boosts of 17 Resonators (Jinhsi, Chisa, Camellya, Phoebe, Lucy, Qingxiao, Denia, Luuk Herssen, Galbrena, Zani, Phrolova, Lupa, Sigrika, Aemeath, Cartethyia, Jiyan, Yinlin), from the datamine's skill text and its per-stack rows (branch 4.0, as above). Default stack counts are our own estimates.
 
+WuWa kits of the last five Resonators (Dec 29 2026: Verina, Baizhi, Aalto, Augusta, Buling, plus Baizhi's Euphonia ATK as a team buff), from the same datamine's skill text and skill details (branch 4.0), sourced, not checked in game. Every Resonator with damage lines now has a kit; Sequences aren't counted.
+
 WuWa team buffs from full Sonata sets (Dec 29 2026, `wuwa/team/buffs.ts` SET_TEAM_BUFFS): 14 older sets, from the datamine's set text (BinData/phantom/phantomfetter.json, branch 4.0). Off-Tune Buildup Rate starting at 100% and which effects start on are our own assumptions.

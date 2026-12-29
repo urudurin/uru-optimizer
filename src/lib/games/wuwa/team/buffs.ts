@@ -90,6 +90,15 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: (c) => (on(c) ? 20 : 0),
     confidence: 'sourced',
   }],
+  // Harmonic Range: "ATK of the Resonators who pick up Euphonia is increased by 15% for 20s"
+  'baizhi': [{
+    id: 'euphonia',
+    label: 'Harmonic Range: ATK for picking up Euphonia',
+    stat: 'atkPct',
+    toggle: { kind: 'switch', label: 'They pick up Euphonia' },
+    value: (c) => (on(c) ? 15 : 0),
+    confidence: 'sourced',
+  }],
   // Left an Opening!: "the ATK of all nearby Resonators in the team is increased by 20% for 30s"
   'rebecca': [{
     id: 'party-til-dawn',

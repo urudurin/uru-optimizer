@@ -124,7 +124,8 @@ function valueOf(value: number | number[] | FromStat | undefined, stats: WuwaSta
 }
 
 export function isCoordinatedAttack(hit: { label: string }): boolean {
-  return hit.label.includes('Coordinated Attack')
+  // Baizhi's Remnant Entities "perform Coordinated Attacks", which their line's name doesn't say
+  return hit.label.includes('Coordinated Attack') || hit.label.startsWith('Remnant Entities')
 }
 
 export type LineScale = { section?: Section, labelStart?: string, scale: number }
