@@ -7,8 +7,8 @@ import type {
 // their Tune Break Boost gives them. Joined to the kits in combatEffects.ts resolveWuwaCombat. Read by hand from the datamine
 // (Arikatsu/WutheringWaves_Data, branch 4.0, skill.json and resonantchain.json with the English MultiText, Dec 29 2026), not
 // checked in game. How often extra hits land is our estimate for one default rotation (damage/defaultRotations.ts).
-// Left out: Denia S6's and Aemeath's stronger Fusion Bursts and Hsin's Electro Flare hits (Resonance Modes their default
-// rotations aren't in), Anna S2's Tune Break Boost from Off-Tune Buildup Rate. Personal, non-commercial use.
+// Effects of a Resonance Mode the default rotation isn't in start off; the Rotation card's mode buttons
+// (damage/rotationModes.ts) switch them. Left out: Anna S2's Tune Break Boost from Off-Tune Buildup Rate. Personal, non-commercial use.
 
 const stacksOf = ({ setting }: WuwaCombatContext) => (typeof setting === 'number' ? setting : 0)
 
@@ -68,6 +68,21 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
       tuneBreakBoost: ({ sequence }) => (sequence >= 2 ? 30 : 10),
       confidence: 'sourced',
     },
+    {
+      id: 'denia-s6-burst',
+      label: 'S6: the Erosion Field sets off Fusion Burst at three times its damage, once per Final Act - Breakdown Form (Resonance Mode - Fusion Burst)',
+      minSequence: 6,
+      toggle: { kind: 'switch', label: 'Fusion Burst mode' },
+      extraHits: () => [{
+        key: 'kit:denia-erosion-burst',
+        label: 'Fusion Burst set off by the Erosion Field',
+        type: 'burst',
+        ofStatus: true,
+        multiplier: 300,
+        count: 1,
+      }],
+      confidence: 'sourced',
+    },
   ],
   'anna': [
     {
@@ -106,7 +121,7 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
     {
       id: 'aemeath-rupturous-trail',
       label:
-        'To Sculpt the Silence: every Seraphic Duet adds 5 hits of 109.35% Tune Rupture DMG (15 a rotation), 4% stronger per Rupturous Trail the first one removes (Resonance Mode - Tune Rupture; Stardust Resonance\'s 10 more hits aren\'t counted)',
+        'To Sculpt the Silence: every Seraphic Duet adds 5 hits of 109.35% Tune Rupture DMG (15 a rotation), 4% stronger per Rupturous Trail the first one removes (Resonance Mode - Tune Rupture)',
       // 10 per teammate's or her own Tune Rupture Response
       toggle: { kind: 'stacks', label: 'Rupturous Trail (0: Fusion Burst mode)', max: 60, start: 10 },
       // One Duet of three gets the Trail. Sequence 2: +20% per earlier hit, 40% on average over five
@@ -117,6 +132,49 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
         multiplier: 109.35 * (1 + (sequence >= 2 ? 0.4 : 0) + 0.04 * (typeof setting === 'number' ? setting : 0) / 3),
         count: 15,
       }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'aemeath-stardust-tune',
+      label: 'Stardust Resonance: the two Seraphic Duets after Overdrive add 10 more of those hits each (Resonance Mode - Tune Rupture)',
+      toggle: { kind: 'switch', label: 'Tune Rupture mode, after Overdrive' },
+      // The Sequence 2 stacks are full by then
+      extraHits: ({ sequence }) => [{
+        key: 'kit:aemeath-stardust',
+        label: 'Tune Rupture DMG added by Stardust Resonance',
+        type: 'tune',
+        multiplier: 109.35 * (sequence >= 2 ? 2 : 1),
+        count: 20,
+      }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'aemeath-between-the-stars-burst',
+      label: 'Between the Stars: Crit DMG +30% per Resonator inflicting Fusion Burst, up to 2 (Resonance Mode - Fusion Burst); replaced at Sequence 3',
+      toggle: { kind: 'stacks', label: 'Stacks (herself included)', max: 2, start: 1 },
+      offByDefault: true,
+      bonus: (context) => ({ critDmg: context.sequence >= 3 ? 0 : 30 * stacksOf(context) }),
+      // "With 2 stacks, Heavenfall Edict: Finale DMG is Amplified by 25%"
+      lineBuffs: (context) => context.sequence < 3 && stacksOf(context) >= 2 ? [{ labelStart: 'Heavenfall Edict: Finale', amplify: 25 }] : [],
+      confidence: 'sourced',
+    },
+    {
+      id: 'aemeath-fusion-trail',
+      label:
+        'To Sculpt the Silence: every Seraphic Duet sets off Fusion Burst (3 a rotation), +200% in Stardust Resonance (two of them) and +10% per Fusion Trail the first one removes (Resonance Mode - Fusion Burst; Sequence 2: 400% and 15%)',
+      toggle: { kind: 'stacks', label: 'Fusion Trail (0: Tune Rupture mode)', max: 60, start: 10 },
+      offByDefault: true,
+      extraHits: (context) => {
+        const [stardust, trail] = context.sequence >= 2 ? [400, 15] : [200, 10]
+        return [{
+          key: 'kit:aemeath-fusion-burst',
+          label: 'Fusion Burst set off by Seraphic Duet',
+          type: 'burst',
+          ofStatus: true,
+          multiplier: 100 + (2 * stardust + trail * stacksOf(context)) / 3,
+          count: 3,
+        }]
+      },
       confidence: 'sourced',
     },
     {
@@ -177,6 +235,37 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'hsin': [{
+    id: 'hsin-heart-of-thunder',
+    label:
+      'Heartward by Moon: sets off Electro Flare at 35% of its damage per Heart of Thunder, once a rotation (Resonance Mode - Electro Flare; Sequence 1: 42%, at least 50 stacks)',
+    // One per Electro Rage the team inflicts, which is what goes over the target's Electro Flare limit
+    toggle: { kind: 'stacks', label: 'Heart of Thunder (0: Unison mode)', max: 100, start: 20 },
+    offByDefault: true,
+    extraHits: (context) => [{
+      key: 'kit:hsin-heartward',
+      label: 'Electro Flare set off by Heartward by Moon',
+      type: 'flare',
+      ofStatus: true,
+      multiplier: context.sequence >= 1 ? 42 * Math.max(50, stacksOf(context)) : 35 * stacksOf(context),
+      count: 1,
+    }],
+    confidence: 'sourced',
+  }, {
+    id: 'hsin-s3-flare',
+    label: 'S3: Pillars Across Heaven sets off Electro Flare at 1,500% of its damage (Resonance Mode - Electro Flare)',
+    minSequence: 3,
+    toggle: { kind: 'switch', label: 'Electro Flare mode' },
+    offByDefault: true,
+    extraHits: () => [{
+      key: 'kit:hsin-pillars',
+      label: 'Electro Flare set off by Pillars Across Heaven',
+      type: 'flare',
+      ofStatus: true,
+      multiplier: 1500,
+      count: 1,
+    }],
+    confidence: 'sourced',
+  }, {
     id: 'hsin-s6-flare-crit',
     label: 'S6: Electro Flare DMG can crit, 80% of the time for 230% (Resonance Mode - Electro Flare)',
     minSequence: 6,

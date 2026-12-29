@@ -516,6 +516,11 @@ const SEQUENCES: Record<string, Entry[]> = {
       toggle: 'In Absolution',
       scale: [{ section: 'liberation', scale: 2.25 }],
     }),
+    own(1, 'Confession: Dawn of Enlightenment DMG Multiplier +90%', {
+      toggle: 'In Confession',
+      off: true,
+      scale: [{ section: 'liberation', scale: 0.9 }],
+    }),
     own(3, 'Absolution: Starflash DMG Multiplier +91%', { toggle: 'In Absolution', scale: scaled(0.91, 'Heavy Attack: Starflash') }),
     all(4, 'Target\'s Spectro RES -10% for 30s after her Basic Attacks or Dodge Counters', {
       toggle: 'After her Basic Attack',
@@ -1036,6 +1041,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     }),
     own(3, 'Pillars Across Heaven DMG Multiplier +70%', { scale: scaled(0.7, 'Pillars Across Heaven') }),
     own(3, 'Pillars Across Heaven Crit DMG +20% (Resonance Mode - Unison)', {
+      toggle: 'Unison mode',
       buffs: [{ labelStart: 'Pillars Across Heaven', critDmg: 20 }],
     }),
     own(3, 'Pillars Across Heaven Crit DMG +15% per Unison Boon, up to 4', {

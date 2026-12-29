@@ -110,6 +110,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
             mainEcho={worn[0]?.defId}
             damage={score.damage}
             onChange={(rotation) => edit({ rotation })}
+            onMode={(rotation, toggles) => edit({ rotation, combatSettings: { ...custom.combatSettings, ...toggles } })}
           />
           <KitEffectsCard
             name={name}

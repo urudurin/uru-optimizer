@@ -18,6 +18,7 @@ import {
 import {
   type Bonus,
   computeWuwaStats,
+  type ShownStat,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -76,9 +77,9 @@ function inventory(counts: Record<Cost, number>): Echo[] {
 function bruteForce(
   echoes: Echo[],
   target: EchoTarget,
-  minStats: Partial<Record<keyof WuwaStats, number>>,
+  minStats: Partial<Record<ShownStat, number>>,
   filters: EchoFilters,
-  maxStats: Partial<Record<keyof WuwaStats, number>> = {},
+  maxStats: Partial<Record<ShownStat, number>> = {},
   fullSetBonus?: Record<string, Bonus>,
   teamBonus: Bonus = {},
 ): number[] {
@@ -92,8 +93,8 @@ function bruteForce(
       if (filters.fullSet && distinct(filters.fullSet) < 5) return
       if (filters.twoPieceSets.some((id) => distinct(id) < 2)) return
       const { stats } = computeWuwaStats(hsin, chosen, withFullSets(teamBonus, chosen, fullSetBonus))
-      const fails = Object.entries(minStats).some(([stat, min]) => stats[stat as keyof WuwaStats] < min)
-        || Object.entries(maxStats).some(([stat, max]) => stats[stat as keyof WuwaStats] > max)
+      const fails = Object.entries(minStats).some(([stat, min]) => stats[stat as ShownStat] < min)
+        || Object.entries(maxStats).some(([stat, max]) => stats[stat as ShownStat] > max)
       if (!fails) scores.push(scoreStats(stats, target))
     }
     for (let i = start; i < echoes.length; i++) {
@@ -108,7 +109,7 @@ const noFilters: EchoFilters = { mainStats: {}, twoPieceSets: [], excludeEquippe
 
 describe('optimizeEchoes', () => {
   const echoes = inventory({ 4: 5, 3: 7, 1: 8 })
-  const cases: [string, EchoTarget, Partial<Record<keyof WuwaStats, number>>, EchoFilters][] = [
+  const cases: [string, EchoTarget, Partial<Record<ShownStat, number>>, EchoFilters][] = [
     ['ATK', { kind: 'stat', stat: 'atk' }, {}, noFilters],
     ['Crit Value', { kind: 'critValue' }, {}, noFilters],
     ['average ATK hit with skill DMG and 120% Energy Regen', { kind: 'averageHit', stat: 'atk', bonus: 'skillDmg' }, { energyRegen: 120 }, noFilters],
@@ -164,7 +165,7 @@ describe('optimizeEchoes', () => {
   }
 
   // A maximum just under what the best loadout has, so it has to change the results
-  const capCases: [string, EchoTarget, keyof WuwaStats][] = [
+  const capCases: [string, EchoTarget, ShownStat][] = [
     ['Crit Value with a Crit Rate maximum', { kind: 'critValue' }, 'critRate'],
     ['ATK with an Energy Regen maximum', { kind: 'stat', stat: 'atk' }, 'energyRegen'],
   ]
@@ -215,6 +216,16 @@ describe('optimizeEchoes', () => {
     expect(withFullSets({ atkPct: 5 }, four, fullSetBonus)).toEqual({ atkPct: 5 })
     const five = [...four.slice(0, 2), echo('c', 'v', 3), ...four.slice(3)]
     expect(withFullSets({ atkPct: 5 }, five, fullSetBonus)).toEqual({ atkPct: 5, electroDmg: 30 })
+  })
+
+  it('counts Tune Break Boost from a full set', () => {
+    const fullSetBonus = { 'void-thunder': { tuneBreakBoost: 60 } }
+    const setup = { charId: 'luuk-herssen', characterLevel: 90, rotation: defaultRotation('luuk-herssen'), enemy: DEFAULT_ENEMY }
+    const target: EchoTarget = { kind: 'damage', setup: { ...setup, tuneStrain: 3, amplifyPerBoost: [{ per: 0.5, max: 30 }] } }
+    const outcome = optimizeEchoes({ character: hsin, characters: [hsin], echoes, filters: noFilters, minStats: {}, target, limit: 5, fullSetBonus })
+    if (!outcome.ok) throw new Error(outcome.reason)
+    const expected = bruteForce(echoes, target, {}, noFilters, {}, fullSetBonus).slice(0, 5)
+    expected.forEach((score, i) => expect(outcome.builds[i].score).toBeCloseTo(score, 4))
   })
 
   it('counts loadouts the same as listing them', () => {

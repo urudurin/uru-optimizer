@@ -302,6 +302,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     label: 'Reel of Spliced Memories 5pc: Tune Break Boost +20 for the team',
     stat: 'tuneBreakBoost',
     toggle: { kind: 'switch', label: 'After Tune Rupture or Tune Strain' },
+    wearerToo: true,
     value: (c) => (on(c) ? 20 : 0),
     confidence: 'sourced',
   }],

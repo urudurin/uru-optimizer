@@ -141,6 +141,7 @@ import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import {
   computeWuwaStats,
   setPieceCounts,
+  type ShownStat,
   toDisplayStats,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
@@ -182,12 +183,12 @@ import {
 } from 'react'
 
 const COSTS: Cost[] = [4, 3, 1]
-const SHOWN_STATS: (keyof WuwaStats)[] = ['hp', 'atk', 'def', 'critRate', 'critDmg', 'energyRegen', 'elementDmg']
-const MIN_STATS: (keyof WuwaStats)[] = ['energyRegen', 'critRate', 'critDmg', 'atk', 'hp', 'def', 'elementDmg']
-const FLAT_STATS = new Set<keyof WuwaStats>(['hp', 'atk', 'def'])
+const SHOWN_STATS: (ShownStat)[] = ['hp', 'atk', 'def', 'critRate', 'critDmg', 'energyRegen', 'elementDmg']
+const MIN_STATS: (ShownStat)[] = ['energyRegen', 'critRate', 'critDmg', 'atk', 'hp', 'def', 'elementDmg']
+const FLAT_STATS = new Set<ShownStat>(['hp', 'atk', 'def'])
 
 // One stat value as the overview screen rounds it: down
-function formatValue(stat: keyof WuwaStats, value: number): string {
+function formatValue(stat: ShownStat, value: number): string {
   return FLAT_STATS.has(stat) ? formatNumber(Math.floor(value + 1e-6)) : `${Math.floor(value * 10 + 1e-6) / 10}%`
 }
 
@@ -227,8 +228,8 @@ type WuwaOptimizerSettings = WuwaDamageSettings & {
   minRarity: number,
   boostMain: boolean,
   resultLimit: number,
-  minStats: Partial<Record<keyof WuwaStats, number>>,
-  maxStats: Partial<Record<keyof WuwaStats, number>>,
+  minStats: Partial<Record<ShownStat, number>>,
+  maxStats: Partial<Record<ShownStat, number>>,
   // Stat simulation (shared/statSimulation.ts)
   simulations: StatSimulation[],
 }
@@ -825,6 +826,10 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               damage={currentDamage}
               onChange={(next) => {
                 setRotation(next)
+                setResult(undefined)
+              }}
+              onMode={(next, toggles) => {
+                updateSettings({ rotation: next, combatSettings: { ...combatSettings, ...toggles } })
                 setResult(undefined)
               }}
             />

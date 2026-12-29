@@ -34,7 +34,12 @@ export type WuwaStats = {
   heavyDmg: number,
   skillDmg: number,
   libDmg: number,
+  // Points a full set gives in combat, only when there are any (damage/damage.ts)
+  tuneBreakBoost?: number,
 }
+
+// The stats that are always there, for the stat screen, limits and ranking
+export type ShownStat = Exclude<keyof WuwaStats, 'tuneBreakBoost'>
 
 export type WuwaStatsResult = {
   stats: WuwaStats,
@@ -147,6 +152,7 @@ export function finalizeWuwaStats(prepared: PreparedWuwaCharacter, bonus: Bonus)
     heavyDmg: total('heavyDmg'),
     skillDmg: total('skillDmg'),
     libDmg: total('libDmg'),
+    ...(bonus.tuneBreakBoost ? { tuneBreakBoost: bonus.tuneBreakBoost } : {}),
   }
 }
 

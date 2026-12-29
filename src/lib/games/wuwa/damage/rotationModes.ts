@@ -1,0 +1,185 @@
+import {
+  characterHits,
+  defaultRotation,
+  type Rotation,
+  rotationFrom,
+} from 'lib/games/wuwa/damage/damage'
+import { DEFAULT_ROTATIONS } from 'lib/games/wuwa/damage/defaultRotations'
+
+// Resonators with two ways of playing (Resonance Modes, Phoebe's Absolution and Confession): the Rotation card shows a button
+// for each instead of Default. A mode is its rotation plus the kit and Sequence toggles that go with it, every one of them
+// set in every mode so switching back leaves nothing behind. The first mode is what the Resonator starts with.
+// Skill text: datamine branch 4.0 (damage/statusKits.ts). Counts are our own estimates, unverified, reviewed 2026-12-29
+
+export type RotationMode = {
+  id: string,
+  label: string,
+  description: string,
+  // Counts and stacks; the skill level and main echo stay as they are
+  rotation: Pick<Rotation, 'counts' | 'statusStacks'>,
+  combatSettings: Record<string, boolean | number>,
+}
+
+const standard = (charId: string): RotationMode['rotation'] => {
+  const { counts, statusStacks } = defaultRotation(charId)
+  return { counts, statusStacks }
+}
+
+const MODES: Record<string, () => RotationMode[]> = {
+  phoebe: () => {
+    const { skill, intro } = DEFAULT_ROTATIONS.phoebe
+    return [
+      {
+        id: 'absolution',
+        label: 'Absolution',
+        description: 'Heavy Attack Absolution Litany: she deals the damage herself',
+        rotation: standard('phoebe'),
+        combatSettings: {
+          'phoebe-absolution-liberation': true,
+          'phoebe-absolution-starflash': true,
+          'phoebe-s1': true,
+          'phoebe-s1-2': false,
+          'phoebe-s3': true,
+        },
+      },
+      {
+        id: 'confession',
+        label: 'Confession',
+        description: 'Resonance Skill Utter Confession: she stacks Spectro Frazzle for the team',
+        rotation: {
+          // Starflash costs twice the Divine Voice here. 1 + 5 + 5 + 8 stacks keep the target near the limit of 10
+          counts: {
+            ...rotationFrom('phoebe', { skill, liberation: { Skill: 1 }, intro, forte: { 'Utter Confession': 1, 'Heavy Attack: Starflash': 2 } }),
+            'status:frazzle': 8,
+          },
+          statusStacks: { frazzle: 8 },
+        },
+        combatSettings: {
+          'phoebe-absolution-liberation': false,
+          'phoebe-absolution-starflash': false,
+          'phoebe-s1': false,
+          'phoebe-s1-2': true,
+          'phoebe-s3': false,
+        },
+      },
+    ]
+  },
+  hsin: () => [
+    {
+      id: 'unison',
+      label: 'Unison',
+      description: 'Resonance Mode - Unison: Manifold Unison Intro Skills',
+      rotation: standard('hsin'),
+      combatSettings: {
+        'hsin-tides-atk': true,
+        'hsin-tides-electro': 0,
+        'hsin-heart-of-thunder': 0,
+        'hsin-s1-2': 2,
+        'hsin-s3-2': true,
+        'hsin-s3-3': 2,
+        'hsin-s3-flare': false,
+      },
+    },
+    {
+      id: 'electro-flare',
+      label: 'Electro Flare',
+      description: 'Resonance Mode - Electro Flare: her stacks stay on the target, and what goes over the limit feeds Heartward by Moon',
+      rotation: {
+        counts: {
+          ...rotationFrom('hsin', { ...DEFAULT_ROTATIONS.hsin, intro: { 'Intro Skill - Answering Form DMG in Resonance Mode - Electro Flare': 1 } }),
+          'status:flare': 5,
+        },
+        statusStacks: { flare: 10 },
+      },
+      // About 22 stacks a rotation, all over the limit once the target is at it. Tides of Succession: 1 for herself
+      combatSettings: {
+        'hsin-tides-atk': false,
+        'hsin-tides-electro': 1,
+        'hsin-heart-of-thunder': 20,
+        'hsin-s1-2': 0,
+        'hsin-s3-2': false,
+        'hsin-s3-3': 0,
+        'hsin-s3-flare': true,
+      },
+    },
+  ],
+  aemeath: () => {
+    const { counts } = defaultRotation('aemeath')
+    const response = characterHits('aemeath').find((hit) => hit.label.startsWith('Tune Rupture Response'))
+    return [
+      {
+        id: 'tune-rupture',
+        label: 'Tune Rupture',
+        description: 'Resonance Mode - Tune Rupture: Seraphic Duet adds Tune Rupture hits',
+        rotation: standard('aemeath'),
+        combatSettings: {
+          'aemeath-between-the-stars': 1,
+          'aemeath-rupturous-trail': 10,
+          'aemeath-stardust-tune': true,
+          'aemeath-between-the-stars-burst': 0,
+          'aemeath-fusion-trail': 0,
+        },
+      },
+      {
+        id: 'fusion-burst',
+        label: 'Fusion Burst',
+        description: 'Resonance Mode - Fusion Burst: Seraphic Duet sets off Fusion Burst',
+        rotation: {
+          // Her attacks put about 11 stacks on the target, which goes off past 5
+          counts: { ...Object.fromEntries(Object.entries(counts).filter(([key]) => key !== response?.key)), 'status:burst': 2 },
+          statusStacks: { burst: 10 },
+        },
+        combatSettings: {
+          'aemeath-between-the-stars': 0,
+          'aemeath-rupturous-trail': 0,
+          'aemeath-stardust-tune': false,
+          'aemeath-between-the-stars-burst': 1,
+          'aemeath-fusion-trail': 10,
+        },
+      },
+    ]
+  },
+  denia: () => {
+    const { counts } = defaultRotation('denia')
+    return [
+      {
+        id: 'fusion-burst',
+        label: 'Fusion Burst',
+        description: 'Resonance Mode - Fusion Burst',
+        rotation: standard('denia'),
+        combatSettings: {
+          'denia-etched-colors': true,
+          'denia-tune-strain': 0,
+          'denia-tune-boost': false,
+          'denia-s2': true,
+          'denia-s2-2': 2,
+          'denia-s6-burst': true,
+        },
+      },
+      {
+        id: 'tune-strain',
+        label: 'Tune Strain',
+        description: 'Resonance Mode - Tune Strain: more damage per stack of Tune Strain - Interfered, no Fusion Burst',
+        rotation: { counts: Object.fromEntries(Object.entries(counts).filter(([key]) => key !== 'status:burst')), statusStacks: undefined },
+        combatSettings: {
+          'denia-etched-colors': false,
+          'denia-tune-strain': 2,
+          'denia-tune-boost': true,
+          'denia-s2': false,
+          'denia-s2-2': 0,
+          'denia-s6-burst': false,
+        },
+      },
+    ]
+  },
+}
+
+export const MODE_RESONATORS = Object.keys(MODES)
+
+export const rotationModes = (charId: string): RotationMode[] => MODES[charId]?.() ?? []
+
+// A mode's rotation with the skill level and main echo of the one it replaces
+export function modeRotation(mode: RotationMode, { skillLevel, echo }: Rotation): Rotation {
+  const { counts, statusStacks } = mode.rotation
+  return { counts, skillLevel, ...(statusStacks ? { statusStacks } : {}), ...(echo ? { echo } : {}) }
+}

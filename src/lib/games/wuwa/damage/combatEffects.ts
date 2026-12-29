@@ -92,7 +92,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'hsin-tides-electro',
-      label: 'Tides of Succession: Electro DMG +25% per Electro Flare inflicted by a teammate, up to 2 (Resonance Mode - Electro Flare)',
+      label: 'Tides of Succession: Electro DMG +25% per Resonator inflicting Electro Flare, herself included, up to 2 (Resonance Mode - Electro Flare)',
       toggle: { kind: 'stacks', label: 'Electro Flare stacks', max: 2 },
       offByDefault: true,
       bonus: ({ setting }) => ({ electroDmg: 25 * stacks(setting) }),
@@ -459,9 +459,8 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'aemeath': [
     {
       id: 'aemeath-between-the-stars',
-      label: 'Between the Stars: Crit DMG +20% per teammate inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture); replaced at Sequence 3',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
-      offByDefault: true,
+      label: 'Between the Stars: Crit DMG +20% per Resonator inflicting Tune Rupture, up to 3 (Resonance Mode - Tune Rupture); replaced at Sequence 3',
+      toggle: { kind: 'stacks', label: 'Stacks (herself included)', max: 3, start: 1 },
       bonus: ({ sequence, setting }) => ({ critDmg: sequence >= 3 ? 0 : 20 * stacks(setting) }),
       // "With 3 stacks, Heavenfall Edict: Finale DMG is Amplified by 25%"
       lineBuffs: ({ sequence, setting }) => sequence < 3 && stacks(setting) >= 3 ? [{ labelStart: 'Heavenfall Edict: Finale', amplify: 25 }] : [],
@@ -785,7 +784,6 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       id: 'denia-etched-colors',
       label: 'Etched Colors: Fusion DMG +30% for the team in an Entropy Shift state (Resonance Mode - Fusion Burst)',
       toggle: { kind: 'switch', label: 'Fusion Burst mode, Entropy Shift' },
-      offByDefault: true,
       bonus: () => ({ fusionDmg: 30 }),
       confidence: 'sourced',
     },
@@ -1078,11 +1076,19 @@ export function resolveWuwaCombat(charId: string, sequence: number, settings: Re
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
 // (Midnight Veil), raise Outro, Echo Skill or Coordinated Attack DMG (Lingering Tunes, Dream of the Lost, Law of
-// Harmony, Empyrean Anthem) or the wearer's Tune Break Boost (Reel of Spliced Memories: add 20 under
-// Extra combat buffs) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
+// Harmony, Empyrean Anthem) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
 // (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
+// Off for Resonators who can't inflict either (optimizer/damageSetup.ts)
+export const REEL_EFFECT = 'set-reel-of-spliced-memories'
 export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
+  'reel-of-spliced-memories': [{
+    id: REEL_EFFECT,
+    label: 'Reel of Spliced Memories 5pc: Tune Break Boost +20 for 30s after inflicting Tune Rupture or Tune Strain - Shifting',
+    toggle: { kind: 'switch', label: 'After Tune Rupture or Tune Strain' },
+    bonus: () => ({ tuneBreakBoost: 20 }),
+    confidence: 'sourced',
+  }],
   'freezing-frost': [{
     id: 'set-freezing-frost',
     label: 'Freezing Frost 5pc: Glacio DMG +10% per stack after Basic or Heavy Attacks, up to 3',

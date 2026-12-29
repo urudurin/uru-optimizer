@@ -5,6 +5,7 @@ import {
   Stack,
   Switch,
   Text,
+  Tooltip,
 } from '@mantine/core'
 import { formatNumber } from 'lib/games/shared/format'
 import { CommittedNumberInput } from 'lib/games/shared/ui/CommittedNumberInput'
@@ -29,7 +30,13 @@ import {
   statusStacksOf,
 } from 'lib/games/wuwa/damage/damage'
 import {
+  modeRotation,
+  type RotationMode,
+  rotationModes,
+} from 'lib/games/wuwa/damage/rotationModes'
+import {
   DEFAULT_TUNE_CLASS,
+  electroRageFactor,
   fixedLines,
   isStatus,
   type StatusKind,
@@ -93,7 +100,7 @@ const ECHO_OPTIONS = Object.values(ECHO_DEFINITIONS as Record<string, { id: stri
   .map((echo) => ({ value: echo.id, label: echo.name }))
   .sort((a, b) => a.label.localeCompare(b.label))
 
-export function RotationCard({ charId, rotation, mainEcho, damage, onChange }: {
+export function RotationCard({ charId, rotation, mainEcho, damage, onChange, onMode }: {
   charId: string,
   rotation: Rotation,
   // The echo in the Resonator's main slot now, picked when the rotation hasn't chosen one
@@ -101,8 +108,11 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange }: {
   // The current loadout's rotation damage, when known
   damage?: number,
   onChange: (rotation: Rotation) => void,
+  // Picks a way of playing: its rotation and effect toggles together
+  onMode: (rotation: Rotation, combatSettings: RotationMode['combatSettings']) => void,
 }) {
   const hits = characterHits(charId)
+  const modes = rotationModes(charId)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {
     const counts = { ...rotation.counts }
@@ -137,7 +147,12 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange }: {
           onChange={(value) => onChange({ ...rotation, skillLevel: Number(value ?? MAX_SKILL_LEVEL) })}
           data={Array.from({ length: MAX_SKILL_LEVEL }, (_, i) => String(i + 1))}
         />
-        <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(charId))}>Default</Button>
+        {modes.length === 0 && <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(charId))}>Default</Button>}
+        {modes.map((mode) => (
+          <Tooltip key={mode.id} label={mode.description}>
+            <Button size='xs' variant='light' onClick={() => onMode(modeRotation(mode, rotation), mode.combatSettings)}>{mode.label}</Button>
+          </Tooltip>
+        ))}
         <Button size='xs' variant='subtle' onClick={() => onChange({ ...rotation, counts: {} })}>Clear</Button>
         <SavedRotations game='wuwa' characterId={charId} rotation={rotation} onLoad={onChange} />
         <Text size='xs' ml='auto'>
@@ -186,7 +201,9 @@ function FixedLines({ charId, rotation, setCount, onChange }: {
       <Text size='xs' fw={600}>Negative Status and Tune Break</Text>
       {fixedLines(charId).map(({ key, label, kind }) => {
         const stacks = isStatus(kind) ? statusStacksOf(rotation, kind) : 0
-        const multiplier = isStatus(kind) ? statusMultiplier(kind, stacks) : TUNE_BREAK_MULTIPLIER
+        const multiplier = isStatus(kind)
+          ? statusMultiplier(kind, stacks) * (kind === 'flare' ? electroRageFactor(rotation.electroRage) : 1)
+          : TUNE_BREAK_MULTIPLIER
         return (
           <Stack key={key} gap={4}>
             <div className={classes.hitRow}>
@@ -218,10 +235,28 @@ function FixedLines({ charId, rotation, setCount, onChange }: {
                 />
               </div>
             )}
+            {kind === 'flare' && (
+              <div className={classes.hitRow}>
+                <Text size='xs' c='dimmed' className={classes.hitLabel}>and this much Electro Rage (+10% each)</Text>
+                <span />
+                <CommittedNumberInput
+                  size='xs'
+                  min={0}
+                  max={60}
+                  hideControls
+                  aria-label='Electro Rage stacks'
+                  placeholder='0'
+                  value={rotation.electroRage || ''}
+                  onChange={(value) => onChange({ ...rotation, electroRage: Number(value) || undefined })}
+                />
+              </div>
+            )}
           </Stack>
         )
       })}
-      <Text size='xs' c='dimmed'>A fixed amount: ATK, CRIT and DMG Bonus don&apos;t change it, so it never changes which loadout is best.</Text>
+      <Text size='xs' c='dimmed'>
+        A fixed amount: ATK, CRIT and DMG Bonus don&apos;t change it. Of all echoes, only a full Reel of Spliced Memories raises it (Tune damage).
+      </Text>
     </Stack>
   )
 }

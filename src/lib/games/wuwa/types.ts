@@ -23,7 +23,7 @@ export type ElementDmgKey =
   | 'spectroDmg'
   | 'havocDmg'
 
-export type StatKey = SubstatKey | ElementDmgKey | 'healingBonus'
+export type StatKey = SubstatKey | ElementDmgKey | 'healingBonus' | 'tuneBreakBoost'
 
 export const ELEMENT_DMG_KEYS: readonly ElementDmgKey[] = ['glacioDmg', 'fusionDmg', 'electroDmg', 'aeroDmg', 'spectroDmg', 'havocDmg']
 
@@ -42,6 +42,8 @@ export const STAT_LABELS: Record<StatKey, string> = {
   defFlat: 'DEF',
   hpFlat: 'HP',
   healingBonus: 'Healing Bonus',
+  // Points, not a percent, and only from kits and sets in combat
+  tuneBreakBoost: 'Tune Break Boost',
   glacioDmg: 'Glacio DMG',
   fusionDmg: 'Fusion DMG',
   electroDmg: 'Electro DMG',

@@ -11,7 +11,7 @@
 // multipliers per stack and the Tune bases are from shenglanT25/wuwa-simulator-vue (MIT), which matched them to in-game
 // screenshots; the Frazzle curve is also in the datamine (Zani's 1507 rows, 30% to 249.51% for 1 to 10 stacks). Not checked in
 // our own screenshots yet. Assumed: enemy DEF ignore and RES shred work here as for other damage, and below level 90 the Tune
-// base falls like the status base. Not in: Electro Rage, and Havoc Bane, which deals no damage. Personal, non-commercial use.
+// base falls like the status base. Not in: Havoc Bane, which deals no damage. Personal, non-commercial use.
 
 export type StatusKind = 'frazzle' | 'erosion' | 'burst' | 'chafe' | 'flare'
 export type FixedKind = StatusKind | 'tune' | 'hack'
@@ -147,6 +147,9 @@ export const STATUSES: Record<StatusKind, Status> = {
   flare: { label: 'Electro Flare, per tick', stacks: 10, multiplier: (n) => 15.87 * n + 3.67 },
 }
 
+// "Electro Rage increases the DMG dealt by the next Electro Flare trigger", 10% a stack
+export const electroRageFactor = (stacks = 0) => 1 + 0.1 * Math.max(0, stacks)
+
 export const statusMultiplier = (kind: StatusKind, stacks: number) => (stacks > 0 ? Math.max(0, STATUSES[kind].multiplier(stacks)) : 0)
 
 // The statuses each Resonator puts on enemies with damage of its own (Zani sets off the ones others put there)
@@ -212,6 +215,9 @@ export function dealsStatus(charId: string, kind?: StatusKind): boolean {
 // Tune Break Boost every Resonator who responds to Tune or Hack states starts with (datamine baseproperty.json
 // WeaknessMastery 10)
 const STARTS_WITH_BOOST = new Set(['lynae', 'mornye', 'luuk-herssen', 'aemeath', 'denia', 'rebecca', 'lucy', 'qingxiao', 'lucielle', 'anna'])
+// Those who inflict Tune Rupture or Tune Strain - Shifting; Lucy and Rebecca inflict Hack - Shifting
+export const inflictsTune = (charId: string) => STARTS_WITH_BOOST.has(charId) && charId !== 'lucy' && charId !== 'rebecca'
+
 export const baseTuneBreakBoost = (charId: string) => (STARTS_WITH_BOOST.has(charId) ? 10 : 0)
 
 // "For each stack of Tune Strain - Interfered on the target, each point of Tune Break Boost increases total DMG by 0.12%"

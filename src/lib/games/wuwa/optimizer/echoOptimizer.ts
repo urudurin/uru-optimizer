@@ -23,6 +23,7 @@ import {
   finalizeWuwaStats,
   prepareWuwaCharacter,
   setPieceCounts,
+  type ShownStat,
   sonataBonus,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
@@ -52,7 +53,7 @@ import {
 export type AverageHitBonus = 'none' | 'basicDmg' | 'heavyDmg' | 'skillDmg' | 'libDmg'
 
 export type EchoTarget =
-  | { kind: 'stat', stat: keyof WuwaStats }
+  | { kind: 'stat', stat: ShownStat }
   // 2 x Crit Rate + Crit DMG, as the overview screen shows them
   | { kind: 'critValue' }
   // stat x (1 + Crit Rate x (Crit DMG - 100%)) x (1 + element DMG + the chosen skill type's DMG), Crit Rate capped at 100%
@@ -81,9 +82,9 @@ export type EchoRequest = {
   characters: CharacterState[],
   echoes: Echo[],
   filters: EchoFilters,
-  minStats: Partial<Record<keyof WuwaStats, number>>,
+  minStats: Partial<Record<ShownStat, number>>,
   // Loadouts above any of these are left out, e.g. Energy Regen at most 130
-  maxStats?: Partial<Record<keyof WuwaStats, number>>,
+  maxStats?: Partial<Record<ShownStat, number>>,
   // What teammates give the Resonator (team/teamBuffs.ts), the same for every loadout
   teamBonus?: Bonus,
   // Full-set combat bonuses by set (damage/combatEffects.ts SET_FULL_EFFECTS), added to loadouts that complete the set
@@ -167,7 +168,7 @@ export function scoreStats(stats: WuwaStats, target: EchoTarget): number {
   return stats[target.stat] * crit * (1 + bonus / 100)
 }
 
-const WUWA_STAT_LABELS: Record<keyof WuwaStats, string> = {
+const WUWA_STAT_LABELS: Record<ShownStat, string> = {
   hp: 'HP',
   atk: 'ATK',
   def: 'DEF',
@@ -182,7 +183,7 @@ const WUWA_STAT_LABELS: Record<keyof WuwaStats, string> = {
   libDmg: 'Liberation DMG%',
 }
 
-export function wuwaStatLabel(stat: keyof WuwaStats): string {
+export function wuwaStatLabel(stat: ShownStat): string {
   return WUWA_STAT_LABELS[stat]
 }
 
@@ -268,13 +269,13 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
   const pool = filterPool(request)
   if (pool.length === 0) return { ok: false, reason: 'No echoes left with these filters' }
 
-  const minEntries = (Object.entries(request.minStats) as [keyof WuwaStats, number][]).filter(([, v]) => Number.isFinite(v))
+  const minEntries = (Object.entries(request.minStats) as [ShownStat, number][]).filter(([, v]) => Number.isFinite(v))
   const evaluate = (vector: Float64Array) => {
     const stats = finalizeWuwaStats(prepared, toRecord(vector))
     return { stats, score: scoreStats(stats, target) }
   }
   const meetsMins = (stats: WuwaStats) => minEntries.every(([stat, min]) => stats[stat] >= min)
-  const maxEntries = (Object.entries(request.maxStats ?? {}) as [keyof WuwaStats, number][]).filter(([, v]) => Number.isFinite(v))
+  const maxEntries = (Object.entries(request.maxStats ?? {}) as [ShownStat, number][]).filter(([, v]) => Number.isFinite(v))
   const meetsMaxes = (stats: WuwaStats) => maxEntries.every(([stat, max]) => stats[stat] <= max)
   const base = toVector({ ...prepared.bonus })
   for (const [i, value] of toVector(request.teamBonus ?? {}).entries()) base[i] += value

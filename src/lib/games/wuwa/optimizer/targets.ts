@@ -1,6 +1,9 @@
 import { optimizerSettingsStore } from 'lib/games/shared/optimizerSettings'
 import type { EchoTarget } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
+import type {
+  ShownStat,
+  WuwaStats,
+} from 'lib/games/wuwa/stats/computeStats'
 
 // What the WuWa optimizer can rank by, and each Resonator's saved choice. The optimizer page and the echo score
 // (stats/echoScore.ts) both use them, so a score follows what the Resonator is ranked by
@@ -17,7 +20,7 @@ export const WUWA_TARGETS: { value: string, target: EchoTarget }[] = [
   { value: 'avg:hp', target: { kind: 'averageHit', stat: 'hp', bonus: 'none' } },
   { value: 'avg:def', target: { kind: 'averageHit', stat: 'def', bonus: 'none' } },
   { value: 'cv', target: { kind: 'critValue' } },
-  ...(['atk', 'hp', 'def', 'critRate', 'critDmg', 'energyRegen', 'elementDmg', 'healingBonus'] as (keyof WuwaStats)[])
+  ...(['atk', 'hp', 'def', 'critRate', 'critDmg', 'energyRegen', 'elementDmg', 'healingBonus'] as (ShownStat)[])
     .map((stat) => ({ value: `stat:${stat}`, target: { kind: 'stat', stat } as EchoTarget })),
 ]
 

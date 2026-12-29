@@ -143,8 +143,8 @@ describe('Negative Status, Tune and Hack damage', () => {
 
   it('adds the hits a kit has no line for', () => {
     const { extraHits } = resolveWuwaCombat('aemeath', 0, {})
-    // 15 hits, a third of them with 10 Rupturous Trail (+40%), Tune Break Boost 10
-    expect(damage('aemeath', {}, { extraHits })).toBeCloseTo(15 * 10027 * 1.0935 * (1 + 0.4 / 3) * 1.1 * ENEMY)
+    // 15 hits, a third of them with 10 Rupturous Trail (+40%), and 20 from Stardust Resonance; Tune Break Boost 10
+    expect(damage('aemeath', {}, { extraHits })).toBeCloseTo((15 * (1 + 0.4 / 3) + 20) * 10027 * 1.0935 * 1.1 * ENEMY)
     expect(resolveWuwaCombat('hiyuki', 0, {}).extraHits).toEqual([])
     expect(resolveWuwaCombat('hiyuki', 0, { 'hiyuki-snow-rust': 2 }).extraHits[0]).toMatchObject({ type: 'chafe', multiplier: 102 })
   })
