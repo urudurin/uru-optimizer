@@ -127,8 +127,8 @@ describe('every kit', () => {
     expect(problems).toEqual([])
   })
 
-  it('has terms for every extra line, and leaves default rotations alone', () => {
-    // Except where a hand-written rotation (DEFAULT_COUNTS) puts one in on purpose
+  it('has terms for every extra line, and only counts constellation lines where a hand-written rotation does', () => {
+    // Put in on purpose by DEFAULT_COUNTS
     const inRotation: Record<string, number> = {
       'auto:C1: swimming fish DMG': 5,
       'skill:C6: Tri-Karma Purification: Karmic Oblivion DMG': 6,
@@ -139,6 +139,8 @@ describe('every kit', () => {
         expect(line.terms.length, `${id}: ${line.label}`).toBeGreaterThan(0)
         for (const [, values] of line.terms) expect(values.length, `${id}: ${line.label}`).toBeGreaterThanOrEqual(15)
         const key = `${line.talent}:${line.label}`
+        if (!line.minConstellation) continue
+        expect(defaultRotation(id, [], [], line.minConstellation - 1).counts[key] ?? 0, `${id}: ${key}`).toBe(0)
         expect(defaultRotation(id, [], [], 6).counts[key] ?? 0, `${id}: ${key}`).toBe(inRotation[key] ?? 0)
       }
     }

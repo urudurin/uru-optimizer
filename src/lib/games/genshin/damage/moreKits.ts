@@ -133,7 +133,11 @@ const travelerCharged = (element: string, atk: number) =>
   })
 
 const SESSHOU = [1, 2, 3, 4].map((n) => `Sesshou Sakura DMG: Level ${n}`)
-const PRESSURE = ['Level 0 Shattering Pressure DMG', 'Level 4 Shattering Pressure DMG']
+const PRESSURE = [
+  'Level 0 Shattering Pressure DMG',
+  ...[1, 2, 3].flatMap((n) => [`Level ${n} Shattering Pressure Cryo DMG`, `Level ${n} Shattering Pressure Physical DMG`]),
+  'Level 4 Shattering Pressure DMG',
+]
 const PROJECTIONS = ['1-Mirror Projection Attack DMG', '2-Mirror Projection Attack DMG ×2', '3-Mirror Projection Attack DMG ×3']
 const NIGHT_WATCH = ['Swift Hunt DMG (1)', 'Swift Hunt DMG (2)', 'Impale the Night DMG (1)', 'Impale the Night DMG (2)', 'Impale the Night DMG (3) ×3']
 const FURINA_MEMBERS = ['Gentilhomme Usher DMG', 'Surintendante Chevalmarin DMG', 'Mademoiselle Crabaletta DMG']

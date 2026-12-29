@@ -2,7 +2,9 @@ import {
   defaultRotation,
   hasTalentData,
   type Rotation,
+  teamReactions,
 } from 'lib/games/genshin/damage/damage'
+import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
 import {
@@ -47,7 +49,10 @@ function baseGenshinMetadata(characterId: string, constellation: number): Genshi
   const listed = STAT_PRIORITIES[characterId] !== undefined
   const recommended = GENSHIN_RECOMMENDATIONS[characterId]
   const weights = weightsFromPriority(priority)
-  const rotation = defaultRotation(characterId, [], [], constellation)
+  // Alone, and with the recommended team for its simulation (swirled elements, Stellar kinds, Hyperbloom)
+  const teamIds = (recommended?.teammates ?? []).map((mate) => mate.id)
+  const teamElements = teamIds.flatMap((id) => elementOfCharacter(id) ?? [])
+  const rotation = defaultRotation(characterId, [], teamReactions([characterId]), constellation)
   const metadata: GenshinMetadata = {
     characterId,
     stats: weights,
@@ -58,7 +63,7 @@ function baseGenshinMetadata(characterId: string, constellation: number): Genshi
       ? {
         simulation: {
           teammates: recommended.teammates ?? [],
-          rotation,
+          rotation: defaultRotation(characterId, teamElements, teamReactions([characterId, ...teamIds]), constellation),
           sets: recommended.sets,
           parts: recommended.parts,
           substats: Object.keys(weights).filter((stat) => weights[stat] > 0),

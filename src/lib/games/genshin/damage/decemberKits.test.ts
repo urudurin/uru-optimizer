@@ -83,7 +83,7 @@ describe('the characters added in December', () => {
         const rotations = [defaultRotation(id, ['Pyro'], [], constellation), ...rotationModes(id, ['Pyro'], constellation)]
         for (const { counts } of rotations) {
           expect(Object.keys(counts).length).toBeGreaterThan(0)
-          for (const key of Object.keys(counts)) expect(keys.has(key), `${id} ${key}`).toBe(true)
+          for (const key of Object.keys(counts)) expect(key.startsWith('reaction:') || keys.has(key), `${id} ${key}`).toBe(true)
         }
       }
     }

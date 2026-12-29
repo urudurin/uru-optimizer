@@ -28,7 +28,8 @@ const SECTION_TALENT = { normal: 'auto', charged: 'auto', plunging: 'auto', skil
 // elemental damage
 const NOT_THE_HIT = /shield|heal|regen|_ele_(dmg|max)$/i
 
-// Paths the sheets build in loops, which reading them as text can't follow: path -> our hit key
+// Paths the sheets build in loops, which reading them as text can't follow, hits of passives that are lines of ours, and
+// other names exported rotations use for a hit: path -> our hit key, or keys
 const range = (n, entries) => Object.fromEntries(Array.from({ length: n }, (_, i) => entries(i, i + 1)).flat())
 const spear = (n) => `skill:${n}-Hit Cryo DMG${['', '', ' ×2', '', ' ×3', ' ×3'][n]}`
 const LOOPED = {
@@ -44,7 +45,47 @@ const LOOPED = {
       [`burst.doomSs${i}`, `burst:Doom ${n}-Hit Stellar Swirl DMG`],
     ]),
   },
-  Danica: range(4, (i, n) => [[`skill.anchor${i}`, `skill:Storm Anchor Normal Attack ${n}-Hit Electro DMG${n === 3 ? ' ×2' : ''}`]]),
+  Danica: {
+    ...range(4, (i, n) => [[`skill.anchor${i}`, `skill:Storm Anchor Normal Attack ${n}-Hit Electro DMG${n === 3 ? ' ×2' : ''}`]]),
+    'skill.entryDmg': 'skill:Skill DMG',
+    'burst.hit1ScDmg': 'burst:1-Hit Stellar-Conduct DMG',
+    'burst.hit5ScDmg': 'burst:5-Hit Stellar-Conduct DMG',
+  },
+  // His Skill's Normal Attacks (the bonus is one of his own effects) and Rebuke, the stronger Charged Attack
+  Wriothesley: {
+    'skill.enhanced_0': 'auto:1-Hit DMG',
+    'skill.enhanced_1': 'auto:2-Hit DMG',
+    'skill.enhanced_2': 'auto:3-Hit DMG',
+    'skill.enhanced_3': ['auto:4-Hit DMG (1)', 'auto:4-Hit DMG (2)'],
+    'skill.enhanced_4': 'auto:5-Hit DMG',
+    'charged.rebukeDmg': 'auto:Charged Attack DMG',
+  },
+  Chiori: {
+    'skill.turretDmg': 'skill:Tamoto DMG',
+    'skill.sweepDmg': 'skill:Upward Sweep Attack DMG',
+    'passive1.dollDmg': 'skill:A1: Tapestry follow-up DMG',
+  },
+  // Dusk Bolts are his Normal Attacks during the Burst
+  Sethos: {
+    'burst.dusk_0': 'auto:1-Hit DMG',
+    'burst.dusk_1': 'auto:2-Hit DMG (1)',
+    'burst.dusk_2': 'auto:2-Hit DMG (2)',
+    'burst.dusk_3': 'auto:3-Hit DMG',
+  },
+  Valeriy: { 'skill.dmg': 'skill:Skill DMG', 'burst.dmg': 'burst:Skill DMG' },
+  Nefer: { 'skill.nefer2Dmg': 'skill:Phantasm Performance 2-Hit DMG (Nefer)' },
+  Prune: Object.fromEntries(['cryo', 'pyro', 'hydro', 'electro'].map((e) => [`passive1.${e}Dmg`, 'burst:A1: Banehunter Oathhammer DMG'])),
+  Sucrose: Object.fromEntries(['cryo', 'pyro', 'hydro', 'electro'].map((e) => [`burst.${e}`, 'burst:Additional Elemental DMG'])),
+  Cyno: { 'passive1.boltDmg': 'skill:A1: Duststalker Bolt DMG' },
+  Eula: { 'passive1.shatteredLightfallSword': 'burst:A1: Shattered Lightfall Sword DMG' },
+  Lauma: { 'skill.hold2Dmg': 'skill:Hold 2-Hit Lunar-Bloom DMG (per Verdant Dew)' },
+  TravelerPyro: { 'skill.blazingDmg': 'skill:Blazing Threshold DMG', 'skill.scorchingDmg': 'skill:Scorching Threshold DMG' },
+  TravelerGeo: { 'burst.dmg': 'burst:Shockwave DMG ×4' },
+  Razor: range(4, (_, n) => [[`burst.companionDmg${n}`, `burst:Soul Companion ${n}-Hit DMG`]]),
+  Freminet: range(3, (_, n) => [
+    [`skill.level${n}CryoDmg`, `skill:Level ${n} Shattering Pressure Cryo DMG`],
+    [`skill.level${n}PhysDmg`, `skill:Level ${n} Shattering Pressure Physical DMG`],
+  ]),
 }
 
 const characters = JSON.parse(readFileSync(TALENTS, 'utf8')).characters
@@ -104,7 +145,10 @@ function formulas(source, params) {
   const block = /\n( *)(?:export )?const dmgFormulas = (?:\w+\()?\{\n([\s\S]*?)\n\1\}/.exec(source)
   if (!block) return {}
   const indent = block[1].length + 2
-  const entries = (body, spaces) => [...`\n${body}`.matchAll(new RegExp(`\\n {${spaces}}(\\w+|\\.\\.\\.)(?::|(?=[\\w(]))([\\s\\S]*?)(?=\\n {${spaces}}[\\w.]|$)`, 'g'))]
+  const entries = (
+    body,
+    spaces,
+  ) => [...`\n${body}`.matchAll(new RegExp(`\\n {${spaces}}(\\w+|\\.\\.\\.)(?::|(?=[\\w(]))([\\s\\S]*?)(?=\\n {${spaces}}[\\w.]|$)`, 'g'))]
   const paths = {}
   const add = (section, body) => {
     // Arrays: dm.normal.hitArr.map((arr, i) => [i, ...]) or [`fp${i}`, ...]
@@ -208,7 +252,7 @@ const provenance = {
   note: 'genshin-optimizer hit path -> our hit keys (genshin/damage/damage.ts characterHits)',
 }
 for (const [id, paths] of Object.entries(LOOPED)) {
-  for (const [path, key] of Object.entries(paths)) output[id][path] = [key]
+  for (const [path, key] of Object.entries(paths)) output[id][path] = [key].flat()
 }
 writeFileSync(OUTPUT, `${JSON.stringify({ provenance, characters: Object.fromEntries(ids.filter((id) => output[id]).map((id) => [id, output[id]])) })}\n`)
 console.log(`Wrote ${Object.keys(output).length} of ${ids.length} characters${missing.length ? `, no sheet for ${missing.join(', ')}` : ''}`)

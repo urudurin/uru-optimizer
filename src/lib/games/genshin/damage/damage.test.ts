@@ -95,20 +95,20 @@ describe('Genshin damage', () => {
   })
 
   it('adds Swirl to Mizuki\'s default rotation, of a teammate\'s element when one can be swirled', () => {
-    expect(defaultRotation('YumemizukiMizuki').counts['reaction:swirl:Pyro']).toBe(4)
+    expect(defaultRotation('YumemizukiMizuki').counts['reaction:swirl:Pyro']).toBe(8)
     const withTeam = defaultRotation('YumemizukiMizuki', ['Anemo', 'Geo', 'Hydro']).counts
-    expect(withTeam['reaction:swirl:Hydro']).toBe(4)
+    expect(withTeam['reaction:swirl:Hydro']).toBe(8)
     expect(withTeam['reaction:swirl:Pyro']).toBeUndefined()
     expect(Object.keys(defaultRotation('Furina').counts).some((key) => key.startsWith('reaction:'))).toBe(false)
   })
 
   it('makes Mizuki\'s default Swirls Stellar Swirls when the team can trigger them', () => {
     const counts = defaultRotation('YumemizukiMizuki', ['Hydro'], ['stellarswirl', 'stellarconduct']).counts
-    expect(counts['reaction:stellarswirl']).toBe(4)
-    expect(counts['reaction:stellarvortex1']).toBe(4)
+    expect(counts['reaction:stellarswirl']).toBe(8)
+    expect(counts['reaction:stellarvortex1']).toBe(8)
     expect(Object.keys(counts).some((key) => key.startsWith('reaction:swirl'))).toBe(false)
     // Lunar kinds don't change it
-    expect(defaultRotation('YumemizukiMizuki', ['Hydro'], ['lunarcharged']).counts['reaction:swirl:Hydro']).toBe(4)
+    expect(defaultRotation('YumemizukiMizuki', ['Hydro'], ['lunarcharged']).counts['reaction:swirl:Hydro']).toBe(8)
   })
 
   it('multiplies every factor like genshin-optimizer\'s formula', () => {

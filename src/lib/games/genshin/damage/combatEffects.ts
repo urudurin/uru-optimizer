@@ -1395,7 +1395,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'razor-hexerei',
       label: 'Hexerei: his Burst\'s companion hits add 70% of ATK',
-      hits: () => [{ categories: ['burst'], addTerms: { atk: 70 } }],
+      hits: () => [{ labels: [1, 2, 3, 4].map((n) => `Soul Companion ${n}-Hit DMG`), addTerms: { atk: 70 } }],
       confidence: 'sourced',
     },
   ],

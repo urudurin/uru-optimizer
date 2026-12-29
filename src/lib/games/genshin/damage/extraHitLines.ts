@@ -114,7 +114,19 @@ export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
     copy('KamisatoAyaka', ['burst', 'Cutting DMG'], 0.2, 'C2: small Frostflake Cutting DMG ×2', 'burst', 2),
     copy('KamisatoAyaka', ['burst', 'Bloom DMG'], 0.2, 'C2: small Frostflake Bloom DMG ×2', 'burst', 2),
   ],
-  Razor: [line('C6: lightning strike DMG', 'auto', 'other', { atk: 100 }, 6)],
+  Razor: [
+    line('C6: lightning strike DMG', 'auto', 'other', { atk: 100 }, 6),
+    // The Wolf Within copies each Normal Attack at a share that grows with the Burst's level
+    ...[1, 2, 3, 4].map((n): ExtraHit => ({
+      ...line(`Soul Companion ${n}-Hit DMG`, 'burst', 'burst', { atk: S.razorCompanion }),
+      share: { talent: 'auto', values: copy('Razor', ['auto', `${n}-Hit DMG`], 1, '', 'normal').terms[0][1] },
+    })),
+  ],
+  // The levels below 4 deal Cryo and Physical DMG
+  Freminet: ([1, 2, 3] as const).flatMap((n) => [
+    line(`Level ${n} Shattering Pressure Cryo DMG`, 'skill', 'skill', { atk: S[`freminetCryo${n}`] }),
+    line(`Level ${n} Shattering Pressure Physical DMG`, 'skill', 'skill', { atk: S[`freminetPhysical${n}`] }),
+  ]),
   Fischl: [
     copy('Fischl', ['auto', 'Fully-Charged Aimed Shot'], 1.527, 'A1: Oz follow-up DMG', 'charged'),
     line('A4: Thundering Retribution DMG', 'skill', 'skill', { atk: 80 }),

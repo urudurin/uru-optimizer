@@ -87,7 +87,8 @@
       "charged.dmg2": ["auto:Charged Attack DMG (2)"],
       "charged.hit1": ["auto:Charged Attack DMG (1)"],
       "charged.hit2": ["auto:Charged Attack DMG (2)"],
-      "skill.dmg": ["skill:Skill DMG"]
+      "skill.dmg": ["skill:Skill DMG"],
+      "burst.dmg": ["burst:Shockwave DMG ×4"]
     },
     "TravelerElectro": {
       "plunging.dmg": ["auto:Plunge DMG"],
@@ -156,7 +157,9 @@
       "charged.hit1": ["auto:Charged Attack DMG (1)"],
       "charged.hit2": ["auto:Charged Attack DMG (2)"],
       "skill.scorchingInstantDmg": ["skill:Hold DMG"],
-      "burst.dmg": ["burst:Skill DMG"]
+      "burst.dmg": ["burst:Skill DMG"],
+      "skill.blazingDmg": ["skill:Blazing Threshold DMG"],
+      "skill.scorchingDmg": ["skill:Scorching Threshold DMG"]
     },
     "TravelerCryo": {
       "plunging.dmg": ["auto:Plunge DMG"],
@@ -232,7 +235,11 @@
       "plunging.high": ["auto:High Plunge DMG"],
       "skill.press": ["skill:Press Skill DMG"],
       "skill.hold": ["skill:Hold Skill DMG"],
-      "burst.dmg": ["burst:Burst DMG"]
+      "burst.dmg": ["burst:Burst DMG"],
+      "burst.companionDmg1": ["burst:Soul Companion 1-Hit DMG"],
+      "burst.companionDmg2": ["burst:Soul Companion 2-Hit DMG"],
+      "burst.companionDmg3": ["burst:Soul Companion 3-Hit DMG"],
+      "burst.companionDmg4": ["burst:Soul Companion 4-Hit DMG"]
     },
     "Amber": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -589,7 +596,11 @@
       "plunging.high": ["auto:High Plunge DMG"],
       "skill.press": ["skill:Skill DMG"],
       "burst.dot": ["burst:DoT"],
-      "burst.dmg_": ["burst:Additional Elemental DMG"]
+      "burst.dmg_": ["burst:Additional Elemental DMG"],
+      "burst.cryo": ["burst:Additional Elemental DMG"],
+      "burst.pyro": ["burst:Additional Elemental DMG"],
+      "burst.hydro": ["burst:Additional Elemental DMG"],
+      "burst.electro": ["burst:Additional Elemental DMG"]
     },
     "Xinyan": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -718,7 +729,8 @@
       "skill.icewhirl": ["skill:Icewhirl Brand DMG"],
       "burst.dmg": ["burst:Skill DMG"],
       "burst.lightFallSwordNew": ["burst:Lightfall Sword Base DMG"],
-      "burst.lightfallDmg": ["burst:Lightfall Sword Base DMG"]
+      "burst.lightfallDmg": ["burst:Lightfall Sword Base DMG"],
+      "passive1.shatteredLightfallSword": ["burst:A1: Shattered Lightfall Sword DMG"]
     },
     "RaidenShogun": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1052,7 +1064,8 @@
       "burst.normal_2": ["burst:3-Hit DMG"],
       "burst.normal_3": ["burst:4-Hit DMG (1)", "burst:4-Hit DMG (2)"],
       "burst.normal_4": ["burst:5-Hit DMG"],
-      "burst.charged": ["burst:Charged Attack DMG"]
+      "burst.charged": ["burst:Charged Attack DMG"],
+      "passive1.boltDmg": ["skill:A1: Duststalker Bolt DMG"]
     },
     "Candace": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1284,7 +1297,13 @@
       "burst.dmg": ["burst:Skill DMG"],
       "charged.spin_dmg": ["auto:Charged Attack Cyclic DMG"],
       "charged.final_dmg": ["auto:Charged Attack Final DMG"],
-      "burst.skillDmg": ["burst:Skill DMG"]
+      "burst.skillDmg": ["burst:Skill DMG"],
+      "skill.level1CryoDmg": ["skill:Level 1 Shattering Pressure Cryo DMG"],
+      "skill.level1PhysDmg": ["skill:Level 1 Shattering Pressure Physical DMG"],
+      "skill.level2CryoDmg": ["skill:Level 2 Shattering Pressure Cryo DMG"],
+      "skill.level2PhysDmg": ["skill:Level 2 Shattering Pressure Physical DMG"],
+      "skill.level3CryoDmg": ["skill:Level 3 Shattering Pressure Cryo DMG"],
+      "skill.level3PhysDmg": ["skill:Level 3 Shattering Pressure Physical DMG"]
     },
     "Wriothesley": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1297,7 +1316,13 @@
       "plunging.low": ["auto:Low Plunge DMG"],
       "plunging.high": ["auto:High Plunge DMG"],
       "burst.skillDmg": ["burst:Skill DMG ×5"],
-      "burst.bladeDmg": ["burst:Surging Blade DMG"]
+      "burst.bladeDmg": ["burst:Surging Blade DMG"],
+      "skill.enhanced_0": ["auto:1-Hit DMG"],
+      "skill.enhanced_1": ["auto:2-Hit DMG"],
+      "skill.enhanced_2": ["auto:3-Hit DMG"],
+      "skill.enhanced_3": ["auto:4-Hit DMG (1)", "auto:4-Hit DMG (2)"],
+      "skill.enhanced_4": ["auto:5-Hit DMG"],
+      "charged.rebukeDmg": ["auto:Charged Attack DMG"]
     },
     "Neuvillette": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1423,7 +1448,10 @@
       "skill.sweepDmg_atk": ["skill:Upward Sweep Attack DMG"],
       "skill.sweepDmg_def": ["skill:Upward Sweep Attack DMG"],
       "burst.bloomDmg_atk": ["burst:Skill DMG"],
-      "burst.bloomDmg_def": ["burst:Skill DMG"]
+      "burst.bloomDmg_def": ["burst:Skill DMG"],
+      "skill.turretDmg": ["skill:Tamoto DMG"],
+      "skill.sweepDmg": ["skill:Upward Sweep Attack DMG"],
+      "passive1.dollDmg": ["skill:A1: Tapestry follow-up DMG"]
     },
     "Sigewinne": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1468,7 +1496,11 @@
       "plunging.high": ["auto:High Plunge DMG"],
       "skill.dmg": ["skill:Skill DMG"],
       "charged.shadowAtk": ["auto:Shadowpiercing Shot DMG"],
-      "charged.shadowEm": ["auto:Shadowpiercing Shot DMG"]
+      "charged.shadowEm": ["auto:Shadowpiercing Shot DMG"],
+      "burst.dusk_0": ["auto:1-Hit DMG"],
+      "burst.dusk_1": ["auto:2-Hit DMG (1)"],
+      "burst.dusk_2": ["auto:2-Hit DMG (2)"],
+      "burst.dusk_3": ["auto:3-Hit DMG"]
     },
     "Clorinde": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1776,7 +1808,8 @@
       "skill.hold1Dmg": ["skill:1-Hit Hold DMG"],
       "skill.frostgroveDmg": ["skill:Frostgrove Sanctuary Attack DMG"],
       "skill.frostgroveAtkDmg": ["skill:Frostgrove Sanctuary Attack DMG"],
-      "skill.frostgroveEleMasDmg": ["skill:Frostgrove Sanctuary Attack DMG"]
+      "skill.frostgroveEleMasDmg": ["skill:Frostgrove Sanctuary Attack DMG"],
+      "skill.hold2Dmg": ["skill:Hold 2-Hit Lunar-Bloom DMG (per Verdant Dew)"]
     },
     "Flins": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -1857,7 +1890,8 @@
       "burst.hit1Atk": ["burst:1-Hit DMG"],
       "burst.hit1EleMas": ["burst:1-Hit DMG"],
       "burst.hit2Atk": ["burst:2-Hit DMG"],
-      "burst.hit2EleMas": ["burst:2-Hit DMG"]
+      "burst.hit2EleMas": ["burst:2-Hit DMG"],
+      "skill.nefer2Dmg": ["skill:Phantasm Performance 2-Hit DMG (Nefer)"]
     },
     "Durin": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -2084,7 +2118,11 @@
       "skill.ringDmg": ["skill:Ring-A-Ding-Ding! Hexhunter Chime DMG"],
       "burst.skillDmg": ["burst:Skill DMG"],
       "burst.bellDmg": ["burst:Witchlure Bell DMG"],
-      "skill.clangDmg": ["skill:Clang Clang! Witch-tribution Comes! DMG"]
+      "skill.clangDmg": ["skill:Clang Clang! Witch-tribution Comes! DMG"],
+      "passive1.cryoDmg": ["burst:A1: Banehunter Oathhammer DMG"],
+      "passive1.pyroDmg": ["burst:A1: Banehunter Oathhammer DMG"],
+      "passive1.hydroDmg": ["burst:A1: Banehunter Oathhammer DMG"],
+      "passive1.electroDmg": ["burst:A1: Banehunter Oathhammer DMG"]
     },
     "Sandrone": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -2096,7 +2134,7 @@
         "auto:Charged Attack Condensed Beam Stellar Swirl DMG"
       ],
       "charged.beamStellarDmg": ["auto:Charged Attack Condensed Beam Stellar-Conduct DMG"],
-      "charged.overdriveDmg": ["auto:Charged Attack Sweeping Fire DMG"],
+      "charged.overdriveDmg": ["auto:DMG When in Power Overdrive"],
       "plunging.dmg": ["auto:Plunge DMG"],
       "plunging.low": ["auto:Low Plunge DMG"],
       "plunging.high": ["auto:High Plunge DMG"],
@@ -2138,7 +2176,9 @@
       "plunging.high": ["auto:High Plunge DMG"],
       "skill.skillDmg": ["skill:Skill DMG"],
       "burst.skillDmg": ["burst:Skill DMG"],
-      "burst.shellDmg": ["burst:Thunderburst Shell DMG"]
+      "burst.shellDmg": ["burst:Thunderburst Shell DMG"],
+      "skill.dmg": ["skill:Skill DMG"],
+      "burst.dmg": ["burst:Skill DMG"]
     },
     "Vodyanitsa": {
       "normal.0": ["auto:1-Hit DMG"],
@@ -2201,7 +2241,10 @@
       "skill.anchor0": ["skill:Storm Anchor Normal Attack 1-Hit Electro DMG"],
       "skill.anchor1": ["skill:Storm Anchor Normal Attack 2-Hit Electro DMG"],
       "skill.anchor2": ["skill:Storm Anchor Normal Attack 3-Hit Electro DMG ×2"],
-      "skill.anchor3": ["skill:Storm Anchor Normal Attack 4-Hit Electro DMG"]
+      "skill.anchor3": ["skill:Storm Anchor Normal Attack 4-Hit Electro DMG"],
+      "skill.entryDmg": ["skill:Skill DMG"],
+      "burst.hit1ScDmg": ["burst:1-Hit Stellar-Conduct DMG"],
+      "burst.hit5ScDmg": ["burst:5-Hit Stellar-Conduct DMG"]
     },
     "Alyosha": {
       "normal.0": ["auto:1-Hit DMG"],

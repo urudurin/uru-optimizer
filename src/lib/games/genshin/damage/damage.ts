@@ -1,4 +1,11 @@
 import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
+import {
+  DEFAULT_ROTATIONS,
+  DEFAULT_SWIRLS,
+  type DefaultRotationSpec,
+  type RotationContext,
+  stellarKindOf,
+} from 'lib/games/genshin/damage/defaultRotations'
 import { EXTRA_HIT_LINES } from 'lib/games/genshin/damage/extraHitLines'
 import talentData from 'lib/games/genshin/data/generated/talents.json'
 import {
@@ -57,6 +64,8 @@ export type TalentHit = {
   element?: LineElement,
   // [scaling stat, percent at talent levels 1-15]
   terms: [ScalingStat, number[]][],
+  // Another talent's multiplier those terms are a share of (Razor's Burst copies his Normal Attacks): percent by level
+  share?: { talent: Talent, values: number[] },
   // A plain normal, charged or plunging attack: Physical unless the character is a catalyst user or infused
   physical: boolean,
   // Times the line lands ("4-Hit DMG ×4"), for reactions that apply per hit
@@ -150,6 +159,7 @@ const LINE_ELEMENTS: Record<string, [RegExp, LineElement][]> = {
   KaedeharaKazuha: [[/^Additional Elemental DMG$|absorbed DMG$/, 'party']],
   Sayu: [[/ Elemental DMG$/, 'party']],
   Eula: [[/Lightfall Sword/, 'physical']],
+  Freminet: [[/^Level [1-3] .*Physical DMG$|^Level 4 /, 'physical']],
   Xinyan: [[/^Skill DMG$/, 'physical']],
   ShikanoinHeizou: [[/^Windmuster Iris/, 'party']],
   Lynette: [[/^Vivid Shot/, 'party']],
@@ -457,7 +467,7 @@ export function characterHits(characterId: string): TalentHit[] {
     times: Number(/×(\d+)$/.exec(hit.label)?.[1] ?? 1),
     special: specialKind(hit.label, characterId),
     element: LINE_ELEMENTS[characterId]?.find(([pattern]) => pattern.test(hit.label))?.[1],
-    ...(i >= data.hits.length ? { extra: true } : {}),
+    ...(i >= data.hits.length ? { extra: true, share: extras[i - data.hits.length].share } : {}),
   }))
 }
 
@@ -472,6 +482,7 @@ export type ExtraHit = {
   defaultCount: number,
   stellar?: 'with' | 'without',
   minConstellation?: number,
+  share?: TalentHit['share'],
 }
 const flatAllLevels = (value: number) => Array.from({ length: 15 }, () => value)
 // A talent line dealing part or a multiple of its damage again (constellation copies of an attack)
@@ -602,13 +613,6 @@ export function rotationTalents(character: GenshinCharacter, rotation: Rotation)
   return rotation.talents ?? boostedTalents(character)
 }
 
-// Transformative reactions in a character's default rotation, for characters whose damage is mostly a reaction
-// (count per rotation; unverified estimates, edit them on the Rotation card)
-const DEFAULT_REACTIONS: Record<string, { reaction: TransformativeReaction, count: number }[]> = {
-  // Mizuki: Dreamdrifter's Swirls (Swirl DMG + a share per point of her EM), about 4 per Dreamdrifter with Anemo ICD
-  YumemizukiMizuki: [{ reaction: 'swirl', count: 4 }],
-}
-
 // With a Stellar Swirl enabler in the team (teamKinds has 'stellarswirl'), a default Swirl becomes Stellar Swirl: its
 // Anemo hit and a level 1 Vortex explosion per trigger (level 2 is set by hand on the Rotation card)
 function withStellar(reactions: { reaction: TransformativeReaction, count: number }[], teamKinds: SpecialKind[]) {
@@ -622,14 +626,12 @@ function withStellar(reactions: { reaction: TransformativeReaction, count: numbe
 
 // Default counts for characters whose Skill and Burst lines exclude each other, so "every line once" would mix two ways
 // of playing. Our own estimates (unverified), edit them on the Rotation card
-const anastasyaKind = (teamElements: Element[]) => teamElements.includes('Anemo') && !teamElements.includes('Electro') ? 'Stellar Swirl' : 'Stellar-Conduct'
-
 const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: number) => Record<string, number>> = {
   // Blessing of Honor (hold Skill), on the field: three full strings of Blessed Spear attacks in its 15s, the Burst and
   // the three slashes of Doom. In Radiance each attack's last instance is the Stellar one, so 2-Hit keeps one of its two
   // Cryo instances, 4- and 5-Hit two of three, 1- and 3-Hit none. Stellar Swirl with an Anemo and no Electro teammate
   Anastasya: (teamElements, constellation) => {
-    const kind = anastasyaKind(teamElements)
+    const kind = stellarKindOf(teamElements)
     const strings = 3
     return {
       'skill:Hold Skill DMG': 1,
@@ -703,12 +705,12 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
   // Without Ascendant Gleam: the full flask bursts, and the robots only heal
   Jahoda: () => ({ 'skill:Filled Treasure Flask DMG': 1, 'burst:Skill DMG': 1 }),
   // The next five are single-target estimates from the talents' durations and intervals (Dec 29 2026).
-  // Six Frostflake Arrows during her 15s Burst; the Lotus hits when it lands and when it bursts
+  // Six Frostflake Arrows during her 15s Burst, whose shards hit one enemy about once a second; the Lotus hits when it lands and when it bursts
   Ganyu: () => ({
     'auto:Frostflake Arrow DMG': 6,
     'auto:Frostflake Arrow Bloom DMG': 6,
     'skill:Skill DMG': 2,
-    'burst:Ice Shard DMG': 10,
+    'burst:Ice Shard DMG': 14,
   }),
   // Five Normal Attack strings in the Burst's 10s; the jellyfish ripples every 2s for 12s
   SangonomiyaKokomi: (_, constellation) => ({
@@ -757,28 +759,47 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
   }),
 }
 
-// Every Elemental Skill and Burst hit once (or the character's DEFAULT_COUNTS), plus the character's default reactions. Swirl takes the first teammate
-// element it can swirl (teamElements), Pyro otherwise; Stellar Swirl instead when the team can trigger it (teamKinds).
-// Hand-written lines (EXTRA_HITS) come in with their own counts, for the team and constellation.
+// The counts by hit key of a default rotation written by line label (damage/defaultRotations.ts)
+function specCounts(characterId: string, spec: DefaultRotationSpec, teamElements: Element[]): Record<string, number> {
+  const [strings, length] = spec.normals ?? [0, 0]
+  const counts: Record<string, number> = {}
+  for (const hit of characterHits(characterId)) {
+    // Lines in an absorbed element need a teammate who has one
+    if (hit.element === 'party' && teamElements.length > 0 && !partyElement(teamElements)) continue
+    const n = Number(/^auto:(\d)-Hit /.exec(hit.key)?.[1] ?? 0)
+    const count = !hit.extra && n > 0 && n <= length ? strings : spec[hit.talent]?.[hit.key.slice(hit.talent.length + 1)] ?? 0
+    if (count > 0) counts[hit.key] = count
+  }
+  return counts
+}
+
+// A character's default rotation: DEFAULT_COUNTS or DEFAULT_ROTATIONS (every Elemental Skill and Burst hit once for
+// anyone in neither), plus default reactions. Swirl takes the first teammate element it can swirl (teamElements), Pyro
+// without a team; Stellar Swirl instead when the team can trigger it (teamKinds). Hand-written lines (EXTRA_HITS) come in
+// with their own counts, for the team and constellation.
 export function defaultRotation(characterId: string, teamElements: Element[] = [], teamKinds: SpecialKind[] = [], constellation = 0): Rotation {
   const own = DEFAULT_COUNTS[characterId]?.(teamElements, constellation)
-  if (own) return { counts: own, infusion: false, reaction: 'none', reactionShare: 100 }
-  const counts: Record<string, number> = {}
+  const entry = DEFAULT_ROTATIONS[characterId]
+  const context: RotationContext = { elements: teamElements, kinds: teamKinds, constellation }
+  const spec = typeof entry === 'function' ? entry(context) : entry
+  const counts = own ?? (spec
+    ? specCounts(characterId, spec, teamElements)
+    : Object.fromEntries(characterHits(characterId).filter((hit) => !hit.extra && hit.talent !== 'auto').map((hit) => [hit.key, 1])))
   const stellar = teamKinds.includes('stellarswirl')
-  for (const hit of characterHits(characterId)) {
-    if (hit.extra) {
-      const extra = extraHitsOf(characterId).find((e) => e.label === hit.label)
-      if (!extra || constellation < (extra.minConstellation ?? 0)) continue
-      if ((extra.stellar === 'with' && !stellar) || (extra.stellar === 'without' && stellar)) continue
-      counts[hit.key] = extra.defaultCount
-    } else if (hit.talent !== 'auto') counts[hit.key] = 1
+  for (const extra of own ? [] : extraHitsOf(characterId)) {
+    if (extra.defaultCount === 0 || constellation < (extra.minConstellation ?? 0)) continue
+    if ((extra.stellar === 'with' && !stellar) || (extra.stellar === 'without' && stellar)) continue
+    counts[`${extra.talent}:${extra.label}`] = extra.defaultCount
   }
-  for (const { reaction, count } of withStellar(DEFAULT_REACTIONS[characterId] ?? [], teamKinds)) {
+  const reactions = (Object.entries(spec?.reactions ?? {}) as [TransformativeReaction, number][]).map(([reaction, count]) => ({ reaction, count }))
+  if (DEFAULT_SWIRLS[characterId]) reactions.push({ reaction: 'swirl', count: DEFAULT_SWIRLS[characterId] })
+  for (const { reaction, count } of withStellar(reactions, teamKinds)) {
     const { variants } = TRANSFORMATIVE[reaction]
-    const variant = (teamElements as DamageElement[]).find((element) => variants.includes(element)) ?? variants[0]
-    counts[variants.length > 1 ? `reaction:${reaction}:${variant}` : `reaction:${reaction}`] = count
+    const variant = (teamElements as DamageElement[]).find((element) => variants.includes(element))
+    if (reaction === 'swirl' && !variant && teamElements.length > 0) continue
+    counts[variants.length > 1 ? `reaction:${reaction}:${variant ?? variants[0]}` : `reaction:${reaction}`] = count
   }
-  return { counts, infusion: false, reaction: 'none', reactionShare: 100 }
+  return { counts, infusion: spec?.infusion ?? false, reaction: 'none', reactionShare: 100 }
 }
 
 // Ways of playing a character that change more than the hit counts: the Rotation card shows a button for each instead of
@@ -885,7 +906,7 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
         label: 'Off field',
         description: 'Skill and Burst, then someone else takes the field',
         onField: false,
-        counts: { 'skill:Skill DMG': 2, 'burst:Ice Shard DMG': 10 },
+        counts: { 'skill:Skill DMG': 2, 'burst:Ice Shard DMG': 14 },
         combatSettings: { 'ganyu-a4': false },
       },
     ]
@@ -1009,7 +1030,7 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
     ]
   }
   if (characterId !== 'Anastasya') return []
-  const kind = anastasyaKind(teamElements)
+  const kind = stellarKindOf(teamElements)
   return [
     {
       id: 'on-field',
@@ -1043,7 +1064,8 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
 export function hitMultiplier(hit: TalentHit, levels: TalentLevels): Partial<Record<ScalingStat, number>> {
   const level = Math.max(1, Math.min(15, levels[hit.talent]))
   const result: Partial<Record<ScalingStat, number>> = {}
-  for (const [stat, values] of hit.terms) result[stat] = (result[stat] ?? 0) + (values[level - 1] ?? 0)
+  const share = hit.share ? (hit.share.values[Math.max(1, Math.min(15, levels[hit.share.talent])) - 1] ?? 0) / 100 : 1
+  for (const [stat, values] of hit.terms) result[stat] = (result[stat] ?? 0) + (values[level - 1] ?? 0) * share
   return result
 }
 
