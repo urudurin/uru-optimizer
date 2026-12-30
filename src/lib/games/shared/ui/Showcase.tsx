@@ -397,7 +397,7 @@ export type ShowcaseBreakdown = {
     // The score once fully levelled (gearPotential), and each substat's rolls (1 = a highest roll) and weight
     potential?: { avg: number, max: number },
     substats?: { label: string, rolls: number, weight: number }[],
-    // How long farming a better one takes, for games whose drop rates are known (Genshin)
+    // What a better one takes: days in Genshin, echoes to level in WuWa (ZZZ's odds aren't known)
     farming?: { label: string, value: string },
   }[],
   rolls: { stat: string, label: string, rolls: number, weight: number }[],

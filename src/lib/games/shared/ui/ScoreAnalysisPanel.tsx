@@ -273,8 +273,22 @@ export function ScoreAnalysisPanel({ analysis, noWeapon, statLabel, slotLabel, s
   // The pieces, after HSR's relic rarity section
   children?: ReactNode,
 }) {
-  if (noWeapon) return <Text size='sm' c='dimmed'>{`No ${noWeapon} saved. Add one to see how this build compares.`}</Text>
-  if (!analysis) return <Text size='sm' c='dimmed'>There is no DPS score for this build yet. It needs a full set of gear and damage data.</Text>
+  if (noWeapon) {
+    return (
+      <div className={classes.panel}>
+        <Text size='sm' c='dimmed'>{`No ${noWeapon} saved. Add one to see how this build compares.`}</Text>
+        {children}
+      </div>
+    )
+  }
+  if (!analysis) {
+    return (
+      <div className={classes.panel}>
+        <Text size='sm' c='dimmed'>There is no DPS score for this build yet. It needs a full set of gear and damage data.</Text>
+        {children}
+      </div>
+    )
+  }
   const support = analysis.kind === 'support'
   const setLine = (id: string, count?: number) => (
     <span className={classes.setLine}>

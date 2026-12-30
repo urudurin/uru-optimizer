@@ -9,6 +9,7 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
+import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -53,6 +54,7 @@ import {
   computeWuwaStats,
   toDisplayStats,
 } from 'lib/games/wuwa/stats/computeStats'
+import { echoEstimate } from 'lib/games/wuwa/stats/echoFarming'
 import {
   echoPotential,
   scoreEcho,
@@ -211,10 +213,12 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
           score: scoreEcho(e, echoWeights, character.charId),
           potential: echoPotential(e, echoWeights),
           substats: e.substats.map((s) => ({ label: statLabel(s.stat), rolls: s.value / maxRoll(s.stat), weight: echoWeights[s.stat] ?? 0 })),
+          farming: levellingLine(e, echoWeights),
         })),
         // Echo substats roll once, so they add up in max rolls (value / its highest roll)
         rolls: sumRolls(loadout.flatMap((e) => e.substats.map((s) => ({ stat: s.stat, rolls: s.value / maxRoll(s.stat) }))), statLabel, echoWeights),
         rollUnit: 'max rolls',
+        farmingNote: LEVELLING_NOTE,
         benchmark: (pieces) => (
           <WuwaScoreAnalysis character={character} worn={loadout} roster={roster} echoes={echoes} setIcons={images.sets}>{pieces}</WuwaScoreAnalysis>
         ),
@@ -278,4 +282,17 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
         : <Text size='sm' c='dimmed'>No echoes equipped. Pick some on the Optimizer page and equip them.</Text>}
     />
   )
+}
+
+const LEVELLING_NOTE = 'To beat: how many echoes with the same cost, set and main stat you would level to +25 on average before '
+  + 'one has more weighted rolls, from Kuro\'s published substat odds. Stopping early on bad echoes costs less, but takes as '
+  + 'many. How often echoes and main stats drop is not known, so there are no days, and more weighted rolls is not always '
+  + 'more damage.'
+
+function levellingLine(echo: Echo, weights: Record<string, number>): { label: string, value: string } | undefined {
+  const estimate = echoEstimate(echo, weights)
+  if (!estimate) return undefined
+  if (estimate.kind === 'best') return { label: 'To beat', value: 'Already the best possible' }
+  const echoes = Math.max(1, Math.round(estimate.echoes))
+  return { label: 'To beat', value: `~${formatNumber(echoes)} ${echoes === 1 ? 'echo' : 'echoes'} to +25` }
 }

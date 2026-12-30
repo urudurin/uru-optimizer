@@ -168,9 +168,11 @@ describe('why a score is what it is', () => {
     const aemeath = resonator('aemeath', 'everbright-polestar')
     const worn = echoes('trailblazing-star', ['critRate', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], ['critRate', 'critDmg', 'atkPct', 'defPct', 'defFlat'])
     const analysis = wuwaScoreAnalysis(aemeath, worn, wuwaScoringDefaults('aemeath'), { characters: [aemeath], echoes: [] })
-    const missing = render(<ScoreAnalysisPanel {...names} analysis={analysis} noWeapon='W-Engine' />)
+    const missing = render(<ScoreAnalysisPanel {...names} analysis={analysis} noWeapon='W-Engine'>roll quality</ScoreAnalysisPanel>)
     expect(missing).toContain('No W-Engine saved')
     expect(missing).not.toContain('Substat upgrades')
+    // The pieces' own section needs no weapon
+    expect(missing).toContain('roll quality')
     const full = render(<ScoreAnalysisPanel {...names} analysis={analysis} />)
     for (const part of ['DPS benchmark calculations', 'Substat upgrades', 'No change from', 'Main stat and set upgrades', 'Damage by type']) {
       expect(full).toContain(part)
