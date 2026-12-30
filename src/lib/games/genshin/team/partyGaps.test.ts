@@ -151,10 +151,13 @@ describe('Zibai, Linnea, Columbina and Illuga at C6 (the user\'s team, Dec 30 20
   const { teamResult } = setup
 
   it('is the Default team', () => {
-    expect(genshinMetadata('Zibai').simulation?.teammates?.map(({ id, rank }) => [id, rank])).toEqual([['Linnea', undefined], ['Columbina', undefined], [
-      'Illuga',
-      6,
-    ]])
+    const { sets, teammates } = genshinMetadata('Zibai').simulation!
+    expect(sets?.[0]).toEqual(['NightOfTheSkysUnveiling'])
+    expect(teammates?.map(({ id, rank, fourPiece }) => [id, rank, fourPiece])).toEqual([
+      ['Linnea', undefined, 'AubadeOfMorningstarAndMoon'],
+      ['Columbina', undefined, 'AubadeOfMorningstarAndMoon'],
+      ['Illuga', 6, 'SilkenMoonsSerenade'],
+    ])
   })
 
   it('counts what each of them gives', () => {
@@ -169,7 +172,6 @@ describe('Zibai, Linnea, Columbina and Illuga at C6 (the user\'s team, Dec 30 20
       'illuga-a1-crit-dmg': 30,
       'illuga-a1-em': 80,
       'illuga-c4': 200,
-      'instructor-4pc': 120,
       'resonance-geo': 15,
       'resonance-geo-shred': 20,
     })
