@@ -37,6 +37,7 @@ import {
   zzzTeamBuffsFor,
   type ZzzTeamResult,
 } from 'lib/games/zzz/team/teamBuffs'
+import { typicalSquadEffects } from 'lib/games/zzz/team/typicalSquad'
 import type { Disc } from 'lib/games/zzz/types'
 
 // The part of an agent's optimizer settings that sets up rotation damage: the squad, the enemy, the rotation, the kit
@@ -49,6 +50,9 @@ export type ZzzDamageSettings = {
   teammateOverrides: TeammateOverrides,
   // Buffs typed in by hand, added to every build (shared/extraBuffs.ts)
   extraBuffs: ExtraBuffs,
+  // Count a damage dealer's typical squad buffs (team/typicalSquad.ts) while no teammate is picked: on for DPS scores, off in
+  // the optimizer. A picked squad replaces them
+  typicalSquad: boolean,
   teamSettings: Record<string, ZzzBuffSetting>,
   // The enemy and the rotation, for ranking by damage (damage/damage.ts)
   enemy: EnemySettings,
@@ -65,6 +69,7 @@ export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
     teamSettings: {},
     teammateOverrides: {},
     extraBuffs: {},
+    typicalSquad: false,
     enemy: DEFAULT_ENEMY,
     // The agent's metadata rotation once their data is loaded (data/metadata.ts); the same default rotation
     rotation: AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).rotation : defaultRotation(agentId),
@@ -74,10 +79,10 @@ export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
 
 // The gear the setup counts: the W-Engine and the 4-piece / 2-piece sets every build has (the optimizer's loadout and
 // set filters, or the worn ones on the Agents page)
-// The Agents page's DPS score Default: the agent's metadata simulation (squad and rotation), the kit alone without one
+// The Agents page's DPS score Default: the agent's metadata simulation (squad and rotation), typical squad buffs without one
 // (shared/scoringOverrides.ts scoringDefaults)
 export function zzzScoringDefaults(agentId: string): ZzzDamageSettings {
-  return scoringDefaults(zzzDamageDefaults(agentId), AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).simulation : undefined)
+  return scoringDefaults({ ...zzzDamageDefaults(agentId), typicalSquad: true }, AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).simulation : undefined)
 }
 
 export type ZzzSetupGear = { wEngineId: string, refinement: number, fourPieceSet?: string, twoPieceSet?: string }
@@ -91,7 +96,10 @@ export function zzzDamageSetup(
   byDamage: boolean,
   { builds, discs }: { builds: ImportedBuild[], discs: Disc[] },
 ) {
-  const { teammates, teamSettings, teammateOverrides, extraBuffs, enemy, rotation, combatSettings } = settings
+  const { teammates, teamSettings, teammateOverrides, extraBuffs, typicalSquad, enemy, rotation, combatSettings } = settings
+  // Buffs typed in by hand replace them too: they usually stand for a squad
+  const assumesSquad = byDamage && typicalSquad && teammates.length === 0 && !Object.values(extraBuffs).some(Boolean)
+  const assumedSquad = assumesSquad ? typicalSquadEffects(agent) : []
   const loadout = { wEngineId: gear.wEngineId, refinement: String(gear.refinement) }
   const fourPieceSet = gear.fourPieceSet ?? null
   const twoPieceSet = gear.twoPieceSet ?? null
@@ -121,7 +129,7 @@ export function zzzDamageSetup(
     for (const [kind, value] of Object.entries(teamResult.kindBonus) as [keyof typeof kindBonus, number][]) {
       kindBonus[kind] = (kindBonus[kind] ?? 0) + value
     }
-    const combatEffects = [...teamResult.effects, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
+    const combatEffects = [...teamResult.effects, ...assumedSquad, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
     // The rotation and enemy, for ranking by damage; the team's shred counts here
     const setupFor = (lines: Rotation): DamageSetup => {
       const skills = rotationSkills(

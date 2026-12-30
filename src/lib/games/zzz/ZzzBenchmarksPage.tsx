@@ -37,6 +37,7 @@ import {
 } from 'lib/games/zzz/optimizer/damageSetup'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
+import { typicalSquadText } from 'lib/games/zzz/team/typicalSquad'
 import {
   type Disc,
   type DiscSlot,
@@ -166,6 +167,9 @@ export function ZzzBenchmarksPage() {
       onMode={scoring.setMode}
       metadata={metadata}
       team={scoring.settings.teammates.map((mateId) => AGENTS[mateId]?.name ?? mateId)}
+      noTeamText={agent && scoring.settings.typicalSquad && typicalSquadText(agent)
+        ? `none picked, typical squad buffs (${typicalSquadText(agent)}, our estimate)`
+        : undefined}
       data={data}
       emptyText='No agent with skill data to benchmark yet.'
       statLabel={(stat) => stat}

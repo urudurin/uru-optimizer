@@ -1,3 +1,4 @@
+import { Switch } from '@mantine/core'
 import {
   CharacterScoringPanel,
   useScoringSetup,
@@ -33,6 +34,7 @@ import {
 } from 'lib/games/zzz/optimizer/scoreAnalysis'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
+import { typicalSquadText } from 'lib/games/zzz/team/typicalSquad'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
 import {
@@ -41,7 +43,7 @@ import {
 } from 'react'
 
 // The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation or the
-// kit alone (no squad, stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's
+// kit with typical squad buffs (stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's
 // W-Engine and worn sets count.
 export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images, fallback }: {
   // At the build's level and Core Skill (data/agentLevels.ts agentAtBuild)
@@ -69,6 +71,8 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     .map(([value, label]) => ({ value, label }))
   const nameOf = (id: string) => teammateOptions.find((o) => o.value === id)?.label ?? AGENTS[id]?.name ?? id
 
+  const typical = typicalSquadText(agent)
+
   return (
     <CharacterScoringPanel
       name={agent.name}
@@ -81,9 +85,21 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}
       defaultText={(zzzMetadata(agent).simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended squad and rotation.'
+        : typical
+        ? `Default: no picked squad, but typical squad buffs (${typical}, our estimate).`
         : 'Default: the kit alone, no squad.'}
       setup={
         <>
+          {typical && (
+            <Switch
+              w='100%'
+              checked={custom.typicalSquad}
+              disabled={custom.teammates.length > 0}
+              onChange={(event) => edit({ typicalSquad: event.currentTarget.checked })}
+              label={`Typical squad buffs: ${typical}`}
+              description='Counted while no teammate is picked. Your own squad replaces them.'
+            />
+          )}
           <TeamCards
             name={agent.name}
             options={teammateOptions}

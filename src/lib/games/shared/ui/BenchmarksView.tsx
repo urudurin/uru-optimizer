@@ -37,7 +37,7 @@ export type BenchmarksData = {
   basis: string,
 }
 
-export function BenchmarksView({ description, picker, mode, onMode, metadata, team, data, emptyText, statLabel, unit }: {
+export function BenchmarksView({ description, picker, mode, onMode, metadata, team, noTeamText = 'none (the kit alone)', data, emptyText, statLabel, unit }: {
   description: string,
   // The character picker (each game's card select)
   picker: ReactNode,
@@ -46,6 +46,8 @@ export function BenchmarksView({ description, picker, mode, onMode, metadata, te
   metadata: CharacterMetadata<unknown> | undefined,
   // The scoring team's names
   team: string[],
+  // What the build is measured with when the team is empty
+  noTeamText?: string,
   data: BenchmarksData | undefined,
   // Why there's nothing to show (no damage data, ...)
   emptyText: string,
@@ -72,9 +74,7 @@ export function BenchmarksView({ description, picker, mode, onMode, metadata, te
           </Group>
           {metadata && (
             <Text size='xs' c='dimmed'>
-              {`${metadata.source} · ${metadata.confidence} · reviewed ${metadata.reviewed}. Team: ${
-                team.length > 0 ? team.join(', ') : 'none (the kit alone)'
-              }.`}
+              {`${metadata.source} · ${metadata.confidence} · reviewed ${metadata.reviewed}. Team: ${team.length > 0 ? team.join(', ') : noTeamText}.`}
             </Text>
           )}
         </Stack>
