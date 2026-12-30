@@ -1,6 +1,8 @@
 import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import {
+  answersUnison,
   dealsEchoSkillDmg,
+  gainsUnison,
   spendsSnowfall,
 } from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -47,7 +49,7 @@ export type WuwaTeamBuff = {
   label: string,
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
-  offByDefault?: boolean | ((receiverId: string, giverId: string) => boolean),
+  offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[]) => boolean),
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only counts for Resonators of this element
@@ -61,6 +63,9 @@ export type WuwaTeamBuff = {
 
 const on = (context: WuwaBuffContext) => context.setting !== false
 const stacks = (context: WuwaBuffContext) => (typeof context.setting === 'number' ? context.setting : 0)
+
+// Unison Boon only reaches Resonators who can trigger Unison Response
+const noUnisonBoon = (receiverId: string) => !answersUnison(receiverId)
 
 // Lucilla's Echo mode buffs: on for Resonators who deal Echo Skill DMG
 const notEchoDealer = (receiverId: string) => !dealsEchoSkillDmg(receiverId)
@@ -154,6 +159,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     stat: 'electroDmg',
     element: 'electroDmg',
     toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-2)', max: 2 },
+    offByDefault: noUnisonBoon,
     value: (c) => 30 + 20 * Math.min(2, stacks(c)),
     confidence: 'sourced',
   }],
@@ -259,8 +265,9 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       id: 'silvered-dream',
       label: 'Silvered Dream: ATK from her Energy Regen (7% per Unison Boon at 260%), for Resonators with Unison Response',
       stat: 'atkPct',
-      toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4 },
-      offByDefault: true,
+      toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4, start: 2 },
+      // A Unison Response takes another Resonator's Unison
+      offByDefault: (receiver, _, team) => noUnisonBoon(receiver) || !team.some((id) => id !== receiver && gainsUnison(id)),
       value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
       confidence: 'sourced',
     },
@@ -531,7 +538,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'atkPct',
       wearerToo: true,
       toggle: { kind: 'switch', label: 'This Resonator gets Unison' },
-      offByDefault: true,
+      offByDefault: (receiver) => !gainsUnison(receiver),
       value: (c) => (on(c) ? 15 : 0),
       confidence: 'sourced',
     },
@@ -667,6 +674,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
       amplify: 'amplify:skill',
       value: 25,
       toggle: { kind: 'switch', label: 'With Unison Boon' },
+      offByDefault: noUnisonBoon,
     },
   ]),
   'zani': outro([{
@@ -722,6 +730,8 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     label: 'Herself a Thousand Lanterns: all DMG Amplified 20% with Shared Light (Resonance Mode - Unison)',
     amplify: 'amplify:all',
     value: 20,
+    toggle: { kind: 'switch', label: 'This Resonator gets Unison' },
+    offByDefault: (receiver) => !gainsUnison(receiver),
   }]),
   // Confession Enhancement: "reducing the Spectro RES of nearby targets by 10%"
   'phoebe': [{

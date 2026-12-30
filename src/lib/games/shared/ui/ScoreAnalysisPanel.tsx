@@ -94,6 +94,7 @@ function UpgradeTable({ title, first, rows: all, support, lead }: {
 function TeammateTable({ upgrades, setLine }: { upgrades: TeammateUpgrades, setLine: (id: string) => ReactNode }) {
   const [all, setAll] = useState(false)
   const rows = all ? upgrades.swaps : upgrades.bySet
+  const withOwn = upgrades.swaps.some((row) => row.own !== undefined)
   return (
     <div className={classes.section}>
       <div className={classes.sectionTitle}>Teammate set upgrades</div>
@@ -104,6 +105,8 @@ function TeammateTable({ upgrades, setLine }: { upgrades: TeammateUpgrades, setL
             <Table.Th className={tableStyles.centeredCell}>Worn by</Table.Th>
             <Table.Th className={tableStyles.centeredCell}>Damage Δ %</Table.Th>
             <Table.Th className={tableStyles.centeredCell}>Damage Δ</Table.Th>
+            {withOwn && <Table.Th className={tableStyles.centeredCell}>Teammate's own Δ</Table.Th>}
+            {withOwn && <Table.Th className={tableStyles.centeredCell}>Together</Table.Th>}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -115,6 +118,8 @@ function TeammateTable({ upgrades, setLine }: { upgrades: TeammateUpgrades, setL
                 <Delta value={row.percent}>{points(row.percent)}</Delta>
               </Table.Td>
               <Table.Td className={tableStyles.centeredCell}>{formatNumber(Math.round(row.delta))}</Table.Td>
+              {withOwn && <Table.Td className={tableStyles.centeredCell}>{row.own === undefined ? 'Not known' : formatNumber(Math.round(row.own))}</Table.Td>}
+              {withOwn && <Table.Td className={tableStyles.centeredCell}>{formatNumber(Math.round(row.total))}</Table.Td>}
             </Table.Tr>
           ))}
         </Table.Tbody>

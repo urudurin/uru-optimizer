@@ -211,7 +211,10 @@ import {
   ZzzAgentSelect,
   ZzzWEngineSelect,
 } from 'lib/games/zzz/ui/pickers'
-import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
+import {
+  zzzOverrideMembers,
+  zzzTeammateSets,
+} from 'lib/games/zzz/ui/teammateOverrideMembers'
 import { useMemo } from 'react'
 
 const MAIN_STAT_SLOTS: MainStatSlot[] = [4, 5, 6]
@@ -654,11 +657,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
         if (!build || id === agent.id) return []
         const override = team.overrides[id]?.fourPiece
         const worn = fourPieceSetsOf(Object.values(build.discIds).flatMap((discId) => discs.find((d) => d.id === discId)?.setId ?? []))[0]
-        return [{ id, name: build.name, fourPiece: override === NO_SET ? undefined : override ?? worn }]
+        return [{ id, name: build.name, fourPiece: override === NO_SET ? undefined : override ?? worn, sets: zzzTeammateSets(id) }]
       })
       const tries = teammateSetTries(
         mates,
-        Object.keys(SET_4PC_BUFFS),
         (id, set) => damageWith({ ...team.overrides, [id]: { ...team.overrides[id], fourPiece: set } }),
       )
       return rankTeammateUpgrades(damageWith(team.overrides), tries)

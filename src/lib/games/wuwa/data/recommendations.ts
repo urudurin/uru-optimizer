@@ -42,6 +42,9 @@ export const ROLE_SETS: Record<string, SetRole[]> = {
   // Chromatic Foam only pays off next to a Fusion main DPS who deals far more than she does
   denia: [ownDamage(['trailblazing-star'], ['molten-rift']), support(['chromatic-foam'])],
   lumi: [support(['moonlit-clouds']), ownDamage(['void-thunder'])],
+  // The user's own words (Dec 30 2026): Heart of Sworn Vigil, about equal to Moonlit Clouds at S0R1; Moonlit Clouds with low
+  // investment (no Sequences, no signature weapon) or poor Heart of Sworn Vigil echoes. No other set
+  suoming: [ownDamage(['heart-of-sworn-vigil']), { label: 'Unison support, low investment', sets: [['moonlit-clouds']], team: true }],
   // Judgment Strike is a Coordinated Attack
   yinlin: [support(['empyrean-anthem'], ['moonlit-clouds']), ownDamage(['void-thunder'])],
   // Thunder Wedge is a Coordinated Attack
@@ -52,6 +55,12 @@ export const ROLE_SETS: Record<string, SetRole[]> = {
   yangyang: [support(['moonlit-clouds']), ownDamage(['sierra-gale'])],
   // Inflicts Aero Erosion: the team's Aero DMG, or more of her own
   ciaccona: [support(['gusts-of-welkin']), ownDamage(['windward-pilgrimage'])],
+  // The user's own words (Dec 30 2026): Rejuvenating Glow in general, for Echo and Unison teams alike; Flower of Tinged
+  // Yearning with Hsin and Suoming, who get 25% ATK from it
+  lily: [
+    { label: 'Any team', sets: [['rejuvenating-glow']], team: true },
+    { label: 'Unison team (Hsin, Suoming)', sets: [['flower-of-tinged-yearning']], team: true },
+  ],
   // Her own damage is worth more than either ATK set; Pact of Neonlight Leap for a main DPS with Tune Break Boost
   lynae: [ownDamage(['rite-of-gilded-revelation'], ['celestial-light']), support(['pact-of-neonlight-leap'])],
   // Dreamweavers are Coordinated Attacks. Midnight Veil for a Havoc main DPS
@@ -99,7 +108,6 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   // Hack - Shifting
   'rebecca': [['shadow-of-shattered-dreams', 'void-thunder', 'lingering-tunes'], ['void-thunder']],
   'rover-electro': [['heart-of-sworn-vigil'], ['void-thunder']],
-  'suoming': [['heart-of-sworn-vigil'], ['void-thunder']],
   'xiangli-yao': [['void-thunder'], ['lingering-tunes']],
 
   // Aero
@@ -124,8 +132,6 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'rover-spectro': [['eternal-radiance'], ['celestial-light']],
   // Heliacal Ember, from a teammate's Spectro Frazzle, counts for Eternal Radiance
   'zani': [['eternal-radiance'], ['celestial-light']],
-  // Her ATK buff is for Unison teams, who get 25% ATK from Flower of Tinged Yearning; Rejuvenating Glow for the rest
-  'lily': [['flower-of-tinged-yearning'], ['rejuvenating-glow']],
   // Heals and spends her own HP, with up to 260% Energy Regen
   'lucielle': [['vow-for-tomorrow'], ['rejuvenating-glow']],
   'the-shorekeeper': [['rejuvenating-glow'], ['moonlit-clouds']],

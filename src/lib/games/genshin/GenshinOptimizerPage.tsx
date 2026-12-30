@@ -115,7 +115,10 @@ import {
   GenshinCharacterSelect,
   GenshinWeaponSelect,
 } from 'lib/games/genshin/ui/pickers'
-import { genshinOverrideMembers } from 'lib/games/genshin/ui/teammateOverrideMembers'
+import {
+  genshinOverrideMembers,
+  genshinTeammateSets,
+} from 'lib/games/genshin/ui/teammateOverrideMembers'
 import {
   type DamagePart,
   splitDamage,
@@ -631,11 +634,15 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
         if (!mate || id === character.id) return []
         const override = team.overrides[id]?.fourPiece
         const wornSets = Object.values(mate.artifactIds).flatMap((artifactId) => artifacts.find((a) => a.id === artifactId)?.setId ?? [])
-        return [{ id, name: mate.name, fourPiece: override === NO_SET ? undefined : override ?? fourPieceSetsOf(wornSets)[0] }]
+        return [{
+          id,
+          name: mate.name,
+          fourPiece: override === NO_SET ? undefined : override ?? fourPieceSetsOf(wornSets)[0],
+          sets: genshinTeammateSets(id, mate.constellation),
+        }]
       })
       const tries = teammateSetTries(
         mates,
-        Object.keys(SET_4PC_BUFFS),
         (id, set) => damageWith({ ...team.overrides, [id]: { ...team.overrides[id], fourPiece: set } }),
       )
       return rankTeammateUpgrades(damageWith(team.overrides), tries)

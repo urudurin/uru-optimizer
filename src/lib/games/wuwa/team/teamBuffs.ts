@@ -93,8 +93,8 @@ export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
 const DAMAGE_STATS = ['echoDmg', 'echoCritDmg', 'defIgnore', 'resShred', 'tuneBreakBoost'] as const
 const isDamageStat = (stat: string): stat is (typeof DAMAGE_STATS)[number] => (DAMAGE_STATS as readonly string[]).includes(stat)
 
-function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean, receiverId: string, giverId: string): WuwaBuffSetting {
-  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId) : buff.offByDefault
+function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean, receiverId: string, giverId: string, team: string[]): WuwaBuffSetting {
+  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId, team) : buff.offByDefault
   if (off || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   return buff.toggle?.kind === 'stacks' ? buff.toggle.start ?? buff.toggle.max : true
 }
@@ -132,7 +132,7 @@ export function wuwaTeamBuffsFor(
       const key = settingKey(buff, id)
       // A set whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
       const untriggered = setId !== undefined && teamSetUntriggered(buff.id, id, [receiver.charId, ...setup.teammates])
-      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, id)
+      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, id, setup.teammates)
       const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })

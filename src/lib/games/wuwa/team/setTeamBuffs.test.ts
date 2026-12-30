@@ -73,8 +73,11 @@ describe('team buffs from full sets', () => {
     expect(total('hsin', { yinlin: 'pact-of-neonlight-leap' }, { 'yinlin:set-pact-of-neonlight-leap-tune': 50 })).toBe(30)
     expect(total('hsin', { mornye: 'halo-of-starry-radiance' })).toBeCloseTo(20, 6)
     expect(total('hsin', { mornye: 'halo-of-starry-radiance' }, { 'mornye:set-halo-of-starry-radiance': 125 })).toBeCloseTo(25, 6)
-    expect(total('hsin', { verina: 'flower-of-tinged-yearning' })).toBe(10)
-    expect(total('hsin', { verina: 'flower-of-tinged-yearning' }, { 'verina:set-flower-of-tinged-yearning-unison': true })).toBe(25)
+    // The Unison part only for who gains Unison
+    expect(total('hsin', { verina: 'flower-of-tinged-yearning' })).toBe(25)
+    expect(total('jinhsi', { verina: 'flower-of-tinged-yearning' })).toBe(25)
+    expect(total('calcharo', { verina: 'flower-of-tinged-yearning' })).toBe(10)
+    expect(total('calcharo', { verina: 'flower-of-tinged-yearning' }, { 'verina:set-flower-of-tinged-yearning-unison': true })).toBe(25)
     expect(fromSets('hsin', { verina: 'moonlit-clouds' }, { 'verina:set-moonlit-clouds': false }).result.bonus.atkPct).toBe(20)
   })
 

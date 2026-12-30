@@ -10,7 +10,10 @@ import type {
   LineScope,
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
-import { dealsEchoSkillDmg } from 'lib/games/wuwa/damage/setTriggers'
+import {
+  answersUnison,
+  dealsEchoSkillDmg,
+} from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -1092,6 +1095,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     others(2, 'Crit DMG +10% for the incoming Resonator', { toggle: 'After her Outro', stat: 'critDmg', value: 10 }),
     others(2, 'Crit DMG +6% per Unison Boon for the incoming Resonator, up to 4', {
       toggle: ['Unison Boon stacks', 4, 2],
+      off: (receiverId) => !answersUnison(receiverId),
       stat: 'critDmg',
       value: (n) => 6 * n,
     }),
@@ -1100,6 +1104,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(5, 'Miasma Lock DMG Multiplier +40%', { scale: scaled(0.4, 'Resonance Liberation - Umbral Canopy: Miasma Lock') }),
     others(6, 'Each Unison Boon gives 50% more: Electro DMG +10% per stack, up to 4', {
       toggle: ['Unison Boon stacks', 4, 2],
+      off: (receiverId) => !answersUnison(receiverId),
       stat: 'electroDmg',
       element: 'electroDmg',
       value: (n) => 10 * n,

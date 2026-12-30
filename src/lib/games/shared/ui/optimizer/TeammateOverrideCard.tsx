@@ -28,6 +28,8 @@ export type OverrideMember = {
   weapons: ComboboxData,
   // Sets with team buffs (4-piece, WuWa full sets)
   sets?: { value: string, label: string }[],
+  // The sets they would wear (their own metadata), for Teammate set upgrades
+  recommended: string[],
 }
 
 const RANKS = [0, 1, 2, 3, 4, 5, 6]

@@ -136,6 +136,8 @@ WuWa recommended Sonata sets (Dec 29 2026, `wuwa/data/recommendations.ts`): our 
 
 WuWa support sets and Lucilla (Dec 30 2026, `wuwa/data/recommendations.ts` ROLE_SETS, `wuwa/damage/combatEffects.ts`, `wuwa/team/buffs.ts`): after the user challenged the lists, 16 Resonators have a list per role. Their order is our own measure (default rotations, made-up average substats, no weapon): the Resonator's damage plus that of the main DPS their buffs suit best, in each set. Unverified. Lucilla's Glacio Chafe and Echo modes, Slow Motion, Zoom and Echo Outro are from the same datamine's skill text (branch 4.0, skills 1005004, 1005007, 1005009), not checked in game.
 
+Suoming's and Lily's sets (Dec 30 2026, `wuwa/data/recommendations.ts` ROLE_SETS): the user's own words. Who gains Unison and who can trigger Unison Response (`wuwa/damage/setTriggers.ts`): the same datamine's skill text (branch 4.0, skills 1006105, 1006205, 1006207, 1006307 and terms 131110 to 131112).
+
 Who can trigger each Sonata set (Dec 29 2026, `wuwa/damage/setTriggers.ts`): hand-written from the same datamine's skill text (branch 4.0). Set effects a kit can't trigger start switched off, for the wearer and for a teammate's team buff.
 
 WuWa substat roll odds (Dec 30 2026, `wuwa/echoStats.ts` SUBSTAT_TIER_ODDS): official, from Kuro Games' Korean product information page (wutheringwaves.kurogames.com/p/language_ko/product_info.html, part 5; a PDF drawn as pictures), read by hand. All 13 substats are equally likely; the values aren't: crit rolls are in the lowest three tiers 70% of the time. The 167 Crit Rate rolls in the user's own echoes fit it (71% / 23% / 5% against 70% / 24% / 6%). The page has no main stat odds and no drops per run.

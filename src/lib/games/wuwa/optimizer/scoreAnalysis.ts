@@ -13,6 +13,7 @@ import {
   singleLineRotation,
 } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
+import { setOptionPieces } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import {
   wuwaBenchmarkVariants,
@@ -23,6 +24,7 @@ import {
 import {
   type WuwaDamageSettings,
   wuwaDamageSetup,
+  wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
 import { completeSonataSets } from 'lib/games/wuwa/optimizer/echoWeights'
@@ -39,11 +41,15 @@ import {
 import {
   type CharacterState,
   type Echo,
+  MAX_LOADOUT_ECHOES,
   type StatKey,
   statLabel,
 } from 'lib/games/wuwa/types'
 import { wuwaStatRows } from 'lib/games/wuwa/ui/resonatorStats'
-import { wuwaOverrideMembers } from 'lib/games/wuwa/ui/teammateOverrideMembers'
+import {
+  completeSetOf,
+  wuwaOverrideMembers,
+} from 'lib/games/wuwa/ui/teammateOverrideMembers'
 
 type Roster = { characters: CharacterState[], echoes: Echo[] }
 
@@ -124,8 +130,44 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith),
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, roster)),
   })
+}
+
+// What a teammate's own damage gains or loses in another full set: their worn echoes as if they were of that set, with their
+// own default rotation and this team. Not known without their weapon and five echoes
+function teammateChange(charId: string, id: string, setId: string, settings: WuwaDamageSettings, roster: Roster): number | undefined {
+  const saved = roster.characters.find((c) => c.charId === id)
+  if (!saved) return undefined
+  const override = settings.teammateOverrides[id]
+  const mate: CharacterState = {
+    ...saved,
+    sequence: override?.rank ?? saved.sequence,
+    weaponId: override?.weaponId ?? saved.weaponId,
+    refinement: override?.refinement ?? saved.refinement,
+  }
+  const echoes = mate.echoIds.flatMap((echoId) => roster.echoes.find((echo) => echo.id === echoId) ?? [])
+  if (!mate.weaponId || echoes.length < MAX_LOADOUT_ECHOES) return undefined
+  const { [id]: _own, ...others } = settings.teammateOverrides
+  const setup: WuwaDamageSettings = {
+    ...wuwaScoringDefaults(id),
+    teammates: [charId, ...settings.teammates.filter((other) => other !== id)],
+    teammateOverrides: others,
+    enemy: settings.enemy,
+  }
+  const options = wuwaMetadata(id).simulation?.sets ?? []
+  // Copies of one echo count once for a set, so all but the main echo get ids of their own
+  const wearing = (set: string) => {
+    const option = options.find((sets) => completeSetOf(sets) === set) ?? [set]
+    const sets = setOptionPieces(option, MAX_LOADOUT_ECHOES).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
+    return echoes.map((echo, i) => ({ ...echo, setId: sets[i] ?? '', defId: i === 0 ? echo.defId : `${echo.defId}:${i}` }))
+  }
+  const damage = (worn: Echo[]) => {
+    const own = wuwaPageSetup(mate, worn, setup, roster)
+    return rotationDamage(computeWuwaStats(mate, worn, withFullSets(own.combatBonus, worn, own.fullSetBonus)).stats, own.damageSetup)
+  }
+  const now = override?.fourPiece
+  return damage(wearing(setId)) - damage(now ? wearing(now) : echoes)
 }
 
 const wuwaPageSetup = (character: CharacterState, worn: Echo[], settings: WuwaDamageSettings, roster: Roster) =>

@@ -23,6 +23,7 @@ const TUNE_RUPTURE = who('lynae', 'aemeath', 'anna')
 const TUNE_STRAIN = who('lynae', 'luuk-herssen', 'denia', 'qingxiao')
 const HACK = who('rebecca', 'lucy')
 const UNISON = who('hsin', 'suoming', 'jinhsi')
+const UNISON_RESPONSE = who('hsin', 'suoming')
 // Heal the team; Taoqi, Anna, Danjin and Cartethyia heal only themselves
 const HEALERS = who(
   'verina',
@@ -126,6 +127,10 @@ export const spendsSnowfall = (id: string) => LIBERATION_DMG.has(id)
 
 // Whose damage is mostly Echo Skill DMG: Lucilla plays Resonance Mode - Echo for them, Glacio Chafe for everyone else
 export const dealsEchoSkillDmg = (id: string) => ECHO_SKILL_DMG.has(id)
+
+// Who gains Unison themselves, and who also answers it (Unison Response): only those hold Unison Boon
+export const gainsUnison = (id: string) => UNISON.has(id)
+export const answersUnison = (id: string) => UNISON_RESPONSE.has(id)
 
 export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
 

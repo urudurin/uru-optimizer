@@ -202,19 +202,19 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
   }
 }
 
-// Every other set with team buffs on each teammate (the override cards' sets), by the worn build's damage
+// Each teammate's other recommended sets, by the worn build's damage and, with ownChange, the teammate's own
 export function teammateSetUpgrades(
   members: OverrideMember[],
   overrides: TeammateOverrides,
   damageWith: (overrides: TeammateOverrides) => number,
+  ownChange?: (teammateId: string, setId: string) => number | undefined,
 ): TeammateUpgrades {
   const mates = members.map((member) => {
     const override = overrides[member.id]?.fourPiece
-    return { id: member.id, name: member.name, fourPiece: override === NO_SET ? undefined : override ?? member.roster.fourPiece }
+    return { id: member.id, name: member.name, fourPiece: override === NO_SET ? undefined : override ?? member.roster.fourPiece, sets: member.recommended }
   })
-  const sets = [...new Set(members.flatMap((member) => (member.sets ?? []).map((set) => set.value)))]
-  const tries = teammateSetTries(mates, sets, (id, set) => damageWith({ ...overrides, [id]: { ...overrides[id], fourPiece: set } }))
+  const tries = teammateSetTries(mates, (id, set) => damageWith({ ...overrides, [id]: { ...overrides[id], fourPiece: set } }), ownChange)
   const ranked = rankTeammateUpgrades(damageWith(overrides), tries)
-  const better = (rows: TeammateUpgrades['swaps']) => rows.filter((row) => row.delta > 0)
+  const better = (rows: TeammateUpgrades['swaps']) => rows.filter((row) => row.total > 0)
   return { bySet: better(ranked.bySet), swaps: better(ranked.swaps) }
 }
