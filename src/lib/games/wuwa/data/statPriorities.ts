@@ -121,6 +121,11 @@ export function statPriority(charId: string): StatPriority {
   return STAT_PRIORITIES[charId] ?? DEFAULT_PRIORITY
 }
 
+// Supports are rated by their gear, not their own damage, which isn't why they're played
+export function isSupport(charId: string): boolean {
+  return !statPriority(charId).crit
+}
+
 // The substat weights an entry gives (moved from stats/*Score.ts; data/metadata.ts uses them)
 const SCALING_STATS: Record<StatPriority['scaling'], [SubstatKey, SubstatKey]> = {
   atk: ['atkPct', 'atkFlat'],

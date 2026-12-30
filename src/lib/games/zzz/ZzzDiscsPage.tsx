@@ -61,7 +61,7 @@ export function ZzzDiscsPage({ onImport }: { onImport: () => void }) {
   const scoreAs = useMemo(() => {
     const weights = new Map(candidates.map((c) => [c.id, [weightsFor(c.id), zzzDiscWeights(AGENTS[c.id])]]))
     return (disc: Disc, agentId: string) => {
-      const [build, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w))
+      const [build, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w, AGENTS[agentId]))
       return betterScore(build, general)
     }
   }, [candidates, weightsFor])

@@ -292,6 +292,8 @@ const SPECIALTY_DEFAULTS: Record<Specialty, SpecialtyDefault> = {
   },
 }
 
+const GENERIC_SOURCE = 'Generic default for the specialty'
+
 // The agent's own preset, or a generic one for its specialty
 export function getPreset(agent: AgentData): BuildPreset {
   const preset = PRESETS[agent.id]
@@ -301,10 +303,16 @@ export function getPreset(agent: AgentData): BuildPreset {
     ...(SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack),
     sets: [],
     notes: `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
-    source: 'Generic default for the specialty',
+    source: GENERIC_SOURCE,
     confidence: 'unverified',
     reviewed: '2026-10-25',
   }
+}
+
+// The metadata's main stats when they were picked for this agent (our preset or an imported one). A specialty's usual
+// ones are only a starting point: they can't call a disc wrong or limit a benchmark
+export function curatedMainStats(metadata: { source: string, parts: Record<string, string[]> }): Record<string, string[]> {
+  return metadata.source === GENERIC_SOURCE ? {} : metadata.parts
 }
 
 // Whole days between the review date and today, or undefined when the date can't be read

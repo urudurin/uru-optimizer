@@ -122,10 +122,9 @@ export function ZzzBenchmarksPage() {
     const refinement = build.wEngineRefinement ?? 1
     const engine = build.wEngineId ? `the saved W-Engine at level ${buildWEngineLevel(build)}` : 'no W-Engine'
     const level = `agent level ${agent.level}, Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]}`
-    const setup = zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(pieces) }, true, {
-      builds: roster,
-      discs,
-    })
+    const setupFor = (list: Disc[]) =>
+      zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(list) }, true, { builds: roster, discs })
+    const setup = setupFor(pieces)
     const input = {
       agent,
       wEngine: wEngineAtBuild(build),
@@ -135,8 +134,8 @@ export function ZzzBenchmarksPage() {
       teamEffects: setup.combatEffects,
       discs: pieces,
     }
-    const variants = zzzBenchmarkVariants(pieces, metadata.simulation)
-    const inputs = zzzScoreInputs(input, setup.damageSetup, variants)
+    const variants = zzzBenchmarkVariants(pieces, metadata)
+    const inputs = zzzScoreInputs(input, setup.damageSetup, variants, setupFor)
     if (!inputs) return undefined
     const result = benchmarkBuilds(inputs.input, ZZZ_SCORE_PARAMS, inputs.variants)
     const chosen = result.variant !== undefined ? variants[result.variant] : pieces
@@ -145,15 +144,15 @@ export function ZzzBenchmarksPage() {
       slots: chosen.map((d) => `Slot ${d.slot}`),
       sets: describeSets(chosen),
       basis: own
-        ? `${agent.name}'s worn discs and ${engine}${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}, ${level}.`
+        ? `${agent.name}'s worn discs and ${engine} against the best of the listed (or usual) sets, the worn ones and the main stats, ${level}.`
         : `A plain build (nothing worn): six +15 S-rank discs, ${engine}, ${level}.`,
-      ...(own ? { current: { damage: inputs.input.score({}), score: zzzDamageScore(input, setup.damageSetup, variants) } } : {}),
+      ...(own ? { current: { damage: inputs.input.score({}), score: zzzDamageScore(input, setup.damageSetup, variants, setupFor) } } : {}),
     }
   }, [key, roster, discs])
 
   return (
     <BenchmarksView
-      description='The builds a DPS score compares with: no useful substats (0%), the benchmark (100%) and a perfect build (200%), for any agent with skill data. The squad and rotation are the Agents page scoring setup.'
+      description='The builds a DPS score compares with: no substats (0%), the benchmark (100%) and a perfect build (200%), for any agent with skill data. The squad and rotation are the Agents page scoring setup.'
       picker={agent && <ZzzAgentSelect label='Agent' images={images} value={agent.id} onChange={setPicked} />}
       mode={scoring.mode}
       onMode={scoring.setMode}

@@ -1,51 +1,85 @@
 import type { SimulationMetadata } from 'lib/games/shared/characterMetadata'
 
-// The DPS score's benchmark sets and main stats from the character's metadata simulation (hsr-workflow-review.md step
-// 4), after HSR, whose benchmark builds pick their sets and mains from the curated lists. Each variant is the build's
-// own pieces with one set option and one choice of main stats per slot; shared/damageScore.ts benchmarks every variant
-// and compares the build with the best. Substats are the build's own (the score replaces them anyway). No simulation,
-// or one without sets or mains: no variants, and the build's own sets and mains are kept, as before.
+// The builds the DPS score's benchmark may be, after HSR (lib/scoring/simScoringUtils.ts), whose benchmark never copies
+// what's wrong with the wearer's gear: each variant is the build's pieces at max level with one set option and one choice
+// of main stats per slot. shared/damageScore.ts benchmarks them and compares the build with the best.
+//   main stats: the character's curated ones; a slot without any tries every main stat that could help (legalMains)
+//   sets:       the curated options and, like HSR, the wearer's own sets; without curated ones, each game's plain sets
+//               that anyone of the element can use (fallbackSets) and the wearer's own
+// Substats are the build's own (the score replaces them anyway).
 
 export type PieceOps<Piece> = {
-  // The main stat slot a piece is in, as the metadata's parts name it (Genshin sands/goblet/circlet, ZZZ 4/5/6, WuWa cost)
+  // The main stat slot a piece is in, as the metadata's parts name it (Genshin slots, ZZZ 1-6, WuWa cost)
   slotOf: (piece: Piece) => string,
+  // The main stats worth trying in a slot without curated ones; a fixed slot's only one
+  legalMains: (slot: string) => string[],
   // The piece at max level with this main stat, or undefined when the slot can't have it
   withMain: (piece: Piece, stat: string) => Piece | undefined,
   withSet: (piece: Piece, setId: string) => Piece,
   // How many pieces each set of an option takes (Genshin 4 or 2 + 2, ZZZ 4 + 2, WuWa the whole loadout)
   setPattern: (option: string[], pieces: number) => number[],
+  fallbackSets: string[][],
 }
 
-// At most this many variants, so a score stays a fraction of a second
-export const MAX_VARIANTS = 12
+// A build's sets as one key, whatever the order of its pieces
+export const setsKey = (pieces: { setId: string }[]) => pieces.map((piece) => piece.setId).sort().join('+')
 
-export function benchmarkVariants<Piece>(pieces: Piece[], simulation: SimulationMetadata<unknown> | undefined, ops: PieceOps<Piece>): Piece[][] {
-  if (!simulation) return []
-  const slots = [...new Set(pieces.map(ops.slotOf))].filter((slot) => (simulation.parts[slot]?.length ?? 0) > 0)
-  if (simulation.sets.length === 0 && slots.length === 0) return []
-
-  // Every combination of the listed main stats, slot by slot
-  let combos: Record<string, string>[] = [{}]
-  for (const slot of slots) combos = combos.flatMap((combo) => simulation.parts[slot].map((stat) => ({ ...combo, [slot]: stat })))
-  const setOptions: (string[] | undefined)[] = simulation.sets.length > 0 ? simulation.sets : [undefined]
-  combos = combos.slice(0, Math.max(1, Math.floor(MAX_VARIANTS / setOptions.length)))
-
-  const variants: Piece[][] = []
-  for (const option of setOptions) {
-    for (const combo of combos) {
-      const next = pieces.map((piece) => {
-        const stat = combo[ops.slotOf(piece)]
-        return stat ? ops.withMain(piece, stat) ?? piece : piece
-      })
-      if (option) {
-        const counts = ops.setPattern(option, next.length)
-        let index = 0
-        option.forEach((setId, k) => {
-          for (let n = 0; n < (counts[k] ?? 0) && index < next.length; n++, index++) next[index] = ops.withSet(next[index], setId)
-        })
-      }
-      variants.push(next)
-    }
+// One damage setup per combination of sets: a set's own combat effects belong to the build that wears it, so a benchmark
+// in other sets mustn't keep the wearer's
+export function setupPerSets<Piece extends { setId: string }, Setup>(setupFor: (pieces: Piece[]) => Setup): (pieces: Piece[]) => Setup {
+  const known = new Map<string, Setup>()
+  return (pieces) => {
+    const key = setsKey(pieces)
+    let setup = known.get(key)
+    if (setup === undefined) known.set(key, setup = setupFor(pieces))
+    return setup
   }
-  return variants
+}
+
+// Every way to give `count` pieces of the same slot a main stat, whatever the order (two WuWa 3-costs)
+function mainChoices(options: string[], count: number): string[][] {
+  if (count === 0) return [[]]
+  return options.flatMap((stat, i) => mainChoices(options.slice(i), count - 1).map((rest) => [stat, ...rest]))
+}
+
+export function benchmarkVariants<Piece>(
+  pieces: Piece[],
+  metadata: { parts: Record<string, string[]>, simulation?: SimulationMetadata<unknown> },
+  ops: PieceOps<Piece>,
+): Piece[][] {
+  const bySlot = new Map<string, number[]>()
+  pieces.forEach((piece, index) => bySlot.set(ops.slotOf(piece), [...(bySlot.get(ops.slotOf(piece)) ?? []), index]))
+
+  // Every combination of main stats, slot by slot
+  let builds: Piece[][] = [pieces]
+  for (const [slot, indices] of bySlot) {
+    const usable = (stats: string[] | undefined) => (stats ?? []).filter((stat) => ops.withMain(pieces[indices[0]], stat) !== undefined)
+    const curated = usable(metadata.simulation?.parts[slot] ?? metadata.parts[slot])
+    const options = curated.length > 0 ? curated : usable(ops.legalMains(slot))
+    if (options.length === 0) continue
+    const choices = mainChoices(options, indices.length)
+    builds = builds.flatMap((build) =>
+      choices.map((choice) => {
+        const next = [...build]
+        indices.forEach((index, k) => next[index] = ops.withMain(build[index], choice[k]) ?? build[index])
+        return next
+      })
+    )
+  }
+
+  const curatedSets = metadata.simulation?.sets ?? []
+  // undefined: the wearer's own sets
+  const setOptions: (string[] | undefined)[] = [...(curatedSets.length > 0 ? curatedSets : ops.fallbackSets), undefined]
+  return setOptions.flatMap((option) =>
+    builds.map((build) => {
+      if (!option) return build
+      const next = [...build]
+      const counts = ops.setPattern(option, next.length)
+      let index = 0
+      option.forEach((setId, k) => {
+        for (let n = 0; n < (counts[k] ?? 0) && index < next.length; n++, index++) next[index] = ops.withSet(next[index], setId)
+      })
+      return next
+    })
+  )
 }

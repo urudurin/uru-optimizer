@@ -100,7 +100,7 @@ export function ZzzShowcasePage() {
                 )
                 : <CharacterBuildRating kind={ZZZ_CHARACTER_KIND} owner={build} worn={worn} />}
               <SimpleGrid cols={{ base: 2, md: 6 }} spacing='xs' mt='md'>
-                {worn.map((disc) => <DiscCard key={disc.id} disc={disc} icon={images.sets[disc.setId]} score={scoreDisc(disc, weights)} />)}
+                {worn.map((disc) => <DiscCard key={disc.id} disc={disc} icon={images.sets[disc.setId]} score={known && scoreDisc(disc, weights, known)} />)}
               </SimpleGrid>
             </Panel>
           )

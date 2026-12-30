@@ -138,18 +138,18 @@ export function zzzDiscKind({ builds, images, discs, weightsFor }: {
     // Only agents with a saved build can wear discs in the save
     owners: () => builds.map((b) => ({ value: b.agentId, label: b.name })).sort((a, b) => a.label.localeCompare(b.label)),
     ownerName: (id) => ownerNames.get(id) ?? AGENTS[id]?.name ?? `Agent ${id}`,
-    scoreFor: (disc, id) => (AGENTS[id] ? scoreDisc(disc, weightsOf(id)) : undefined),
+    scoreFor: (disc, id) => (AGENTS[id] ? scoreDisc(disc, weightsOf(id), AGENTS[id]) : undefined),
     potentialFor: (disc, id) => (AGENTS[id] ? discPotential(disc, weightsOf(id)) : undefined),
     score: (disc) => {
       const agent = disc.equippedBy ? AGENTS[disc.equippedBy] : undefined
-      return agent ? scoreDisc(disc, weightsOf(agent.id)) : undefined
+      return agent ? scoreDisc(disc, weightsOf(agent.id), agent) : undefined
     },
     preview: (disc) => (
       <DiscCard
         disc={disc}
         icon={images.sets[disc.setId]}
         owner={disc.equippedBy ? ownerNames.get(disc.equippedBy) : undefined}
-        score={disc.equippedBy && AGENTS[disc.equippedBy] ? scoreDisc(disc, weightsOf(disc.equippedBy)) : undefined}
+        score={disc.equippedBy && AGENTS[disc.equippedBy] ? scoreDisc(disc, weightsOf(disc.equippedBy), AGENTS[disc.equippedBy]) : undefined}
       />
     ),
 

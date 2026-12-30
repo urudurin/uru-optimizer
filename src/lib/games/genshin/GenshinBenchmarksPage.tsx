@@ -106,10 +106,12 @@ export function GenshinBenchmarksPage() {
     if (!character || !metadata) return undefined
     const own = worn.length === 5
     const pieces = own ? worn : plainArtifacts(character, metadata)
-    const setup = genshinDamageSetup(character, scoring.settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], { characters: roster, artifacts })
+    const setupFor = (list: Artifact[]) =>
+      genshinDamageSetup(character, scoring.settings, fourPieceSetsOf(list.map((a) => a.setId))[0], { characters: roster, artifacts })
+    const setup = setupFor(pieces)
     const target = { kind: 'damage' as const, setup: setup.damageSetup }
-    const variants = genshinBenchmarkVariants(pieces, metadata.simulation)
-    const inputs = genshinScoreInputs(character, pieces, target, setup.teamBuffs, setup.combat, variants)
+    const variants = genshinBenchmarkVariants(pieces, metadata)
+    const inputs = genshinScoreInputs(character, pieces, target, setup.teamBuffs, setup.combat, variants, setupFor)
     if (!inputs) return undefined
     const builds = benchmarkBuilds(inputs.input, GENSHIN_SCORE_PARAMS, inputs.variants)
     const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
@@ -118,17 +120,17 @@ export function GenshinBenchmarksPage() {
       slots: chosen.map((a) => SLOT_LABELS[a.slot]),
       sets: describeSets(chosen, new Map(artifacts.map((a) => [a.setId, a.setName]))),
       basis: own
-        ? `${character.name}'s worn artifacts${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}.`
+        ? `${character.name}'s worn artifacts against the best of the listed (or usual) sets, the worn ones and the main stats.`
         : 'A plain build (nothing worn): five +20 5-star artifacts.',
       ...(own
-        ? { current: { damage: inputs.input.score({}), score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants) } }
+        ? { current: { damage: inputs.input.score({}), score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor) } }
         : {}),
     }
   }, [key, roster, artifacts])
 
   return (
     <BenchmarksView
-      description='The builds a DPS score compares with: no useful substats (0%), the benchmark (100%) and a perfect build (200%), for any character with talent data. The team and rotation are the Characters page scoring setup.'
+      description='The builds a DPS score compares with: no substats (0%), the benchmark (100%) and a perfect build (200%), for any character with talent data. The team and rotation are the Characters page scoring setup.'
       picker={character && <GenshinCharacterSelect label='Character' characters={usable} images={images} value={character.id} onChange={setPicked} />}
       mode={scoring.mode}
       onMode={scoring.setMode}

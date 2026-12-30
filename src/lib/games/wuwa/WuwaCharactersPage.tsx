@@ -31,6 +31,7 @@ import {
   SONATA_SETS,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import {
   type ResonatorArt,
   useUserArt,
@@ -152,6 +153,7 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   setNameOf: (echo) => SONATA_SETS[echo.setId]?.name ?? echo.setId,
   buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Echo score',
+  isSupport: (character) => isSupport(character.charId),
   scoring: (character) => ({
     stats: SUBSTAT_KEYS.map((stat) => ({ value: stat, label: statLabel(stat) })),
     current: wuwaBuildWeights(character, wornNow(character), currentRoster()),
@@ -192,7 +194,11 @@ function SavedResonator({ character, art, allArt }: { character: CharacterState,
       sidePanel
       colorKey={`wuwa:${character.charId}`}
       breakdown={{
-        pieces: loadout.map((e) => ({ key: e.id, label: `Cost ${e.cost} · ${ECHO_DEFINITIONS[e.defId]?.name ?? e.defId}`, score: scoreEcho(e, echoWeights) })),
+        pieces: loadout.map((e) => ({
+          key: e.id,
+          label: `Cost ${e.cost} · ${ECHO_DEFINITIONS[e.defId]?.name ?? e.defId}`,
+          score: scoreEcho(e, echoWeights, character.charId),
+        })),
         // Echo substats roll once, so they add up in max rolls (value / its highest roll)
         rolls: sumRolls(loadout.flatMap((e) => e.substats.map((s) => ({ stat: s.stat, rolls: s.value / maxRoll(s.stat) }))), statLabel, echoWeights),
         rollUnit: 'max rolls',
@@ -248,7 +254,7 @@ function SavedResonator({ character, art, allArt }: { character: CharacterState,
         </>
       }
       gear={loadout.length > 0
-        ? loadout.map((echo) => <EchoCard key={echo.id} echo={echo} score={scoreEcho(echo, echoWeights)} />)
+        ? loadout.map((echo) => <EchoCard key={echo.id} echo={echo} score={scoreEcho(echo, echoWeights, character.charId)} />)
         : <Text size='sm' c='dimmed'>No echoes equipped. Pick some on the Optimizer page and equip them.</Text>}
     />
   )

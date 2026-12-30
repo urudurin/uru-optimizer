@@ -86,9 +86,10 @@ export function WuwaBenchmarksPage() {
       echoes,
     })
     const target = { kind: 'damage' as const, setup: setup.damageSetup }
-    const teamBonus = withFullSets(setup.combatBonus, pieces, setup.fullSetBonus)
-    const variants = wuwaBenchmarkVariants(pieces, metadata.simulation)
-    const inputs = wuwaScoreInputs(character, pieces, target, teamBonus, variants)
+    const bonusFor = (list: Echo[]) => withFullSets(setup.combatBonus, list, setup.fullSetBonus)
+    const teamBonus = bonusFor(pieces)
+    const variants = wuwaBenchmarkVariants(pieces, metadata)
+    const inputs = wuwaScoreInputs(character, pieces, target, teamBonus, variants, bonusFor)
     if (!inputs) return undefined
     const builds = benchmarkBuilds(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
     const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
@@ -97,15 +98,15 @@ export function WuwaBenchmarksPage() {
       slots: chosen.map((e) => `Cost ${e.cost}`),
       sets: describeSets(chosen),
       basis: own
-        ? `${characterName(id)}'s worn echoes${variants.length > 0 ? ', with the metadata\'s sets and main stats' : ''}.`
+        ? `${characterName(id)}'s worn echoes against the best of the listed (or usual) sets, the worn ones and the main stats.`
         : 'A plain build (nothing worn): five +25 echoes, cost 4-3-3-1-1.',
-      ...(own ? { current: { damage: inputs.input.score({}), score: wuwaDamageScore(character, worn, target, teamBonus, variants) } } : {}),
+      ...(own ? { current: { damage: inputs.input.score({}), score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor) } } : {}),
     }
   }, [key, roster, echoes])
 
   return (
     <BenchmarksView
-      description='The builds a DPS score compares with: no useful substats (0%), the benchmark (100%) and a perfect build (200%), for any Resonator with skill data. The team and rotation are the Resonators page scoring setup.'
+      description='The builds a DPS score compares with: no substats (0%), the benchmark (100%) and a perfect build (200%), for any Resonator with skill data. The team and rotation are the Resonators page scoring setup.'
       picker={character && <WuwaCharacterSelect label='Resonator' characters={usable} art={art} value={id} onChange={setPicked} />}
       mode={scoring.mode}
       onMode={scoring.setMode}

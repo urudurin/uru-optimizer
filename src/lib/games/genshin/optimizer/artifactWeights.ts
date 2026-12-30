@@ -1,5 +1,6 @@
 import { hasTalentData } from 'lib/games/genshin/damage/damage'
 import {
+  isSupport,
   statPriority,
   weightsFromPriority,
 } from 'lib/games/genshin/data/statPriorities'
@@ -31,7 +32,7 @@ import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 const RULES = { crit: ['critRate', 'critDmg'], floors: ['energyRecharge'] }
 
 function usesDamage(character: GenshinCharacter, worn: Artifact[], table: Record<string, number>): boolean {
-  if (worn.length < 5 || !character.weapon || !hasTalentData(character.id) || !statPriority(character.id).crit) return false
+  if (worn.length < 5 || !character.weapon || !hasTalentData(character.id) || isSupport(character.id)) return false
   return sameWeights(weightsFromPriority(statPriority(character.id)), table)
 }
 

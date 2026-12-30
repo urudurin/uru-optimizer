@@ -6,18 +6,21 @@ import {
 } from 'lib/games/genshin/damage/DamageCards'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { GenshinTeamCards } from 'lib/games/genshin/GenshinTeamCards'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import {
   genshinBenchmarkVariants,
   genshinDamageScore,
 } from 'lib/games/genshin/optimizer/analysis'
+import { genshinBuildWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   genshinDamageDefaults,
   genshinDamageSetup,
   genshinRole,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
+import { genshinBuildScore } from 'lib/games/genshin/stats/artifactScore'
 import type {
   Artifact,
   GenshinCharacter,
@@ -62,7 +65,8 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     { kind: 'damage', setup: setup.damageSetup },
     setup.teamBuffs,
     setup.combat,
-    genshinBenchmarkVariants(worn, genshinMetadata(character.id, 0, genshinRole(settings, { characters: roster, artifacts })).simulation),
+    genshinBenchmarkVariants(worn, genshinMetadata(character.id, 0, genshinRole(settings, { characters: roster, artifacts }))),
+    (pieces) => genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], { characters: roster, artifacts }),
   )
   if (!score) return <>{fallback}</>
 
@@ -72,6 +76,9 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     <CharacterScoringPanel
       name={character.name}
       score={score}
+      gearRating={isSupport(character.id)
+        ? { score: genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts })), label: 'Artifact score' }
+        : undefined}
       scoring={scoring}
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}

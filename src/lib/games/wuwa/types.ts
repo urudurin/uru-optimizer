@@ -63,6 +63,11 @@ export const MAX_ECHO_LEVEL = 25
 export const MAX_LOADOUT_COST = 12
 export const MAX_LOADOUT_ECHOES = 5
 
+// Five echoes, or fewer that use the whole cost
+export function isFullLoadout(echoes: { cost: Cost }[]): boolean {
+  return echoes.length >= MAX_LOADOUT_ECHOES || echoes.reduce((sum, echo) => sum + echo.cost, 0) >= MAX_LOADOUT_COST
+}
+
 export type Substat = {
   stat: SubstatKey,
   // The rolled value as shown in game, one of the tiers in echoStats.ts

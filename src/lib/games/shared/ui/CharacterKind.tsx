@@ -36,6 +36,8 @@ export type CharacterKind<Owner, Piece extends { id: string }> = {
   // The loadout's gear score (shared/gearScore.ts scoreBuild), for the rating and Sort by effective substats, and its label
   buildScore: (owner: Owner, worn: Piece[]) => GearScore | undefined,
   buildScoreLabel: string,
+  // Rated by the gear score even when there's a DPS score
+  isSupport: (owner: Owner) => boolean,
   // The Scoring weights window: the substats in the game's order, and the weights now and by default
   scoring: (owner: Owner) => { stats: GearOption[], current: Record<string, number>, defaults: Record<string, number> },
   // The store's verbs (shared/gearStore.ts) and Equip
@@ -92,12 +94,12 @@ export function CharacterKindMenu<Owner, Piece extends { id: string }>({ kind, o
 }
 
 // The rating under the stat list: the optimizer's DPS score for exactly these pieces when it has one (shared/damageScore.ts
-// RememberDamageScore), the gear score otherwise
+// RememberDamageScore), the gear score otherwise and for supports
 export function CharacterBuildRating<Owner, Piece extends { id: string }>({ kind, owner, worn }: {
   kind: CharacterKind<Owner, Piece>,
   owner: Owner,
   worn: Piece[],
 }) {
-  const dpsScore = rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
+  const dpsScore = kind.isSupport(owner) ? undefined : rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
   return <BuildRating score={dpsScore ?? kind.buildScore(owner, worn)} label={dpsScore ? DPS_SCORE_LABEL : kind.buildScoreLabel} />
 }

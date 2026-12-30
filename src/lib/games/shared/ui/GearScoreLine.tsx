@@ -7,7 +7,10 @@ import gear from 'lib/games/shared/ui/GearCard.module.css'
 export function GearScoreLine({ score }: { score?: GearScore }) {
   if (!score) return null
   return (
-    <div className={gear.score} title='How close the substats are to the best piece for this character'>
+    <div
+      className={gear.score}
+      title='How close the substats are to the best piece for this character. "?" instead of a grade: a main stat they have no use for, or no useful substats'
+    >
       <IconSparkles size={14} />
       <span>Score</span>
       <span className={gear.scoreValue}>{`${score.percent.toFixed(1)} (${score.rating})`}</span>

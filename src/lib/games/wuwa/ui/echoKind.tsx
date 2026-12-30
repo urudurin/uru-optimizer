@@ -87,7 +87,7 @@ export function wuwaEchoKind({ characters, weightsFor }: {
   for (const c of characters) for (const id of c.echoIds) if (id) wearer.set(id, c)
   const score = (echo: Echo) => {
     const owner = wearer.get(echo.id)
-    return owner ? scoreEcho(echo, weightsFor(owner)) : undefined
+    return owner ? scoreEcho(echo, weightsFor(owner), owner.charId) : undefined
   }
   // Each Resonator's weights, worked out once per kind (the Top 10 insight scores every echo for everyone)
   const weightCache = new Map<string, Record<string, number>>()
@@ -124,7 +124,7 @@ export function wuwaEchoKind({ characters, weightsFor }: {
     score,
     scoreFor: (echo, id) => {
       const weights = weightsOf(id)
-      return weights ? scoreEcho(echo, weights) : undefined
+      return weights ? scoreEcho(echo, weights, id) : undefined
     },
     potentialFor: (echo, id) => {
       const weights = weightsOf(id)

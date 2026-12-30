@@ -47,6 +47,18 @@ export function scoreGear(substats: SubstatUnits[], mainStat: string, weights: R
   return { percent, rating: ratingFor(percent) }
 }
 
+// A piece whose main stat the character has no use for gets '?' instead of a grade (its percent stays), like HSR: the
+// main stat isn't one of the slot's curated ones and is worth nothing as a substat either
+export function gradeMainStat<T extends GearScore>(
+  score: T | undefined,
+  mainStat: string,
+  curated: string[] | undefined,
+  weights: Record<string, number>,
+): T | undefined {
+  if (!score || !curated?.length || curated.includes(mainStat) || (weights[mainStat] ?? 0) > 0) return score
+  return { ...score, rating: '?' }
+}
+
 // What levelling a piece still adds, per game: new substats it will gain, upgrades still to land on one of its
 // substats, every stat a new substat can be, and an average roll of a stat in units (1 = a max roll)
 export type PieceGrowth = { newSubstats: number, upgrades: number, pool: string[], averageRoll: (stat: string) => number }
@@ -113,8 +125,8 @@ export const BENCHMARK_PIECE_PERCENT = 62
 const BENCHMARK_GRADES = Object.entries(SimScoreGrades).filter(([grade]) => grade !== 'AEON').sort((a, b) => b[1] - a[1])
 
 export function benchmarkRating(percent: number): string {
-  // Below HSR's lowest grade we still show F, where HSR shows '?'
-  return BENCHMARK_GRADES.find(([, min]) => percent >= min)?.[0] ?? 'F'
+  // '?' below its lowest grade, like HSR
+  return BENCHMARK_GRADES.find(([, min]) => percent >= min)?.[0] ?? '?'
 }
 
 // An average piece score (0-100) on the benchmark scale (0-200). benchmark is the average piece score that counts as 100%
@@ -123,10 +135,16 @@ export function benchmarkPercent(averagePiece: number, benchmark = BENCHMARK_PIE
   return averagePiece <= b ? (averagePiece / b) * 100 : 100 + ((averagePiece - b) / (100 - b)) * 100
 }
 
-// slots is how many pieces a full build has; a game can pass its own benchmark (Genshin: a KQM Standards build)
-export function scoreBuild(scores: (GearScore | undefined)[], slots: number, benchmark = BENCHMARK_PIECE_PERCENT): GearScore | undefined {
+// slots is how many pieces a full build has; a game can pass its own benchmark (Genshin: a KQM Standards build). An
+// unfinished build has no grade ('?'), like HSR's without six relics
+export function scoreBuild(
+  scores: (GearScore | undefined)[],
+  slots: number,
+  benchmark = BENCHMARK_PIECE_PERCENT,
+  finished = scores.length >= slots,
+): GearScore | undefined {
   if (slots <= 0 || scores.every((s) => !s)) return undefined
   const average = scores.reduce((sum, s) => sum + (s?.percent ?? 0), 0) / slots
   const percent = Math.floor(benchmarkPercent(average, benchmark) * 10) / 10
-  return { percent, rating: benchmarkRating(percent) }
+  return { percent, rating: finished ? benchmarkRating(percent) : '?' }
 }

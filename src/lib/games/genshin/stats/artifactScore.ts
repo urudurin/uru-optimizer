@@ -11,6 +11,7 @@ import {
 import {
   gearPotential,
   type GearScore,
+  gradeMainStat,
   type PieceRules,
   scoreBuild,
   scoreGear,
@@ -42,10 +43,18 @@ export function genshinArtifactWeights(character: GenshinCharacter): Record<stri
   return withWeightOverrides('genshin', character.id, defaultArtifactWeights(character))
 }
 
-export function scoreArtifact(artifact: Artifact, weights: Record<string, number>): GearScore | undefined {
+// The curated main stats per slot, in every role the character is played in
+function curatedMains(characterId: string, slot: string): string[] {
+  const { parts, simulation } = genshinMetadata(characterId)
+  return [parts, ...(simulation?.roles ?? []).map((role) => role.parts)].flatMap((mains) => mains[slot] ?? [])
+}
+
+// characterId: who it's scored for; a main stat they have no use for gets '?' instead of a grade
+export function scoreArtifact(artifact: Artifact, weights: Record<string, number>, characterId: string): GearScore | undefined {
   if (artifact.rarity !== 5) return undefined
   const substats = artifact.substats.map((sub) => ({ stat: sub.stat, units: maxRoll(sub.stat) > 0 ? sub.value / maxRoll(sub.stat) : 0 }))
-  return scoreGear(substats, artifact.main.stat, weights, ARTIFACT_RULES)
+  const score = scoreGear(substats, artifact.main.stat, weights, ARTIFACT_RULES)
+  return gradeMainStat(score, artifact.main.stat, curatedMains(characterId, artifact.slot), weights)
 }
 
 // The artifact's score once at +20, average and best case (shared/gearScore.ts gearPotential), 5-star only: a roll
@@ -126,7 +135,7 @@ export function genshinBuildScore(
   worn: Artifact[],
   weights: Record<string, number> = genshinArtifactWeights(character),
 ): GearScore | undefined {
-  return scoreBuild(worn.map((artifact) => scoreArtifact(artifact, weights)), ARTIFACT_SLOTS.length, kqmsBenchmark(weights))
+  return scoreBuild(worn.map((artifact) => scoreArtifact(artifact, weights, character.id)), ARTIFACT_SLOTS.length, kqmsBenchmark(weights))
 }
 
 // Kept here for older imports; the formula lives next to the table

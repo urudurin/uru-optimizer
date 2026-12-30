@@ -2,8 +2,11 @@ import {
   rankUpgrades,
   type SubstatUpgrade,
 } from 'lib/games/shared/analysis'
-import { benchmarkVariants } from 'lib/games/shared/benchmarkVariants'
-import type { SimulationMetadata } from 'lib/games/shared/characterMetadata'
+import {
+  benchmarkVariants,
+  setsKey,
+} from 'lib/games/shared/benchmarkVariants'
+import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
 import {
   type DamageScore,
   damageScore,
@@ -15,6 +18,7 @@ import {
   type SimulationRolls,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   avgRollPct,
   maxRoll,
@@ -31,7 +35,13 @@ import {
 } from 'lib/games/wuwa/stats/computeStats'
 import {
   type CharacterState,
+  type Cost,
   type Echo,
+  ELEMENT_DMG_KEYS,
+  isFullLoadout,
+  MAX_ECHO_LEVEL,
+  MAX_LOADOUT_COST,
+  MAX_LOADOUT_ECHOES,
   type StatKey,
   statLabel,
   type SubstatKey,
@@ -62,20 +72,26 @@ export function wuwaSubstatUpgrades(character: CharacterState, echoes: Echo[], t
 // echo: the benchmark is 25 average rolls, 1 on every substat and 12 placed (our WuWa standard build, echoScore.ts
 // standardBenchmark); perfect is the same 25 at their top tier
 export const WUWA_SCORE_PARAMS: DamageScoreParams = {
-  benchmark: { goal: 25, free: 1, maxPerSub: 5, deductionPerMain: 0 },
-  perfect: { goal: 25, free: 0, maxPerSub: 5, deductionPerMain: 0 },
+  benchmark: { goal: 25, free: 1, maxPerSub: 5, deductionPerMain: 0, pieceSubstats: 5 },
+  perfect: { goal: 25, free: 0, maxPerSub: 5, deductionPerMain: 0, pieceSubstats: 5 },
 }
 
-// The loadout's rating by rotation damage; only when ranked by damage
-// variants: the same echoes with the metadata's benchmark sets and mains (wuwaBenchmarkVariants)
+// The team's, kit's and complete sets' bonuses with these echoes (withFullSets)
+export type WuwaBonusFor = (echoes: Echo[]) => Bonus
+
+// The loadout's rating by rotation damage; only for a finished loadout ranked by damage
+// variants: the builds the benchmark may be (wuwaBenchmarkVariants); bonusFor: the bonus for each one's sets, the one
+// given for all of them without it
 export function wuwaDamageScore(
   character: CharacterState,
   echoes: Echo[],
   target: EchoTarget,
   teamBonus: Bonus = {},
   variants: Echo[][] = [],
+  bonusFor?: WuwaBonusFor,
 ): DamageScore | undefined {
-  const inputs = wuwaScoreInputs(character, echoes, target, teamBonus, variants)
+  if (!isFullLoadout(echoes)) return undefined
+  const inputs = wuwaScoreInputs(character, echoes, target, teamBonus, variants, bonusFor)
   return inputs && damageScore(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
 }
 
@@ -87,6 +103,7 @@ export function wuwaScoreInputs(
   target: EchoTarget,
   teamBonus: Bonus = {},
   variants: Echo[][] = [],
+  bonusFor?: WuwaBonusFor,
 ): { input: DamageScoreInput, variants: DamageScoreInput[] } | undefined {
   if (target.kind !== 'damage' || echoes.length === 0) return undefined
   const actual: Record<string, number> = {}
@@ -96,20 +113,64 @@ export function wuwaScoreInputs(
     roll: (stat: string, kind: 'average' | 'max') => maxRoll(stat as SubstatKey) * (kind === 'max' ? 1 : avgRollPct(stat as SubstatKey)),
     actual,
     mains: pieces.map((echo) => echo.mainStat),
-    score: scorer(character, pieces, target, teamBonus),
+    sets: setsKey(pieces),
+    score: scorer(character, pieces, target, bonusFor?.(pieces) ?? teamBonus),
   })
   return { input: inputFor(echoes), variants: variants.map(inputFor) }
 }
 
-// The DPS score's benchmark sets and mains from the Resonator's metadata simulation (shared/benchmarkVariants.ts): a
-// set option over the whole loadout (or 2 + the rest), each listed main stat per cost at +25
-export function wuwaBenchmarkVariants(echoes: Echo[], simulation: SimulationMetadata<unknown> | undefined): Echo[][] {
-  return benchmarkVariants(echoes, simulation, {
-    slotOf: (echo) => String(echo.cost),
-    withMain: (echo, stat) => (MAIN_STAT_MAX[echo.cost]?.[stat as StatKey] === undefined ? undefined : { ...echo, mainStat: stat as StatKey, level: 25 }),
-    withSet: (echo, setId) => ({ ...echo, setId }),
-    setPattern: (option, pieces) => (option.length === 1 ? [pieces] : [2, pieces - 2]),
-  })
+// Each element's first 5-piece set, for Resonators without curated sets: 30% of their element's DMG from attacking or
+// coming in, which every Resonator does
+const ELEMENT_SETS: Partial<Record<StatKey, string>> = {
+  glacioDmg: 'freezing-frost',
+  fusionDmg: 'molten-rift',
+  electroDmg: 'void-thunder',
+  aeroDmg: 'sierra-gale',
+  spectroDmg: 'celestial-light',
+  havocDmg: 'havoc-eclipse',
+}
+const USUAL_COSTS: Cost[] = [4, 3, 3, 1, 1]
+
+// The echoes at these costs, the most expensive first; missing ones are plain
+function withCosts(echoes: Echo[], costs: Cost[]): Echo[] {
+  const sorted = [...echoes].sort((a, b) => b.cost - a.cost)
+  return costs.map((cost, index) => ({
+    ...(sorted[index] ?? { id: `benchmark-${index}`, defId: `benchmark-${index}`, setId: '', mainStat: 'atkPct', substats: [] }),
+    cost,
+    level: MAX_ECHO_LEVEL,
+  }))
+}
+
+// The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): the usual 4-3-3-1-1 loadout, and the worn
+// costs when they are five echoes that use all 12, with a set option over the whole loadout (or 2 + the rest) and every
+// choice of main stats at +25
+export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadata<unknown>): Echo[][] {
+  const element = CHARACTER_INFO[metadata.characterId]?.element ?? undefined
+  const elementSet = element && ELEMENT_SETS[element]
+  const worn = echoes.map((echo) => echo.cost).sort((a, b) => b - a)
+  const layouts = [USUAL_COSTS]
+  if (
+    isFullLoadout(echoes) && worn.length === MAX_LOADOUT_ECHOES && worn.reduce((sum, cost) => sum + cost, 0) === MAX_LOADOUT_COST
+    && worn.join() !== USUAL_COSTS.join()
+  ) {
+    layouts.push(worn)
+  }
+  return layouts.flatMap((costs) =>
+    benchmarkVariants(withCosts(echoes, costs), metadata, {
+      slotOf: (echo) => String(echo.cost),
+      // Everything but other elements' DMG (Energy Regen can add damage: Brant)
+      legalMains: (cost) =>
+        Object.keys(MAIN_STAT_MAX[Number(cost) as Cost]).filter((stat) => !(ELEMENT_DMG_KEYS as readonly string[]).includes(stat) || stat === element),
+      fallbackSets: elementSet ? [[elementSet]] : [],
+      withMain: (
+        echo,
+        stat,
+      ) => (MAIN_STAT_MAX[echo.cost]?.[stat as StatKey] === undefined ? undefined : { ...echo, mainStat: stat as StatKey, level: MAX_ECHO_LEVEL }),
+      // Different echoes, so the set counts every one
+      withSet: (echo, setId) => ({ ...echo, setId, defId: `benchmark-${echo.id}` }),
+      setPattern: (option, pieces) => (option.length === 1 ? [pieces] : [2, pieces - 2]),
+    })
+  )
 }
 
 // Stat simulation (shared/statSimulation.ts): one average roll (the tiers' mean) of each echo substat

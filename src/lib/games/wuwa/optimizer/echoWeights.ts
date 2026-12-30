@@ -7,6 +7,7 @@ import { withWeightOverrides } from 'lib/games/shared/scoreWeights'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
 import { SONATA_SETS } from 'lib/games/wuwa/data/gameData'
 import {
+  isSupport,
   statPriority,
   weightsFromPriority,
 } from 'lib/games/wuwa/data/statPriorities'
@@ -27,8 +28,7 @@ import { defaultEchoWeights } from 'lib/games/wuwa/stats/echoScore'
 import {
   type CharacterState,
   type Echo,
-  MAX_LOADOUT_COST,
-  MAX_LOADOUT_ECHOES,
+  isFullLoadout,
 } from 'lib/games/wuwa/types'
 
 // Echo score weights from rotation damage in the worn loadout (shared/damageWeights.ts). The fixed table
@@ -45,9 +45,9 @@ export function completeSonataSets(echoes: Echo[]): string[] {
 }
 
 function usesDamage(character: CharacterState, worn: Echo[], table: Record<string, number>): boolean {
-  const full = worn.length >= MAX_LOADOUT_ECHOES || worn.reduce((sum, echo) => sum + echo.cost, 0) >= MAX_LOADOUT_COST
   const priority = statPriority(character.charId)
-  return full && character.weaponId !== undefined && hasSkillData(character.charId) && priority.crit && sameWeights(weightsFromPriority(priority), table)
+  return isFullLoadout(worn) && character.weaponId !== undefined && hasSkillData(character.charId) && !isSupport(character.charId)
+    && sameWeights(weightsFromPriority(priority), table)
 }
 
 // Before the user's own weights (the Scoring weights modal shows these as the defaults)

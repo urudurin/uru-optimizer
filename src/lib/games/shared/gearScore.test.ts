@@ -49,7 +49,9 @@ describe('gear score', () => {
     // Below the benchmark it scales from 0; an empty slot counts as 0
     expect(scoreBuild([piece(62), undefined], 2)).toEqual({ percent: 50, rating: 'D' })
     expect(scoreBuild([undefined], 5)).toBeUndefined()
-    expect([139.9, 113, 99.9, 39].map(benchmarkRating)).toEqual(['WTF', 'SSS', 'S+', 'F'])
+    expect([139.9, 113, 99.9, 39].map(benchmarkRating)).toEqual(['WTF', 'SSS', 'S+', '?'])
+    // Unfinished: no grade
+    expect(scoreBuild([piece(62)], 2)).toEqual({ percent: 50, rating: '?' })
   })
 
   it('makes weights from build-analysis gains or a priority list', () => {

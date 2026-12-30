@@ -15,7 +15,6 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
-import { scoreBuild } from 'lib/games/shared/gearScore'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -50,6 +49,8 @@ import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   defaultBuildDiscWeights,
+  isSupportAgent,
+  zzzBuildScore,
   zzzBuildWeights,
 } from 'lib/games/zzz/optimizer/discWeights'
 import { defaultZzzBuild } from 'lib/games/zzz/state/roster'
@@ -184,11 +185,8 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   ownerLabel: (build) => build.name,
   wornBy: (build, byId) => Object.values(build.discIds).flatMap((id) => (id ? byId.get(id) ?? [] : [])),
   setNameOf: (disc) => disc.setName,
-  buildScore: (build, worn) => {
-    if (!AGENTS[build.agentId]) return undefined
-    const weights = zzzBuildWeights(build, worn, currentRoster())
-    return scoreBuild(worn.map((disc) => scoreDisc(disc, weights)), 6)
-  },
+  buildScore: (build, worn) => zzzBuildScore(build, worn, currentRoster()),
+  isSupport: (build) => AGENTS[build.agentId] !== undefined && isSupportAgent(AGENTS[build.agentId]),
   buildScoreLabel: 'Disc score',
   scoring: (build) => {
     const worn = wornNow(build)
@@ -267,7 +265,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
           heading={{ rank: images.agentInfo[entry.agentId]?.rank }}
           colorKey={`zzz:${entry.agentId}`}
           breakdown={{
-            pieces: worn.map((d) => ({ key: d.id, label: `Slot ${d.slot} · ${d.setName}`, score: scoreDisc(d, discWeights) })),
+            pieces: worn.map((d) => ({ key: d.id, label: `Slot ${d.slot} · ${d.setName}`, score: scoreDisc(d, discWeights, agent) })),
             rolls: sumRolls(worn.flatMap((d) => d.substats.map((s) => ({ stat: s.stat, rolls: s.rolls }))), (stat) => stat, discWeights),
             rollUnit: 'rolls',
           }}
@@ -373,7 +371,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
             </>
           }
           gear={worn.length > 0
-            ? worn.map((disc) => <DiscCard key={disc.id} disc={disc} icon={images.sets[disc.setId]} score={scoreDisc(disc, discWeights)} />)
+            ? worn.map((disc) => <DiscCard key={disc.id} disc={disc} icon={images.sets[disc.setId]} score={scoreDisc(disc, discWeights, agent)} />)
             : <Text size='sm' c='dimmed'>No discs equipped. Pick some on the Optimizer page and equip them.</Text>}
         />
       )}

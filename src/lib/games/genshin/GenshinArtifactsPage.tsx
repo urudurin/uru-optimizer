@@ -74,7 +74,7 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
     return (artifact: Artifact, characterId: string) => {
-      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(artifact, w))
+      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(artifact, w, characterId))
       return betterScore(build, general)
     }
   }, [characters, weightsOf])

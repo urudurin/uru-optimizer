@@ -1,12 +1,14 @@
 import {
   gearPotential,
   type GearScore,
+  gradeMainStat,
   type PieceRules,
   scoreGear,
 } from 'lib/games/shared/gearScore'
 import { withWeightOverrides } from 'lib/games/shared/scoreWeights'
 import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { curatedMainStats } from 'lib/games/zzz/data/presets'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { Disc } from 'lib/games/zzz/types'
 
@@ -29,9 +31,11 @@ export function zzzDiscWeights(agent: AgentData): Record<string, number> {
   return withWeightOverrides('zzz', agent.id, defaultDiscWeights(agent))
 }
 
-export function scoreDisc(disc: Disc, weights: Record<string, number>): GearScore | undefined {
+// agent: who it's scored for; a main stat they have no use for gets '?' instead of a grade
+export function scoreDisc(disc: Disc, weights: Record<string, number>, agent: AgentData): GearScore | undefined {
   if (disc.rarity !== 'S') return undefined
-  return scoreGear(disc.substats.map((sub) => ({ stat: sub.stat, units: sub.rolls })), disc.main.stat, weights, DISC_RULES)
+  const score = scoreGear(disc.substats.map((sub) => ({ stat: sub.stat, units: sub.rolls })), disc.main.stat, weights, DISC_RULES)
+  return gradeMainStat(score, disc.main.stat, curatedMainStats(zzzMetadata(agent))[disc.slot], weights)
 }
 
 // The disc's score once at +15, average and best case (shared/gearScore.ts gearPotential), S-rank only: a roll every 3

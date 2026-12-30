@@ -147,6 +147,11 @@ export function statPriority(characterId: string): StatPriority {
   return STAT_PRIORITIES[characterId] ?? DEFAULT_PRIORITY
 }
 
+// Supports are rated by their gear, not their own damage, which isn't why they're played
+export function isSupport(characterId: string): boolean {
+  return !statPriority(characterId).crit
+}
+
 // The substat weights an entry gives (moved from stats/*Score.ts; data/metadata.ts uses them)
 const SCALING_STATS: Record<'atk' | 'hp' | 'def', [GenshinStatKey, GenshinStatKey]> = {
   atk: ['atkPct', 'atk'],

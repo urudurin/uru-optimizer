@@ -32,6 +32,7 @@ import {
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { genshinImports } from 'lib/games/genshin/data/metadata'
 import { genshinSampleData } from 'lib/games/genshin/data/sampleData'
+import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import {
   GenshinTeamCards,
   teamSummary,
@@ -534,8 +535,10 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
     ? rotationDamage(computeGenshinStats(character, worn, {}, teamBuffs, combat).stats, damageSetup)
     : undefined
   // The current artifacts' DPS score when ranking by damage (shared/damageScore.ts), kept for the Characters page
+  const setupForSets = (pieces: Artifact[]) =>
+    genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], { characters, artifacts })
   const currentDpsScore = byDamage
-    ? genshinDamageScore(character, worn, target, teamBuffs, combat, genshinBenchmarkVariants(worn, metadata.simulation))
+    ? genshinDamageScore(character, worn, target, teamBuffs, combat, genshinBenchmarkVariants(worn, metadata), setupForSets)
     : undefined
 
   function run() {
@@ -566,8 +569,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
       combat,
     )
     : {}
-  const pickedDpsScore = build && result
-    ? genshinDamageScore(character, build.artifacts, result.target, teamBuffs, combat, genshinBenchmarkVariants(build.artifacts, metadata.simulation))
+  // Supports are rated by their gear
+  const pickedDpsScore = build && result && !isSupport(character.id)
+    ? genshinDamageScore(character, build.artifacts, result.target, teamBuffs, combat, genshinBenchmarkVariants(build.artifacts, metadata), setupForSets)
     : undefined
   const shown = statsToShow(character)
   const resultValues = (score: number, stats: Partial<Record<GenshinStatKey, number>>) => ({
@@ -1039,7 +1043,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                   artifact={artifact}
                   icon={images.artifacts[artifact.setId]?.[artifact.slot]}
                   owner={artifact.equippedBy ? (ownerNames.get(artifact.equippedBy) ?? artifact.equippedBy) : undefined}
-                  score={scoreArtifact(artifact, pickedWeights)}
+                  score={scoreArtifact(artifact, pickedWeights, character.id)}
                 />
               ))}
             />

@@ -50,12 +50,13 @@ describe('gear scores per game', () => {
     const crit = scoreDisc(
       disc([{ stat: 'CRIT Rate', rolls: 4 }, { stat: 'CRIT DMG', rolls: 3 }, { stat: 'ATK%', rolls: 1 }, { stat: 'DEF', rolls: 1 }]),
       weights,
+      MIYABI,
     )
-    const junk = scoreDisc(disc([{ stat: 'DEF', rolls: 4 }, { stat: 'HP%', rolls: 3 }, { stat: 'DEF%', rolls: 1 }, { stat: 'HP', rolls: 1 }]), weights)
+    const junk = scoreDisc(disc([{ stat: 'DEF', rolls: 4 }, { stat: 'HP%', rolls: 3 }, { stat: 'DEF%', rolls: 1 }, { stat: 'HP', rolls: 1 }]), weights, MIYABI)
 
     expect(crit!.percent).toBeGreaterThan(60)
     expect(junk?.percent ?? 0).toBeLessThan(crit!.percent)
-    expect(scoreDisc(disc([{ stat: 'CRIT Rate', rolls: 6 }], 'A'), weights)).toBeUndefined()
+    expect(scoreDisc(disc([{ stat: 'CRIT Rate', rolls: 6 }], 'A'), weights, MIYABI)).toBeUndefined()
   })
 
   it('Genshin: fixed weights per character, so crit beats DEF and Furina wants HP, not ATK', () => {
@@ -71,8 +72,8 @@ describe('gear scores per game', () => {
       substats,
     })
     const venti = genshinArtifactWeights(character('Venti'))
-    const crit = scoreArtifact(artifact([{ stat: 'critRate', value: 3.89 * 4, rolls: 4 }, { stat: 'critDmg', value: 7.77 * 3, rolls: 3 }]), venti)
-    const def = scoreArtifact(artifact([{ stat: 'def', value: 23.15 * 4, rolls: 4 }, { stat: 'defPct', value: 7.29 * 3, rolls: 3 }]), venti)
+    const crit = scoreArtifact(artifact([{ stat: 'critRate', value: 3.89 * 4, rolls: 4 }, { stat: 'critDmg', value: 7.77 * 3, rolls: 3 }]), venti, 'Venti')
+    const def = scoreArtifact(artifact([{ stat: 'def', value: 23.15 * 4, rolls: 4 }, { stat: 'defPct', value: 7.29 * 3, rolls: 3 }]), venti, 'Venti')
     expect(venti).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.75, atk: 0.25 })
     expect(crit!.percent).toBeGreaterThan(80)
     expect(def?.rating ?? '?').toBe('?')
@@ -125,7 +126,7 @@ describe('gear scores per game', () => {
       ],
     }
     // Jiyan's five best stats at top rolls
-    expect(scoreEcho(echo, weights)).toEqual({ percent: 100, rating: 'WTF+' })
+    expect(scoreEcho(echo, weights, 'jiyan')).toEqual({ percent: 100, rating: 'WTF+' })
   })
 
   it('WuWa: a standard build rates 100%, a perfect one 200%', () => {
@@ -135,5 +136,42 @@ describe('gear scores per game', () => {
     const piece = (percent: number) => ({ percent, rating: '' })
     expect(scoreBuild([1, 2, 3, 4, 5].map(() => piece(benchmark)), 5, benchmark)?.percent).toBeCloseTo(100, 0)
     expect(scoreBuild([1, 2, 3, 4, 5].map(() => piece(100)), 5, benchmark)?.percent).toBe(200)
+  })
+
+  it('a main stat the character has no use for gets "?" and keeps its percent (HSR)', () => {
+    const goblet = (stat: 'hpPct' | 'pyroDmg' | 'atkPct'): Artifact => ({
+      id: 'a',
+      slot: 'goblet',
+      setId: 'x',
+      setName: 'X',
+      rarity: 5,
+      level: 20,
+      main: { stat, value: 46.6 },
+      substats: [{ stat: 'critRate', value: 10.5, rolls: 3 }, { stat: 'critDmg', value: 21, rolls: 3 }],
+    })
+    const weights = { critRate: 1, critDmg: 1, atkPct: 0.75 }
+    const wrong = scoreArtifact(goblet('hpPct'), weights, 'Xiangling')!
+    const right = scoreArtifact(goblet('pyroDmg'), weights, 'Xiangling')!
+    expect(right.rating).not.toBe('?')
+    expect(wrong).toEqual({ percent: right.percent, rating: '?' })
+    // Not listed, but worth something: a grade
+    expect(scoreArtifact(goblet('atkPct'), weights, 'Xiangling')!.rating).not.toBe('?')
+  })
+
+  it('ZZZ: a specialty\'s usual main stats don\'t call a disc wrong, an agent\'s own preset does', () => {
+    const disc: Disc = {
+      id: 'd',
+      slot: 5,
+      setId: 'x',
+      setName: 'X',
+      rarity: 'S',
+      level: 15,
+      main: { stat: 'DEF%', value: 48 },
+      substats: [{ stat: 'CRIT Rate', rolls: 4 }],
+      locked: false,
+    }
+    const weights = { 'CRIT Rate': 1 }
+    expect(scoreDisc(disc, weights, MIYABI)!.rating).toBe('?')
+    expect(scoreDisc(disc, weights, { ...MIYABI, id: 'no-preset' })!.rating).not.toBe('?')
   })
 })

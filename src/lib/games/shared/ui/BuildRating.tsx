@@ -9,14 +9,15 @@ import { useEffect } from 'react'
 // scoreBuild). label names what it's from, e.g. 'Disc score'
 export const DPS_SCORE_LABEL = 'DPS score'
 
-const GEAR_TITLE = 'The equipped pieces against a benchmark build, on the HSR scale: 100% is the benchmark (SS), 200% perfect. Empty slots count as 0'
-const DPS_TITLE = 'Rotation damage as a share of the benchmark build\'s. Under it, HSR\'s DPS score, which stretches the gaps: 0% has only a few '
-  + 'spread-out substat rolls, 100% (SS) the benchmark number of average rolls placed where they add the most damage, 200% every roll '
-  + 'a max roll'
+const GEAR_TITLE =
+  'The equipped pieces against a benchmark build, on the HSR scale: 100% is the benchmark (SS), 200% perfect. Empty slots count as 0. "?": unfinished, or below 40%'
+const DPS_TITLE = 'Rotation damage as a share of the benchmark build\'s. Under it, HSR\'s DPS score, which stretches the gaps: 0% has no '
+  + 'substats, 100% (SS) the benchmark number of average rolls placed where they add the most damage, 200% every roll '
+  + 'a max roll. "?": below 40%'
 
 export function BuildRating({ score, label }: { score?: GearScore, label: string }) {
   if (!score) return null
-  // DPS scores lead with the plain share of the benchmark's damage: the HSR scale starts at a build with hardly any
+  // DPS scores lead with the plain share of the benchmark's damage: the HSR scale starts at a build without
   // substats, which already does most of that damage, so its percent and grade look far lower than the build is
   if (score.ofBenchmark !== undefined) {
     return (

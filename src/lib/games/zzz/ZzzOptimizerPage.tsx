@@ -161,7 +161,11 @@ import {
   type OptimizerOutcome,
   type RankKey,
 } from 'lib/games/zzz/optimizer/discOptimizer'
-import { zzzTargetWeights } from 'lib/games/zzz/optimizer/discWeights'
+import {
+  isSupportAgent,
+  wornSets,
+  zzzTargetWeights,
+} from 'lib/games/zzz/optimizer/discWeights'
 import { discSearch } from 'lib/games/zzz/optimizer/optimizerClient'
 import type { DiscWorkerResponse } from 'lib/games/zzz/optimizer/optimizerWorker'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
@@ -615,13 +619,16 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     computeInput ? toDisplayStats(computeStats({ ...computeInput, discs: list, conditions: statScreenConditions(), teamEffects: [] }).stats) : undefined
   const currentDamage = currentStats && rotationDamage(currentStats, damageSetup)
   // DPS scores when ranking by damage (shared/damageScore.ts): the current discs' is kept for the Agents page
+  const setupForSets = (list: Disc[]) =>
+    zzzDamageSetup(agent, settings, { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), ...wornSets(list) }, true, { builds, discs })
   const currentDpsScore = byDamage && computeInput
-    ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent).simulation))
+    ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent)), setupForSets)
     : undefined
   // Substat weights for the picked build (optimizer/discWeights.ts), with the damage setup when ranking by damage
   const pickedWeights = computeInput && best ? zzzTargetWeights({ ...computeInput, discs: best.discs }, byDamage ? damageSetup : undefined) : {}
-  const pickedDpsScore = byDamage && computeInput && best
-    ? zzzDamageScore({ ...computeInput, discs: best.discs }, damageSetup, zzzBenchmarkVariants(best.discs, zzzMetadata(agent).simulation))
+  // Supports are rated by their discs
+  const pickedDpsScore = byDamage && computeInput && best && !isSupportAgent(agent)
+    ? zzzDamageScore({ ...computeInput, discs: best.discs }, damageSetup, zzzBenchmarkVariants(best.discs, zzzMetadata(agent)), setupForSets)
     : undefined
   // Teammate set upgrades (shared/teammateUpgrades.ts, after HSR's): the picked build's rotation damage with each teammate
   // on each squad 4-piece instead, through their 4-piece override
@@ -1103,7 +1110,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                 </Group>
               }
               rows={zzzStatRows(best.display, agent.specialty)}
-              rating={pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights)), 6)}
+              rating={pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6)}
               ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Disc score'}
               notes={best.warnings}
               gear={best.discs.map((disc) => (
@@ -1112,7 +1119,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                   disc={disc}
                   icon={images.sets[disc.setId]}
                   owner={disc.equippedBy ? (ownerNames.get(disc.equippedBy) ?? `Agent ${disc.equippedBy}`) : undefined}
-                  score={scoreDisc(disc, pickedWeights)}
+                  score={scoreDisc(disc, pickedWeights, agent)}
                 />
               ))}
             />

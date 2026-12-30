@@ -102,6 +102,7 @@ import {
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { wuwaImports } from 'lib/games/wuwa/data/metadata'
 import { wuwaSampleData } from 'lib/games/wuwa/data/sampleData'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import { useUserArt } from 'lib/games/wuwa/data/userArt'
 import { SUBSTAT_KEYS } from 'lib/games/wuwa/echoStats'
 import { MAIN_STAT_MAX } from 'lib/games/wuwa/echoStats'
@@ -444,13 +445,15 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     ? rotationDamage(computeWuwaStats(character, wornEchoes, withFullSets(combatBonus, wornEchoes, fullSetBonus)).stats, damageSetup)
     : undefined
   // The current loadout's DPS score when ranking by damage (shared/damageScore.ts), kept for the Resonators page
+  const bonusFor = (list: Echo[]) => withFullSets(combatBonus, list, fullSetBonus)
   const currentDpsScore = byDamage
     ? wuwaDamageScore(
       character,
       wornEchoes,
       target,
       withFullSets(combatBonus, wornEchoes, fullSetBonus),
-      wuwaBenchmarkVariants(wornEchoes, metadata.simulation),
+      wuwaBenchmarkVariants(wornEchoes, metadata),
+      bonusFor,
     )
     : undefined
   // A complete 5-piece set leaves no room for a 2-piece set, a 3-piece set leaves room for one
@@ -553,13 +556,15 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const pickedWeights = build && result
     ? wuwaTargetWeights(character, build.echoes, result.target, withFullSets(combatBonus, build.echoes, fullSetBonus))
     : {}
-  const pickedDpsScore = build && result
+  // Supports are rated by their gear
+  const pickedDpsScore = build && result && !isSupport(character.charId)
     ? wuwaDamageScore(
       character,
       build.echoes,
       result.target,
       withFullSets(combatBonus, build.echoes, fullSetBonus),
-      wuwaBenchmarkVariants(build.echoes, metadata.simulation),
+      wuwaBenchmarkVariants(build.echoes, metadata),
+      bonusFor,
     )
     : undefined
   const mainFilters = COSTS.filter((cost) => mainStats[cost]?.length).length
@@ -972,7 +977,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                   key={echo.id}
                   echo={echo}
                   owner={ownerOf.get(echo.id)}
-                  score={scoreEcho(echo, pickedWeights)}
+                  score={scoreEcho(echo, pickedWeights, character.charId)}
                 />
               ))}
             />

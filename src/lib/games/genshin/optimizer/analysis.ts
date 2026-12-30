@@ -1,4 +1,6 @@
 import type { CombatSetup } from 'lib/games/genshin/damage/combatEffects'
+import type { DamageSetup } from 'lib/games/genshin/damage/damage'
+import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import {
   MAIN_STAT_OPTIONS,
   MAX_MAIN_VALUE,
@@ -28,8 +30,12 @@ import {
   rankUpgrades,
   type SubstatUpgrade,
 } from 'lib/games/shared/analysis'
-import { benchmarkVariants } from 'lib/games/shared/benchmarkVariants'
-import type { SimulationMetadata } from 'lib/games/shared/characterMetadata'
+import {
+  benchmarkVariants,
+  setsKey,
+  setupPerSets,
+} from 'lib/games/shared/benchmarkVariants'
+import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
 import {
   type DamageScore,
   damageScore,
@@ -64,9 +70,12 @@ export function genshinSubstatUpgrades(
 // average rolls, 2 on every substat and 20 placed, at most 2 per artifact whose main stat isn't that substat (12 less 2
 // per matching main); perfect is 45 max rolls (9 per artifact), at most 6 per artifact on one substat
 export const GENSHIN_SCORE_PARAMS: DamageScoreParams = {
-  benchmark: { goal: 40, free: 2, maxPerSub: 12, deductionPerMain: 2 },
-  perfect: { goal: 45, free: 0, maxPerSub: 30, deductionPerMain: 6 },
+  benchmark: { goal: 40, free: 2, maxPerSub: 12, deductionPerMain: 2, pieceSubstats: 4 },
+  perfect: { goal: 45, free: 0, maxPerSub: 30, deductionPerMain: 6, pieceSubstats: 4 },
 }
+
+// The team buffs, combat effects and damage setup with these artifacts' sets (genshinDamageSetup)
+export type GenshinSetupFor = (artifacts: Artifact[]) => { teamBuffs?: TeamBuffTotals, combat?: CombatSetup, damageSetup: DamageSetup }
 
 // The build's rating by rotation damage; only for a full set of artifacts ranked by damage
 export function genshinDamageScore(
@@ -75,10 +84,12 @@ export function genshinDamageScore(
   target: OptimizerTarget,
   teamBuffs?: TeamBuffTotals,
   combat?: CombatSetup,
-  // The same artifacts with the metadata's benchmark sets and mains (genshinBenchmarkVariants)
+  // The builds the benchmark may be (genshinBenchmarkVariants)
   variants: Artifact[][] = [],
+  // The setup for each one's sets; the one given for all of them without it
+  setupFor?: GenshinSetupFor,
 ): DamageScore | undefined {
-  const inputs = genshinScoreInputs(character, artifacts, target, teamBuffs, combat, variants)
+  const inputs = genshinScoreInputs(character, artifacts, target, teamBuffs, combat, variants, setupFor)
   return inputs && damageScore(inputs.input, GENSHIN_SCORE_PARAMS, inputs.variants)
 }
 
@@ -91,32 +102,60 @@ export function genshinScoreInputs(
   teamBuffs?: TeamBuffTotals,
   combat?: CombatSetup,
   variants: Artifact[][] = [],
+  setupFor?: GenshinSetupFor,
 ): { input: DamageScoreInput, variants: DamageScoreInput[] } | undefined {
   if (target.kind !== 'damage' || artifacts.length < 5) return undefined
   const actual: Record<string, number> = {}
   for (const artifact of artifacts) for (const sub of artifact.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + sub.value
+  const setups = setupFor && setupPerSets(setupFor)
   const inputFor = (pieces: Artifact[]) => {
-    // A variant's 4-piece set counts in combat like the build's own (computeGenshinStats checks the piece counts)
-    const pieceCombat = combat && pieces !== artifacts ? { ...combat, sets: [...new Set([...combat.sets, ...pieces.map((a) => a.setId)])] } : combat
+    const own = setups?.(pieces)
+    const pieceTarget: OptimizerTarget = own ? { kind: 'damage', setup: own.damageSetup } : target
+    const [buffs, pieceCombat] = own ? [own.teamBuffs, own.combat] : [teamBuffs, combat]
     return {
       stats: SUBSTAT_STATS,
       roll: (stat: string, kind: 'average' | 'max') => (kind === 'max' ? maxRoll : averageRoll)(stat as GenshinStatKey),
       actual,
       mains: pieces.map((artifact) => artifact.main.stat),
-      score: (extra: Record<string, number>) => scoreStats(computeGenshinStats(character, pieces, extra, teamBuffs, pieceCombat).stats, target),
+      sets: setsKey(pieces),
+      score: (extra: Record<string, number>) => scoreStats(computeGenshinStats(character, pieces, extra, buffs, pieceCombat).stats, pieceTarget),
     }
   }
   return { input: inputFor(artifacts), variants: variants.map(inputFor) }
 }
 
-// The DPS score's benchmark sets and mains from the character's metadata simulation (shared/benchmarkVariants.ts): a
-// 4-piece set (and the fifth piece as it is) or 2 + 2, each listed main stat at +20
-export function genshinBenchmarkVariants(artifacts: Artifact[], simulation: SimulationMetadata<unknown> | undefined): Artifact[][] {
-  return benchmarkVariants(artifacts, simulation, {
+const FIXED_MAIN: Partial<Record<string, GenshinStatKey>> = { flower: 'hp', plume: 'atk' }
+// Each element's 2-piece DMG set, for characters without curated sets: with Gladiator's ATK, it needs nothing to happen
+const ELEMENT_SETS: Record<string, string> = {
+  Pyro: 'CrimsonWitchOfFlames',
+  Hydro: 'HeartOfDepth',
+  Anemo: 'ViridescentVenerer',
+  Electro: 'ThunderingFury',
+  Dendro: 'DeepwoodMemories',
+  Cryo: 'BlizzardStrayer',
+  Geo: 'ArchaicPetra',
+}
+
+// The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): a 4-piece set (and the fifth piece as it
+// is) or 2 + 2, with every choice of main stats at +20
+export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>): Artifact[][] {
+  const element = elementOfCharacter(metadata.characterId)
+  const elementSet = element && ELEMENT_SETS[element]
+  const elementDmg = element && `${element.toLowerCase()}Dmg`
+  return benchmarkVariants(artifacts, metadata, {
     slotOf: (artifact) => artifact.slot,
+    // Everything but other elements' DMG
+    legalMains: (slot) =>
+      FIXED_MAIN[slot]
+        ? [FIXED_MAIN[slot]]
+        : (MAIN_STAT_OPTIONS[slot as MainStatSlot] ?? []).filter((stat) => !stat.endsWith('Dmg') || ['critDmg', 'physicalDmg', elementDmg].includes(stat)),
+    fallbackSets: elementSet ? [[elementSet, 'GladiatorsFinale']] : [],
     withMain: (artifact, stat) => {
       const value = MAX_MAIN_VALUE[stat as GenshinStatKey]
-      if (value === undefined || !MAIN_STAT_OPTIONS[artifact.slot as MainStatSlot]?.includes(stat as GenshinStatKey)) return undefined
+      const legal = FIXED_MAIN[artifact.slot]
+        ? FIXED_MAIN[artifact.slot] === stat
+        : MAIN_STAT_OPTIONS[artifact.slot as MainStatSlot]?.includes(stat as GenshinStatKey)
+      if (value === undefined || !legal) return undefined
       return { ...artifact, rarity: 5, level: 20, main: { stat: stat as GenshinStatKey, value } }
     },
     withSet: (artifact, setId) => ({ ...artifact, setId, setName: nameFromGoodKey(setId) }),

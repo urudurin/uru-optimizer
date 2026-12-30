@@ -10,6 +10,7 @@ import {
   loadedGenshinImages,
   useGenshinImages,
 } from 'lib/games/genshin/data/images'
+import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
 import {
@@ -135,6 +136,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   setNameOf: (artifact) => artifact.setName,
   buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Artifact score',
+  isSupport: (character) => isSupport(character.id),
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
     current: genshinBuildWeights(character, wornNow(character), currentRoster()),
@@ -178,7 +180,7 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
         pieces: worn.map((a) => ({
           key: a.id,
           label: `${a.slot[0].toUpperCase()}${a.slot.slice(1)} · ${a.setName}`,
-          score: scoreArtifact(a, artifactWeights),
+          score: scoreArtifact(a, artifactWeights, character.id),
         })),
         rolls: sumRolls(worn.flatMap((a) => a.substats.map((s) => ({ stat: s.stat, rolls: s.rolls ?? 0 }))), statLabel, artifactWeights),
         rollUnit: 'rolls',
@@ -254,7 +256,7 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
             key={artifact.id}
             artifact={artifact}
             icon={images.artifacts[artifact.setId]?.[artifact.slot]}
-            score={scoreArtifact(artifact, artifactWeights)}
+            score={scoreArtifact(artifact, artifactWeights, character.id)}
           />
         ))
         : <Text size='sm' c='dimmed'>No artifacts equipped. Pick some on the Optimizer page and equip them.</Text>}

@@ -48,7 +48,7 @@ export function WuwaEchoesPage({ onImport }: { onImport: () => void }) {
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.charId, [weightsFor(c), wuwaEchoWeights(c)]]))
     return (echo: Echo, charId: string) => {
-      const [build, general] = (weights.get(charId) ?? []).map((w) => scoreEcho(echo, w))
+      const [build, general] = (weights.get(charId) ?? []).map((w) => scoreEcho(echo, w, charId))
       return betterScore(build, general)
     }
   }, [characters, weightsFor])

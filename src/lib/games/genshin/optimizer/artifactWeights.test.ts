@@ -62,8 +62,8 @@ describe('artifact weights from rotation damage', () => {
     // Rotation damage can't see Energy Recharge: the table's weight stays
     expect(weights.energyRecharge).toBe(table.energyRecharge)
     // Her CRIT Rate goblet no longer rates near perfect
-    expect(scoreArtifact(worn[3], table)!.percent).toBeGreaterThan(75)
-    expect(scoreArtifact(worn[3], weights)!.percent).toBeLessThan(50)
+    expect(scoreArtifact(worn[3], table, 'Anastasya')!.percent).toBeGreaterThan(75)
+    expect(scoreArtifact(worn[3], weights, 'Anastasya')!.percent).toBeLessThan(50)
   })
 
   it('CRIT Rate matters again with a CRIT DMG circlet and without the set', () => {

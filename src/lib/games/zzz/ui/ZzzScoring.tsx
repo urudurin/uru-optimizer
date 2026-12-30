@@ -27,7 +27,11 @@ import {
   zzzDamageSetup,
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
-import { wornSets } from 'lib/games/zzz/optimizer/discWeights'
+import {
+  isSupportAgent,
+  wornSets,
+  zzzBuildScore,
+} from 'lib/games/zzz/optimizer/discWeights'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
@@ -54,8 +58,9 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   if (worn.length < 6) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  const gear = { wEngineId: build.wEngineId ?? '', refinement: build.wEngineRefinement ?? 1, ...wornSets(worn) }
-  const setup = zzzDamageSetup(agent, settings, gear, true, { builds: roster, discs })
+  const gear = { wEngineId: build.wEngineId ?? '', refinement: build.wEngineRefinement ?? 1 }
+  const setupFor = (list: Disc[]) => zzzDamageSetup(agent, settings, { ...gear, ...wornSets(list) }, true, { builds: roster, discs })
+  const setup = setupFor(worn)
   const input = {
     agent,
     wEngine,
@@ -65,7 +70,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     teamEffects: setup.combatEffects,
     discs: worn,
   }
-  const score = zzzDamageScore(input, setup.damageSetup, zzzBenchmarkVariants(worn, zzzMetadata(agent).simulation))
+  const score = zzzDamageScore(input, setup.damageSetup, zzzBenchmarkVariants(worn, zzzMetadata(agent)), setupFor)
   if (!score) return <>{fallback}</>
 
   const teammateOptions = [...new Map(roster.filter((b) => b.agentId !== agent.id && AGENTS[b.agentId]).map((b) => [b.agentId, b.name]))]
@@ -76,6 +81,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     <CharacterScoringPanel
       name={agent.name}
       score={score}
+      gearRating={isSupportAgent(agent) ? { score: zzzBuildScore(build, worn, { builds: roster, discs }), label: 'Disc score' } : undefined}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}

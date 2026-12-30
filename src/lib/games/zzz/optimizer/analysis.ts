@@ -2,8 +2,12 @@ import {
   rankUpgrades,
   type SubstatUpgrade,
 } from 'lib/games/shared/analysis'
-import { benchmarkVariants } from 'lib/games/shared/benchmarkVariants'
-import type { SimulationMetadata } from 'lib/games/shared/characterMetadata'
+import {
+  benchmarkVariants,
+  setsKey,
+  setupPerSets,
+} from 'lib/games/shared/benchmarkVariants'
+import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
 import {
   type DamageScore,
   damageScore,
@@ -19,6 +23,8 @@ import {
   type DamageSetup,
   rotationDamage,
 } from 'lib/games/zzz/damage/damage'
+import { AGENTS } from 'lib/games/zzz/data/agents'
+import { curatedMainStats } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import {
   getSubstatValue,
@@ -30,10 +36,11 @@ import {
   type ComputeInput,
   computeStats,
 } from 'lib/games/zzz/stats/computeStats'
-import type {
-  Disc,
-  MainStatSlot,
-  ZzzStatsValues,
+import {
+  type Disc,
+  type MainStatSlot,
+  ZzzStats,
+  type ZzzStatsValues,
 } from 'lib/games/zzz/types'
 import { sMainValue } from 'lib/games/zzz/ui/discKind'
 
@@ -59,14 +66,18 @@ export function zzzSubstatUpgrades(input: ComputeInput, sortBy: RankKey, damage?
 // perfect is 54 full rolls, at most 36 less 6 per matching main
 const BENCHMARK_QUALITY = 0.8
 export const ZZZ_SCORE_PARAMS: DamageScoreParams = {
-  benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5 },
-  perfect: { goal: 54, free: 0, maxPerSub: 36, deductionPerMain: 6 },
+  benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5, pieceSubstats: 4 },
+  perfect: { goal: 54, free: 0, maxPerSub: 36, deductionPerMain: 6, pieceSubstats: 4 },
 }
 
+// The squad and kit effects and damage setup with these discs' sets (zzzDamageSetup)
+export type ZzzSetupFor = (discs: Disc[]) => { combatEffects: ComputeInput['teamEffects'], damageSetup: DamageSetup }
+
 // The build's rating by rotation damage; only for six discs with a damage setup
-// variants: the same discs with the metadata's benchmark sets and mains (zzzBenchmarkVariants)
-export function zzzDamageScore(input: ComputeInput, damage?: DamageSetup, variants: Disc[][] = []): DamageScore | undefined {
-  const inputs = zzzScoreInputs(input, damage, variants)
+// variants: the builds the benchmark may be (zzzBenchmarkVariants); setupFor: the setup for each one's sets, the one
+// given for all of them without it
+export function zzzDamageScore(input: ComputeInput, damage?: DamageSetup, variants: Disc[][] = [], setupFor?: ZzzSetupFor): DamageScore | undefined {
+  const inputs = zzzScoreInputs(input, damage, variants, setupFor)
   return inputs && damageScore(inputs.input, ZZZ_SCORE_PARAMS, inputs.variants)
 }
 
@@ -76,30 +87,57 @@ export function zzzScoreInputs(
   input: ComputeInput,
   damage?: DamageSetup,
   variants: Disc[][] = [],
+  setupFor?: ZzzSetupFor,
 ): { input: DamageScoreInput, variants: DamageScoreInput[] } | undefined {
   if (!damage || input.discs.length < 6) return undefined
   const actual: Record<string, number> = {}
   for (const disc of input.discs) {
     for (const sub of disc.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + (getSubstatValue(disc.rarity, sub.stat, sub.rolls) ?? 0)
   }
-  const inputFor = (discs: ComputeInput['discs']) => ({
-    stats: SUBSTAT_STATS,
-    roll: (stat: string, kind: 'average' | 'max') => (getSubstatValue('S', stat as ZzzStatsValues, 1) ?? 0) * (kind === 'max' ? 1 : BENCHMARK_QUALITY),
-    actual,
-    mains: discs.map((disc) => disc.main.stat),
-    score: (extraStats: Record<string, number>) => rotationDamage(computeStats({ ...input, discs, extraStats }).stats, damage),
-  })
-  return { input: inputFor(input.discs), variants: variants.map(inputFor) }
+  const setups = setupFor && setupPerSets(setupFor)
+  const inputFor = (discs: Disc[]) => {
+    const own = setups?.(discs)
+    const teamEffects = own ? own.combatEffects : input.teamEffects
+    const setup = own ? own.damageSetup : damage
+    return {
+      stats: SUBSTAT_STATS,
+      roll: (stat: string, kind: 'average' | 'max') => (getSubstatValue('S', stat as ZzzStatsValues, 1) ?? 0) * (kind === 'max' ? 1 : BENCHMARK_QUALITY),
+      actual,
+      mains: discs.map((disc) => disc.main.stat),
+      sets: setsKey(discs),
+      score: (extraStats: Record<string, number>) => rotationDamage(computeStats({ ...input, teamEffects, discs, extraStats }).stats, setup),
+    }
+  }
+  return { input: inputFor(input.discs as Disc[]), variants: variants.map(inputFor) }
 }
 
-// The DPS score's benchmark sets and mains from the agent's metadata simulation (shared/benchmarkVariants.ts): a
-// 4-piece + 2-piece set option, each listed main stat on an S-rank disc at +15
-export function zzzBenchmarkVariants(discs: Disc[], simulation: SimulationMetadata<unknown> | undefined): Disc[][] {
-  return benchmarkVariants(discs, simulation, {
+const FIXED_MAIN: Partial<Record<string, ZzzStatsValues>> = { 1: ZzzStats.HP, 2: ZzzStats.ATK, 3: ZzzStats.DEF }
+// Each attribute's 2-piece DMG set, for agents without curated sets
+const ELEMENT_SETS: Record<string, string> = {
+  Fire: 'inferno-metal',
+  Ice: 'polar-metal',
+  Electric: 'thunder-metal',
+  Ether: 'chaotic-metal',
+  Physical: 'fanged-metal',
+  Wind: 'wuthering-salon',
+}
+
+// The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): a 4-piece + 2-piece set option with every
+// choice of main stats on S-rank discs at +15. Without curated sets, two 4-pieces every fighting agent can keep up
+// (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece
+export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>): Disc[][] {
+  const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
+  return benchmarkVariants(discs, { ...metadata, parts: curatedMainStats(metadata) }, {
     slotOf: (disc) => String(disc.slot),
+    legalMains: (slot) =>
+      FIXED_MAIN[slot]
+        ? [FIXED_MAIN[slot]]
+        : (MAIN_STATS_BY_SLOT[Number(slot) as MainStatSlot] ?? []),
+    fallbackSets: ['woodpecker-electro', 'hormone-punk'].map((four) => (elementSet ? [four, elementSet] : [four])),
     withMain: (disc, stat) => {
       const value = sMainValue(stat as ZzzStatsValues, 15)
-      if (value === undefined || !MAIN_STATS_BY_SLOT[disc.slot as MainStatSlot]?.includes(stat as ZzzStatsValues)) return undefined
+      const legal = FIXED_MAIN[disc.slot] ? FIXED_MAIN[disc.slot] === stat : MAIN_STATS_BY_SLOT[disc.slot as MainStatSlot]?.includes(stat as ZzzStatsValues)
+      if (value === undefined || !legal) return undefined
       return { ...disc, rarity: 'S', level: 15, main: { stat: stat as ZzzStatsValues, value } }
     },
     withSet: (disc, setId) => ({ ...disc, setId, setName: SETS[setId]?.name ?? setId }),

@@ -1,6 +1,7 @@
 import {
   gearPotential,
   type GearScore,
+  gradeMainStat,
   type PieceRules,
   scoreBuild,
   scoreGear,
@@ -16,6 +17,7 @@ import {
 import {
   type CharacterState,
   type Echo,
+  isFullLoadout,
   MAX_LOADOUT_ECHOES,
   type SubstatKey,
 } from 'lib/games/wuwa/types'
@@ -45,9 +47,10 @@ export function wuwaEchoWeights(character: CharacterState): Record<string, numbe
   return withWeightOverrides('wuwa', character.charId, defaultEchoWeights(character))
 }
 
-export function scoreEcho(echo: Echo, weights: Record<string, number>): GearScore | undefined {
+// charId: who it's scored for; a main stat they have no use for gets '?' instead of a grade
+export function scoreEcho(echo: Echo, weights: Record<string, number>, charId: string): GearScore | undefined {
   const substats = echo.substats.map((sub) => ({ stat: sub.stat, units: sub.value / maxRoll(sub.stat) }))
-  return scoreGear(substats, echo.mainStat, weights, ECHO_RULES)
+  return gradeMainStat(scoreGear(substats, echo.mainStat, weights, ECHO_RULES), echo.mainStat, wuwaMetadata(charId).parts[echo.cost], weights)
 }
 
 const SUBSTATS_PER_ECHO = 5
@@ -101,7 +104,7 @@ export function wuwaBuildScore(
   worn: Echo[],
   weights: Record<string, number> = wuwaEchoWeights(character),
 ): GearScore | undefined {
-  return scoreBuild(worn.map((echo) => scoreEcho(echo, weights)), MAX_LOADOUT_ECHOES, standardBenchmark(weights))
+  return scoreBuild(worn.map((echo) => scoreEcho(echo, weights, character.charId)), MAX_LOADOUT_ECHOES, standardBenchmark(weights), isFullLoadout(worn))
 }
 
 // The echo's score once at +25, average and best case (shared/gearScore.ts gearPotential): a new substat every 5 levels

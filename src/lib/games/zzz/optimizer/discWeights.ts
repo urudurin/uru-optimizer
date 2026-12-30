@@ -3,7 +3,11 @@ import {
   sameWeights,
   weightsFromDamage,
 } from 'lib/games/shared/damageWeights'
-import { weightsFromPriority } from 'lib/games/shared/gearScore'
+import {
+  type GearScore,
+  scoreBuild,
+  weightsFromPriority,
+} from 'lib/games/shared/gearScore'
 import { withWeightOverrides } from 'lib/games/shared/scoreWeights'
 import {
   agentHits,
@@ -24,7 +28,10 @@ import {
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import type { ComputeInput } from 'lib/games/zzz/stats/computeStats'
-import { defaultDiscWeights } from 'lib/games/zzz/stats/discScore'
+import {
+  defaultDiscWeights,
+  scoreDisc,
+} from 'lib/games/zzz/stats/discScore'
 import {
   type Disc,
   ZzzStats,
@@ -49,13 +56,17 @@ export function wornSets(discs: Disc[]): { fourPieceSet?: string, twoPieceSet?: 
   return { fourPieceSet: four, twoPieceSet: two }
 }
 
+// Rated by their discs, not their own damage, which isn't why they're played
+export function isSupportAgent(agent: AgentData): boolean {
+  return Boolean(getPreset(agent).buffer) || SUPPORT_SPECIALTIES.has(agent.specialty)
+}
+
 function usesDamage(agent: AgentData, wEngineId: string | undefined, worn: Disc[], table: Record<string, number>): boolean {
   const preset = getPreset(agent)
   return worn.length >= 6
     && Boolean(wEngineId)
     && agentHits(agent.id).length > 0
-    && !preset.buffer
-    && !SUPPORT_SPECIALTIES.has(agent.specialty)
+    && !isSupportAgent(agent)
     && sameWeights(weightsFromPriority(preset.substatPriority), table)
 }
 
@@ -83,6 +94,14 @@ export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], rost
 
 export function zzzBuildWeights(build: ImportedBuild, worn: Disc[], roster: Roster): Record<string, number> {
   return withWeightOverrides('zzz', build.agentId, defaultBuildDiscWeights(build, worn, roster))
+}
+
+// The worn discs' rating with those weights
+export function zzzBuildScore(build: ImportedBuild, worn: Disc[], roster: Roster): GearScore | undefined {
+  const agent = AGENTS[build.agentId]
+  if (!agent) return undefined
+  const weights = zzzBuildWeights(build, worn, roster)
+  return scoreBuild(worn.map((disc) => scoreDisc(disc, weights, agent)), 6)
 }
 
 // The same for a build in the optimizer, with the squad, enemy and rotation set there; damage: undefined for other ranks

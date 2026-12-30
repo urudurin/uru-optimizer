@@ -13,6 +13,7 @@ import {
 } from 'lib/games/wuwa/damage/DamageCards'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import {
   wuwaBenchmarkVariants,
@@ -24,7 +25,11 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import { completeSonataSets } from 'lib/games/wuwa/optimizer/echoWeights'
+import {
+  completeSonataSets,
+  wuwaBuildWeights,
+} from 'lib/games/wuwa/optimizer/echoWeights'
+import { wuwaBuildScore } from 'lib/games/wuwa/stats/echoScore'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
 import type {
   CharacterState,
@@ -61,7 +66,8 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
     worn,
     { kind: 'damage', setup: setup.damageSetup },
     withFullSets(setup.combatBonus, worn, setup.fullSetBonus),
-    wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId).simulation),
+    wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId)),
+    (list) => withFullSets(setup.combatBonus, list, setup.fullSetBonus),
   )
   if (!score) return <>{fallback}</>
 
@@ -72,6 +78,9 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
     <CharacterScoringPanel
       name={name}
       score={score}
+      gearRating={isSupport(character.charId)
+        ? { score: wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, { characters: roster, echoes })), label: 'Echo score' }
+        : undefined}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}

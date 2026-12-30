@@ -88,7 +88,7 @@ export function GenshinShowcasePage() {
                     key={artifact.id}
                     artifact={artifact}
                     icon={images.artifacts[artifact.setId]?.[artifact.slot]}
-                    score={scoreArtifact(artifact, weights)}
+                    score={scoreArtifact(artifact, weights, character.id)}
                   />
                 ))}
               </SimpleGrid>

@@ -80,7 +80,7 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
   }
   const score = (artifact: Artifact) => {
     const owner = artifact.equippedBy ? byId.get(artifact.equippedBy) : undefined
-    return owner ? scoreArtifact(artifact, weightsFor(owner)) : undefined
+    return owner ? scoreArtifact(artifact, weightsFor(owner), owner.id) : undefined
   }
 
   const setNames = new Map<string, string>(artifacts.map((a) => [a.setId, a.setName]))
@@ -113,7 +113,7 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
     owners: () => characters.map((c) => ({ value: c.id, label: c.name })).sort((a, b) => a.label.localeCompare(b.label)),
     ownerName: (id) => byId.get(id)?.name ?? nameFromGoodKey(id),
     score,
-    scoreFor: (a, id) => (byId.get(id) ? scoreArtifact(a, weightsFor(byId.get(id)!)) : undefined),
+    scoreFor: (a, id) => (byId.get(id) ? scoreArtifact(a, weightsFor(byId.get(id)!), id) : undefined),
     potentialFor: (a, id) => (byId.get(id) ? artifactPotential(a, weightsFor(byId.get(id)!)) : undefined),
     preview: (a) => (
       <ArtifactCard
