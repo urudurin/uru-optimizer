@@ -30,6 +30,7 @@ export const STANDARD_WEAPONS: Record<string, string> = {
   'augusta': 'thunderflare-dominion',
   'brant': 'unflickering-valor',
   'cantarella': 'whispers-of-sirens',
+  'cartethyia': 'defiers-thorn',
   'changli': 'blazing-brilliance',
   'ciaccona': 'woodland-aria',
   'hsin': 'blooming-jadehaven',

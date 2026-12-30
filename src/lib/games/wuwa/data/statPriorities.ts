@@ -66,6 +66,8 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'cartethyia': { scaling: 'hp', crit: true, dmgTypes: ['basicDmg'], confidence: 'sourced' },
   'verina': support('atk', { er: 1 }),
   'baizhi': support('hp', { er: 1 }),
+  // The user's own words (Dec 30 2026): a healer, not a main DPS. Heals grow with ATK. (Kuro's guide, role_id=1408, builds Crit)
+  'rover-aero': support('atk', { er: 1, reviewed: '2026-12-30' }),
   'taoqi': support('def', { er: 0.5 }),
   // Skill descriptions of the 4.0 datamine (Dec 29 2026)
   'anna': dps(['basicDmg'], { reviewed: REVIEWED_4_0 }),
@@ -113,8 +115,6 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // role_id=1604 Havoc Rover (WW Echoes): "Crit. Rate/Crit. DMG > ATK% > Resonance Liberation DMG Bonus > Basic
   // Attack/Heavy Attack DMG Bonus"
   'rover-havoc': guide(['libDmg', 'basicDmg', 'heavyDmg']),
-  // role_id=1408 Aero Rover (WW Echoes): "Crit. Rate/Crit. DMG>ATK%>Resonance Skill DMG Bonus>Energy Regen"
-  'rover-aero': guide(['skillDmg']),
 }
 
 export function statPriority(charId: string): StatPriority {

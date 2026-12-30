@@ -99,12 +99,13 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Thus Spoke the Blade: To Sacrifice': 1,
     },
   },
+  // A healer's short turn: the Intro and Awakening Gale each lead into Cloudburst Dance, which is the 120 Windstrings Unbound
+  // Flow needs (20 + 2 x 50)
   'rover-aero': {
-    normal: { ...stages('Stage', 1, 4, 2), 'Razor Wind': 1 },
-    skill: { 'Awakening Gale': 1, 'Skyfall Severance': 1 },
+    skill: { 'Awakening Gale': 1 },
     liberation: { Skill: 1 },
     intro: INTRO,
-    forte: { ...stages('Cloudburst Dance Stage', 1, 2), ...stages('Unbound Flow Stage', 1, 2) },
+    forte: { ...stages('Cloudburst Dance Stage', 1, 2, 2), ...stages('Unbound Flow Stage', 1, 2) },
   },
   // Two pairs of different Runes (Runic Outburst), then 100 Full Stop for Learn My True Name
   'sigrika': {

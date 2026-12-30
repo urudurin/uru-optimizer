@@ -14,5 +14,7 @@ export const SUPPORT_AMOUNTS: Record<string, SupportAmount<'hp' | 'atk' | 'def'>
   'mornye': heal('def', 113.4, 427),
   'suisui': heal('hp', 5.7, 1045),
   'lily': heal('hp', 3.53, 1758),
+  // Omega Storm
+  'rover-aero': heal('atk', 77, 2090),
   'lucielle': heal('hp', 9.41, 1724),
 }

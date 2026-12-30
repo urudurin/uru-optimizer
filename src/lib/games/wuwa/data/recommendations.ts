@@ -119,8 +119,8 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'qingxiao': [['heart-of-evils-purge'], ['sierra-gale']],
   // Heavy Attack and Echo Skill DMG, and casts Echo Skills; Law of Harmony also raises the team's Echo Skill DMG
   'qiuyuan': [['sound-of-true-name'], ['sierra-gale', 'law-of-harmony'], ['sierra-gale']],
-  // Aero Erosion only in place of a teammate's statuses, so not Windward Pilgrimage; heals with the Liberation
-  'rover-aero': [['sierra-gale'], ['rejuvenating-glow']],
+  // A healer (the user's own words, Dec 30 2026): the Liberation and Cloudburst Dance heal the team
+  'rover-aero': [['rejuvenating-glow'], ['moonlit-clouds']],
   'sigrika': [['sound-of-true-name'], ['sierra-gale']],
 
   // Spectro

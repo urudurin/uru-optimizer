@@ -15,6 +15,7 @@ import {
   wuwaDamageSetup,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
+import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import {
   defaultWuwaCharacter,
   wuwaRoster,
@@ -50,7 +51,9 @@ describe('standard builds for the Default team', () => {
   it('has a team for every damage dealer, and a weapon of the right type for every teammate', () => {
     // Buling heals; she just has no stat priorities yet
     const dealers = Object.keys(CHARACTERS).filter((id) => hasSkillData(id) && !isSupport(id) && !ROLE_SETS[id]?.[0].team && id !== 'buling')
-    expect(Object.keys(TEAMS).sort()).toEqual(dealers.sort())
+    // Rover (Aero) is a healer whose team the user named
+    expect(Object.keys(TEAMS).sort()).toEqual([...dealers, 'rover-aero'].sort())
+    expect(isSupport('rover-aero')).toBe(true)
     for (const [id, mates] of Object.entries(TEAMS)) {
       expect(new Set([id, ...mates.map((mate) => mate.id)]).size, id).toBe(3)
       for (const mate of mates) {
@@ -88,6 +91,16 @@ describe('standard builds for the Default team', () => {
     })
     expect(new Set(sets).size).toBe(2)
     expect(withStandardTeam({ teammates: healers, teammateOverrides: {}, standardTeam: false }, roster)).toBe(roster)
+  })
+
+  it('scores Rover (Aero) by their healing, with the user\'s team', () => {
+    expect(wuwaScoringDefaults('rover-aero').teammates).toEqual(['ciaccona', 'cartethyia'])
+    const roster = withStandardTeam({ teammates: ['rover-aero'], teammateOverrides: {}, standardTeam: true }, { characters: wuwaRoster([]), echoes: noEchoes })
+    const rover = roster.characters.find((c) => c.charId === 'rover-aero')!
+    expect(roster.echoes.map((echo) => echo.setId)).toEqual(Array(5).fill('rejuvenating-glow'))
+    const worn = roster.echoes.map((echo) => (echo.cost === 3 ? { ...echo, mainStat: 'atkPct' as const } : echo))
+    expect(wuwaSupportScore(rover, worn)).toMatchObject({ measures: 'healing' })
+    expect(wuwaSupportScore(rover, worn)!.percent).toBeGreaterThan(70)
   })
 
   it('keeps the user\'s Unison team as they play it', () => {

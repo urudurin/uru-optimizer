@@ -2,7 +2,7 @@ import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 
 // The team each damage dealer's Default DPS score counts (team/standardTeammates.ts gives the teammates standard builds), after
 // HSR's default teams. Our own picks, unverified (Dec 30 2026). Resonators mostly played for the team (the first list in
-// data/recommendations.ts ROLE_SETS is a team one) and healers have none: buffs for whoever is on the field would count for
+// data/recommendations.ts ROLE_SETS is a team one) and healers have none unless the user names one: buffs for whoever is on the field would count for
 // them, and supports have a score of their own
 
 const team = (...ids: [string, string]): [SimulationTeammate, SimulationTeammate] => [{ id: ids[0] }, { id: ids[1] }]
@@ -13,6 +13,8 @@ export const TEAMS: Record<string, [SimulationTeammate, SimulationTeammate]> = {
   // Hsin, Suoming and Lily are the user's own team
   'hsin': [{ id: 'suoming' }, UNISON_LILY],
   'suoming': [{ id: 'hsin' }, UNISON_LILY],
+  // A healer's team, in the user's own words
+  'rover-aero': team('ciaccona', 'cartethyia'),
 
   // Well-known teams, from general game knowledge
   'aemeath': team('lynae', 'mornye'),
@@ -54,7 +56,6 @@ export const TEAMS: Record<string, [SimulationTeammate, SimulationTeammate]> = {
   'qingxiao': [{ id: 'anna', fourPiece: 'thorns-of-ambition' }, { id: 'the-shorekeeper' }],
   // Lucilla in Echo mode; her usual set only helps Glacio
   'qiuyuan': [{ id: 'lucilla', fourPiece: 'moonlit-clouds' }, { id: 'the-shorekeeper' }],
-  'rover-aero': team('ciaccona', 'the-shorekeeper'),
   'rover-electro': team('suoming', 'suisui'),
   'sigrika': [{ id: 'lucilla', fourPiece: 'moonlit-clouds' }, { id: 'the-shorekeeper' }],
   'yangyang-xuanling': team('rebecca', 'suisui'),
