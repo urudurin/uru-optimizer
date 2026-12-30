@@ -7,7 +7,7 @@
 // The datamine folder must hold these files, downloaded from
 // https://raw.githubusercontent.com/Arikatsu/WutheringWaves_Data/<branch>/<path>:
 //   BinData/role/roleinfo.json, BinData/skill/skill.json, BinData/skill/skilldescription.json,
-//   BinData/skill/skilltype.json, BinData/damage/damage.json, Textmaps/en/multi_text/MultiText.json
+//   BinData/skill/skilltype.json, BinData/damage/damage.json, BinData/property/baseproperty.json, Textmaps/en/multi_text/MultiText.json
 // Only data files are read, nothing is fetched or run. Personal, non-commercial use, see src/lib/games/DATA-SOURCES.md.
 //
 // Each damage line of a skill's description ("Basic Attack Stage 1 DMG: 27.84%+41.76%") becomes one hit with its
@@ -56,6 +56,7 @@ function normalise(name) {
 const text = new Map(read('Textmaps/en/multi_text/MultiText.json').map((row) => [row.Id, row.Content]))
 const skillTypes = new Map(read('BinData/skill/skilltype.json').map((type) => [type.Id, text.get(type.TypeName)]))
 const damage = new Map(read('BinData/damage/damage.json').map((entry) => [entry.Id, entry]))
+const energyMax = new Map(read('BinData/property/baseproperty.json').map((entry) => [entry.Id, entry.EnergyMax]))
 const skills = read('BinData/skill/skill.json')
 const descriptions = read('BinData/skill/skilldescription.json')
 const data = JSON.parse(readFileSync(DATAMINE, 'utf8'))
@@ -129,6 +130,7 @@ for (const role of read('BinData/role/roleinfo.json')) {
         return {
           type: match ? DAMAGE_TYPES[match.entry.Type] ?? 'none' : byName,
           stat: match ? SCALING[match.entry.RelatedProperty] ?? 'atk' : sectionStat,
+          energy: (match?.entry.Energy?.[0] ?? 0) / 100 * term.times,
         }
       })
       // Parts of the same type and stat add up: [type, stat, multipliers at levels 1-10]
@@ -141,10 +143,13 @@ for (const role of read('BinData/role/roleinfo.json')) {
           terms.set(key, values)
         })
       })
-      hits.push({ label, section, terms: [...terms].map(([key, values]) => [...key.split(':'), values]) })
+      // Resonance Energy the line gives at 100% Energy Regen
+      const energy = round(kinds.reduce((sum, kind) => sum + kind.energy, 0))
+      hits.push({ label, section, ...(energy > 0 ? { energy } : {}), terms: [...terms].map(([key, values]) => [...key.split(':'), values]) })
     }
   }
-  characters[id] = { hits }
+  // What a Resonance Liberation costs
+  characters[id] = { energyCost: (energyMax.get(role.PropertyId) ?? 0) / 100, hits }
 }
 
 const output = {
@@ -156,11 +161,13 @@ const output = {
       'BinData/skill/skilldescription.json',
       'BinData/skill/skilltype.json',
       'BinData/damage/damage.json',
+      'BinData/property/baseproperty.json',
       'Textmaps/en/multi_text/MultiText.json',
     ],
     extractedBy: 'src/scripts/wuwa/extractSkills.mjs',
     extractedOn: new Date().toISOString().slice(0, 10),
-    note: 'Skill damage lines with terms [counts as, scaling stat, percent at skill levels 1-10]. Personal, non-commercial use.',
+    note:
+      'Skill damage lines with terms [counts as, scaling stat, percent at skill levels 1-10] and the Resonance Energy they give, and what the Liberation costs (energyCost). Personal, non-commercial use.',
   },
   characters: Object.fromEntries(Object.keys(characters).sort().map((id) => [id, characters[id]])),
 }

@@ -14,17 +14,25 @@ const GEAR_TITLE =
 const DPS_TITLE = 'Rotation damage as a share of the benchmark build\'s. Under it, HSR\'s DPS score, which stretches the gaps: 0% has no '
   + 'substats, 100% (SS) the benchmark number of average rolls placed where they add the most damage, 200% every roll '
   + 'a max roll. "?": below 40%'
+const ENERGY_TITLE = 'Too little to have the Burst or Liberation back every rotation, so the DPS score leaves '
+  + 'out the part of its damage that comes late; the benchmark has to pay for its energy too. An estimate from the rotation and the team: change it on the Rotation card'
 
 export function BuildRating({ score, label }: { score?: GearScore, label: string }) {
   if (!score) return null
   // DPS scores lead with the plain share of the benchmark's damage: the HSR scale starts at a build without
   // substats, which already does most of that damage, so its percent and grade look far lower than the build is
   if (score.ofBenchmark !== undefined) {
+    const missing = score.energy && score.energy.have < score.energy.need ? score.energy : undefined
     return (
       <div className={gear.buildRating} title={DPS_TITLE}>
         <div className={gear.buildRatingValue}>{`${score.ofBenchmark.toFixed(1)}%`}</div>
         <div className={gear.buildRatingLabel}>of the benchmark's damage</div>
         <div className={gear.buildRatingNote}>{`${label} ${score.percent.toFixed(1)}% · ${score.rating}`}</div>
+        {missing && (
+          <div className={gear.buildRatingNote} title={ENERGY_TITLE}>
+            {`${missing.label} ${missing.have.toFixed(0)}%, needs about ${missing.need}%`}
+          </div>
+        )}
       </div>
     )
   }

@@ -107,6 +107,8 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
           <EnemyCard enemy={custom.enemy} debuffs={setup.damageSetup.debuffs} onChange={(enemy) => edit({ enemy })} />
           <RotationCard
             character={character}
+            teammates={custom.teammates}
+            onField={custom.onField}
             rotation={custom.rotation}
             talents={setup.talents}
             team={setup.reactionsInTeam}

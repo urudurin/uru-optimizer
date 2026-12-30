@@ -127,7 +127,15 @@ const ELEMENT_SETS: Record<string, string> = {
 // (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece
 export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>): Disc[][] {
   const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
-  return benchmarkVariants(discs, { ...metadata, parts: curatedMainStats(metadata) }, {
+  const parts = { ...curatedMainStats(metadata) }
+  let { simulation } = metadata
+  const slot6 = simulation?.parts[6] ?? metadata.parts[6]
+  // HSR's Energy Regen rope: an agent who may want Energy Regen in slot 6 and wears it is compared with one who does too
+  if (discs.some((disc) => disc.slot === 6 && disc.main.stat === ZzzStats.ENERGY_REGEN) && slot6?.includes(ZzzStats.ENERGY_REGEN)) {
+    parts[6] = [ZzzStats.ENERGY_REGEN]
+    if (simulation) simulation = { ...simulation, parts: { ...simulation.parts, 6: [ZzzStats.ENERGY_REGEN] } }
+  }
+  return benchmarkVariants(discs, { ...metadata, parts, simulation }, {
     slotOf: (disc) => String(disc.slot),
     legalMains: (slot) =>
       FIXED_MAIN[slot]

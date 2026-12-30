@@ -266,6 +266,8 @@ export type Reaction = 'none' | 'vaporize' | 'melt' | 'aggravate' | 'spread'
 export type Rotation = {
   // Times each hit lands, by hit key
   counts: Record<string, number>,
+  // Energy Recharge the build needs, typed in by hand (0: none); worked out from the rotation and team without it
+  energyTarget?: number,
   // Talent levels with constellation boosts; missing means the character's own
   talents?: TalentLevels,
   // Normal, charged and plunging attacks deal the character's element (an infusion such as Hu Tao's skill)
@@ -286,6 +288,8 @@ export type DamageSetup = {
   characterLevel: number,
   element?: Element,
   rotation: Rotation,
+  // Energy Recharge the build needs for its Burst every rotation (damage/energy.ts), for the DPS score only
+  energyNeed?: number,
   talents: TalentLevels,
   enemy: EnemySettings,
   debuffs: EnemyDebuffs,

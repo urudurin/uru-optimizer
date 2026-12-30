@@ -1,3 +1,4 @@
+import type { EnergyNeed } from 'lib/games/shared/energyNeed'
 import {
   benchmarkRating,
   type GearScore,
@@ -48,8 +49,13 @@ export type DamageScoreInput = {
   mains: string[],
   // The build's sets, for a variant: variants with the same ones share what the sets change in the damage setup
   sets?: string,
-  // The build's score with these extra stats added (negative ones take stats away)
+  // The build's score with these extra stats added (negative ones take stats away): its damage, less what it loses
+  // without the energy it needs (shared/energyNeed.ts)
   score: (extra: Record<string, number>) => number,
+  // The plain damage, when that isn't the score
+  damage?: (extra: Record<string, number>) => number,
+  // The energy the build has and needs, when it needs more than everyone starts with
+  energy?: EnergyNeed,
 }
 
 export type DamageScore = GearScore & {
@@ -106,7 +112,11 @@ export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 
   return { score: current, rolls }
 }
 
-export type SimulatedBuild = { score: number, rolls: Record<string, number>, extra: Record<string, number> }
+// score: what it is compared by; damage: what it does, energy or not
+export type SimulatedBuild = { score: number, damage: number, rolls: Record<string, number>, extra: Record<string, number> }
+
+const damageOf = (input: DamageScoreInput) => input.damage ?? input.score
+export const rotationDamageOf = (input: DamageScoreInput) => damageOf(input)({})
 
 export type BenchmarkBuilds = {
   // The variant the benchmark used (index into variants), undefined for the build's own sets and mains
@@ -145,10 +155,10 @@ export function benchmarkBuilds(input: DamageScoreInput, params: DamageScorePara
     if (!best || benchmark.score > best.benchmark.score) best = { index, benchmark }
   }
   const candidate = candidates[best!.index]
-  const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max'): SimulatedBuild => ({
-    ...simulated,
-    extra: extraFor(candidate, simulated.rolls, kind),
-  })
+  const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max'): SimulatedBuild => {
+    const extra = extraFor(candidate, simulated.rolls, kind)
+    return { ...simulated, damage: damageOf(candidate)(extra), extra }
+  }
   return {
     ...(variants.length > 0 ? { variant: best!.index } : {}),
     mains: candidate.mains,
@@ -168,29 +178,41 @@ const memo = new Map<string, DamageScore | undefined>()
 // variants: the builds the benchmark may be (shared/benchmarkVariants.ts); the best one's benchmark is what the build is
 // compared with. Without variants the build's own sets and mains are kept
 export function damageScore(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[] = []): DamageScore | undefined {
-  const damage = input.score({})
+  const score = input.score({})
+  const damage = input.damage ? input.damage({}) : score
   const probes = input.stats.map((stat) => input.score({ [stat]: input.roll(stat, 'average') }))
   const firstPerSets = [...new Map([...variants].reverse().map((v) => [v.sets, v])).values()]
-  const key = JSON.stringify([params, input.mains, input.actual, damage, probes, variants.length, firstPerSets.map((v) => [v.sets, v.mains, v.score({})])])
+  const key = JSON.stringify([
+    params,
+    input.mains,
+    input.actual,
+    score,
+    damage,
+    input.energy,
+    probes,
+    variants.length,
+    firstPerSets.map((v) => [v.sets, v.mains, v.score({})]),
+  ])
   if (memo.has(key)) return memo.get(key)
 
   const builds = benchmarkBuilds(input, params, variants)
-  const [baseline, benchmark, perfect] = [builds.baseline.score, builds.benchmark.score, builds.perfect.score]
+  const { baseline, benchmark, perfect } = builds
   let result: DamageScore | undefined
-  if (damage > 0 && benchmark > baseline) {
+  if (damage > 0 && benchmark.score > baseline.score) {
     // Wrong main stats can do less than the baseline without substats: 0%
-    const percent = Math.max(0, Math.floor(calculateScorePercent(damage, baseline, benchmark, perfect) * 1000) / 10)
+    const percent = Math.max(0, Math.floor(calculateScorePercent(score, baseline.score, benchmark.score, perfect.score) * 1000) / 10)
     // The grade stretches small damage gaps (an EM character's substats move her Swirls a few percent), so the plain
     // damage share is shown next to it
-    const ofBenchmark = Math.round((damage / benchmark) * 1000) / 10
+    const ofBenchmark = Math.round((damage / benchmark.damage) * 1000) / 10
     result = {
       percent,
       rating: benchmarkRating(percent),
       ofBenchmark,
+      ...(input.energy ? { energy: input.energy } : {}),
       damage,
-      baseline,
-      benchmark,
-      perfect,
+      baseline: baseline.damage,
+      benchmark: benchmark.damage,
+      perfect: perfect.damage,
       ...(variants.length > 0 ? { benchmarkMains: builds.mains } : {}),
     }
   }
@@ -205,7 +227,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
 // once the gear changes it no longer shows. A cache only, so it isn't in backups.
 
 // Scores worked out with other rules than today's (no version: before Dec 29 2026) don't show either
-const SCORE_VERSION = 2
+const SCORE_VERSION = 3
 
 type RememberedScores = Record<string, { version?: number, gear: string, percent: number, rating: string, ofBenchmark?: number }>
 

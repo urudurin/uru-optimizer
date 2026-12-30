@@ -43,6 +43,10 @@ import {
   type DamageScoreParams,
 } from 'lib/games/shared/damageScore'
 import {
+  damageShare,
+  energyFactor,
+} from 'lib/games/shared/energyNeed'
+import {
   simulationExtra,
   type SimulationRolls,
   substatTotals,
@@ -108,17 +112,27 @@ export function genshinScoreInputs(
   const actual: Record<string, number> = {}
   for (const artifact of artifacts) for (const sub of artifact.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + sub.value
   const setups = setupFor && setupPerSets(setupFor)
+  // The Burst's part of the worn build's damage: what too little Energy Recharge puts at risk
+  const wornStats = computeGenshinStats(character, artifacts, {}, teamBuffs, combat).stats
+  const share = damageShare(target.setup, (key) => key.startsWith('burst:'), (setup) => scoreStats(wornStats, { kind: 'damage', setup }))
   const inputFor = (pieces: Artifact[]) => {
     const own = setups?.(pieces)
     const pieceTarget: OptimizerTarget = own ? { kind: 'damage', setup: own.damageSetup } : target
     const [buffs, pieceCombat] = own ? [own.teamBuffs, own.combat] : [teamBuffs, combat]
+    const need = pieceTarget.kind === 'damage' ? pieceTarget.setup.energyNeed : undefined
+    const statsWith = (extra: Record<string, number>) => computeGenshinStats(character, pieces, extra, buffs, pieceCombat).stats
     return {
       stats: SUBSTAT_STATS,
       roll: (stat: string, kind: 'average' | 'max') => (kind === 'max' ? maxRoll : averageRoll)(stat as GenshinStatKey),
       actual,
       mains: pieces.map((artifact) => artifact.main.stat),
       sets: setsKey(pieces),
-      score: (extra: Record<string, number>) => scoreStats(computeGenshinStats(character, pieces, extra, buffs, pieceCombat).stats, pieceTarget),
+      score: (extra: Record<string, number>) => {
+        const stats = statsWith(extra)
+        return scoreStats(stats, pieceTarget) * energyFactor(stats.energyRecharge ?? 100, need, share)
+      },
+      damage: (extra: Record<string, number>) => scoreStats(statsWith(extra), pieceTarget),
+      ...(need ? { energy: { stat: 'energyRecharge', label: statLabel('energyRecharge'), have: statsWith({}).energyRecharge ?? 100, need } } : {}),
     }
   }
   return { input: inputFor(artifacts), variants: variants.map(inputFor) }

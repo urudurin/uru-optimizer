@@ -1,4 +1,7 @@
-import { benchmarkBuilds } from 'lib/games/shared/damageScore'
+import {
+  benchmarkBuilds,
+  rotationDamageOf,
+} from 'lib/games/shared/damageScore'
 import {
   type BenchmarksData,
   BenchmarksView,
@@ -100,7 +103,7 @@ export function WuwaBenchmarksPage() {
       basis: own
         ? `${characterName(id)}'s worn echoes against the best of the listed (or usual) sets, the worn ones and the main stats.`
         : 'A plain build (nothing worn): five +25 echoes, cost 4-3-3-1-1.',
-      ...(own ? { current: { damage: inputs.input.score({}), score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor) } } : {}),
+      ...(own ? { current: { damage: rotationDamageOf(inputs.input), score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor) } } : {}),
     }
   }, [key, roster, echoes])
 

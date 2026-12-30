@@ -1,4 +1,5 @@
 import type { SubstatUpgrade } from 'lib/games/shared/analysis'
+import type { EnergyNeed } from 'lib/games/shared/energyNeed'
 import { pctToRating } from 'lib/relics/scoring/scoreFormatting'
 import { SimScoreGrades } from 'lib/scoring/scoreScales'
 
@@ -8,7 +9,8 @@ import { SimScoreGrades } from 'lib/scoring/scoreScales'
 // Shared by ZZZ discs, Genshin artifacts and WuWa echoes; each game says how its substats roll.
 
 // ofBenchmark: DPS scores only, the build's damage as a percent of the benchmark build's (shared/damageScore.ts)
-export type GearScore = { percent: number, rating: string, ofBenchmark?: number }
+// ofBenchmark, energy: DPS scores only (shared/damageScore.ts)
+export type GearScore = { percent: number, rating: string, ofBenchmark?: number, energy?: EnergyNeed }
 
 // How a piece's substats roll
 export type PieceRules = {

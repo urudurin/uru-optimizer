@@ -14,10 +14,15 @@ import {
   type DamageScoreParams,
 } from 'lib/games/shared/damageScore'
 import {
+  damageShare,
+  energyFactor,
+} from 'lib/games/shared/energyNeed'
+import {
   simulationExtra,
   type SimulationRolls,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { characterHits } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   avgRollPct,
@@ -47,12 +52,17 @@ import {
   type SubstatKey,
 } from 'lib/games/wuwa/types'
 
-function scorer(character: CharacterState, echoes: Echo[], target: EchoTarget, teamBonus: Bonus) {
+function statsScorer(character: CharacterState, echoes: Echo[], teamBonus: Bonus) {
   return (extra: Bonus = {}) => {
     const total: Bonus = { ...teamBonus }
     for (const [stat, value] of Object.entries(extra) as [keyof Bonus, number][]) total[stat] = (total[stat] ?? 0) + value
-    return scoreStats(computeWuwaStats(character, echoes, total).stats, target)
+    return computeWuwaStats(character, echoes, total).stats
   }
+}
+
+function scorer(character: CharacterState, echoes: Echo[], target: EchoTarget, teamBonus: Bonus) {
+  const statsWith = statsScorer(character, echoes, teamBonus)
+  return (extra: Bonus = {}) => scoreStats(statsWith(extra), target)
 }
 
 // What one more average roll of each echo substat would add to this loadout's score, best first
@@ -108,14 +118,27 @@ export function wuwaScoreInputs(
   if (target.kind !== 'damage' || echoes.length === 0) return undefined
   const actual: Record<string, number> = {}
   for (const echo of echoes) for (const sub of echo.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + sub.value
-  const inputFor = (pieces: Echo[]) => ({
-    stats: SUBSTAT_KEYS,
-    roll: (stat: string, kind: 'average' | 'max') => maxRoll(stat as SubstatKey) * (kind === 'max' ? 1 : avgRollPct(stat as SubstatKey)),
-    actual,
-    mains: pieces.map((echo) => echo.mainStat),
-    sets: setsKey(pieces),
-    score: scorer(character, pieces, target, bonusFor?.(pieces) ?? teamBonus),
-  })
+  const need = target.setup.energyNeed
+  // The Liberation's part of the worn build's damage: what too little Energy Regen puts at risk
+  const liberation = new Set(characterHits(character.charId).filter((hit) => hit.section === 'liberation').map((hit) => hit.key))
+  const wornStats = statsScorer(character, echoes, teamBonus)()
+  const share = damageShare(target.setup, (key) => liberation.has(key), (setup) => scoreStats(wornStats, { kind: 'damage', setup }))
+  const inputFor = (pieces: Echo[]) => {
+    const statsWith = statsScorer(character, pieces, bonusFor?.(pieces) ?? teamBonus)
+    return {
+      stats: SUBSTAT_KEYS,
+      roll: (stat: string, kind: 'average' | 'max') => maxRoll(stat as SubstatKey) * (kind === 'max' ? 1 : avgRollPct(stat as SubstatKey)),
+      actual,
+      mains: pieces.map((echo) => echo.mainStat),
+      sets: setsKey(pieces),
+      score: (extra: Record<string, number>) => {
+        const stats = statsWith(extra)
+        return scoreStats(stats, target) * energyFactor(stats.energyRegen, need, share)
+      },
+      damage: (extra: Record<string, number>) => scoreStats(statsWith(extra), target),
+      ...(need ? { energy: { stat: 'energyRegen', label: statLabel('energyRegen'), have: statsWith().energyRegen, need } } : {}),
+    }
+  }
   return { input: inputFor(echoes), variants: variants.map(inputFor) }
 }
 

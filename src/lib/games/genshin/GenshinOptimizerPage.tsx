@@ -884,6 +884,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
             />
             <RotationCard
               character={character}
+              teammates={teammates}
+              onField={onField}
               rotation={rotation}
               talents={talents}
               team={reactionsInTeam}

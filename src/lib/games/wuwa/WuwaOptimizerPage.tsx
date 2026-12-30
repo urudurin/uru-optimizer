@@ -830,6 +830,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
             />
             <RotationCard
               charId={character.charId}
+              teammates={teammates}
               rotation={rotation}
               mainEcho={wornEchoes[0]?.defId}
               damage={currentDamage}

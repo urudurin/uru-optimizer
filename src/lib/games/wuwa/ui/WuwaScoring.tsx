@@ -113,6 +113,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
           <EnemyCard enemy={custom.enemy} onChange={(enemy) => edit({ enemy })} />
           <RotationCard
             charId={character.charId}
+            teammates={custom.teammates}
             rotation={custom.rotation}
             mainEcho={worn[0]?.defId}
             damage={score.damage}

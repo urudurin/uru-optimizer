@@ -95,6 +95,8 @@ export type Rotation = {
   // Times each damage line lands, by hit key
   counts: Record<string, number>,
   skillLevel: number,
+  // Energy Regen the build needs, typed in by hand (0: none); worked out from the rotation and team without it
+  energyTarget?: number,
   // Stacks each Negative Status line hits with (its usual number without an entry)
   statusStacks?: Partial<Record<StatusKind, number>>,
   // Electro Rage each Electro Flare tick hits with
@@ -140,6 +142,8 @@ export type DamageSetup = {
   extraCasts?: ExtraCasts[],
   // Coordinated Attack DMG Bonus, in percent, for lines named Coordinated Attack
   coordinatedDmg?: number,
+  // Energy Regen the build needs for its Liberation every rotation (damage/energy.ts), for the DPS score only
+  energyNeed?: number,
   // The Resonator's base ATK with the weapon's, for ATK% that only some lines get
   baseAtk?: number,
 }

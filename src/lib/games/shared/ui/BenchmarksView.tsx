@@ -116,9 +116,9 @@ export function BenchmarksView({ description, picker, mode, onMode, metadata, te
                   ))}
                   <Table.Tr>
                     <Table.Td fw={600}>Rotation damage</Table.Td>
-                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.baseline.score))}</Table.Td>
-                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.benchmark.score))}</Table.Td>
-                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.perfect.score))}</Table.Td>
+                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.baseline.damage))}</Table.Td>
+                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.benchmark.damage))}</Table.Td>
+                    <Table.Td fw={600}>{formatNumber(Math.round(data.builds.perfect.damage))}</Table.Td>
                   </Table.Tr>
                 </Table.Tbody>
               </Table>

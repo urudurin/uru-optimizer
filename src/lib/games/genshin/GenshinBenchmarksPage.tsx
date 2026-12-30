@@ -32,7 +32,10 @@ import {
   statLabel,
 } from 'lib/games/genshin/types'
 import { GenshinCharacterSelect } from 'lib/games/genshin/ui/pickers'
-import { benchmarkBuilds } from 'lib/games/shared/damageScore'
+import {
+  benchmarkBuilds,
+  rotationDamageOf,
+} from 'lib/games/shared/damageScore'
 import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   type BenchmarksData,
@@ -123,7 +126,12 @@ export function GenshinBenchmarksPage() {
         ? `${character.name}'s worn artifacts against the best of the listed (or usual) sets, the worn ones and the main stats.`
         : 'A plain build (nothing worn): five +20 5-star artifacts.',
       ...(own
-        ? { current: { damage: inputs.input.score({}), score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor) } }
+        ? {
+          current: {
+            damage: rotationDamageOf(inputs.input),
+            score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor),
+          },
+        }
         : {}),
     }
   }, [key, roster, artifacts])

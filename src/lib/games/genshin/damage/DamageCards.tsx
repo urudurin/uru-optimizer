@@ -30,6 +30,7 @@ import {
   transformativeBase,
   transformativeLines,
 } from 'lib/games/genshin/damage/damage'
+import { estimatedEnergyRecharge } from 'lib/games/genshin/damage/energy'
 import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import type {
@@ -71,8 +72,11 @@ export function EnemyCard({ enemy, debuffs, onChange }: {
   )
 }
 
-export function RotationCard({ character, rotation, talents, damage, team, teamElements, onChange, onMode }: {
+export function RotationCard({ character, teammates, onField, rotation, talents, damage, team, teamElements, onChange, onMode }: {
   character: GenshinCharacter,
+  // For the Energy Recharge estimate
+  teammates: string[],
+  onField: boolean,
   // The teammates' elements, for the default rotation's Swirl
   teamElements?: Element[],
   // The Lunar and Stellar kinds the team can trigger: other ones aren't offered
@@ -87,6 +91,7 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
   onMode: (mode: RotationMode, rotation: Rotation) => void,
 }) {
   const modes = rotationModes(character.id, teamElements, character.constellation)
+  const estimate = estimatedEnergyRecharge(character.id, rotation, teammates, onField)
   // Bumped by an import, which saves rotations without the Saved list knowing
   const [imports, setImports] = useState(0)
   const hits = characterHits(character.id)
@@ -134,6 +139,17 @@ export function RotationCard({ character, rotation, talents, damage, team, teamE
             data={Array.from({ length: 15 }, (_, i) => String(i + 1))}
           />
         ))}
+        <CommittedNumberInput
+          size='xs'
+          w={150}
+          label='Energy Recharge needed %'
+          title='What the DPS score asks for, to have the Burst back every rotation. Empty: worked out from the rotation and team. 0: nothing'
+          min={0}
+          max={400}
+          placeholder={estimate ? `about ${estimate}` : 'none'}
+          value={rotation.energyTarget ?? ''}
+          onChange={(value) => onChange({ ...rotation, energyTarget: value === '' ? undefined : Number(value) })}
+        />
         {modes.length === 0 && (
           <Button
             size='xs'

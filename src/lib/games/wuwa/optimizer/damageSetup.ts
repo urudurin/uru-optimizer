@@ -15,6 +15,7 @@ import {
   mainEchoBonus,
   type Rotation,
 } from 'lib/games/wuwa/damage/damage'
+import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
 import { inflictsTune } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
@@ -100,6 +101,7 @@ export function wuwaDamageSetup(
     charId: character.charId,
     characterLevel: character.level,
     rotation,
+    energyNeed: energyRegenNeed(character.charId, rotation, teammates),
     enemy: {
       ...enemy,
       defIgnore: enemy.defIgnore + kit.defIgnore + teamResult.defIgnore + extraEnemy.defIgnore,

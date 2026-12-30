@@ -29,6 +29,7 @@ import {
   SECTION_LABELS,
   statusStacksOf,
 } from 'lib/games/wuwa/damage/damage'
+import { estimatedEnergyRegen } from 'lib/games/wuwa/damage/energy'
 import {
   modeRotation,
   type RotationMode,
@@ -100,8 +101,10 @@ const ECHO_OPTIONS = Object.values(ECHO_DEFINITIONS as Record<string, { id: stri
   .map((echo) => ({ value: echo.id, label: echo.name }))
   .sort((a, b) => a.label.localeCompare(b.label))
 
-export function RotationCard({ charId, rotation, mainEcho, damage, onChange, onMode }: {
+export function RotationCard({ charId, rotation, teammates, mainEcho, damage, onChange, onMode }: {
   charId: string,
+  // For the Energy Regen estimate
+  teammates: string[],
   rotation: Rotation,
   // The echo in the Resonator's main slot now, picked when the rotation hasn't chosen one
   mainEcho?: string,
@@ -113,6 +116,7 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange, onM
 }) {
   const hits = characterHits(charId)
   const modes = rotationModes(charId)
+  const estimate = estimatedEnergyRegen(charId, rotation, teammates)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {
     const counts = { ...rotation.counts }
@@ -146,6 +150,17 @@ export function RotationCard({ charId, rotation, mainEcho, damage, onChange, onM
           value={String(rotation.skillLevel)}
           onChange={(value) => onChange({ ...rotation, skillLevel: Number(value ?? MAX_SKILL_LEVEL) })}
           data={Array.from({ length: MAX_SKILL_LEVEL }, (_, i) => String(i + 1))}
+        />
+        <CommittedNumberInput
+          size='xs'
+          w={150}
+          label='Energy Regen needed %'
+          title='What the DPS score asks for, to have the Liberation back every rotation. Empty: worked out from the rotation and team. 0: nothing'
+          min={0}
+          max={400}
+          placeholder={estimate ? `about ${estimate}` : 'none'}
+          value={rotation.energyTarget ?? ''}
+          onChange={(value) => onChange({ ...rotation, energyTarget: value === '' ? undefined : Number(value) })}
         />
         {modes.length === 0 && <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(charId))}>Default</Button>}
         {modes.map((mode) => (

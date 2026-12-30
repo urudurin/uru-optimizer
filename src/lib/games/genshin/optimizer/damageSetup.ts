@@ -15,6 +15,7 @@ import {
   stellarContribution,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
+import { energyRechargeNeed } from 'lib/games/genshin/damage/energy'
 import {
   genshinMetadata,
   type GenshinRole,
@@ -155,6 +156,7 @@ export function genshinDamageSetup(
       characterLevel: character.level,
       element: character.element,
       rotation,
+      energyNeed: energyRechargeNeed(character.id, rotation, teammates, onField),
       talents,
       enemy,
       debuffs,
