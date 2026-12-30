@@ -1,3 +1,4 @@
+import { shiftsTuneStrain } from 'lib/games/wuwa/damage/setTriggers'
 import {
   dealsStatus,
   type StatusKind,
@@ -54,10 +55,11 @@ export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       'Fusion Burst Outro',
     ),
     boost('etched-colors-tune', 'Etched Colors: Tune Break Boost +10 (Resonance Mode - Tune Strain)', 10, 'Tune Strain mode, Entropy Shift', {
-      offByDefault: true,
+      // On with her Tune Strain Outro (team/buffs.ts)
+      offByDefault: (receiver) => !shiftsTuneStrain(receiver),
     }),
     boost('etched-colors-tune-s2', 'S2: Tune Break Boost +20 after they inflict Tune Strain - Shifting', 20, 'Tune Strain mode, after Shifting', {
-      offByDefault: true,
+      offByDefault: (receiver) => !shiftsTuneStrain(receiver),
       minSequence: 2,
     }),
   ],

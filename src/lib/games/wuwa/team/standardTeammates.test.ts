@@ -111,6 +111,13 @@ describe('standard builds for the Default team', () => {
     })
   })
 
+  it('has Denia in Tune Strain mode for Qingxiao and Luuk Herssen', () => {
+    for (const id of ['qingxiao', 'luuk-herssen']) {
+      expect(buffs(id)).toMatchObject({ 'denia:outro-all': 15, 'denia:outro-more': 25, 'denia:etched-colors-tune': 10 })
+    }
+    expect(buffs('aemeath', { ...wuwaScoringDefaults('aemeath'), teammates: ['denia'] })).toMatchObject({ 'denia:etched-colors-tune': 0 })
+  })
+
   it('has Phoebe in Confession for Zani only, and counts the Fusion Resonators Lupa has', () => {
     expect(buffs('zani')).toMatchObject({ 'phoebe:outro-res': 10, 'phoebe:confession-frazzle': 100 })
     expect(buffs('rover-spectro', { ...wuwaScoringDefaults('rover-spectro'), teammates: ['phoebe'] })).toMatchObject({ 'phoebe:outro-res': 0 })

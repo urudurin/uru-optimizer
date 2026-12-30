@@ -1,7 +1,7 @@
 import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 
 // The team each damage dealer's Default DPS score counts (team/standardTeammates.ts gives the teammates standard builds), after
-// HSR's default teams. Our own picks, unverified (Dec 30 2026). Resonators mostly played for the team (the first list in
+// HSR's default teams. Our own picks, unverified, unless a comment says otherwise (Dec 30 2026). Resonators mostly played for the team (the first list in
 // data/recommendations.ts ROLE_SETS is a team one) and healers have none unless the user names one: buffs for whoever is on the field would count for
 // them, and supports have a score of their own
 
@@ -33,30 +33,30 @@ export const TEAMS: Record<string, [SimulationTeammate, SimulationTeammate]> = {
   'jinhsi': team('zhezhi', 'the-shorekeeper'),
   'jiyan': team('mortefi', 'the-shorekeeper'),
   'lingyang': team('sanhua', 'the-shorekeeper'),
-  'lucy': team('rebecca', 'the-shorekeeper'),
   'lupa': team('changli', 'brant'),
-  'luuk-herssen': team('lynae', 'mornye'),
   'lynae': team('aemeath', 'mornye'),
   'phoebe': team('rover-spectro', 'the-shorekeeper'),
-  'phrolova': team('cantarella', 'qiuyuan'),
-  'rebecca': team('lucy', 'the-shorekeeper'),
   'rover-havoc': team('roccia', 'the-shorekeeper'),
   'rover-spectro': team('sanhua', 'the-shorekeeper'),
   'xiangli-yao': team('yinlin', 'the-shorekeeper'),
   // Phoebe plays Confession for her
   'zani': team('phoebe', 'the-shorekeeper'),
 
-  // Without a team we know well: from the pairs of a healer and another Resonator that give the most damage in our own model
-  'anna': team('lupa', 'suisui'),
-  'chisa': team('cantarella', 'the-shorekeeper'),
-  'danjin': team('cantarella', 'the-shorekeeper'),
-  'denia': team('lupa', 'suisui'),
-  'jingran': team('rebecca', 'suisui'),
-  // The set that helps the main damage dealer
-  'qingxiao': [{ id: 'anna', fourPiece: 'thorns-of-ambition' }, { id: 'the-shorekeeper' }],
-  // Lucilla in Echo mode; her usual set only helps Glacio
-  'qiuyuan': [{ id: 'lucilla', fourPiece: 'moonlit-clouds' }, { id: 'the-shorekeeper' }],
-  'rover-electro': team('suoming', 'suisui'),
-  'sigrika': [{ id: 'lucilla', fourPiece: 'moonlit-clouds' }, { id: 'the-shorekeeper' }],
-  'yangyang-xuanling': team('rebecca', 'suisui'),
+  // The team most guides name, from WuWa Wiki (wuwawiki.com/teams, version 3.8, read Dec 30 2026; free to use with credit).
+  // Danjin's is level with Mortefi + Shorekeeper
+  'danjin': team('roccia', 'the-shorekeeper'),
+  'jingran': team('iuno', 'the-shorekeeper'),
+  'lucy': team('rebecca', 'mornye'),
+  'luuk-herssen': team('denia', 'mornye'),
+  'phrolova': team('roccia', 'cantarella'),
+  'qingxiao': team('denia', 'mornye'),
+  'sigrika': team('qiuyuan', 'the-shorekeeper'),
+  'yangyang-xuanling': team('chisa', 'suisui'),
+  // The guides only play these for another main DPS, so they get that team
+  'anna': team('suoming', 'mornye'),
+  'chisa': team('yangyang-xuanling', 'suisui'),
+  'denia': team('qingxiao', 'mornye'),
+  'qiuyuan': team('sigrika', 'the-shorekeeper'),
+  'rebecca': team('lucy', 'mornye'),
+  'rover-electro': team('hsin', 'suisui'),
 }
