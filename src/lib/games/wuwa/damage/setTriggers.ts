@@ -113,11 +113,19 @@ export const SET_TEAM_TRIGGERS: Record<string, Trigger> = {
   'set-halo-of-starry-radiance': oneOf(HEALERS),
   'set-chromatic-foam': oneOf(FUSION_BURST),
   'set-song-of-feathered-trace': oneOf(GLACIO_CHAFE),
+  'set-wishes-of-quiet-snowfall': oneOf(GLACIO_CHAFE),
   'set-flash-of-electric-reflection': oneOf(ELECTRO_FLARE),
   'set-flower-of-tinged-yearning': oneOf(HEALERS),
   'set-thorns-of-ambition': oneOf(SELF_HEAL_AND_CONCORD),
   'set-vow-for-tomorrow': oneOf(HEAL_AND_SPEND_HP),
 }
+
+// Wishes of Quiet Snowfall's effect goes to whichever comes first: the wearer's own Resonance Liberation DMG, or their
+// Outro Skill. Who deals none of that DMG (Lucilla, Suisui) always hands it on
+export const spendsSnowfall = (id: string) => LIBERATION_DMG.has(id)
+
+// Whose damage is mostly Echo Skill DMG: Lucilla plays Resonance Mode - Echo for them, Glacio Chafe for everyone else
+export const dealsEchoSkillDmg = (id: string) => ECHO_SKILL_DMG.has(id)
 
 export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
 

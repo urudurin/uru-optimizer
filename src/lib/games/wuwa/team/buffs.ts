@@ -1,4 +1,8 @@
 import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
+import {
+  dealsEchoSkillDmg,
+  spendsSnowfall,
+} from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -36,14 +40,14 @@ export type WuwaBuffContext = {
 // DMG Amplified for every hit or one kind, and enemy DEF ignore / RES shred, in percent: rotation damage only
 export type AmplifyKey = `amplify:${Exclude<AmplifyKind, 'none'>}`
 // echoDmg: Echo Skill DMG Bonus, rotation damage only. elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
-export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg' | 'tuneBreakBoost'
+export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg' | 'echoCritDmg' | 'tuneBreakBoost'
 
 export type WuwaTeamBuff = {
   id: string,
   label: string,
   stat: StatKey | WuwaDamageKey,
-  // Starts off: the buff needs a mode or state the giver isn't usually in
-  offByDefault?: boolean,
+  // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
+  offByDefault?: boolean | ((receiverId: string, giverId: string) => boolean),
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only counts for Resonators of this element
@@ -57,6 +61,9 @@ export type WuwaTeamBuff = {
 
 const on = (context: WuwaBuffContext) => context.setting !== false
 const stacks = (context: WuwaBuffContext) => (typeof context.setting === 'number' ? context.setting : 0)
+
+// Lucilla's Echo mode buffs: on for Resonators who deal Echo Skill DMG
+const notEchoDealer = (receiverId: string) => !dealsEchoSkillDmg(receiverId)
 
 // A buff that grows with the giver's Energy Regen above a threshold and is worth max after range more points
 const erAbove = (c: WuwaBuffContext, above: number, range: number, max: number) => max * Math.min(1, Math.max(0, c.giverStats.energyRegen - above) / range)
@@ -162,6 +169,38 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: (c) => (c.giver.sequence >= 3 ? 15 : [3, 6, 15][stacks(c)] ?? 0),
     confidence: 'sourced',
   }],
+  // Slow Motion, after Resonance Skill - Spotlight: "Glacio RES of targets within a certain range around the active
+  // Resonator is reduced by 8% for 30s" (Glacio Chafe) or "Resonators in the team gain 25% Echo Skill DMG Bonus for 30s"
+  // (Echo). Zoom: "increases the Crit. DMG of the active Resonator's Echo Skill by 10%" per stack, up to 4
+  'lucilla': [
+    {
+      id: 'slow-motion',
+      label: 'Slow Motion: Glacio RES -8% (Resonance Mode - Glacio Chafe)',
+      stat: 'resShred',
+      element: 'glacioDmg',
+      toggle: { kind: 'switch', label: 'Glacio Chafe mode, after Spotlight' },
+      value: (c) => (on(c) ? 8 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'slow-motion-echo',
+      label: 'Slow Motion: Echo Skill DMG Bonus (Resonance Mode - Echo)',
+      stat: 'echoDmg',
+      toggle: { kind: 'switch', label: 'Echo mode, after Spotlight' },
+      offByDefault: notEchoDealer,
+      value: (c) => (on(c) ? 25 : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'zoom',
+      label: 'Zoom: Echo Skill Crit DMG +10% per stack (Resonance Mode - Echo)',
+      stat: 'echoCritDmg',
+      toggle: { kind: 'stacks', label: 'Zoom stacks', max: 4 },
+      offByDefault: notEchoDealer,
+      value: (c) => 10 * Math.min(4, stacks(c)),
+      confidence: 'sourced',
+    },
+  ],
   // True Names Aligned: "Each stack of Blessing of Runes grants the active Resonator in the team 3% Aero DMG Bonus"
   'sigrika': [{
     id: 'blessing-of-runes',
@@ -444,7 +483,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'glacioDmg',
       element: 'glacioDmg',
       toggle: { kind: 'switch', label: 'Snowfall kept for their Outro' },
-      offByDefault: true,
+      offByDefault: (_, giver) => spendsSnowfall(giver),
       value: (c) => (on(c) ? 25 : 0),
       confidence: 'sourced',
     },
@@ -522,7 +561,15 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
 
 // Outro Skills: what the giver's Outro gives the incoming (or every) Resonator, from the same skill text. An element's
 // DMG Amplified counts for every hit of a Resonator of that element
-type Outro = { id: string, label: string, amplify: AmplifyKey, value: number, element?: ElementDmgKey, toggle?: WuwaBuffToggle, offByDefault?: boolean }
+type Outro = {
+  id: string,
+  label: string,
+  amplify: AmplifyKey,
+  value: number,
+  element?: ElementDmgKey,
+  toggle?: WuwaBuffToggle,
+  offByDefault?: WuwaTeamBuff['offByDefault'],
+}
 
 function outro(entries: Outro[]): WuwaTeamBuff[] {
   return entries.map(({ amplify, value, ...entry }) => ({
@@ -600,7 +647,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     amplify: 'amplify:echo',
     value: 50,
     toggle: { kind: 'switch', label: 'Echo mode Outro' },
-    offByDefault: true,
+    offByDefault: notEchoDealer,
   }]),
   'danjin': outro([{ id: 'outro-element', label: 'Duality: Havoc DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'havocDmg' }]),
   'aalto': outro([{ id: 'outro-element', label: 'Dissolving Mist: Aero DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'aeroDmg' }]),

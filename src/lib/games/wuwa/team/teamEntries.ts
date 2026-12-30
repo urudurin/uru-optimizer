@@ -28,6 +28,7 @@ function buffStatLabel(stat: string): string {
   if (stat.startsWith('amplify:')) return AMPLIFY_LABELS[stat.slice(8)] ?? stat
   if (stat === 'defIgnore') return 'enemy DEF ignored'
   if (stat === 'echoDmg') return 'Echo Skill DMG Bonus'
+  if (stat === 'echoCritDmg') return 'Echo Skill Crit DMG'
   if (stat === 'elementDmg') return 'DMG Bonus'
   if (stat === 'resShred') return 'enemy RES shred'
   if (stat === 'tuneBreakBoost') return 'Tune Break Boost'

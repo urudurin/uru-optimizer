@@ -26,6 +26,7 @@ import {
 import { characterHits } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { setOptionPieces } from 'lib/games/wuwa/data/gameData'
+import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
 import {
   avgRollPct,
   maxRoll,
@@ -39,6 +40,7 @@ import {
 import {
   type Bonus,
   computeWuwaStats,
+  setPieceCounts,
 } from 'lib/games/wuwa/stats/computeStats'
 import {
   type CharacterState,
@@ -180,7 +182,20 @@ export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadat
     layouts.push(worn)
   }
   const ops = wuwaPieceOps(metadata, plainSets)
-  return layouts.flatMap((costs) => benchmarkVariants(withCosts(echoes, costs), metadata, ops))
+  const { simulation } = metadata
+  const team = simulation && wornTeamSets(metadata.characterId, echoes, simulation.sets)
+  const judged = team ? { ...metadata, simulation: { ...simulation, sets: [team] } } : metadata
+  return layouts.flatMap((costs) => benchmarkVariants(withCosts(echoes, costs), judged, ops))
+}
+
+// The team set option these echoes complete, for Resonators with a list per role (data/recommendations.ts ROLE_SETS): what it
+// gives the others isn't in their own damage, so a benchmark in a damage set would mark a good support build down
+function wornTeamSets(charId: string, echoes: Echo[], listed: string[][]): string[] | undefined {
+  const counts = setPieceCounts(echoes)
+  return (ROLE_SETS[charId] ?? []).filter((role) => role.team).flatMap((role) => role.sets).find((option) =>
+    listed.some((sets) => sets.join() === option.join())
+    && setOptionPieces(option, MAX_LOADOUT_ECHOES).every((pieces, i) => (counts.get(option[i]) ?? 0) >= pieces)
+  )
 }
 
 export function wuwaPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Echo> {

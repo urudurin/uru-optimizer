@@ -64,6 +64,8 @@ export type WuwaTeamResult = {
   amplify: Partial<Record<AmplifyKind, number>>,
   // Echo Skill DMG Bonus, in percent, for rotation damage
   echoDmg: number,
+  // Echo Skill Crit DMG, in percent, for rotation damage
+  echoCritDmg: number,
   defIgnore: number,
   resShred: number,
   tuneBreakBoost: number,
@@ -72,14 +74,28 @@ export type WuwaTeamResult = {
   applied: WuwaAppliedBuff[],
 }
 
-export const NO_WUWA_TEAM: WuwaTeamResult = { bonus: {}, amplify: {}, echoDmg: 0, defIgnore: 0, resShred: 0, tuneBreakBoost: 0, sharedSets: {}, applied: [] }
+export const NO_WUWA_TEAM: WuwaTeamResult = {
+  bonus: {},
+  amplify: {},
+  echoDmg: 0,
+  echoCritDmg: 0,
+  defIgnore: 0,
+  resShred: 0,
+  tuneBreakBoost: 0,
+  sharedSets: {},
+  applied: [],
+}
 
 export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
   return `${giverId}:${buff.id}`
 }
 
-function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean): WuwaBuffSetting {
-  if (buff.offByDefault || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
+const DAMAGE_STATS = ['echoDmg', 'echoCritDmg', 'defIgnore', 'resShred', 'tuneBreakBoost'] as const
+const isDamageStat = (stat: string): stat is (typeof DAMAGE_STATS)[number] => (DAMAGE_STATS as readonly string[]).includes(stat)
+
+function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean, receiverId: string, giverId: string): WuwaBuffSetting {
+  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId) : buff.offByDefault
+  if (off || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   return buff.toggle?.kind === 'stacks' ? buff.toggle.start ?? buff.toggle.max : true
 }
 
@@ -116,7 +132,7 @@ export function wuwaTeamBuffsFor(
       const key = settingKey(buff, id)
       // A set whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
       const untriggered = setId !== undefined && teamSetUntriggered(buff.id, id, [receiver.charId, ...setup.teammates])
-      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered)
+      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, id)
       const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })
@@ -149,7 +165,7 @@ export function wuwaTeamBuffsFor(
       const stats = result.sharedSets[setId] ??= {}
       stats[shared] = (stats[shared] ?? 0) + value
     }
-    if (buff.stat === 'echoDmg' || buff.stat === 'defIgnore' || buff.stat === 'resShred' || buff.stat === 'tuneBreakBoost') result[buff.stat] += value
+    if (isDamageStat(buff.stat)) result[buff.stat] += value
     else if (buff.stat === 'elementDmg') {
       if (receiverElement) result.bonus[receiverElement] = (result.bonus[receiverElement] ?? 0) + value
     } else if (buff.stat.startsWith('amplify:')) {

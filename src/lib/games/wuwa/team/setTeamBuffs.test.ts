@@ -91,7 +91,12 @@ describe('team buffs from full sets', () => {
       expect(total(helped, { [giver]: setId }), setId).toBe(value)
       expect(total('jinhsi', { [giver]: setId }), setId).toBe(0)
     }
-    // Snowfall goes to the wearer's own Liberation unless switched on
+    // Snowfall: Lucilla and Suisui have no Resonance Liberation DMG to spend it on, so it goes to the next Resonator
+    expect(total('hiyuki', { lucilla: 'wishes-of-quiet-snowfall' })).toBe(25)
+    expect(total('hiyuki', { suisui: 'wishes-of-quiet-snowfall' })).toBe(25)
+    expect(total('jinhsi', { lucilla: 'wishes-of-quiet-snowfall' })).toBe(0)
+    // Hiyuki spends it herself unless switched on, and Sanhua can't inflict Glacio Chafe
+    expect(total('carlotta', { sanhua: 'wishes-of-quiet-snowfall' })).toBe(0)
     expect(total('carlotta', { hiyuki: 'wishes-of-quiet-snowfall' })).toBe(0)
     expect(total('carlotta', { hiyuki: 'wishes-of-quiet-snowfall' }, { 'hiyuki:set-wishes-of-quiet-snowfall': true })).toBe(25)
   })

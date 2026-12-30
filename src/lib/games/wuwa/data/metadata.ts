@@ -18,6 +18,7 @@ import {
 } from 'lib/games/wuwa/data/gameData'
 import {
   RECOMMENDED_SETS,
+  ROLE_SETS,
   SETS_REVIEWED,
 } from 'lib/games/wuwa/data/recommendations'
 import {
@@ -82,7 +83,17 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
     rotation,
     // The benchmark may pick its mains and sets from these (no team); without main stats it tries every useful one
     ...(listed || sets.length > 0
-      ? { simulation: { teammates: [], rotation, sets, parts, substats: Object.keys(weights).filter((stat) => weights[stat] > 0) } }
+      ? {
+        simulation: {
+          teammates: [],
+          rotation,
+          sets,
+          // Lists by role, none of them marked as in use: the worn set says which one it is
+          ...(ROLE_SETS[charId] ? { roles: ROLE_SETS[charId].map((role) => ({ label: role.label, sets: role.sets, parts, active: false })) } : {}),
+          parts,
+          substats: Object.keys(weights).filter((stat) => weights[stat] > 0),
+        },
+      }
       : {}),
     source: (!listed
       ? 'Default for Resonators not in our table: an ATK crit damage dealer'

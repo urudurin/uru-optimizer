@@ -26,6 +26,40 @@ const standard = (charId: string): RotationMode['rotation'] => {
 }
 
 const MODES: Record<string, () => RotationMode[]> = {
+  lucilla: () => {
+    const { counts } = defaultRotation('lucilla')
+    return [
+      {
+        id: 'glacio-chafe',
+        label: 'Glacio Chafe',
+        description: 'Resonance Mode - Glacio Chafe: Basic Attack DMG, and Glacio Chafe for the team',
+        rotation: standard('lucilla'),
+        combatSettings: {
+          'lucilla-clear-as-day': true,
+          'lucilla-slow-motion': true,
+          'lucilla-echo-mode': false,
+          'lucilla-slow-motion-echo': false,
+          'lucilla-zoom': 0,
+          'lucilla-s2': false,
+        },
+      },
+      {
+        id: 'echo',
+        label: 'Echo',
+        description: 'Resonance Mode - Echo: Clear As Day, Letting It Go and Oblivion are Echo Skill DMG, with buffs for a team that deals it',
+        // Only Clip It still inflicts Glacio Chafe. Zoom fills up as the Photos are used, so 3 stacks on average
+        rotation: { counts: { ...counts, 'status:chafe': 1 }, statusStacks: { chafe: 1 } },
+        combatSettings: {
+          'lucilla-clear-as-day': false,
+          'lucilla-slow-motion': false,
+          'lucilla-echo-mode': true,
+          'lucilla-slow-motion-echo': true,
+          'lucilla-zoom': 3,
+          'lucilla-s2': true,
+        },
+      },
+    ]
+  },
   phoebe: () => {
     const { skill, intro } = DEFAULT_ROTATIONS.phoebe
     return [

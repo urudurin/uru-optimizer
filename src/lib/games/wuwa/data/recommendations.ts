@@ -5,23 +5,70 @@
 //
 // Hand-written from the game's own set and skill text (4.0 datamine), never copied from a guide site; guide builds belong
 // in the user's imported presets file, which wins over these. A set is listed only when the Resonator's own kit meets its
-// condition (inflicts the status, gains the Shield, heals, deals that kind of hit), and the damage sets were ordered by the
-// app's own rotation damage. Every entry is unverified until the user reviews it.
+// condition (inflicts the status, gains the Shield, heals, deals that kind of hit). Damage sets were ordered by the app's own
+// rotation damage. Resonators who are mostly on the team for its main DPS have a list per role (ROLE_SETS), whose team sets
+// were ordered by both Resonators' rotation damage together, with the main DPS their buffs suit best. Every entry is
+// unverified until the user reviews it.
 
-export const SETS_REVIEWED = '2026-12-29'
+export const SETS_REVIEWED = '2026-12-30'
+
+export type SetRole = {
+  label: string,
+  sets: string[][],
+  // Worn for what the set gives the others: the DPS score then compares with builds in that same set
+  team?: boolean,
+}
+
+const support = (...sets: string[][]): SetRole => ({ label: 'Support', sets, team: true })
+const ownDamage = (...sets: string[][]): SetRole => ({ label: 'Own damage', sets })
+
+// The usual role first
+export const ROLE_SETS: Record<string, SetRole[]> = {
+  // No Resonance Liberation DMG, so Snowfall always becomes the next Resonator's Glacio DMG +25%; Moonlit Clouds for a main
+  // DPS of another element. Holds 0 Resonance Energy, so Dream of the Lost is always on: in Echo mode that is worth more than
+  // Law of Harmony with most Echo Skill main DPS, though each Oblivion there counts as a different Echo Skill for its stacks
+  lucilla: [
+    { label: 'Glacio Chafe support', sets: [['wishes-of-quiet-snowfall'], ['moonlit-clouds']], team: true },
+    { label: 'Echo', sets: [['freezing-frost', 'dream-of-the-lost']] },
+    { label: 'Echo support', sets: [['freezing-frost', 'law-of-harmony']], team: true },
+    ownDamage(['freezing-frost']),
+  ],
+  // Midnight Veil for a Havoc main DPS (Camellya)
+  sanhua: [support(['moonlit-clouds'], ['midnight-veil']), ownDamage(['freezing-frost'], ['frosty-resolve'])],
+  // Inklit Spirits are Coordinated Attacks
+  zhezhi: [support(['empyrean-anthem'], ['moonlit-clouds']), ownDamage(['freezing-frost'])],
+  // Marcato are Coordinated Attacks; Flaming Clawprint for a Fusion main DPS
+  mortefi: [support(['empyrean-anthem'], ['flaming-clawprint'], ['moonlit-clouds']), ownDamage(['molten-rift'])],
+  // Chromatic Foam only pays off next to a Fusion main DPS who deals far more than she does
+  denia: [ownDamage(['trailblazing-star'], ['molten-rift']), support(['chromatic-foam'])],
+  lumi: [support(['moonlit-clouds']), ownDamage(['void-thunder'])],
+  // Judgment Strike is a Coordinated Attack
+  yinlin: [support(['empyrean-anthem'], ['moonlit-clouds']), ownDamage(['void-thunder'])],
+  // Thunder Wedge is a Coordinated Attack
+  yuanwu: [support(['moonlit-clouds'], ['empyrean-anthem']), ownDamage(['void-thunder'])],
+  aalto: [support(['moonlit-clouds']), ownDamage(['sierra-gale'])],
+  // Heals the team too
+  jianxin: [support(['moonlit-clouds'], ['rejuvenating-glow']), ownDamage(['sierra-gale'])],
+  yangyang: [support(['moonlit-clouds']), ownDamage(['sierra-gale'])],
+  // Inflicts Aero Erosion: the team's Aero DMG, or more of her own
+  ciaccona: [support(['gusts-of-welkin']), ownDamage(['windward-pilgrimage'])],
+  // Her own damage is worth more than either ATK set; Pact of Neonlight Leap for a main DPS with Tune Break Boost
+  lynae: [ownDamage(['rite-of-gilded-revelation'], ['celestial-light']), support(['pact-of-neonlight-leap'])],
+  // Dreamweavers are Coordinated Attacks. Midnight Veil for a Havoc main DPS
+  cantarella: [support(['midnight-veil'], ['empyrean-anthem']), ownDamage(['havoc-eclipse'])],
+  roccia: [support(['midnight-veil'], ['moonlit-clouds']), ownDamage(['havoc-eclipse'])],
+  danjin: [ownDamage(['havoc-eclipse']), support(['midnight-veil'])],
+}
 
 export const RECOMMENDED_SETS: Record<string, string[][]> = {
+  ...Object.fromEntries(Object.entries(ROLE_SETS).map(([id, roles]) => [id, roles.flatMap((role) => role.sets)])),
   // Glacio
   'carlotta': [['frosty-resolve'], ['freezing-frost']],
   'hiyuki': [['wishes-of-quiet-snowfall'], ['freezing-frost']],
   'lingyang': [['freezing-frost'], ['frosty-resolve']],
-  // Holds 0 Resonance Energy, so Dream of the Lost is always on; no Resonance Liberation DMG for Snowfall's Crit Rate
-  'lucilla': [['freezing-frost', 'dream-of-the-lost'], ['freezing-frost'], ['wishes-of-quiet-snowfall']],
-  'sanhua': [['freezing-frost'], ['frosty-resolve'], ['moonlit-clouds']],
-  // Inklit Spirits are Coordinated Attacks
-  'zhezhi': [['freezing-frost'], ['empyrean-anthem'], ['moonlit-clouds']],
-  // Healers. Glacio Chafe and up to 250% Energy Regen: Song of Feathered Trace's team ATK
-  'suisui': [['song-of-feathered-trace'], ['rejuvenating-glow']],
+  // Healers. Glacio Chafe and up to 250% Energy Regen: Song of Feathered Trace's team ATK. No Resonance Liberation DMG, so
+  // Wishes of Quiet Snowfall gives a Glacio main DPS its 25%
+  'suisui': [['song-of-feathered-trace'], ['wishes-of-quiet-snowfall'], ['rejuvenating-glow']],
   'baizhi': [['rejuvenating-glow'], ['moonlit-clouds']],
   'youhu': [['rejuvenating-glow'], ['moonlit-clouds'], ['frosty-resolve']],
 
@@ -33,15 +80,12 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'brant': [['tidebreaking-courage'], ['molten-rift']],
   'changli': [['molten-rift'], ['flaming-clawprint']],
   'chixia': [['molten-rift'], ['flaming-clawprint']],
-  'denia': [['trailblazing-star'], ['molten-rift'], ['chromatic-foam']],
   'encore': [['molten-rift'], ['flaming-clawprint']],
   // Heavy Attack and Echo Skill DMG
   'galbrena': [['molten-rift', 'flamewings-shadow'], ['molten-rift']],
   // A Shield every time he deals damage
   'jingran': [['lamp-of-nether-road'], ['molten-rift', 'crown-of-valor']],
   'lupa': [['flaming-clawprint'], ['molten-rift']],
-  // Marcato are Coordinated Attacks
-  'mortefi': [['empyrean-anthem'], ['molten-rift'], ['moonlit-clouds']],
   // Heals, and raises the team's Off-Tune Buildup Rate
   'mornye': [['halo-of-starry-radiance'], ['rejuvenating-glow']],
 
@@ -52,25 +96,16 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'buling': [['rejuvenating-glow'], ['flash-of-electric-reflection'], ['heart-of-sworn-vigil']],
   'calcharo': [['void-thunder'], ['lingering-tunes']],
   'hsin': [['heart-of-sworn-vigil'], ['void-thunder']],
-  'lumi': [['void-thunder'], ['moonlit-clouds']],
   // Hack - Shifting
   'rebecca': [['shadow-of-shattered-dreams', 'void-thunder', 'lingering-tunes'], ['void-thunder']],
   'rover-electro': [['heart-of-sworn-vigil'], ['void-thunder']],
   'suoming': [['heart-of-sworn-vigil'], ['void-thunder']],
   'xiangli-yao': [['void-thunder'], ['lingering-tunes']],
-  // Judgment Strike is a Coordinated Attack
-  'yinlin': [['void-thunder'], ['empyrean-anthem'], ['moonlit-clouds']],
-  // Thunder Wedge is a Coordinated Attack
-  'yuanwu': [['void-thunder'], ['empyrean-anthem'], ['moonlit-clouds']],
 
   // Aero
-  'aalto': [['sierra-gale'], ['moonlit-clouds']],
   'cartethyia': [['windward-pilgrimage'], ['gusts-of-welkin']],
-  // Inflicts Aero Erosion: the team's Aero DMG, or more of her own
-  'ciaccona': [['gusts-of-welkin'], ['windward-pilgrimage']],
   // A Shield from nearly every attack
   'iuno': [['sierra-gale', 'crown-of-valor'], ['sierra-gale']],
-  'jianxin': [['sierra-gale'], ['moonlit-clouds']],
   'jiyan': [['sierra-gale']],
   // Inflicts Tune Strain
   'qingxiao': [['heart-of-evils-purge'], ['sierra-gale']],
@@ -79,15 +114,12 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   // Aero Erosion only in place of a teammate's statuses, so not Windward Pilgrimage; heals with the Liberation
   'rover-aero': [['sierra-gale'], ['rejuvenating-glow']],
   'sigrika': [['sound-of-true-name'], ['sierra-gale']],
-  'yangyang': [['sierra-gale'], ['moonlit-clouds']],
 
   // Spectro
   'jinhsi': [['celestial-light']],
   // Hack - Shifting
   'lucy': [['shadow-of-shattered-dreams', 'celestial-light', 'lingering-tunes'], ['celestial-light']],
   'luuk-herssen': [['rite-of-gilded-revelation'], ['celestial-light']],
-  // Pact of Neonlight Leap: ATK for the Resonator who comes in next
-  'lynae': [['rite-of-gilded-revelation'], ['pact-of-neonlight-leap'], ['celestial-light']],
   'phoebe': [['eternal-radiance'], ['celestial-light']],
   'rover-spectro': [['eternal-radiance'], ['celestial-light']],
   // Heliacal Ember, from a teammate's Spectro Frazzle, counts for Eternal Radiance
@@ -101,14 +133,10 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
 
   // Havoc
   'camellya': [['havoc-eclipse'], ['lingering-tunes']],
-  // Dreamweavers are Coordinated Attacks
-  'cantarella': [['havoc-eclipse'], ['empyrean-anthem'], ['midnight-veil']],
   // Inflicts Havoc Bane; most damage is Resonance Liberation DMG
   'chisa': [['havoc-eclipse', 'thread-of-severed-fate'], ['havoc-eclipse'], ['rejuvenating-glow']],
-  'danjin': [['havoc-eclipse'], ['midnight-veil']],
   // Max Resonance Energy is 0, so Dream of the Lost is always on
   'phrolova': [['havoc-eclipse', 'dream-of-the-lost'], ['havoc-eclipse']],
-  'roccia': [['havoc-eclipse'], ['midnight-veil'], ['moonlit-clouds']],
   'rover-havoc': [['havoc-eclipse'], ['lingering-tunes']],
   // Shields and heals only the wearer: buffs whoever comes in next
   'taoqi': [['moonlit-clouds'], ['midnight-veil']],

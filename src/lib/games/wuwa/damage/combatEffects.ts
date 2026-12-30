@@ -5,6 +5,7 @@ import type {
   FromStat,
   HitType,
   LineBuff,
+  LineRetype,
   LineScale,
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
@@ -41,6 +42,8 @@ export type WuwaCombatEffect = {
   resShred?: (context: WuwaCombatContext) => number,
   // Raises some lines' multipliers (Jinhsi's Intro, Suoming's Unfurled Canopy)
   lineScale?: (context: WuwaCombatContext) => LineScale[],
+  // Lines that count as another kind of damage while it's on
+  retype?: LineRetype[],
   // Crit, DMG Bonus, DMG Amplified, ATK% or multiplier points for some lines only, fixed or from the build's stats
   lineBuffs?: (context: WuwaCombatContext) => LineBuff[],
   // ATK or element DMG Bonus that grows with another stat of the build
@@ -831,8 +834,34 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       id: 'lucilla-slow-motion',
       label: 'Slow Motion: Glacio RES -8% for 30s after Resonance Skill - Spotlight (Resonance Mode - Glacio Chafe)',
       toggle: { kind: 'switch', label: 'Glacio Chafe mode, after Spotlight' },
-      offByDefault: true,
       resShred: () => 8,
+      confidence: 'sourced',
+    },
+    // Resonance Mode - Echo: "the DMG dealt is considered Echo Skill DMG" for Clear As Day, Letting It Go and Oblivion
+    {
+      id: 'lucilla-echo-mode',
+      label: 'Resonance Mode - Echo: Clear As Day, Letting It Go and Oblivion count as Echo Skill DMG; Echo Skill DMG +30% for 10s after her Liberation',
+      toggle: { kind: 'switch', label: 'Echo mode' },
+      offByDefault: true,
+      retype: [{ labelStart: ['Clear As Day', 'Letting It Go', 'Oblivion'], to: 'echo' }],
+      bonus: () => ({ echoDmg: 30 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'lucilla-slow-motion-echo',
+      label: 'Slow Motion: Echo Skill DMG +25% for 30s after Resonance Skill - Spotlight (Resonance Mode - Echo)',
+      toggle: { kind: 'switch', label: 'Echo mode, after Spotlight' },
+      offByDefault: true,
+      bonus: () => ({ echoDmg: 25 }),
+      confidence: 'sourced',
+    },
+    // 1 from Clear As Day and 1 per Photo, with Inherent Skill Film Roll / Zoom's higher limit
+    {
+      id: 'lucilla-zoom',
+      label: 'Zoom: Echo Skill Crit DMG +10% per stack, up to 4 (Resonance Mode - Echo)',
+      toggle: { kind: 'stacks', label: 'Zoom stacks', max: 4 },
+      offByDefault: true,
+      lineBuffs: ({ setting }) => [{ types: ['echo'], critDmg: 10 * stacks(setting) }],
       confidence: 'sourced',
     },
   ],
@@ -1067,6 +1096,7 @@ export type WuwaResolvedCombat = {
   defIgnore: number,
   resShred: number,
   lineScale: LineScale[],
+  retype: LineRetype[],
   lineBuffs: LineBuff[],
   statsFromStats: StatFromStat[],
   extraHits: ExtraHit[],
@@ -1440,6 +1470,7 @@ function resolveEffects(
     defIgnore: 0,
     resShred: 0,
     lineScale: [],
+    retype: [],
     lineBuffs: [],
     statsFromStats: [],
     extraHits: [],
@@ -1473,6 +1504,7 @@ function resolveEffects(
     resolved.defIgnore += effect.defIgnore ?? 0
     resolved.resShred += effect.resShred?.(context) ?? 0
     resolved.lineScale.push(...(effect.lineScale?.(context) ?? []))
+    resolved.retype.push(...(effect.retype ?? []))
     resolved.lineBuffs.push(...(effect.lineBuffs?.(context) ?? []))
     resolved.statsFromStats.push(...(effect.statsFromStats ?? []))
     resolved.extraHits.push(...(effect.extraHits?.(context) ?? []))

@@ -137,6 +137,7 @@ export type DamageSetup = {
   typeBonus?: Partial<Record<HitType, number>>,
   // Raises the multiplier of some lines (Jinhsi's Intro +50%), by section or label start, as a fraction
   lineScale?: LineScale[],
+  retype?: LineRetype[],
   // Crit, DMG Bonus and multiplier points for some lines, and stats that grow with another one, from the kit
   lineBuffs?: LineBuff[],
   statsFromStats?: StatFromStat[],
@@ -197,6 +198,9 @@ export function isCoordinatedAttack(hit: { label: string }): boolean {
 }
 
 export type LineScale = LineScope & { scale: number }
+
+// Lines that count as another kind of damage in one of the Resonator's modes (Lucilla's Liberation as Echo Skill DMG)
+export type LineRetype = LineScope & { to: HitType }
 
 function lineScaleFor(hit: SkillHit, scales: LineScale[] | undefined): number {
   return (scales ?? []).reduce((scale, entry) => (lineReaches(entry, hit) ? scale + entry.scale : scale), 1)
@@ -462,7 +466,9 @@ function prepare(setup: DamageSetup): Prepared {
     const count = (setup.extraCasts ?? []).reduce((sum, entry) => (lineReaches(entry, hit) ? sum + entry.casts : sum), counted)
     const coordinated = isCoordinatedAttack(hit)
     const status = countsAsStatus(setup.charId, hit)
-    for (const [i, [type, stat, values]] of hit.terms.entries()) {
+    const retyped = setup.retype?.find((entry) => lineReaches(entry, hit))?.to
+    for (const [i, [ownType, stat, values]] of hit.terms.entries()) {
+      const type = retyped && !isFixed(ownType) ? retyped : ownType
       if (isFixed(type)) {
         addFixed(type, count * (values[levelIndex(rotation.skillLevel)] ?? 0), hit)
         continue

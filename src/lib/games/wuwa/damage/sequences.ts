@@ -10,6 +10,7 @@ import type {
   LineScope,
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
+import { dealsEchoSkillDmg } from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -57,7 +58,7 @@ type Spec = {
 
 type PartySpec = {
   toggle?: string | [string, number, number?],
-  off?: boolean,
+  off?: WuwaTeamBuff['offByDefault'],
   stat: WuwaTeamBuff['stat'],
   element?: ElementDmgKey,
   value: number | ((n: number) => number),
@@ -83,7 +84,7 @@ function toggleOf(toggle: Spec['toggle']): WuwaEffectToggle | undefined {
 
 // What a team buff does for its giver. 'elementDmg' becomes the giver's own element when the entry is built
 function ownShare({ toggle, off, stat, value }: PartySpec): Spec & { elementDmg?: Per<number> } {
-  const base = { toggle, off }
+  const base = { toggle, off: Boolean(off) }
   if (stat === 'elementDmg') return { ...base, elementDmg: value }
   if (stat === 'resShred') return { ...base, resShred: value }
   if (stat.startsWith('amplify:')) return { ...base, amplify: (n) => ({ [stat.slice('amplify:'.length)]: per(value, n) }) }
@@ -125,7 +126,7 @@ function teamBuff(id: string, { sequence, label }: Entry, { toggle, off, stat, e
     stat,
     minSequence: sequence,
     ...(element ? { element } : {}),
-    ...(off ? { offByDefault: true } : {}),
+    ...(off ? { offByDefault: off } : {}),
     toggle: toggleOf(toggle),
     value: (c: WuwaBuffContext) => (c.setting === false ? 0 : per(value, countOf(c.setting))),
     confidence: 'sourced',
@@ -902,9 +903,9 @@ const SEQUENCES: Record<string, Entry[]> = {
   ],
   'lucilla': [
     own(1, 'Crit Rate +20% for 10s after Spotlight', { toggle: 'After Spotlight', bonus: { critRate: 20 } }),
-    others(2, 'Echo Skill DMG +40% for the team (Resonance Mode - Echo)', {
+    all(2, 'Echo Skill DMG +40% for the team (Resonance Mode - Echo)', {
       toggle: 'Echo mode, after her Liberation',
-      off: true,
+      off: (receiverId) => !dealsEchoSkillDmg(receiverId),
       stat: 'echoDmg',
       value: 40,
     }),

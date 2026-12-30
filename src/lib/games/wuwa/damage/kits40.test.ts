@@ -15,6 +15,7 @@ import {
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { SETS_REVIEWED } from 'lib/games/wuwa/data/recommendations'
 import { optimizeEchoes } from 'lib/games/wuwa/optimizer/echoOptimizer'
 import {
   computeWuwaStats,
@@ -201,6 +202,6 @@ describe('WuWa 4.0', () => {
       expect(wuwaMetadata(id).parts[4], id).toEqual(['healingBonus'])
     }
     expect(wuwaMetadata('jingran').parts[1]).toEqual(['hpPct'])
-    expect(wuwaMetadata('jingran').reviewed).toBe('2026-12-29')
+    expect(wuwaMetadata('jingran').reviewed).toBe(SETS_REVIEWED)
   })
 })
