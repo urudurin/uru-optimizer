@@ -5,6 +5,10 @@ import {
   rotationFrom,
 } from 'lib/games/wuwa/damage/damage'
 import { DEFAULT_ROTATIONS } from 'lib/games/wuwa/damage/defaultRotations'
+import {
+  offTuneRate,
+  strainLimit,
+} from 'lib/games/wuwa/damage/setTriggers'
 
 // Resonators with two ways of playing (Resonance Modes, Phoebe's Absolution and Confession): the Rotation card shows a button
 // for each instead of Default. A mode is its rotation plus the kit and Sequence toggles that go with it, every one of them
@@ -25,7 +29,7 @@ const standard = (charId: string): RotationMode['rotation'] => {
   return { counts, statusStacks }
 }
 
-const MODES: Record<string, () => RotationMode[]> = {
+const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
   lucilla: () => {
     const { counts } = defaultRotation('lucilla')
     return [
@@ -175,7 +179,7 @@ const MODES: Record<string, () => RotationMode[]> = {
       },
     ]
   },
-  denia: () => {
+  denia: (teammates) => {
     const { counts } = defaultRotation('denia')
     return [
       {
@@ -187,6 +191,7 @@ const MODES: Record<string, () => RotationMode[]> = {
           'denia-etched-colors': true,
           'denia-tune-strain': 0,
           'denia-tune-boost': false,
+          'denia-tune-rate': 0,
           'denia-s2': true,
           'denia-s2-2': 2,
           'denia-s6-burst': true,
@@ -199,8 +204,9 @@ const MODES: Record<string, () => RotationMode[]> = {
         rotation: { counts: Object.fromEntries(Object.entries(counts).filter(([key]) => key !== 'status:burst')), statusStacks: undefined },
         combatSettings: {
           'denia-etched-colors': false,
-          'denia-tune-strain': 2,
+          'denia-tune-strain': strainLimit(['denia', ...teammates]),
           'denia-tune-boost': true,
+          'denia-tune-rate': Math.min(40, 0.8 * (offTuneRate(teammates) - 100)),
           'denia-s2': false,
           'denia-s2-2': 0,
           'denia-s6-burst': false,
@@ -212,7 +218,7 @@ const MODES: Record<string, () => RotationMode[]> = {
 
 export const MODE_RESONATORS = Object.keys(MODES)
 
-export const rotationModes = (charId: string): RotationMode[] => MODES[charId]?.() ?? []
+export const rotationModes = (charId: string, teammates: string[] = []): RotationMode[] => MODES[charId]?.(teammates) ?? []
 
 // A mode's rotation with the skill level and main echo of the one it replaces
 export function modeRotation(mode: RotationMode, { skillLevel, echo }: Rotation): Rotation {

@@ -10,8 +10,18 @@ import type {
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
-import { NOT_TRIGGERED } from 'lib/games/wuwa/damage/setTriggers'
-import { erosionLimit } from 'lib/games/wuwa/damage/statusDamage'
+import {
+  inflictsHavocBane,
+  isStrainTeam,
+  NOT_TRIGGERED,
+  offTuneRate,
+  strainLimit,
+} from 'lib/games/wuwa/damage/setTriggers'
+import {
+  erosionLimit,
+  HAVOC_BANE_DEF,
+  havocBaneLimit,
+} from 'lib/games/wuwa/damage/statusDamage'
 import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
@@ -40,7 +50,7 @@ export type WuwaCombatEffect = {
   minSequence?: number,
   bonus?: (context: WuwaCombatContext) => Bonus,
   amplify?: (context: WuwaCombatContext) => Partial<Record<AmplifyKind, number>>,
-  defIgnore?: number,
+  defIgnore?: number | ((context: WuwaCombatContext) => number),
   resShred?: (context: WuwaCombatContext) => number,
   // Raises some lines' multipliers (Jinhsi's Intro, Suoming's Unfurled Canopy)
   lineScale?: (context: WuwaCombatContext) => LineScale[],
@@ -82,6 +92,11 @@ const perThousandHp = (points: number[]): FromStat => ({ stat: 'hp', above: 2500
 
 // "Bonus DMG Multiplier per Ring of Chainsaw", by skill level
 const CHISA_RING_POINTS = [1.3, 1.42, 1.52, 1.67, 1.78, 1.89, 2.07, 2.24, 2.4, 2.59]
+
+// Denia's Normal Attacks in Breakdown Form
+const DENIA_BREAKDOWN_LINES = ['Basic Attack', 'Heavy Attack', 'Mid-air Attack', 'Mid-air Heavy Attack', 'Dodge Counter'].map((attack) =>
+  `${attack} - Breakdown Form`
+)
 
 // Galbrena's attacks in Demon Hypostasis
 const GALBRENA_DEMON_LINES = ['Basic Attack - Seraphic Execution', 'Heavy Attack - Flamewing Verdict', 'Mid-air Attack - Hellsent Barrage']
@@ -860,13 +875,10 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'denia-void-particle',
-      label: 'Void Particle: Normal Attacks in Breakdown Form, DMG Multiplier +50%',
+      label: 'Void Particle: Normal Attacks in Breakdown Form count as Resonance Liberation DMG, DMG Multiplier +50%',
       toggle: { kind: 'switch', label: 'Holding Void Particle' },
-      lineScale: () =>
-        ['Basic Attack', 'Heavy Attack', 'Mid-air Attack', 'Mid-air Heavy Attack', 'Dodge Counter'].map((attack) => ({
-          labelStart: `${attack} - Breakdown Form`,
-          scale: 0.5,
-        })),
+      lineScale: () => DENIA_BREAKDOWN_LINES.map((labelStart) => ({ labelStart, scale: 0.5 })),
+      retype: [{ labelStart: DENIA_BREAKDOWN_LINES, to: 'liberation' }],
       confidence: 'sourced',
     },
   ],
@@ -1159,16 +1171,44 @@ export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number
   return effect.toggle?.kind === 'stacks' ? effect.toggle.start ?? effect.toggle.max : true
 }
 
-// Cartethyia's stacks go as far as the target's Aero Erosion limit, which Rover: Aero raises. The damage she adds per stack
+// Havoc Bane on the target, for whoever hits it, while anyone in the team inflicts it. Counted once however many do. Kept at
+// the most stacks, our own estimate: Chisa adds one every 2s, Yangyang: Xuanling fills it up herself
+const HAVOC_BANE: WuwaCombatEffect = {
+  id: 'havoc-bane',
+  label: 'Havoc Bane on the target: DEF -2% per stack (3 stacks, 6 with Chisa), for the whole team',
+  toggle: { kind: 'stacks', label: 'Havoc Bane stacks', max: 6 },
+  defIgnore: ({ setting }) => HAVOC_BANE_DEF * stacks(setting),
+  confidence: 'sourced',
+}
+
+// Her Sequence 3 raises the limit like Chisa's Outro
+const baneLimit = (charId: string, sequence: number, teammates: string[]) =>
+  charId === 'yangyang-xuanling' && sequence >= 3 ? 6 : havocBaneLimit([charId, ...teammates])
+
+// Cartethyia's stacks go as far as the target's Aero Erosion limit, which some teammates raise. The damage she adds per stack
 // starts at the stacks her default rotation keeps up, the ones her Liberation removes at the most it can
-function kitStarts(charId: string, teammates: string[]): Record<string, number> {
+function kitStarts(charId: string, sequence: number, teammates: string[]): Record<string, boolean | number> {
+  const team = [charId, ...teammates]
+  const bane: Record<string, number> = team.some(inflictsHavocBane) ? { 'havoc-bane': baneLimit(charId, sequence, teammates) } : {}
   // Pack Hunt's second 10% needs three Fusion Resonators; without a team it starts met, like her Glory
   if (charId === 'lupa' && teammates.length > 0) {
-    return { 'lupa-pack-hunt-fusion': teammates.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1 }
+    return { ...bane, 'lupa-pack-hunt-fusion': teammates.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1 }
   }
-  if (charId !== 'cartethyia') return {}
+  // Her Forte needs the stacks on the target, so it goes as far as they do
+  if (charId === 'yangyang-xuanling') return { ...bane, 'xuanling-unbroken-vow': bane['havoc-bane'] }
+  if (isStrainTeam(team)) {
+    return {
+      ...bane,
+      [`${charId}-tune-strain`]: strainLimit(team),
+      // Denia is in Resonance Mode - Tune Strain then
+      'denia-etched-colors': false,
+      'denia-tune-boost': true,
+      'denia-tune-rate': Math.min(40, 0.8 * (offTuneRate(team) - 100)),
+    }
+  }
+  if (charId !== 'cartethyia') return bane
   const limit = erosionLimit(teammates)
-  return { 'cartethyia-imprint': limit > 3 ? limit - 1 : limit, 'cartethyia-howling-squall': Math.min(5, limit) }
+  return { ...bane, 'cartethyia-imprint': limit > 3 ? limit - 1 : limit, 'cartethyia-howling-squall': Math.min(5, limit) }
 }
 
 export function resolveWuwaCombat(
@@ -1178,10 +1218,15 @@ export function resolveWuwaCombat(
   teammates: string[] = [],
 ): WuwaResolvedCombat {
   return resolveEffects(
-    [...(KIT_EFFECTS[charId] ?? []), ...(STATUS_KITS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])],
+    [
+      ...(KIT_EFFECTS[charId] ?? []),
+      ...(STATUS_KITS[charId] ?? []),
+      ...(SEQUENCE_EFFECTS[charId] ?? []),
+      ...([charId, ...teammates].some(inflictsHavocBane) ? [HAVOC_BANE] : []),
+    ],
     sequence,
     settings,
-    kitStarts(charId, teammates),
+    kitStarts(charId, sequence, teammates),
   )
 }
 
@@ -1576,7 +1621,7 @@ export function resolveEffects(
     for (const [kind, value] of Object.entries(effect.amplify?.(context) ?? {}) as [AmplifyKind, number][]) {
       resolved.amplify[kind] = (resolved.amplify[kind] ?? 0) + value
     }
-    resolved.defIgnore += effect.defIgnore ?? 0
+    resolved.defIgnore += typeof effect.defIgnore === 'function' ? effect.defIgnore(context) : effect.defIgnore ?? 0
     resolved.resShred += effect.resShred?.(context) ?? 0
     resolved.lineScale.push(...(effect.lineScale?.(context) ?? []))
     resolved.retype.push(...(effect.retype ?? []))

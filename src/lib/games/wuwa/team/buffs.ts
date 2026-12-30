@@ -7,6 +7,8 @@ import {
   inflictsFusionBurst,
   inflictsHavocBane,
   inflictsNegativeStatus,
+  isStrainTeam,
+  offTuneRate,
   shiftsHack,
   shiftsTuneRupture,
   shiftsTuneStrain,
@@ -59,7 +61,7 @@ export type WuwaTeamBuff = {
   // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
   offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[]) => boolean),
   // Where its stacks start when that depends on the team (the receiver and the giver's other teammate)
-  startWith?: (others: string[]) => number,
+  startWith?: (others: string[], giverId: string) => number,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only for "the incoming Resonator", so only the teammate who leaves right before can give it (teamBuffs.ts)
@@ -164,6 +166,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   // Etched Colors: "Resonance Mode - Fusion Burst: All Resonators in the team gain 30% Fusion DMG Bonus"
   'denia': [{
     id: 'etched-colors',
+    // She plays Resonance Mode - Tune Strain with those who do
+    offByDefault: (receiver, _, team) => isStrainTeam([receiver, ...team]),
     label: 'Etched Colors: Fusion DMG Bonus (Fusion Burst, Entropy Shift)',
     stat: 'fusionDmg',
     element: 'fusionDmg',
@@ -409,12 +413,13 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       confidence: 'sourced',
     },
     {
-      id: 'interfered-marker',
+      // 8s after each Tune Break: about 40% of the damage, since a rotation saves its big hits for it (our own estimate)
+      id: 'interfered-marker-uptime',
       label: 'Interfered Marker: DMG from her Energy Regen (40% at 260%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
       stat: 'amplify:all',
-      toggle: { kind: 'switch', label: 'After a Tune Break' },
-      offByDefault: true,
-      value: (c) => (on(c) ? erAbove(c, 90, 160, 40) : 0),
+      toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
+      offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id) || shiftsTuneStrain(id)),
+      value: (c) => erAbove(c, 100, 160, 40) * stacks(c) / 100,
       confidence: 'unverified',
     },
   ],
@@ -445,7 +450,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'defIgnore',
       element: 'havocDmg',
       toggle: { kind: 'switch', label: 'They consume Havoc Bane' },
-      offByDefault: true,
+      offByDefault: (receiver) => receiver !== 'yangyang-xuanling',
       value: (c) => (on(c) ? 6 : 0),
       confidence: 'sourced',
     },
@@ -455,7 +460,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'resShred',
       element: 'havocDmg',
       toggle: { kind: 'switch', label: 'They consume Havoc Bane' },
-      offByDefault: true,
+      offByDefault: (receiver) => receiver !== 'yangyang-xuanling',
       value: (c) => (on(c) ? 12 : 0),
       confidence: 'sourced',
     },
@@ -585,14 +590,15 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     },
   ],
   // "every 1% of Off-Tune Buildup Rate grants a 0.2% ATK increase to all Resonators in the team for 4s, up to 25%". The rate
-  // is not in our data: starts at 100%, the base other skill text counts from
+  // is 100% for everyone, 50% more with Mornye or Lucielle
   'halo-of-starry-radiance': [
     {
       id: 'set-halo-of-starry-radiance',
       label: 'Halo of Starry Radiance 5pc: ATK for the team after healing, 0.2% per 1% of their Off-Tune Buildup Rate, up to 25%',
       stat: 'atkPct',
       wearerToo: true,
-      toggle: { kind: 'stacks', label: 'Their Off-Tune Buildup Rate, %', max: 125, start: 100 },
+      toggle: { kind: 'stacks', label: 'Their Off-Tune Buildup Rate, %', max: 125 },
+      startWith: (others, giver) => Math.min(125, offTuneRate([...others, giver])),
       value: (c) => 0.2 * Math.min(125, stacks(c)),
       confidence: 'sourced',
     },
@@ -883,7 +889,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: 15,
     toggle: { kind: 'switch', label: 'Tune Strain Outro' },
     // Resonators who inflict Tune Strain play with her in that mode
-    offByDefault: (receiver) => !shiftsTuneStrain(receiver),
+    offByDefault: (receiver, _, team) => !shiftsTuneStrain(receiver) && !isStrainTeam(team),
   }, {
     id: 'outro-more',
     label: 'Unfinished Lies: 25% more after they inflict Tune Strain - Shifting (Resonance Mode - Tune Strain)',

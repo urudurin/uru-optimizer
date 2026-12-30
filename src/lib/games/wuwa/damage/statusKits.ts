@@ -69,6 +69,13 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'denia-tune-rate',
+      label: 'Etched Colors: Tune Break Boost +8 per 10% of her Off-Tune Buildup Rate above 100%, up to 40 (Mornye in the team: 40)',
+      toggle: { kind: 'stacks', label: 'Tune Break Boost (0-40)', max: 40, start: 0 },
+      tuneBreakBoost: stacksOf,
+      confidence: 'sourced',
+    },
+    {
       id: 'denia-s6-burst',
       label: 'S6: the Erosion Field sets off Fusion Burst at three times its damage, once per Final Act - Breakdown Form (Resonance Mode - Fusion Burst)',
       minSequence: 6,

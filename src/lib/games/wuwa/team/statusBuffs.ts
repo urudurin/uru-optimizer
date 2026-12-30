@@ -1,4 +1,8 @@
-import { shiftsTuneStrain } from 'lib/games/wuwa/damage/setTriggers'
+import {
+  isStrainTeam,
+  offTuneRate,
+  shiftsTuneStrain,
+} from 'lib/games/wuwa/damage/setTriggers'
 import {
   dealsStatus,
   type StatusKind,
@@ -34,6 +38,9 @@ const boost = (id: string, label: string, value: number, toggle: string, extra: 
   ...extra,
 })
 
+// Denia is in Resonance Mode - Fusion Burst unless someone plays Tune Strain
+const noStrainMode = (receiverId: string, _: string, team: string[]) => !shiftsTuneStrain(receiverId) && !isStrainTeam(team)
+
 export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   // Off like her Confession's RES shred: she starts in Absolution, but plays Confession for Zani
   phoebe: [
@@ -56,8 +63,20 @@ export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     ),
     boost('etched-colors-tune', 'Etched Colors: Tune Break Boost +10 (Resonance Mode - Tune Strain)', 10, 'Tune Strain mode, Entropy Shift', {
       // On with her Tune Strain Outro (team/buffs.ts)
-      offByDefault: (receiver) => !shiftsTuneStrain(receiver),
+      offByDefault: noStrainMode,
     }),
+    // "When a Resonator in the team has an Off-Tune Buildup Rate over 100%, every 10% that runs over increases the
+    // Resonator's Tune Break Boost by 8, up to 40"
+    {
+      id: 'etched-colors-tune-rate',
+      label: 'Etched Colors: Tune Break Boost, 8 per 10% of their Off-Tune Buildup Rate above 100%, up to 40 (Mornye in the team: 40)',
+      stat: 'tuneBreakBoost',
+      toggle: { kind: 'stacks', label: 'Tune Break Boost (0-40)', max: 40 },
+      offByDefault: noStrainMode,
+      startWith: (others) => Math.min(40, 0.8 * (offTuneRate(others) - 100)),
+      value: (c) => (typeof c.setting === 'number' ? Math.min(40, c.setting) : 0),
+      confidence: 'sourced',
+    },
     boost('etched-colors-tune-s2', 'S2: Tune Break Boost +20 after they inflict Tune Strain - Shifting', 20, 'Tune Strain mode, after Shifting', {
       offByDefault: (receiver) => !shiftsTuneStrain(receiver),
       minSequence: 2,

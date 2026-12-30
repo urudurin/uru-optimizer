@@ -11,7 +11,7 @@
 // multipliers per stack and the Tune bases are from shenglanT25/wuwa-simulator-vue (MIT), which matched them to in-game
 // screenshots; the Frazzle curve is also in the datamine (Zani's 1507 rows, 30% to 249.51% for 1 to 10 stacks). Not checked in
 // our own screenshots yet. Assumed: enemy DEF ignore and RES shred work here as for other damage, and below level 90 the Tune
-// base falls like the status base. Not in: Havoc Bane, which deals no damage. Personal, non-commercial use.
+// base falls like the status base. Havoc Bane deals no damage, it lowers DEF: havocBaneLimit below. Personal, non-commercial use.
 
 export type StatusKind = 'frazzle' | 'erosion' | 'burst' | 'chafe' | 'flare'
 export type FixedKind = StatusKind | 'tune' | 'hack'
@@ -227,10 +227,16 @@ export const TUNE_STRAIN_PER_POINT = 0.12
 
 // Rover: Aero's Outro (Storm's Echo) raises the most Aero Erosion stacks a target can have from 3 to 6: "increase the maximum
 // stack of Aero Erosion the target can receive by 3". Chisa's (Resonant Thread of Closure) does the same for every Negative
-// Status; "Unstackable", so both together are counted as one. The other statuses' stacks stay as they are: set them by hand
+// Status, and so does Suisui's (Ceaseless Landscape); none of them stack, so together they are counted as one. The other
+// statuses' stacks stay as they are: set them by hand
 const EROSION_LIMIT = 3
 const EROSION_LIMIT_RAISED = 6
-export const erosionLimit = (team: string[]) => (team.includes('rover-aero') || team.includes('chisa') ? EROSION_LIMIT_RAISED : EROSION_LIMIT)
+export const erosionLimit = (team: string[]) => ['rover-aero', 'chisa', 'suisui'].some((id) => team.includes(id)) ? EROSION_LIMIT_RAISED : EROSION_LIMIT
+
+// "Havoc Bane stacks up to 3 times by default. Each stack reduces the target's DEF by 2%" (the game's own term text). Chisa's
+// Outro raises the limit by 3; Suisui's text leaves Havoc Bane out
+export const HAVOC_BANE_DEF = 2
+export const havocBaneLimit = (team: string[]) => (team.includes('chisa') ? 6 : 3)
 
 // A status line's stacks in a default rotation: the 3 more Rover: Aero allows are kept up too (our own estimate)
 export const defaultStacks = (kind: StatusKind, stacks: number, team: string[]) => (kind === 'erosion' ? stacks + erosionLimit(team) - EROSION_LIMIT : stacks)

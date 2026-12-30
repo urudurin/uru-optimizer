@@ -113,7 +113,13 @@ describe('standard builds for the Default team', () => {
 
   it('has Denia in Tune Strain mode for Qingxiao and Luuk Herssen', () => {
     for (const id of ['qingxiao', 'luuk-herssen']) {
-      expect(buffs(id)).toMatchObject({ 'denia:outro-all': 15, 'denia:outro-more': 25, 'denia:etched-colors-tune': 10 })
+      expect(buffs(id)).toMatchObject({
+        'denia:outro-all': 15,
+        'denia:outro-more': 25,
+        'denia:etched-colors-tune': 10,
+        'denia:etched-colors-tune-rate': 40,
+        'denia:etched-colors': 0,
+      })
     }
     expect(buffs('aemeath', { ...wuwaScoringDefaults('aemeath'), teammates: ['denia'] })).toMatchObject({ 'denia:etched-colors-tune': 0 })
   })

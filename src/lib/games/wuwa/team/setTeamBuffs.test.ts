@@ -71,8 +71,9 @@ describe('team buffs from full sets', () => {
     // Only the ATK of the text's first part, 0.2% per 1% of the 100% base rate, or 10% without Unison
     expect(total('hsin', { yinlin: 'pact-of-neonlight-leap' })).toBe(15)
     expect(total('hsin', { yinlin: 'pact-of-neonlight-leap' }, { 'yinlin:set-pact-of-neonlight-leap-tune': 50 })).toBe(30)
-    expect(total('hsin', { mornye: 'halo-of-starry-radiance' })).toBeCloseTo(20, 6)
-    expect(total('hsin', { mornye: 'halo-of-starry-radiance' }, { 'mornye:set-halo-of-starry-radiance': 125 })).toBeCloseTo(25, 6)
+    expect(total('hsin', { verina: 'halo-of-starry-radiance' })).toBeCloseTo(20, 6)
+    // Mornye's own Syntony Field takes the rate past the 125% that counts
+    expect(total('hsin', { mornye: 'halo-of-starry-radiance' })).toBeCloseTo(25, 6)
     // The Unison part only for who gains Unison
     expect(total('hsin', { verina: 'flower-of-tinged-yearning' })).toBe(25)
     expect(total('jinhsi', { verina: 'flower-of-tinged-yearning' })).toBe(25)

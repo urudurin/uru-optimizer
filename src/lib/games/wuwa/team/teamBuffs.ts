@@ -106,7 +106,7 @@ function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean, receiverId: st
   const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId, team) : buff.offByDefault
   if (off || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   if (buff.toggle?.kind !== 'stacks') return true
-  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId)) ?? buff.toggle.start ?? buff.toggle.max
+  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId), giverId) ?? buff.toggle.start ?? buff.toggle.max
 }
 
 // The sets these echoes complete (5 different ones, or 3 / 1 for the smaller sets), those with team buffs first

@@ -4,6 +4,7 @@ import {
   type DefaultRotationSpec,
 } from 'lib/games/wuwa/damage/defaultRotations'
 import { OUTRO_HITS } from 'lib/games/wuwa/damage/outroHits'
+import { isStrainTeam } from 'lib/games/wuwa/damage/setTriggers'
 import {
   baseTuneBreakBoost,
   countsAsStatus,
@@ -357,7 +358,9 @@ export function defaultRotation(charId: string, teammates: string[] = []): Rotat
     for (const hit of hits) if (hit.section === 'skill' || hit.section === 'liberation') counts[hit.key] = 1
   }
   const statusStacks: Rotation['statusStacks'] = {}
-  for (const [kind, line] of Object.entries(DEFAULT_STATUS_LINES[charId] ?? {}) as [StatusKind, { count: number, stacks: number }][]) {
+  // Denia is in Resonance Mode - Tune Strain there, without Fusion Burst
+  const statusLines = charId === 'denia' && isStrainTeam(teammates) ? {} : DEFAULT_STATUS_LINES[charId] ?? {}
+  for (const [kind, line] of Object.entries(statusLines) as [StatusKind, { count: number, stacks: number }][]) {
     counts[`status:${kind}`] = line.count
     statusStacks[kind] = defaultStacks(kind, line.stacks, teammates)
   }

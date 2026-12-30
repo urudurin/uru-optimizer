@@ -115,7 +115,7 @@ export function RotationCard({ charId, rotation, teammates, mainEcho, damage, on
   onMode: (rotation: Rotation, combatSettings: RotationMode['combatSettings']) => void,
 }) {
   const hits = characterHits(charId)
-  const modes = rotationModes(charId)
+  const modes = rotationModes(charId, teammates)
   const estimate = estimatedEnergyRegen(charId, rotation, teammates)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {

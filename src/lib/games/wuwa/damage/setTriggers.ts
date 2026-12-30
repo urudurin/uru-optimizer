@@ -164,6 +164,16 @@ export const inflictsFusionBurst = (id: string) => FUSION_BURST.has(id)
 // Who inflicts each "- Shifting" themselves
 export const shiftsTuneRupture = (id: string) => TUNE_RUPTURE.has(id)
 export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
+// The two whose own kit always plays Tune Strain: in their teams Denia and Lynae pick that Resonance Mode too, and Mornye
+// has something to respond to
+const PLAYS_TUNE_STRAIN = who('luuk-herssen', 'qingxiao')
+export const isStrainTeam = (team: string[]) => team.some((id) => PLAYS_TUNE_STRAIN.has(id))
+// "While <Resonator> is in the team, the max stack limit of Tune Strain - Interfered on a target is increased by 1"
+const ANSWERS_TUNE_STRAIN = who('lynae', 'mornye', 'luuk-herssen', 'denia', 'qingxiao')
+export const strainLimit = (team: string[]) => 1 + new Set(team.filter((id) => ANSWERS_TUNE_STRAIN.has(id))).size
+// Everyone's Off-Tune Buildup Rate, in percent: Mornye's Syntony Field and Lucielle's Reel-In Ready each
+// give the team 50% more
+export const offTuneRate = (team: string[]) => 100 + 50 * ['mornye', 'lucielle'].filter((id) => team.includes(id)).length
 export const shiftsHack = (id: string) => HACK.has(id)
 
 // More of the lists above, for weapons' conditions (damage/weaponEffects.ts)
