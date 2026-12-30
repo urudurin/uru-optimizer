@@ -27,6 +27,11 @@ describe('ZZZ damage dealer sets', () => {
     }
   })
 
+  it('Sunbringer: Monument of the Star with Woodpecker Electro first (the user)', () => {
+    expect(DAMAGE_SETS['1601'].map((set) => set.twoPiece)).toEqual(['woodpecker-electro', 'inferno-metal', 'thorned-rose'])
+    expect(DAMAGE_SETS['1601'].every((set) => set.fourPiece === 'monument-of-the-star')).toBe(true)
+  })
+
   it('cover every damage dealer with a default rotation but Miyabi (own preset) and Remielle', () => {
     expect(Object.keys(DEFAULT_ROTATIONS).filter((id) => !DAMAGE_SETS[id])).toEqual(['1091', '1581'])
   })

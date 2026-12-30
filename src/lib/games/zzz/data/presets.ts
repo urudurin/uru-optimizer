@@ -106,69 +106,116 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
   '1621': [KING, { fourPiece: 'swing-jazz', twoPiece: 'moonlight-lullaby' }, { fourPiece: 'bloodwing-nocturne', twoPiece: 'swing-jazz' }],
 }
 
-// 4-pieces for damage dealers without a preset, by their own rotation damage (Dec 30 2026, unverified): every 4-piece with
-// every 2-piece at benchmark substats, their own S-rank W-Engine and no squad, on the default rotations; a second one only
-// within about 5%. Left out where the agent can't be counted on for the condition: Fanged, Inferno and Thunder Metal's
-// 4-pieces but for Anomaly agents of that attribute, Shadow Harmony without Aftershocks or Dash Attacks, squad sets.
-// Hormone Punk counted at half uptime, Chaotic Metal without Corruption but for Ether Anomaly agents. Remielle has none: most
-// of her damage (Luminize) isn't modelled
+// Sets for damage dealers without a preset, by their own rotation damage (Dec 30 2026, unverified): every 4-piece with every
+// 2-piece on the default rotations, with their own S-rank W-Engine, 24 useful substat rolls and typical squad buffs (DMG +40%,
+// ATK +1,000 and CRIT DMG +30%; Anomaly agents no CRIT DMG, Armorers DMG only). Measured without a squad first, which
+// overrated the attributes' 10% DMG 2-pieces: squads give a lot of DMG Bonus already. Other 2-pieces within about 1.5% are
+// listed, another 4-piece within about 5%; within 1% the order without a squad stands. Left out where the agent can't be
+// counted on for the condition: Fanged, Inferno and Thunder Metal's 4-pieces but for Anomaly agents of that attribute, Shadow
+// Harmony without Aftershocks or Dash Attacks, squad sets. Hormone Punk counted at half uptime, Chaotic Metal without
+// Corruption but for Ether Anomaly agents. Remielle has none: most of her damage (Luminize) isn't modelled
 export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Nekomata
   '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
   // Soldier 11
-  '1041': [{ fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'inferno-metal' }],
+  '1041': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, {
+    fourPiece: 'puffer-electro',
+    twoPiece: 'branch-blade-song',
+  }],
   // Yidhari
-  '1051': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }],
+  '1051': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'polar-metal' }],
   // Corin
-  '1061': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'branch-blade-song' }],
+  '1061': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
   // Billy
   '1081': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
   // Anton
-  '1111': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'dawns-bloom', twoPiece: 'woodpecker-electro' }],
+  '1111': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'dawns-bloom',
+    twoPiece: 'woodpecker-electro',
+  }],
   // Burnice
   '1171': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
   // Grace
-  '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'chaos-jazz', twoPiece: 'thunder-metal' }],
+  '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'feathered-fate', twoPiece: 'thunder-metal' }, {
+    fourPiece: 'chaos-jazz',
+    twoPiece: 'feathered-fate',
+  }],
   // Ellen
-  '1191': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }],
+  '1191': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'polar-metal',
+    twoPiece: 'woodpecker-electro',
+  }],
   // Harumasa
-  '1201': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'shadow-harmony', twoPiece: 'thunder-metal' }],
+  '1201': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'shadow-harmony',
+    twoPiece: 'thunder-metal',
+  }],
   // Yanagi
-  '1221': [{ fourPiece: 'chaos-jazz', twoPiece: 'thunder-metal' }, { fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }],
+  '1221': [{ fourPiece: 'feathered-fate', twoPiece: 'thunder-metal' }, { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' }, {
+    fourPiece: 'thunder-metal',
+    twoPiece: 'chaos-jazz',
+  }],
   // Zhu Yuan
-  '1241': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'chaotic-metal' }],
+  '1241': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'the-sky-ablaze', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'woodpecker-electro',
+    twoPiece: 'chaotic-metal',
+  }],
   // Jane
-  '1261': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  '1261': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Piper
-  '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Hugo
-  '1291': [{ fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }, { fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }],
+  '1291': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }, {
+    fourPiece: 'polar-metal',
+    twoPiece: 'woodpecker-electro',
+  }],
   // Orphie & Magus
-  '1301': [{ fourPiece: 'shadow-harmony', twoPiece: 'branch-blade-song' }, { fourPiece: 'woodpecker-electro', twoPiece: 'shadow-harmony' }],
+  '1301': [{ fourPiece: 'shadow-harmony', twoPiece: 'woodpecker-electro' }, { fourPiece: 'shadow-harmony', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'woodpecker-electro',
+    twoPiece: 'shadow-harmony',
+  }],
   // Evelyn
-  '1321': [{ fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'inferno-metal' }],
+  '1321': [{ fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'puffer-electro',
+    twoPiece: 'inferno-metal',
+  }],
   // Vivian
-  '1331': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }],
+  '1331': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaos-jazz' }],
   // Alice
-  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Manato
-  '1441': [{ fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
+  '1441': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }, {
+    fourPiece: 'yunkui-tales',
+    twoPiece: 'woodpecker-electro',
+  }],
   // Seed
-  '1461': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  '1461': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, {
+    fourPiece: 'puffer-electro',
+    twoPiece: 'branch-blade-song',
+  }],
   // Banyue
-  '1471': [{ fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
+  '1471': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
   // Aria
-  '1501': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }],
+  '1501': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaos-jazz' }],
   // Pyrois
-  '1551': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'chaotic-metal' }],
+  '1551': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'woodpecker-electro' }, { fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, {
+    fourPiece: 'woodpecker-electro',
+    twoPiece: 'branch-blade-song',
+  }],
   // Velina
   '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }],
-  // Sunbringer
-  '1601': [{ fourPiece: 'monument-of-the-star', twoPiece: 'inferno-metal' }, { fourPiece: 'thorned-rose', twoPiece: 'inferno-metal' }],
+  // Sunbringer: the 2-pieces in the user's order. CRIT Rate still counts past 100% (Laceration), so Woodpecker's 8% holds its value in a squad
+  '1601': [{ fourPiece: 'monument-of-the-star', twoPiece: 'woodpecker-electro' }, { fourPiece: 'monument-of-the-star', twoPiece: 'inferno-metal' }, {
+    fourPiece: 'monument-of-the-star',
+    twoPiece: 'thorned-rose',
+  }],
   // Claret
-  '1611': [{ fourPiece: 'thorned-rose', twoPiece: 'thunder-metal' }],
+  '1611': [{ fourPiece: 'thorned-rose', twoPiece: 'woodpecker-electro' }, { fourPiece: 'thorned-rose', twoPiece: 'thunder-metal' }],
   // Severian
-  '1631': [{ fourPiece: 'woodpecker-electro', twoPiece: 'wuthering-salon' }, { fourPiece: 'dawns-bloom', twoPiece: 'wuthering-salon' }],
+  '1631': [{ fourPiece: 'woodpecker-electro', twoPiece: 'wuthering-salon' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'dawns-bloom',
+    twoPiece: 'branch-blade-song',
+  }],
   // Phoenix
   '1641': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
 }
@@ -431,7 +478,7 @@ export function getPreset(agent: AgentData): BuildPreset {
         agent.specialty === 'Stun' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
       }The main stats are a generic ${agent.specialty} starting point`
       : damageSets
-      ? `Sets picked by ${agent.name}'s own damage on the default rotation, best first. The main stats are a generic ${agent.specialty} starting point`
+      ? `Sets picked by ${agent.name}'s own damage with squad buffs, best first. The same 4-piece with other 2-pieces is close, so use your better discs. The main stats are a generic ${agent.specialty} starting point`
       : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
     source: GENERIC_SOURCE,
     confidence: 'unverified',
