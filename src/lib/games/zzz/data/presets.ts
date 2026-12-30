@@ -51,13 +51,18 @@ const CRIT_SUBS = [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG]
 // Assault, Astral Voice, Hormone Punk's half uptime, Shining Aria's stunned enemy)
 const OWN_SWEEP = 'Our own, from comparing sets and main stats with the damage calculator and the skill text'
 
-// 4-pieces for Support and Defense agents, worn for what they give the squad (Dec 30 2026, unverified). Ranked by the
+// 4-pieces for Support, Defense and Stun agents, worn for what they give the squad (Dec 30 2026, unverified). Ranked by the
 // agent's and a fitting main damage dealer's rotation damage together, two damage dealers each: Moonlight Lullaby 18% for
 // Supports, Bunny in Wonderland 18% for Defense agents, Swing Jazz and Proto Punk 15% for anyone, so the first is also the
 // longest lasting (25s against 10-12s). Two agents with the same set don't add up, hence the others. The 2-piece raises what
 // the agent's buff or shield grows with
 const supportSets = (twoPiece: string): SetChoice[] => ['moonlight-lullaby', 'swing-jazz'].map((fourPiece) => ({ fourPiece, twoPiece }))
 const defenseSets = (twoPiece: string): SetChoice[] => ['bunny-in-wonderland', 'proto-punk', 'swing-jazz'].map((fourPiece) => ({ fourPiece, twoPiece }))
+// King of the Summit gives the squad CRIT DMG +15%, doubled from 50% CRIT Rate on the wearer (Woodpecker's 2-piece helps):
+// clearly ahead at 50%, behind Swing Jazz and Proto Punk below it. Daze isn't modelled, so Shockstar Disco's 4-piece could
+// not be compared
+const KING: SetChoice = { fourPiece: 'king-of-the-summit', twoPiece: 'woodpecker-electro' }
+const stunSets = (twoPiece: string): SetChoice[] => [KING, ...['swing-jazz', 'proto-punk'].map((fourPiece) => ({ fourPiece, twoPiece }))]
 
 export const SQUAD_SETS: Record<string, SetChoice[]> = {
   // Nicole: her DEF shred is fixed, so Energy Regen for more EX Specials
@@ -82,6 +87,23 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
   // Zhao and Robin: HP
   '1341': defenseSets('yunkui-tales'),
   '1661': defenseSets('yunkui-tales'),
+  // Anby, Koleda, Lycaon, Lighter, Qingyi, Pulchra: Impact, which Lighter's and Qingyi's own bonuses grow with too
+  '1011': stunSets('shockstar-disco'),
+  '1101': stunSets('shockstar-disco'),
+  '1141': stunSets('shockstar-disco'),
+  '1161': stunSets('shockstar-disco'),
+  '1251': stunSets('shockstar-disco'),
+  '1351': stunSets('shockstar-disco'),
+  // Trigger, Dialyn, Norma: their kits grow with CRIT Rate
+  '1361': stunSets('woodpecker-electro'),
+  '1481': stunSets('woodpecker-electro'),
+  '1571': stunSets('woodpecker-electro'),
+  // Ju Fufu: ATK
+  '1391': stunSets('hormone-punk'),
+  // Nangong Yu: Anomaly Mastery. Her Anomaly teams deal most of their damage without CRIT
+  '1511': [...stunSets('phaethons-melody').slice(1), KING],
+  // Roxy: Energy Regen. Swing Jazz for Anomaly agents, Bloodwing Nocturne's Sharp DMG for Armorers (from 50% CRIT Rate)
+  '1621': [KING, { fourPiece: 'swing-jazz', twoPiece: 'moonlight-lullaby' }, { fourPiece: 'bloodwing-nocturne', twoPiece: 'swing-jazz' }],
 }
 
 export const PRESETS: Record<string, BuildPreset> = {
@@ -337,7 +359,9 @@ export function getPreset(agent: AgentData): BuildPreset {
     ...(SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack),
     sets: squadSets ?? [],
     notes: squadSets
-      ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. The main stats are a generic ${agent.specialty} starting point`
+      ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. ${
+        agent.specialty === 'Stun' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
+      }The main stats are a generic ${agent.specialty} starting point`
       : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
     source: GENERIC_SOURCE,
     confidence: 'unverified',
