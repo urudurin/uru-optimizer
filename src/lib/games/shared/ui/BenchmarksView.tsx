@@ -31,7 +31,8 @@ export type BenchmarksData = {
   // The benchmark's set bonus, e.g. "4pc Viridescent Venerer"
   sets: string,
   // The character's own gear, when complete: its damage and DPS score
-  current?: { damage: number, score?: DamageScore },
+  // noWeapon ('weapon', 'W-Engine') when they have none saved: no DPS score then (shared/ui/BuildRating.tsx NoWeapon)
+  current?: { damage: number, score?: DamageScore, noWeapon?: string },
   // Where the pieces came from
   basis: string,
 }
@@ -125,7 +126,11 @@ export function BenchmarksView({ description, picker, mode, onMode, metadata, te
               {data.current && (
                 <Text size='xs'>
                   {`Your build: ${formatNumber(Math.round(data.current.damage))} damage${
-                    data.current.score ? ` · DPS score ${data.current.score.percent}% · ${data.current.score.rating}` : ''
+                    data.current.noWeapon
+                      ? ` · no ${data.current.noWeapon} saved, so no DPS score`
+                      : data.current.score
+                      ? ` · DPS score ${data.current.score.percent}% · ${data.current.score.rating}`
+                      : ''
                   }`}
                 </Text>
               )}

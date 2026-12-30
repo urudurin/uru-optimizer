@@ -36,6 +36,7 @@ import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
   BuildRating,
   DPS_SCORE_LABEL,
+  type NoWeapon,
 } from 'lib/games/shared/ui/BuildRating'
 import {
   type ReactNode,
@@ -109,13 +110,15 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
 
 export type ScoringTeammate = { id: string, name: string, icon?: string }
 
-export function CharacterScoringPanel({ name, score, gearRating, supportRating, scoring, teammates, slots, defaultText, setup }: {
+export function CharacterScoringPanel({ name, score, gearRating, supportRating, noWeapon, scoring, teammates, slots, defaultText, setup }: {
   name: string,
   score: DamageScore,
   // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
   // their stats, with their own damage as a line under it, since it isn't why they're played
   gearRating?: { score?: GearScore, label: string },
   supportRating?: SupportScore,
+  // Set while the character has no weapon: shown instead of the DPS or support score
+  noWeapon?: NoWeapon,
   // useScoringSetup's result (the setup's type doesn't matter here)
   scoring: Omit<ScoringSetup<unknown>, 'settings' | 'custom' | 'edit'>,
   teammates: ScoringTeammate[],
@@ -138,8 +141,8 @@ export function CharacterScoringPanel({ name, score, gearRating, supportRating, 
       {rating
         ? (
           <>
-            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} />
-            {supportRating && supportRating.parts.length > 1 && (
+            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} noWeapon={noWeapon} />
+            {supportRating && !noWeapon && supportRating.parts.length > 1 && (
               <Stack gap={0} align='center'>
                 {supportRating.parts.map((part) => (
                   <Text key={part.kind} size='xs' c='dimmed' ta='center' title={part.names.join('\n')}>
@@ -148,17 +151,19 @@ export function CharacterScoringPanel({ name, score, gearRating, supportRating, 
                 ))}
               </Stack>
             )}
-            <Text size='xs' c='dimmed' ta='center'>
-              {supportRating
-                ? 'Rated as a support, by what their stats give the team. Set effects aren\'t in it.'
-                : 'Rated as a support, by substats rather than their own damage.'}
-            </Text>
+            {!(noWeapon && supportRating) && (
+              <Text size='xs' c='dimmed' ta='center'>
+                {supportRating
+                  ? 'Rated as a support, by what their stats give the team. Set effects aren\'t in it.'
+                  : 'Rated as a support, by substats rather than their own damage.'}
+              </Text>
+            )}
           </>
         )
-        : <BuildRating score={score} label={DPS_SCORE_LABEL} />}
+        : <BuildRating score={score} label={DPS_SCORE_LABEL} noWeapon={noWeapon} />}
       <Text size='xs' c='dimmed' ta='center'>
         {`Rotation damage ${formatNumber(Math.round(score.damage))}${
-          rating && score.ofBenchmark !== undefined ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's` : ''
+          noWeapon ? ` without a ${noWeapon.weapon}` : rating && score.ofBenchmark !== undefined ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's` : ''
         }`}
       </Text>
       <Group gap='xs' justify='center'>

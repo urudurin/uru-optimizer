@@ -40,6 +40,9 @@ export type CharacterKind<Owner, Piece extends { id: string }> = {
   // The loadout's gear score (shared/gearScore.ts scoreBuild), for the rating and Sort by effective substats, and its label
   buildScore: (owner: Owner, worn: Piece[]) => GearScore | undefined,
   buildScoreLabel: string,
+  // 'weapon' or 'W-Engine'; without one there's no DPS or support score (shared/ui/BuildRating.tsx NoWeapon)
+  weaponNoun: string,
+  hasWeapon: (owner: Owner) => boolean,
   // Rated by their support score (the gear score without one) even when there's a DPS score
   isSupport: (owner: Owner) => boolean,
   // What a support's gear gives the team (shared/supportScore.ts); undefined when none of it depends on their stats
@@ -67,7 +70,10 @@ export function CharacterKindMenu<Owner, Piece extends { id: string }>({ kind, o
   const characterId = kind.characterId(owner)
   const builds = useSavedBuilds(kind.game, characterId)
   const worn = kind.wornBy(owner, gearById)
-  const scoreOf = (o: Owner) => kind.supportScore(o, kind.wornBy(o, gearById)) ?? kind.buildScore(o, kind.wornBy(o, gearById))
+  const scoreOf = (o: Owner) => {
+    const gear = kind.wornBy(o, gearById)
+    return (kind.hasWeapon(o) ? kind.supportScore(o, gear) : undefined) ?? kind.buildScore(o, gear)
+  }
   const piecesOf = (pieceIds: string[]) => pieceIds.flatMap((pieceId) => gearById.get(pieceId) ?? [])
 
   return (
@@ -108,7 +114,14 @@ export function CharacterBuildRating<Owner, Piece extends { id: string }>({ kind
   worn: Piece[],
 }) {
   const support = kind.supportScore(owner, worn)
-  if (support) return <BuildRating score={support} label={SUPPORT_SCORE_LABEL} />
-  const dpsScore = kind.isSupport(owner) ? undefined : rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
+  if (support) {
+    const noWeapon = kind.hasWeapon(owner)
+      ? undefined
+      : { weapon: kind.weaponNoun, gear: kind.buildScore(owner, worn), gearLabel: kind.buildScoreLabel }
+    return <BuildRating score={support} label={SUPPORT_SCORE_LABEL} noWeapon={noWeapon} />
+  }
+  const dpsScore = kind.isSupport(owner) || !kind.hasWeapon(owner)
+    ? undefined
+    : rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
   return <BuildRating score={dpsScore ?? kind.buildScore(owner, worn)} label={dpsScore ? DPS_SCORE_LABEL : kind.buildScoreLabel} />
 }

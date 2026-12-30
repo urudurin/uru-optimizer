@@ -982,6 +982,9 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               rows={wuwaStatRows(toDisplayStats(build.stats), element)}
               rating={pickedSupportScore ?? pickedDpsScore ?? wuwaBuildScore(character, build.echoes, pickedWeights)}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
+              noWeapon={character.weaponId !== undefined
+                ? undefined
+                : { weapon: 'weapon', gear: wuwaBuildScore(character, build.echoes, pickedWeights), gearLabel: 'Echo score' }}
               footer={<Text size='xs' c='dimmed'>Pick the main echo (its skill) yourself: echo skills don't change the overview screen.</Text>}
               gear={build.echoes.map((echo) => (
                 <EchoCard
@@ -1049,7 +1052,12 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     },
     footer: (
       <>
-        <RememberDamageScore game='wuwa' characterId={character.charId} pieceIds={wornEchoes.map((e) => e.id)} score={currentDpsScore} />
+        <RememberDamageScore
+          game='wuwa'
+          characterId={character.charId}
+          pieceIds={wornEchoes.map((e) => e.id)}
+          score={character.weaponId !== undefined ? currentDpsScore : undefined}
+        />
       </>
     ),
   }

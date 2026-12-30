@@ -190,6 +190,8 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   isSupport: (build) => AGENTS[build.agentId] !== undefined && isSupportAgent(AGENTS[build.agentId]),
   supportScore: zzzSupportScore,
   buildScoreLabel: 'Disc score',
+  weaponNoun: 'W-Engine',
+  hasWeapon: (build) => Boolean(build.wEngineId),
   scoring: (build) => {
     const worn = wornNow(build)
     return {

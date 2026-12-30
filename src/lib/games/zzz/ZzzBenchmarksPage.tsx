@@ -146,7 +146,15 @@ export function ZzzBenchmarksPage() {
       basis: own
         ? `${agent.name}'s worn discs and ${engine} against the best of the listed (or usual) sets, the worn ones and the main stats, ${level}.`
         : `A plain build (nothing worn): six +15 S-rank discs, ${engine}, ${level}.`,
-      ...(own ? { current: { damage: inputs.input.score({}), score: zzzDamageScore(input, setup.damageSetup, variants, setupFor) } } : {}),
+      ...(own
+        ? {
+          current: {
+            damage: inputs.input.score({}),
+            score: zzzDamageScore(input, setup.damageSetup, variants, setupFor),
+            noWeapon: build.wEngineId ? undefined : 'W-Engine',
+          },
+        }
+        : {}),
     }
   }, [key, roster, discs])
 

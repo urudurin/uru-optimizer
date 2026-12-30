@@ -73,15 +73,15 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!score) return <>{fallback}</>
 
   const name = characterName(character.charId)
+  const gearScore = wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, { characters: roster, echoes }))
   const teammateOptions = roster.filter((c) => c.charId !== character.charId).map((c) => ({ value: c.charId, label: characterName(c.charId) }))
 
   return (
     <CharacterScoringPanel
       name={name}
       score={score}
-      gearRating={isSupport(character.charId)
-        ? { score: wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, { characters: roster, echoes })), label: 'Echo score' }
-        : undefined}
+      gearRating={isSupport(character.charId) ? { score: gearScore, label: 'Echo score' } : undefined}
+      noWeapon={character.weaponId === undefined ? { weapon: 'weapon', gear: gearScore, gearLabel: 'Echo score' } : undefined}
       supportRating={wuwaSupportScore(character, worn)}
       scoring={scoring}
       slots={2}

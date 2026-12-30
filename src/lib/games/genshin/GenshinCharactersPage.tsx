@@ -137,6 +137,8 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   setNameOf: (artifact) => artifact.setName,
   buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Artifact score',
+  weaponNoun: 'weapon',
+  hasWeapon: (character) => character.weapon !== undefined,
   isSupport: (character) => isSupport(character.id),
   supportScore: genshinSupportScore,
   scoring: (character) => ({

@@ -73,6 +73,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   }
   const score = zzzDamageScore(input, setup.damageSetup, zzzBenchmarkVariants(worn, zzzMetadata(agent)), setupFor)
   if (!score) return <>{fallback}</>
+  const gearScore = zzzBuildScore(build, worn, { builds: roster, discs })
 
   const teammateOptions = [...new Map(roster.filter((b) => b.agentId !== agent.id && AGENTS[b.agentId]).map((b) => [b.agentId, b.name]))]
     .map(([value, label]) => ({ value, label }))
@@ -82,7 +83,8 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     <CharacterScoringPanel
       name={agent.name}
       score={score}
-      gearRating={isSupportAgent(agent) ? { score: zzzBuildScore(build, worn, { builds: roster, discs }), label: 'Disc score' } : undefined}
+      gearRating={isSupportAgent(agent) ? { score: gearScore, label: 'Disc score' } : undefined}
+      noWeapon={build.wEngineId ? undefined : { weapon: 'W-Engine', gear: gearScore, gearLabel: 'Disc score' }}
       supportRating={zzzSupportScore(build, worn)}
       scoring={scoring}
       slots={2}

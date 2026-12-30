@@ -71,15 +71,15 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
   )
   if (!score) return <>{fallback}</>
 
+  const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts }))
   const iconOf = (id: string) => images.characters[id.startsWith('Traveler') ? 'Traveler' : id]?.icon ?? images.characters[id]?.icon
 
   return (
     <CharacterScoringPanel
       name={character.name}
       score={score}
-      gearRating={isSupport(character.id)
-        ? { score: genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts })), label: 'Artifact score' }
-        : undefined}
+      gearRating={isSupport(character.id) ? { score: gearScore, label: 'Artifact score' } : undefined}
+      noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
       supportRating={genshinSupportScore(character, worn)}
       scoring={scoring}
       slots={3}

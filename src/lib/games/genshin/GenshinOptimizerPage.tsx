@@ -1042,6 +1042,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
               rows={genshinStatRows(character, build.stats)}
               rating={pickedSupportScore ?? pickedDpsScore ?? genshinBuildScore(character, build.artifacts, pickedWeights)}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Artifact score'}
+              noWeapon={character.weapon
+                ? undefined
+                : { weapon: 'weapon', gear: genshinBuildScore(character, build.artifacts, pickedWeights), gearLabel: 'Artifact score' }}
               gear={build.artifacts.map((artifact) => (
                 <ArtifactCard
                   key={artifact.id}
@@ -1094,7 +1097,12 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
     },
     footer: (
       <>
-        <RememberDamageScore game='genshin' characterId={character.id} pieceIds={worn.map((a) => a.id)} score={currentDpsScore} />
+        <RememberDamageScore
+          game='genshin'
+          characterId={character.id}
+          pieceIds={worn.map((a) => a.id)}
+          score={character.weapon ? currentDpsScore : undefined}
+        />
       </>
     ),
   }

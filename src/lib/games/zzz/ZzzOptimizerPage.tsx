@@ -1122,6 +1122,9 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               rows={zzzStatRows(best.display, agent.specialty)}
               rating={pickedSupportScore ?? pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6)}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Disc score'}
+              noWeapon={loadout.wEngineId
+                ? undefined
+                : { weapon: 'W-Engine', gear: scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6), gearLabel: 'Disc score' }}
               notes={best.warnings}
               gear={best.discs.map((disc) => (
                 <DiscCard
@@ -1176,7 +1179,12 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     },
     footer: (
       <>
-        <RememberDamageScore game='zzz' characterId={agent.id} pieceIds={currentDiscs.map((d) => d.id)} score={currentDpsScore} />
+        <RememberDamageScore
+          game='zzz'
+          characterId={agent.id}
+          pieceIds={currentDiscs.map((d) => d.id)}
+          score={loadout.wEngineId ? currentDpsScore : undefined}
+        />
       </>
     ),
   }

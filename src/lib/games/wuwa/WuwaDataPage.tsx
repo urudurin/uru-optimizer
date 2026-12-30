@@ -189,7 +189,7 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
           {unarmed > 0 && (
             <Stack gap={6} mt='sm'>
               <Text size='xs' c='dimmed'>
-                {`${unarmed} ${unarmed === 1 ? 'Resonator has' : 'Resonators have'} no weapon, so their damage and echo scores aren't right yet.`}
+                {`${unarmed} ${unarmed === 1 ? 'Resonator has' : 'Resonators have'} no weapon, so they get no DPS or support score yet.`}
               </Text>
               <Button size='xs' variant='default' onClick={onSetup}>Quick setup</Button>
             </Stack>

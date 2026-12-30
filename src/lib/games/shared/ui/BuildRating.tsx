@@ -22,8 +22,27 @@ const SUPPORT_ENERGY_TITLE = 'Too little to have the Burst or Liberation back ev
 const ENERGY_TITLE = 'Too little to have the Burst or Liberation back every rotation, so the DPS score leaves '
   + 'out the part of its damage that comes late; the benchmark has to pay for its energy too. An estimate from the rotation and the team: change it on the Rotation card'
 
-export function BuildRating({ score, label }: { score?: GearScore, label: string }) {
+// A character saved without a weapon: their DPS or support score would be far too low (a weapon's base ATK and stats are
+// missing), so BuildRating says so instead and shows the gear score, which doesn't need one
+export type NoWeapon = { weapon: string, gear?: GearScore, gearLabel: string }
+
+export function BuildRating({ score, label, noWeapon }: { score?: GearScore, label: string, noWeapon?: NoWeapon }) {
   if (!score) return null
+  if (noWeapon && label !== noWeapon.gearLabel) {
+    // 'the support score', 'the DPS score'
+    const missing = label === DPS_SCORE_LABEL ? label : label.toLowerCase()
+    return (
+      <div className={gear.buildRating} title={`The ${missing} needs their ${noWeapon.weapon}. Without it the score would be far too low`}>
+        <div className={gear.buildRatingValue}>{`No ${noWeapon.weapon} saved`}</div>
+        <div className={gear.buildRatingLabel}>{`Add one to see the ${missing}`}</div>
+        {noWeapon.gear && (
+          <div className={gear.buildRatingNote} title={GEAR_TITLE}>
+            {`${noWeapon.gearLabel} ${noWeapon.gear.percent.toFixed(1)}% · ${noWeapon.gear.rating}`}
+          </div>
+        )}
+      </div>
+    )
+  }
   // DPS scores lead with the plain share of the benchmark's damage: the HSR scale starts at a build without
   // substats, which already does most of that damage, so its percent and grade look far lower than the build is
   if (score.ofBenchmark !== undefined) {

@@ -130,6 +130,7 @@ export function GenshinBenchmarksPage() {
           current: {
             damage: rotationDamageOf(inputs.input),
             score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor),
+            noWeapon: character.weapon ? undefined : 'weapon',
           },
         }
         : {}),

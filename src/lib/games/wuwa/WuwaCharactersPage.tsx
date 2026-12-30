@@ -156,6 +156,8 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   setNameOf: (echo) => SONATA_SETS[echo.setId]?.name ?? echo.setId,
   buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Echo score',
+  weaponNoun: 'weapon',
+  hasWeapon: (character) => character.weaponId !== undefined,
   isSupport: (character) => isSupport(character.charId),
   supportScore: wuwaSupportScore,
   scoring: (character) => ({
