@@ -24,6 +24,7 @@ import {
 } from 'lib/games/shared/statSimulation'
 import { characterHits } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
+import { setOptionPieces } from 'lib/games/wuwa/data/gameData'
 import {
   avgRollPct,
   maxRoll,
@@ -191,7 +192,7 @@ export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadat
       ) => (MAIN_STAT_MAX[echo.cost]?.[stat as StatKey] === undefined ? undefined : { ...echo, mainStat: stat as StatKey, level: MAX_ECHO_LEVEL }),
       // Different echoes, so the set counts every one
       withSet: (echo, setId) => ({ ...echo, setId, defId: `benchmark-${echo.id}` }),
-      setPattern: (option, pieces) => (option.length === 1 ? [pieces] : [2, pieces - 2]),
+      setPattern: setOptionPieces,
     })
   )
 }

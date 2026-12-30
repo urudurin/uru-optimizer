@@ -27,3 +27,19 @@ export const WEAPON_TYPES: Record<number, string> = { 1: 'Broadblade', 2: 'Sword
 export function characterName(id: string): string {
   return CHARACTERS[id]?.name ?? id.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
 }
+
+// Pieces that complete a set: 5, or 3 or 1 for the small ones
+export const fullPieces = (setId: string): number => SONATA_SETS[setId]?.fullPieces ?? 5
+
+// How many of a loadout's echoes each set of a recommended option takes: one set alone all of them, a small set next to
+// others its full 3 or 1, and the rest 2 each
+export function setOptionPieces(option: string[], echoes: number): number[] {
+  if (option.length === 1) return [echoes]
+  return option.map((setId) => (fullPieces(setId) < 5 ? fullPieces(setId) : 2))
+}
+
+// A recommended option as the optimizer's set filters: its small set (or the only one) complete, the rest as 2-pieces
+export function setOptionFilters(option: string[]): { fullSet: string | null, twoPieceSets: string[] } {
+  const fullSet = option.length === 1 ? option[0] : option.find((setId) => fullPieces(setId) < 5) ?? null
+  return { fullSet, twoPieceSets: option.filter((setId) => setId !== fullSet).slice(0, 2) }
+}

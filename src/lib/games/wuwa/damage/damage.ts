@@ -69,7 +69,9 @@ export const MAX_SKILL_LEVEL = 10
 export const DEFAULT_SKILL_LEVEL = 10
 
 // The DMG bonus stat each type takes, on top of the element's
-const TYPE_BONUS: Partial<Record<HitType, ShownStat>> = {
+const TYPE_CRIT: Partial<Record<HitType, 'heavyCrit' | 'echoCrit'>> = { heavy: 'heavyCrit', echo: 'echoCrit' }
+const TYPE_BONUS: Partial<Record<HitType, ShownStat | 'echoDmg'>> = {
+  echo: 'echoDmg',
   basic: 'basicDmg',
   heavy: 'heavyDmg',
   skill: 'skillDmg',
@@ -186,9 +188,12 @@ function valueOf(value: number | number[] | FromStat | undefined, stats: WuwaSta
   return counted * per
 }
 
+// Lines the skill text calls Coordinated Attacks although their name doesn't: Baizhi's Remnant Entities, Mortefi's Marcato,
+// Yinlin's Judgment Strike, Zhezhi's Inklit Spirits, Cantarella's Dreamweavers and Hsin's Soaring Pillar
+const COORDINATED_LINES = ['Remnant Entities', 'Marcato', 'Judgment Strike', 'Inklit Spirit', 'Diffusion', 'Soaring Pillar']
+
 export function isCoordinatedAttack(hit: { label: string }): boolean {
-  // Baizhi's Remnant Entities "perform Coordinated Attacks", which their line's name doesn't say
-  return hit.label.includes('Coordinated Attack') || hit.label.startsWith('Remnant Entities')
+  return hit.label.includes('Coordinated Attack') || COORDINATED_LINES.some((start) => hit.label.startsWith(start))
 }
 
 export type LineScale = LineScope & { scale: number }
@@ -375,7 +380,10 @@ const TYPE_LABELS: Record<HitType, string> = {
 // count: how many times its lines land, for multiplier points; buffs: the line buffs all its lines get
 // elemental: takes the element DMG Bonus; extra: DMG Bonus with no stat behind it; amplify: DMG Amplified, in percent
 type Group = {
-  bonus?: ShownStat,
+  bonus?: ShownStat | 'echoDmg',
+  // The Crit Rate a full set gives this kind of hit alone
+  crit?: 'heavyCrit' | 'echoCrit',
+  coordinated?: boolean,
   stat: ScalingStat,
   multiplier: number,
   elemental: boolean,
@@ -467,6 +475,8 @@ function prepare(setup: DamageSetup): Prepared {
       const group = groups.get(key)
         ?? {
           bonus: TYPE_BONUS[type],
+          crit: TYPE_CRIT[type],
+          coordinated,
           stat,
           multiplier: 0,
           elemental: true,
@@ -489,7 +499,18 @@ function prepare(setup: DamageSetup): Prepared {
       const elemental = !hit.element || !setup.element || `${hit.element}Dmg` === setup.element
       const key = `echo:${hit.stat}:${elemental}`
       const group = groups.get(key)
-        ?? { stat: hit.stat, multiplier: 0, elemental, extra: setup.typeBonus?.echo ?? 0, amplify: amplifyFor('echo'), count: 0, buffs: [], scale: 1 }
+        ?? {
+          bonus: TYPE_BONUS.echo,
+          crit: TYPE_CRIT.echo,
+          stat: hit.stat,
+          multiplier: 0,
+          elemental,
+          extra: setup.typeBonus?.echo ?? 0,
+          amplify: amplifyFor('echo'),
+          count: 0,
+          buffs: [],
+          scale: 1,
+        }
       group.multiplier += count * hit.multiplier
       groups.set(key, group)
     }
@@ -526,7 +547,9 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
     let amplify = group.amplify + boostAmplify
     let scaling = stats[group.stat]
     let { critRate, critDmg } = stats
-    let dmgBonus = (group.elemental ? stats.elementDmg : 0) + (group.bonus ? stats[group.bonus] : 0) + group.extra
+    let dmgBonus = (group.elemental ? stats.elementDmg : 0) + (group.bonus ? stats[group.bonus] ?? 0 : 0) + group.extra
+      + (group.coordinated ? stats.coordinatedDmg ?? 0 : 0)
+    if (group.crit) critRate += stats[group.crit] ?? 0
     for (const buff of group.buffs) {
       critRate += valueOf(buff.critRate, stats, level)
       critDmg += valueOf(buff.critDmg, stats, level)

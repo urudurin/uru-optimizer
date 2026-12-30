@@ -23,7 +23,11 @@ export type ElementDmgKey =
   | 'spectroDmg'
   | 'havocDmg'
 
-export type StatKey = SubstatKey | ElementDmgKey | 'healingBonus' | 'tuneBreakBoost'
+// What only full sets give, in combat, and no screen shows: Tune Break Boost points, and bonuses for one kind of hit
+export type CombatStatKey = 'tuneBreakBoost' | 'echoDmg' | 'coordinatedDmg' | 'heavyCrit' | 'echoCrit'
+export const COMBAT_STATS: readonly CombatStatKey[] = ['tuneBreakBoost', 'echoDmg', 'coordinatedDmg', 'heavyCrit', 'echoCrit']
+
+export type StatKey = SubstatKey | ElementDmgKey | 'healingBonus' | CombatStatKey
 
 export const ELEMENT_DMG_KEYS: readonly ElementDmgKey[] = ['glacioDmg', 'fusionDmg', 'electroDmg', 'aeroDmg', 'spectroDmg', 'havocDmg']
 
@@ -44,6 +48,10 @@ export const STAT_LABELS: Record<StatKey, string> = {
   healingBonus: 'Healing Bonus',
   // Points, not a percent, and only from kits and sets in combat
   tuneBreakBoost: 'Tune Break Boost',
+  echoDmg: 'Echo Skill DMG%',
+  coordinatedDmg: 'Coordinated Attack DMG%',
+  heavyCrit: 'Heavy Attack Crit Rate',
+  echoCrit: 'Echo Skill Crit Rate',
   glacioDmg: 'Glacio DMG',
   fusionDmg: 'Fusion DMG',
   electroDmg: 'Electro DMG',

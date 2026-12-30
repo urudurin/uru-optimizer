@@ -1087,8 +1087,7 @@ export function resolveWuwaCombat(charId: string, sequence: number, settings: Re
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
-// (Midnight Veil), raise Outro, Echo Skill or Coordinated Attack DMG (Lingering Tunes, Dream of the Lost, Law of
-// Harmony, Empyrean Anthem) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
+// (Midnight Veil), raise Outro DMG (Lingering Tunes) or the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
 // (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
 // Off for Resonators who can't inflict either (optimizer/damageSetup.ts)
@@ -1189,6 +1188,12 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
+  'empyrean-anthem': [{
+    id: 'set-empyrean-anthem-coordinated',
+    label: 'Empyrean Anthem 5pc: Coordinated Attack DMG +80% (the active Resonator\'s ATK is a team buff)',
+    bonus: () => ({ coordinatedDmg: 80 }),
+    confidence: 'sourced',
+  }],
   'tidebreaking-courage': [
     {
       id: 'set-tidebreaking-courage-atk',
@@ -1228,9 +1233,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'dream-of-the-lost': [{
     id: 'set-dream-of-the-lost',
-    label: 'Dream of the Lost 3pc: Crit Rate +20% at 0 Resonance Energy (its Echo Skill DMG +35% isn\'t counted)',
+    label: 'Dream of the Lost 3pc: Crit Rate +20% and Echo Skill DMG +35% at 0 Resonance Energy',
     toggle: { kind: 'switch', label: '0 Resonance Energy' },
-    bonus: () => ({ critRate: 20 }),
+    bonus: () => ({ critRate: 20, echoDmg: 35 }),
     confidence: 'sourced',
   }],
   'crown-of-valor': [{
@@ -1249,9 +1254,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'flamewings-shadow': [{
     id: 'set-flamewings-shadow',
-    label: 'Flamewing\'s Shadow 3pc: Fusion DMG +16% while both its Crit Rate effects are up (the Heavy Attack and Echo Skill Crit Rate isn\'t counted)',
+    label: 'Flamewing\'s Shadow 3pc: Heavy Attack and Echo Skill Crit Rate +20% and Fusion DMG +16% while dealing both',
     toggle: { kind: 'switch', label: 'Both effects up' },
-    bonus: () => ({ fusionDmg: 16 }),
+    bonus: () => ({ fusionDmg: 16, heavyCrit: 20, echoCrit: 20 }),
     confidence: 'sourced',
   }],
   'thread-of-severed-fate': [{
@@ -1301,9 +1306,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'sound-of-true-name': [{
     id: 'set-sound-of-true-name',
-    label: 'Sound of True Name 5pc: Aero DMG +15% for 5s after Echo Skill DMG (its Echo Skill Crit Rate isn\'t counted)',
+    label: 'Sound of True Name 5pc: Aero DMG +15% for 5s and Echo Skill Crit Rate +20% after Echo Skill DMG',
     toggle: { kind: 'switch', label: 'After Echo Skill DMG' },
-    bonus: () => ({ aeroDmg: 15 }),
+    bonus: () => ({ aeroDmg: 15, echoCrit: 20 }),
     confidence: 'sourced',
   }],
   'wishes-of-quiet-snowfall': [

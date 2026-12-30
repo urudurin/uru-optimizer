@@ -9,11 +9,13 @@ import {
   SECONDARY_MAIN,
   secondaryMainValue,
 } from 'lib/games/wuwa/echoStats'
-import type {
-  CharacterState,
-  Echo,
-  ElementDmgKey,
-  StatKey,
+import {
+  type CharacterState,
+  COMBAT_STATS,
+  type CombatStatKey,
+  type Echo,
+  type ElementDmgKey,
+  type StatKey,
 } from 'lib/games/wuwa/types'
 
 // The numbers on the WuWa character overview screen, out of combat. Ported from the WuwaEchoScorer project.
@@ -34,12 +36,11 @@ export type WuwaStats = {
   heavyDmg: number,
   skillDmg: number,
   libDmg: number,
-  // Points a full set gives in combat, only when there are any (damage/damage.ts)
-  tuneBreakBoost?: number,
-}
+  // What full sets give in combat, only when there is any (damage/damage.ts)
+} & Partial<Record<CombatStatKey, number>>
 
 // The stats that are always there, for the stat screen, limits and ranking
-export type ShownStat = Exclude<keyof WuwaStats, 'tuneBreakBoost'>
+export type ShownStat = Exclude<keyof WuwaStats, CombatStatKey>
 
 export type WuwaStatsResult = {
   stats: WuwaStats,
@@ -139,7 +140,7 @@ export function sonataBonus(setId: string, pieces: number): Bonus {
 // The overview screen from the prepared character plus echo and set bonuses (added into bonus by the caller)
 export function finalizeWuwaStats(prepared: PreparedWuwaCharacter, bonus: Bonus): WuwaStats {
   const total = (stat: StatKey) => bonus[stat] ?? 0
-  return {
+  const stats: WuwaStats = {
     hp: prepared.baseHp * (1 + total('hpPct') / 100) + total('hpFlat'),
     atk: prepared.baseAtk * (1 + total('atkPct') / 100) + total('atkFlat'),
     def: prepared.baseDef * (1 + total('defPct') / 100) + total('defFlat'),
@@ -152,8 +153,9 @@ export function finalizeWuwaStats(prepared: PreparedWuwaCharacter, bonus: Bonus)
     heavyDmg: total('heavyDmg'),
     skillDmg: total('skillDmg'),
     libDmg: total('libDmg'),
-    ...(bonus.tuneBreakBoost ? { tuneBreakBoost: bonus.tuneBreakBoost } : {}),
   }
+  for (const stat of COMBAT_STATS) if (bonus[stat]) stats[stat] = bonus[stat]
+  return stats
 }
 
 // extra: stat points to add on top, e.g. one more substat roll for the build analysis

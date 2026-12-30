@@ -227,7 +227,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
 // once the gear changes it no longer shows. A cache only, so it isn't in backups.
 
 // Scores worked out with other rules than today's (no version: before Dec 29 2026) don't show either
-const SCORE_VERSION = 3
+const SCORE_VERSION = 4
 
 type RememberedScores = Record<string, { version?: number, gear: string, percent: number, rating: string, ofBenchmark?: number }>
 

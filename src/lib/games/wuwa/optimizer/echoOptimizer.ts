@@ -15,7 +15,10 @@ import {
   type DamageSetup,
   rotationDamage,
 } from 'lib/games/wuwa/damage/damage'
-import { SONATA_SETS } from 'lib/games/wuwa/data/gameData'
+import {
+  fullPieces,
+  SONATA_SETS,
+} from 'lib/games/wuwa/data/gameData'
 import {
   type Bonus,
   computeWuwaStats,
@@ -208,11 +211,6 @@ function toRecord(vector: Float64Array): Partial<Record<StatKey, number>> {
   const record: Partial<Record<StatKey, number>> = {}
   for (let i = 0; i < STAT_COUNT; i++) if (vector[i] !== 0) record[STATS[i]] = vector[i]
   return record
-}
-
-// Pieces of a set needed for its full bonus
-function fullPieces(setId: string): number {
-  return SONATA_SETS[setId]?.fullPieces ?? 5
 }
 
 function addBonus(sum: Bonus, bonus: Bonus | undefined) {

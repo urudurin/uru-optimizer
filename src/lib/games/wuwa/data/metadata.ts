@@ -17,6 +17,10 @@ import {
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
 import {
+  RECOMMENDED_SETS,
+  SETS_REVIEWED,
+} from 'lib/games/wuwa/data/recommendations'
+import {
   STAT_PRIORITIES,
   STAT_REVIEWED,
   type StatPriority,
@@ -34,7 +38,7 @@ import {
 // weights from data/statPriorities.ts (Kuro's guide site or the skill descriptions), the optimizer's default rank
 // (rotation damage when the Resonator has skill data, average ATK hit otherwise) and the default rotation
 // (damage/damage.ts), and main stats per echo cost worked out from the same entry (mainStatsFor), which the DPS score's
-// benchmark also picks from. No team or benchmark sets yet.
+// benchmark also picks from. The benchmark's sets are data/recommendations.ts. No team yet.
 
 export type WuwaMetadata = CharacterMetadata<Rotation>
 
@@ -67,23 +71,28 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
   const listed = STAT_PRIORITIES[charId] !== undefined
   const weights = weightsFromPriority(priority)
   const parts = listed ? mainStatsFor(charId, priority) : {}
+  const sets = RECOMMENDED_SETS[charId] ?? []
   const rotation = defaultRotation(charId)
+  const reviewed = priority.reviewed ?? STAT_REVIEWED
   const metadata: WuwaMetadata = {
     characterId: charId,
     stats: weights,
     parts,
     sortOption: hasSkillData(charId) ? 'damage' : 'avg:atk',
     rotation,
-    // The benchmark may pick its mains from these (no team or sets: the build's own sets stay)
-    ...(listed ? { simulation: { teammates: [], rotation, sets: [], parts, substats: Object.keys(weights).filter((stat) => weights[stat] > 0) } } : {}),
+    // The benchmark may pick its mains and sets from these (no team); without main stats it tries every useful one
+    ...(listed || sets.length > 0
+      ? { simulation: { teammates: [], rotation, sets, parts, substats: Object.keys(weights).filter((stat) => weights[stat] > 0) } }
+      : {}),
     source: (!listed
       ? 'Default for Resonators not in our table: an ATK crit damage dealer'
       : priority.confidence === 'guide'
       ? 'Our own table (data/statPriorities.ts), from Kuro\'s guide site (wuwaguide.kurogames.com), cited per entry'
       : 'Our own table (data/statPriorities.ts), from the in-game skill descriptions')
-      + (listed ? '; main stats per cost from our own rule (data/metadata.ts mainStatsFor)' : ''),
+      + (listed ? '; main stats per cost from our own rule (data/metadata.ts mainStatsFor)' : '')
+      + (sets.length > 0 ? '; sets from our own table (data/recommendations.ts), unverified' : ''),
     confidence: priority.confidence,
-    reviewed: priority.reviewed ?? STAT_REVIEWED,
+    reviewed: sets.length > 0 && SETS_REVIEWED > reviewed ? SETS_REVIEWED : reviewed,
   }
   cache.set(charId, metadata)
   return metadata

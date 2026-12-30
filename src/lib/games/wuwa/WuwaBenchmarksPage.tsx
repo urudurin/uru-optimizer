@@ -10,6 +10,8 @@ import { useScoringSetup } from 'lib/games/shared/ui/CharacterScoring'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
 import {
   characterName,
+  fullPieces,
+  setOptionPieces,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
 import {
@@ -49,20 +51,21 @@ import {
 const COSTS: Cost[] = [4, 3, 3, 1, 1]
 
 // Five +25 echoes with no substats, for Resonators with nothing worn: the metadata's first listed main stat per cost,
-// else the cost's best-weighted one; the first listed set on every echo
+// else the cost's best-weighted one; the first listed set option
 export function plainEchoes(metadata: WuwaMetadata): Echo[] {
-  const set = metadata.simulation?.sets[0]?.[0] ?? ''
+  const option = metadata.simulation?.sets[0] ?? ['']
+  const sets = setOptionPieces(option, COSTS.length).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
   return COSTS.map((cost, index) => {
     const listed = metadata.parts[String(cost)]?.[0] as StatKey | undefined
     const options = Object.keys(MAIN_STAT_MAX[cost]) as StatKey[]
     const mainStat = listed ?? options.reduce((a, b) => ((metadata.stats[b] ?? 0) > (metadata.stats[a] ?? 0) ? b : a))
     // Distinct echoes, so a set counts every piece
-    return { id: `benchmark-${index}`, defId: `benchmark-${index}`, cost, setId: set, mainStat, level: 25, substats: [] }
+    return { id: `benchmark-${index}`, defId: `benchmark-${index}`, cost, setId: sets[index] ?? '', mainStat, level: 25, substats: [] }
   })
 }
 
 const describeSets = (echoes: Echo[]) =>
-  [...setPieceCounts(echoes)].filter(([, n]) => n >= 2).map(([id, n]) => `${n}pc ${SONATA_SETS[id]?.name ?? id}`).join(' + ')
+  [...setPieceCounts(echoes)].filter(([id, n]) => n >= Math.min(2, fullPieces(id))).map(([id, n]) => `${n}pc ${SONATA_SETS[id]?.name ?? id}`).join(' + ')
 
 // WuWa's Benchmarks page (shared/ui/BenchmarksView.tsx), after HSR's Benchmarks tab
 export function WuwaBenchmarksPage() {
@@ -83,7 +86,7 @@ export function WuwaBenchmarksPage() {
     if (!character || !metadata) return undefined
     const own = worn.length > 0
     const pieces = own ? worn : plainEchoes(metadata)
-    const complete = [...setPieceCounts(pieces)].filter(([setId, n]) => n >= (SONATA_SETS[setId]?.fullPieces ?? 5)).map(([setId]) => setId)
+    const complete = [...setPieceCounts(pieces)].filter(([setId, n]) => n >= fullPieces(setId)).map(([setId]) => setId)
     const setup = wuwaDamageSetup(character, scoring.settings, complete, scoring.settings.rotation.echo?.id ?? pieces[0]?.defId, true, {
       characters: roster,
       echoes,

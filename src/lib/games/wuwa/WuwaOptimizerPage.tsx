@@ -96,6 +96,8 @@ import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   characterName,
   CHARACTERS,
+  setOptionFilters,
+  setOptionPieces,
   SONATA_SETS,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
@@ -360,7 +362,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     updateSettings({
       targetValue: metadata.sortOption === DAMAGE_TARGET && !hasSkillData(character.charId) ? 'avg:atk' : metadata.sortOption,
       mainStats: metadataMainStats(metadata.parts),
-      ...(option ? option.length === 1 ? { fullSet: option[0], twoPieceSets: [] } : { fullSet: null, twoPieceSets: option.slice(0, 2) } : {}),
+      ...(option ? setOptionFilters(option) : {}),
     })
     setResult(undefined)
   }
@@ -735,7 +737,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               onApply={applyRecommended}
               slots={COSTS.map((cost) => ({ key: String(cost), label: `Cost ${cost}` }))}
               statLabel={statLabel}
-              setLabel={(ids) => ids.length === 1 ? `Full set ${setName(ids[0])}` : ids.map((id) => `2pc ${setName(id)}`).join(' + ')}
+              setLabel={(ids) =>
+                ids.length === 1 ? `Full set ${setName(ids[0])}` : ids.map((id, i) => `${setOptionPieces(ids, 5)[i]}pc ${setName(id)}`).join(' + ')}
               sortLabel={(value) => value === DAMAGE_TARGET ? 'Rotation damage' : targetLabel(wuwaTarget(value))}
               characterName={characterName}
               imports={wuwaImports()}
