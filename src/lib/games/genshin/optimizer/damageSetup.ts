@@ -135,6 +135,10 @@ export function genshinDamageSetup(
     settings: combatSettings,
     hexerei: hexereiCount([character.id, ...teammates]),
     onField,
+    // A set buff both the character and a teammate give counts once
+    fromTeam: Object.fromEntries(
+      teamResult.applied.flatMap(({ buff, counted, value }) => (counted && buff.nonStacking ? [[buff.nonStacking, value]] : [])),
+    ),
     party: {
       elements: [...(character.element ? [character.element] : []), ...teamElements],
       moonsign: teamResult.moonsign,
@@ -149,7 +153,7 @@ export function genshinDamageSetup(
     skill: Math.min(15, levels.skill + boost.skill),
     burst: Math.min(15, levels.burst + boost.burst),
   }
-  // The damage setup for a team's buffs; Teammate set upgrades try it with other teammate sets
+  // The damage setup for the team's buffs
   const damageSetupFor = (teamResult: TeamBuffResult) => {
     const kitDebuffs = {
       defShred: teamResult.debuffs.defShred + resolvedCombat.debuffs.defShred,
@@ -217,5 +221,5 @@ export function genshinDamageSetup(
     }
   }
   const damageSetup = damageSetupFor(teamResult)
-  return { team, teamResult, teamBuffs, talents, reactionsInTeam, combat, resolvedCombat, damageSetupFor, damageSetup }
+  return { team, teamResult, teamBuffs, talents, reactionsInTeam, combat, resolvedCombat, damageSetup }
 }

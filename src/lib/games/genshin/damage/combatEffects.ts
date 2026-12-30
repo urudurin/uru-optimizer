@@ -90,6 +90,9 @@ export type CombatEffect = {
   id: string,
   label: string,
   toggle?: EffectToggle,
+  // For a set's party buff, which counts once: the team buff group (team/buffs.ts nonStacking) of a stat or reaction it
+  // raises. What a teammate already gives from that group comes off it
+  shared?: (key: string) => string | undefined,
   premod?: (context: CombatContext) => Stats,
   final?: (stats: ScreenStats, context: CombatContext) => Stats,
   reactions?: (context: CombatContext) => Partial<Record<ReactionBonusKey, number>>,
@@ -145,6 +148,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'night-sky-lunar',
+      shared: () => 'gleaming-moon-lunar',
       label: 'Lunar Reaction DMG +10% per different Gleaming Moon effect in the party (Intent, Devotion)',
       toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2 },
       reactions: ({ setting }) => lunar(10 * stacks(setting)),
@@ -154,6 +158,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   SilkenMoonsSerenade: [
     {
       id: 'silken-moon-em',
+      shared: () => 'gleaming-moon-devotion',
       label: 'Gleaming Moon: Devotion: Elemental Mastery +60 (Nascent Gleam) or +120 (Ascendant Gleam) after dealing Elemental DMG',
       toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2 },
       premod: ({ setting }) => ({ elementalMastery: 60 * stacks(setting) }),
@@ -161,6 +166,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'silken-moon-lunar',
+      shared: () => 'gleaming-moon-lunar',
       label: 'Lunar Reaction DMG +10% per different Gleaming Moon effect in the party (Intent, Devotion)',
       toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2 },
       reactions: ({ setting }) => lunar(10 * stacks(setting)),
@@ -185,6 +191,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   HeartOfTheFurnace: [{
     id: 'heart-of-the-furnace-4pc',
+    shared: (key) => (key === 'atkPct' ? undefined : `heart-of-the-furnace-${key}`),
     label: 'ATK +12% and the party\'s Stellar Glimmer reaction DMG +50% after triggering or dealing it (the wearer too)',
     toggle: { kind: 'switch', label: 'After Stellar Glimmer DMG' },
     premod: () => ({ atkPct: 12 }),
@@ -202,6 +209,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   CelestialGift: [{
     id: 'celestial-gift-4pc',
+    shared: () => 'celestial-gift',
     label: 'Hexerei wearer, after the Skill: own element DMG +20%, or +40% with 2 Hexerei members (the wearer too)',
     toggle: { kind: 'switch', label: 'After the Skill' },
     premod: ({ character, hexerei }): Stats =>
@@ -339,6 +347,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   NoblesseOblige: [{
     id: 'noblesse-4pc-self',
+    shared: () => 'noblesse',
     label: 'ATK +20% after the Burst (the wearer too)',
     toggle: { kind: 'switch', label: 'After the Burst' },
     premod: () => ({ atkPct: 20 }),
@@ -346,6 +355,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   ScrollOfTheHeroOfCinderCity: [{
     id: 'cinder-city-4pc-self',
+    shared: () => 'cinder-city',
     label: 'Own element DMG +12% after a reaction, +28% more in Nightsoul\'s Blessing (the wearer too)',
     toggle: { kind: 'switch', label: 'After a reaction' },
     premod: ({ character }): Stats => (character.element ? { [ELEMENT_DMG_STAT[character.element]]: cinderCityBonus(character.id) } : {}),
@@ -353,6 +363,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   TenacityOfTheMillelith: [{
     id: 'millelith-4pc-self',
+    shared: () => 'millelith',
     label: 'ATK +20% when the Skill hits (the wearer too)',
     toggle: { kind: 'switch', label: 'After the Skill hits' },
     premod: () => ({ atkPct: 20 }),
@@ -2076,6 +2087,8 @@ export type CombatSetup = {
   party?: CombatParty,
   // Whether the character is on the field (left out: yes)
   onField?: boolean,
+  // What teammates' non-stacking buffs give, by group (CombatEffect.shared)
+  fromTeam?: Record<string, number>,
 }
 
 export type AppliedEffect = { effect: CombatEffect, sourceName: string, setting: BuffSetting, counted: boolean }
@@ -2153,13 +2166,17 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
       party: combat.party ?? { elements: character.element ? [character.element] : [], moonsign: 0, reactions: [] },
       onField: combat.onField ?? true,
     }
+    const beyondTeam = (key: string, value: number) => {
+      const group = effect.shared?.(key)
+      return group ? Math.max(0, value - (combat.fromTeam?.[group] ?? 0)) : value
+    }
     for (const [stat, value] of Object.entries(effect.premod?.(context) ?? {}) as [GenshinStatKey, number][]) {
-      resolved.premod[stat] = (resolved.premod[stat] ?? 0) + value
+      resolved.premod[stat] = (resolved.premod[stat] ?? 0) + beyondTeam(stat, value)
     }
     const final = effect.final
     if (final) resolved.finals.push((stats) => final(stats, context))
     for (const [reaction, value] of Object.entries(effect.reactions?.(context) ?? {}) as [ReactionBonusKey, number][]) {
-      resolved.reactions[reaction] = (resolved.reactions[reaction] ?? 0) + value
+      resolved.reactions[reaction] = (resolved.reactions[reaction] ?? 0) + beyondTeam(reaction, value)
     }
     resolved.hitBuffs.push(...(effect.hits?.(context) ?? []))
     resolved.hitFlats.push(...(effect.hitFlats?.(context) ?? []))

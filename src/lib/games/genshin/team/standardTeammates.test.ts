@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import {
@@ -81,6 +82,56 @@ describe('standard builds for the Default team', () => {
     expect(custom).toEqual({ ...defaults, standardTeam: false })
     expect(buffsOf(custom, mates()).total.atk).toBeLessThan(200)
     expect(customDefaults({ teammates: [] })).toEqual({ teammates: [] })
+  })
+
+  it('gives the main damage dealers a full team, with the reactions their kit needs', () => {
+    const teamOf = (id: string) => genshinScoringDefaults(id).teammates
+    for (
+      const id of ['Skirk', 'Kinich', 'Varesa', 'Nahida', 'YumemizukiMizuki', 'Razor', 'Ningguang', 'Sethos', 'ShikanoinHeizou', 'Dehya', 'Freminet']
+        .concat('Sandrone', 'Odette', 'Lohen', 'Vesna', 'TravelerCryo')
+    ) {
+      expect(new Set(teamOf(id)).size, id).toBe(3)
+      expect(teamOf(id), id).not.toContain(id)
+    }
+    // Skirk only works with Hydro and Cryo teammates, Vesna's Spirit Blades need a Cryo one
+    expect(teamOf('Skirk').every((id) => ['Hydro', 'Cryo'].includes(elementOfCharacter(id) ?? ''))).toBe(true)
+    expect(teamOf('Vesna').some((id) => elementOfCharacter(id) === 'Cryo')).toBe(true)
+  })
+
+  it('counts a set buff once when the character and a teammate wear the same set', () => {
+    const settings = (fourPiece: string) => ({
+      ...genshinDamageDefaults('Diluc'),
+      teammates: ['Bennett'],
+      teammateOverrides: { Bennett: { fourPiece } },
+    })
+    const atk = (mateSet: string, ownSet: string) => {
+      const setup = genshinDamageSetup(diluc, settings(mateSet), ownSet, { characters: [diluc, ...mates()], artifacts: [] })
+      return (setup.teamBuffs.premod.atkPct ?? 0) + (setup.resolvedCombat.premod.atkPct ?? 0)
+    }
+    for (const set of ['NoblesseOblige', 'TenacityOfTheMillelith']) {
+      const none = atk('none', 'GladiatorsFinale')
+      expect(atk(set, 'GladiatorsFinale') - none, set).toBe(20)
+      expect(atk('none', set) - none, set).toBe(20)
+      expect(atk(set, set) - none, set).toBe(20)
+    }
+    // Two different sets still add up
+    expect(atk('NoblesseOblige', 'TenacityOfTheMillelith')).toBe(atk('none', 'GladiatorsFinale') + 40)
+
+    // Heart of the Furnace: the wearer's own ATK stays, the party's Stellar DMG counts once
+    const sandrone = character('Sandrone', { element: 'Cryo' })
+    const stellar = (mateSet: string, ownSet: string) =>
+      genshinDamageSetup(
+        sandrone,
+        { ...genshinDamageDefaults('Sandrone'), teammates: ['Anastasya'], teammateOverrides: { Anastasya: { fourPiece: mateSet } } },
+        ownSet,
+        { characters: [sandrone, character('Anastasya', { element: 'Cryo' })], artifacts: [] },
+      )
+    const bonus = (mateSet: string, ownSet: string) => stellar(mateSet, ownSet).damageSetup.reactionBonus?.stellarconduct ?? 0
+    const furnace = 'HeartOfTheFurnace'
+    expect(bonus(furnace, furnace)).toBe(bonus('none', furnace))
+    expect(bonus(furnace, furnace)).toBe(bonus(furnace, 'BlizzardStrayer'))
+    expect(bonus(furnace, furnace) - bonus('none', 'BlizzardStrayer')).toBe(50)
+    expect(stellar(furnace, furnace).resolvedCombat.premod.atkPct).toBe(stellar('none', furnace).resolvedCombat.premod.atkPct)
   })
 
   it('makes full builds, keeps what the team names and leaves everyone else alone', () => {

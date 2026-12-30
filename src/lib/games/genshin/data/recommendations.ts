@@ -536,4 +536,34 @@ const REST: Record<string, GenshinRecommendation> = {
   Linnea: build(['defPct', 'energyRecharge'], ['defPct', 'geoDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['HuskOfOpulentDreams']]),
 }
 
-export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = { ...FIRST, ...REST }
+// Teams for main damage dealers who had none (Dec 30 2026), so Default doesn't score them alone. Off-field characters
+// stay without one: a team's buffs for whoever is on the field would count for them too
+const anastasya = member('Anastasya', 'HeartOfTheFurnace')
+const venti = member('Venti', 'ViridescentVenerer')
+const TEAMS: Record<string, SimulationTeammate[]> = {
+  // Well-known teams, from general game knowledge
+  Skirk: [member('Escoffier', 'GoldenTroupe'), shenhe, furina],
+  Kinich: [member('Emilie'), bennett, zhongli],
+  Varesa: [member('Iansan'), member('Chevreuse', 'NoblesseOblige'), member('Mavuika', 'ScrollOfTheHeroOfCinderCity')],
+  Nahida: [member('KukiShinobu'), member('Xingqiu'), member('Yelan')],
+  YumemizukiMizuki: [member('Xiangling'), bennett, furina],
+  Razor: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
+  Ningguang: [bennett, member('Xiangling'), zhongli],
+  Sethos: [member('Nahida', 'DeepwoodMemories'), member('Fischl', 'GoldenTroupe'), zhongli],
+  ShikanoinHeizou: [member('Xiangling'), bennett, member('Xingqiu')],
+  Dehya: [bennett, member('Xingqiu'), kazuha],
+  Freminet: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
+  // Too new for one: the most damage in our own model out of every trio of 20 likely teammates with standard builds
+  Sandrone: [member('Vodyanitsa'), member('Nicole'), venti],
+  Odette: [anastasya, member('Nicole'), venti],
+  Lohen: [member('Vodyanitsa'), member('Nicole'), venti],
+  Vesna: [anastasya, member('Nicole'), member('Durin')],
+  TravelerCryo: [member('Danica', 'TenacityOfTheMillelith'), member('Nicole'), venti],
+}
+
+const LISTED: Record<string, GenshinRecommendation> = { ...FIRST, ...REST }
+
+export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
+  ...LISTED,
+  ...Object.fromEntries(Object.entries(TEAMS).map(([id, teammates]) => [id, { ...LISTED[id], teammates, reviewed: '2026-12-30' }])),
+}

@@ -89,9 +89,7 @@ import {
 import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
 import {
   GENSHIN_EXTRA_BUFFS,
-  withGenshinExtraBuffs,
 } from 'lib/games/genshin/team/extraBuffs'
-import { teamBuffsFor } from 'lib/games/genshin/team/teamBuffs'
 import {
   type Artifact,
   ARTIFACT_SLOTS,
@@ -528,7 +526,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   }, [artifacts])
 
   // What the team gives this character and the damage setup, the same for every build (optimizer/damageSetup.ts)
-  const { team, teamResult, teamBuffs, talents, reactionsInTeam, combat, resolvedCombat, damageSetupFor, damageSetup } = genshinDamageSetup(
+  const { team, teamResult, teamBuffs, talents, reactionsInTeam, combat, resolvedCombat, damageSetup } = genshinDamageSetup(
     character,
     settings,
     fourPieceSet ?? undefined,
@@ -627,9 +625,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const teammateUpgrades = byDamage && build
     ? (() => {
       const damageWith = (overrides: typeof team.overrides) => {
-        const variant = teamBuffsFor(character, { ...team, overrides }, { characters, artifacts })
-        const buffs = withGenshinExtraBuffs({ premod: variant.premod, total: variant.total }, extraBuffs)
-        return rotationDamage(computeGenshinStats(character, build.artifacts, {}, buffs, combat).stats, damageSetupFor(variant))
+        const variant = genshinDamageSetup(character, { ...settings, teammateOverrides: overrides }, fourPieceSet ?? undefined, { characters, artifacts })
+        return rotationDamage(computeGenshinStats(character, build.artifacts, {}, variant.teamBuffs, variant.combat).stats, variant.damageSetup)
       }
       const mates = teammates.flatMap((id) => {
         const mate = characters.find((c) => c.id === id)
