@@ -361,8 +361,12 @@
   font-weight: 600;
 }
 
-/* 2 x 3 gear cards of HSR's relic card size */
+/* 2 x 3 gear cards of HSR's relic card size. Their height is fixed, so names stay on one line (GearCard.module.css): a
+   wrapped one pushed the Score line out of sight */
 .gear {
+  --gear-card-gap: 5px;
+  --gear-card-padding: 10px 12px;
+  --gear-title-wrap: nowrap;
   display: grid;
   flex-shrink: 0;
   align-content: start;

@@ -48,7 +48,7 @@ export function ArtifactCard({ artifact, owner, icon, score }: { artifact: Artif
       </Group>
       <Group gap={8} wrap='nowrap'>
         {icon && <img src={icon} alt='' width={30} height={30} style={{ objectFit: 'contain', flexShrink: 0 }} />}
-        <div className={gear.title}>{artifact.setName}</div>
+        <div className={gear.title} title={artifact.setName}>{artifact.setName}</div>
       </Group>
       <div className={gear.main}>
         <span>{statLabel(artifact.main.stat)}</span>

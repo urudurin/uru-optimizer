@@ -69,7 +69,7 @@ export function EchoCard({ echo, owner, score }: { echo: Echo, owner?: string, s
         <Badge size='sm' variant='light' radius='sm'>{`Cost ${echo.cost}`}</Badge>
         <Text size='xs' c='dimmed'>{`+${echo.level}`}</Text>
       </Group>
-      <div className={gear.title}>{echoName(echo)}</div>
+      <div className={gear.title} title={echoName(echo)}>{echoName(echo)}</div>
       <div className={gear.subtitle}>{setName(echo.setId)}</div>
       <div className={gear.main}>
         <span>{statLabel(echo.mainStat)}</span>

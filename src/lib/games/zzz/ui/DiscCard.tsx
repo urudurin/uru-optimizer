@@ -42,7 +42,7 @@ export function DiscCard({ disc, owner, icon, score }: { disc: Disc, owner?: str
       </Group>
       <Group gap={8} wrap='nowrap'>
         {icon && <img src={icon} alt='' width={30} height={30} style={{ objectFit: 'contain', flexShrink: 0 }} />}
-        <div className={gear.title}>{disc.setName}</div>
+        <div className={gear.title} title={disc.setName}>{disc.setName}</div>
       </Group>
       <div className={gear.main}>
         <span>{disc.main.element ? `${disc.main.element} DMG%` : disc.main.stat}</span>
