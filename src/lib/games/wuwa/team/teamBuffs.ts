@@ -3,7 +3,12 @@ import {
   teammateFourPieces,
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
-import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
+import {
+  type AmplifyKind,
+  characterHits,
+  defaultRotation,
+  isCoordinatedAttack,
+} from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
 import {
   NOT_TRIGGERED,
@@ -108,6 +113,54 @@ export function fullSetsOf(worn: Echo[]): string[] {
     .sort((a, b) => Number(b in SET_TEAM_BUFFS) - Number(a in SET_TEAM_BUFFS))
 }
 
+// The part of a Resonator's default rotation each kind of hit makes up, by multipliers alone
+const kindShares = new Map<string, Partial<Record<string, number>>>()
+function kindShare(charId: string, kind: string): number {
+  let shares = kindShares.get(charId)
+  if (!shares) {
+    const sums: Record<string, number> = {}
+    let total = 0
+    const { counts } = defaultRotation(charId)
+    for (const hit of characterHits(charId)) {
+      for (const [type, , values] of hit.terms) {
+        const points = (counts[hit.key] ?? 0) * (values[values.length - 1] ?? 0)
+        total += points
+        sums[type] = (sums[type] ?? 0) + points
+        if (isCoordinatedAttack(hit)) sums.coordinated = (sums.coordinated ?? 0) + points
+      }
+    }
+    shares = Object.fromEntries(Object.entries(sums).map(([type, points]) => [type, points / Math.max(1, total)]))
+    kindShares.set(charId, shares)
+  }
+  return shares[kind] ?? 0
+}
+
+// Roughly how much damage a buff is worth, to tell which of two Outros helps more: DMG Amplified in full, one kind's by its
+// part of the rotation, the rest by what they add to on an ordinary build
+function roughWorth({ buff, value }: WuwaAppliedBuff, charId: string): number {
+  if (buff.stat === 'amplify:all') return value
+  if (buff.stat.startsWith('amplify:')) return value * kindShare(charId, buff.stat.slice('amplify:'.length))
+  return value * (buff.stat === 'critDmg' ? 0.3 : 0.5)
+}
+
+// "The incoming Resonator" is whoever comes in right after the giver, so with two teammates only the one who leaves last
+// reaches this Resonator. That is the one whose buffs help more, unless the user switches the other's on by hand
+function onlyLastOutro(applied: WuwaAppliedBuff[], settings: Record<string, WuwaBuffSetting>, charId: string) {
+  const entries = applied.filter((entry) => entry.buff.incoming && entry.counted)
+  const givers = [...new Set(entries.map((entry) => entry.giver.charId))]
+  if (givers.length < 2) return
+  const of = (id: string) => entries.filter((entry) => entry.giver.charId === id)
+  const picked = givers.filter((id) => of(id).some((entry) => settings[entry.key]))
+  const worth = (id: string) => of(id).reduce((sum, entry) => sum + roughWorth(entry, charId), 0)
+  const last = picked.length > 0 ? picked : [givers.reduce((best, id) => (worth(id) > worth(best) ? id : best))]
+  const names = last.map(characterName).join(' and ')
+  for (const entry of entries) {
+    if (last.includes(entry.giver.charId)) continue
+    const setting = entry.buff.toggle?.kind === 'stacks' ? 0 : false
+    Object.assign(entry, { setting, value: 0, counted: false, reason: `Only the last to leave helps: ${names}. Switch on to change` })
+  }
+}
+
 export function wuwaTeamBuffsFor(
   receiver: CharacterState,
   setup: WuwaTeamSetup,
@@ -152,6 +205,7 @@ export function wuwaTeamBuffsFor(
       applied.push(value > 0 ? { ...base, value, counted: true } : { ...base, value: 0, counted: false, reason: 'Doesn\'t apply' })
     }
   }
+  onlyLastOutro(applied, setup.settings, receiver.charId)
   // Two teammates in the same set give its effect once, the larger one
   for (const entry of applied) {
     if (!entry.setId || !entry.counted) continue

@@ -21,6 +21,7 @@ const AMPLIFY_LABELS: Record<string, string> = {
   burst: 'Fusion Burst DMG Amplified',
   chafe: 'Glacio Chafe DMG Amplified',
   flare: 'Electro Flare DMG Amplified',
+  coordinated: 'Coordinated Attack DMG Amplified',
   status: 'Negative Status DMG Amplified',
 }
 
@@ -42,7 +43,9 @@ export function wuwaTeamEntries(applied: WuwaAppliedBuff[]): TeamEntry[] {
     label: entry.buff.label,
     counted: entry.counted,
     detail: entry.counted
-      ? `+${Math.round(entry.value * 10) / 10}${entry.buff.stat === 'tuneBreakBoost' ? '' : '%'} ${buffStatLabel(entry.buff.stat)}`
+      ? `+${Math.round(entry.value * 10) / 10}${entry.buff.stat === 'tuneBreakBoost' || entry.buff.stat === 'atkFlat' ? '' : '%'} ${
+        buffStatLabel(entry.buff.stat)
+      }`
       : entry.reason ?? '',
     toggle: entry.buff.toggle,
     setting: entry.setting,

@@ -43,7 +43,8 @@ describe('who can trigger a set', () => {
   it('agrees with the skill data about Coordinated Attacks and kinds of damage', () => {
     const deals = (id: string, type: string) => characterHits(id).some((hit) => hit.terms[0][0] === type)
     for (const id of resonators) {
-      if (characterHits(id).some(isCoordinatedAttack)) expect(SET_TEAM_TRIGGERS['set-empyrean-anthem'](id, []), id).toBe(true)
+      // Jiyan's are two hits of his Outro, too few to keep the set's 4s up
+      if (id !== 'jiyan' && characterHits(id).some(isCoordinatedAttack)) expect(SET_TEAM_TRIGGERS['set-empyrean-anthem'](id, []), id).toBe(true)
       expect(SET_TRIGGERS['set-sound-of-true-name'](id, []), id).toBe(deals(id, 'echo'))
       if (SET_TRIGGERS['set-wishes-of-quiet-snowfall-crit'](id, [])) expect(deals(id, 'liberation'), id).toBe(true)
     }

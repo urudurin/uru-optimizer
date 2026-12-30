@@ -61,7 +61,7 @@ const MODES: Record<string, () => RotationMode[]> = {
     ]
   },
   phoebe: () => {
-    const { skill, intro } = DEFAULT_ROTATIONS.phoebe
+    const { skill, intro, outro } = DEFAULT_ROTATIONS.phoebe
     return [
       {
         id: 'absolution',
@@ -73,6 +73,7 @@ const MODES: Record<string, () => RotationMode[]> = {
           'phoebe-absolution-starflash': true,
           'phoebe-s1': true,
           'phoebe-s1-2': false,
+          'phoebe-s2': true,
           'phoebe-s3': true,
         },
       },
@@ -83,7 +84,7 @@ const MODES: Record<string, () => RotationMode[]> = {
         rotation: {
           // Starflash costs twice the Divine Voice here. 1 + 5 + 5 + 8 stacks keep the target near the limit of 10
           counts: {
-            ...rotationFrom('phoebe', { skill, liberation: { Skill: 1 }, intro, forte: { 'Utter Confession': 1, 'Heavy Attack: Starflash': 2 } }),
+            ...rotationFrom('phoebe', { skill, liberation: { Skill: 1 }, intro, forte: { 'Utter Confession': 1, 'Heavy Attack: Starflash': 2 }, outro }),
             'status:frazzle': 8,
           },
           statusStacks: { frazzle: 8 },
@@ -93,6 +94,7 @@ const MODES: Record<string, () => RotationMode[]> = {
           'phoebe-absolution-starflash': false,
           'phoebe-s1': false,
           'phoebe-s1-2': true,
+          'phoebe-s2': false,
           'phoebe-s3': false,
         },
       },

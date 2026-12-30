@@ -2,9 +2,17 @@ import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import {
   answersUnison,
   dealsEchoSkillDmg,
+  gainsShields,
   gainsUnison,
+  inflictsFusionBurst,
+  inflictsHavocBane,
+  inflictsNegativeStatus,
+  shiftsHack,
+  shiftsTuneRupture,
+  shiftsTuneStrain,
   spendsSnowfall,
 } from 'lib/games/wuwa/damage/setTriggers'
+import { dealsStatus } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -22,7 +30,7 @@ import type {
 // calculator; DMG Amplified from Outro Skills (OUTRO_BUFFS: for everything, one element, or one kind of hit) and DEF
 // ignore / RES shred go to rotation damage only. Amplification of one kind of hit changes which loadout ranks best
 // (Sanhua's Basic Attack 38% favours Basic Attack DMG Bonus). Negative Status amplification and Tune Break Boost are in
-// team/statusBuffs.ts. Not here: Coordinated Attack amplification.
+// team/statusBuffs.ts.
 
 export type WuwaBuffToggle =
   | { kind: 'switch', label: string }
@@ -54,6 +62,8 @@ export type WuwaTeamBuff = {
   startWith?: (others: string[]) => number,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
+  // Only for "the incoming Resonator", so only the teammate who leaves right before can give it (teamBuffs.ts)
+  incoming?: boolean,
   // Only counts for Resonators of this element
   element?: ElementDmgKey,
   // From the giver's Resonance Chain (damage/sequences.ts)
@@ -72,8 +82,25 @@ const noUnisonBoon = (receiverId: string) => !answersUnison(receiverId)
 // Lucilla's Echo mode buffs: on for Resonators who deal Echo Skill DMG
 const notEchoDealer = (receiverId: string) => !dealsEchoSkillDmg(receiverId)
 
+// Unison Boon: "Each stack of Unison Boon increases the total DMG dealt by Resonators who can trigger Unison Response in the
+// team by 3%, stacking up to 2 times". Hsin and Suoming each give one, so with both everyone who answers has two
+const UNISON_BOON: WuwaTeamBuff = {
+  id: 'unison-boon',
+  label: 'Unison Boon: total DMG +3% per stack, for Resonators with Unison Response (counted as DMG Amplified)',
+  stat: 'amplify:all',
+  toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-2)', max: 2 },
+  offByDefault: noUnisonBoon,
+  value: (c) => 3 * Math.min(2, stacks(c)),
+  confidence: 'sourced',
+}
+
+// A buff that grows with the giver's Crit Rate above 50%
+const critAbove = (c: WuwaBuffContext, per: number, max: number) => Math.min(max, Math.max(0, c.giverStats.critRate - 50) * per)
+
 // A buff that grows with the giver's Energy Regen above a threshold and is worth max after range more points
 const erAbove = (c: WuwaBuffContext, above: number, range: number, max: number) => max * Math.min(1, Math.max(0, c.giverStats.energyRegen - above) / range)
+
+const dealsOrInflictsStatus = (id: string, team: string[]) => dealsStatus(id) || inflictsNegativeStatus(id, team)
 
 // By the datamine's character id
 export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
@@ -155,8 +182,9 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   }],
   // Sunken Seal, Forged Lock: "her Outro Skill grants the incoming Resonator 30% Electro DMG Bonus, plus an additional
   // 20% for each stack of Unison Boon they have, up to 40%"
-  'suoming': [{
+  'suoming': [UNISON_BOON, {
     id: 'aligned-seals',
+    incoming: true,
     label: 'Outro with Aligned Seals: Electro DMG Bonus, +20% per Unison Boon stack',
     stat: 'electroDmg',
     element: 'electroDmg',
@@ -168,7 +196,26 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   // Applause of Victory, Glory: "Attacks of all Resonators in the team ignore 3% of the target's Fusion RES. For each Fusion
   // Resonator in the team other than Lupa, this effect increases by 3%, up to the maximum of 9%. When there are 3 Fusion
   // Resonators in the team, Resonators' attacks further ignore 6% Fusion RES."
+  // Pack Hunt (Fire-Kissed Glory, 35s): "a 6% ATK increase, and 10% Fusion DMG Bonus when they attack Overlord Class or
+  // Calamity Class targets ... If there are 3 Fusion Resonators in the team, the Fusion DMG Bonus ... additionally increases by
+  // 10%. When the active Resonator casts Intro Skill ... an additional 6% ATK increase ... up to a maximum of 18%"
   'lupa': [{
+    id: 'pack-hunt',
+    label: 'Pack Hunt: ATK +6%, and 6% more per Intro Skill cast during it, up to 18%',
+    stat: 'atkPct',
+    toggle: { kind: 'stacks', label: 'Pack Hunt (0-3), 6% each', max: 3 },
+    value: (c) => 6 * Math.min(3, stacks(c)),
+    confidence: 'sourced',
+  }, {
+    id: 'pack-hunt-fusion',
+    label: 'Pack Hunt: Fusion DMG +10% against Overlord and Calamity targets (2: +20% with 3 Fusion Resonators)',
+    stat: 'fusionDmg',
+    element: 'fusionDmg',
+    toggle: { kind: 'stacks', label: '1, or 2 with 3 Fusion Resonators', max: 2 },
+    startWith: (others) => (others.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1),
+    value: (c) => 10 * Math.min(2, stacks(c)),
+    confidence: 'sourced',
+  }, {
     id: 'glory-res',
     label: 'Glory: Fusion RES ignored (always 15% at Sequence 3)',
     stat: 'resShred',
@@ -220,9 +267,83 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: (c) => 3 * stacks(c),
     confidence: 'sourced',
   }],
+  // Prismatic Overblast (Liberation): "increases the DMG dealt by all nearby Resonators in the team by 24% for 30s"
+  'lynae': [{
+    id: 'prismatic-overblast',
+    label: 'Prismatic Overblast: DMG dealt +24% for 30s (counted as DMG Amplified, like her own part)',
+    stat: 'amplify:all',
+    toggle: { kind: 'switch', label: 'After her Liberation' },
+    value: (c) => (on(c) ? 24 : 0),
+    confidence: 'sourced',
+  }],
+  // Commedia Improvviso! (Liberation): "For every 0.1% of Roccia's Crit. Rate over 50%, this skill increases the ATK of all
+  // Resonators in the team by 1 for 30s, up to 200 points"
+  'roccia': [{
+    id: 'commedia-improvviso',
+    label: 'Commedia Improvviso!: ATK from her Crit Rate above 50% (200 at 70%), for 30s',
+    stat: 'atkFlat',
+    toggle: { kind: 'switch', label: 'After her Liberation' },
+    value: (c) => (on(c) ? critAbove(c, 10, 200) : 0),
+    confidence: 'sourced',
+  }],
+  // Sundering Strike (Liberation): "For every 1% of Qiuyuan's Crit. Rate over 50%, this skill increases the Crit. DMG of all
+  // nearby active Resonators in the team by 2% for 30s, up to 30%". Verdant Edge: "gains the Bamboo's Shade effect, granting
+  // all nearby active Resonators in the team 30% Echo Skill DMG Bonus for 30s"
+  'qiuyuan': [
+    {
+      id: 'sundering-strike',
+      label: 'Sundering Strike: Crit DMG from his Crit Rate above 50% (30% at 65%), for 30s',
+      stat: 'critDmg',
+      toggle: { kind: 'switch', label: 'After his Liberation' },
+      value: (c) => (on(c) ? critAbove(c, 2, 30) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'bamboos-shade',
+      label: 'Bamboo\'s Shade: Echo Skill DMG Bonus',
+      stat: 'echoDmg',
+      toggle: { kind: 'switch', label: 'In Bamboo\'s Shade' },
+      value: (c) => (on(c) ? 30 : 0),
+      confidence: 'sourced',
+    },
+  ],
+  // Full Moon Domain: "Gaining a Shield inside the domain grants 1 stack of Blessing of the Wan Light ... once every 0.5s ...
+  // 4% all DMG Amplification for 10s, stacking up to 10 times ... ends early if the receiving Resonator is switched off"
+  'iuno': [{
+    id: 'wan-light',
+    label: 'Blessing of the Wan Light: all DMG Amplified 4% per Shield they gain in the Full Moon Domain, up to 10',
+    stat: 'amplify:all',
+    toggle: { kind: 'stacks', label: 'Stacks (0-10)', max: 10 },
+    offByDefault: (receiver) => !gainsShields(receiver),
+    value: (c) => 4 * Math.min(10, stacks(c)),
+    confidence: 'sourced',
+  }],
+  'hsin': [UNISON_BOON],
+  // Myriad Omens' Mandate: a tapped Overshock that clears Electric Surge gives the team ATK +10% for 20s
+  'rover-electro': [{
+    id: 'myriad-omens',
+    label: 'Myriad Omens\' Mandate: ATK after a tapped Overshock clears Electric Surge',
+    stat: 'atkPct',
+    toggle: { kind: 'switch', label: 'After a tapped Overshock' },
+    offByDefault: true,
+    value: (c) => (on(c) ? 10 : 0),
+    confidence: 'sourced',
+  }],
+  // Unraveling - Law Zero (Outro): "Inflicting Negative Status or dealing Negative Status DMG grants Thread of Bane for 15s":
+  // "When dealing damage to targets affected by Unseen Snare, ignore 18% of their DEF"
+  'chisa': [{
+    id: 'thread-of-bane',
+    label: 'Thread of Bane: ignores 18% DEF of targets with Unseen Snare, after they inflict a Negative Status',
+    stat: 'defIgnore',
+    toggle: { kind: 'switch', label: 'With Thread of Bane' },
+    offByDefault: (receiver, _, team) => !dealsOrInflictsStatus(receiver, team),
+    value: (c) => (on(c) ? 18 : 0),
+    confidence: 'sourced',
+  }],
   // Bloodmoon Elegy: "Each stack of Bloodthirst consumed grants them 1% DMG Bonus, up to 40%" (16s, until switched out)
   'anna': [{
     id: 'bloodbathed',
+    incoming: true,
     label: 'Bloodbathed: DMG Bonus for the incoming Resonator, 1% per Bloodthirst stack consumed',
     stat: 'elementDmg',
     toggle: { kind: 'stacks', label: 'Bloodthirst consumed (0-40)', max: 40 },
@@ -371,6 +492,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'moonlit-clouds': [
     {
       id: 'set-moonlit-clouds',
+      incoming: true,
       label: 'Moonlit Clouds 5pc: ATK for the incoming Resonator',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'After their Outro' },
@@ -382,6 +504,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'midnight-veil': [
     {
       id: 'set-midnight-veil',
+      incoming: true,
       label: 'Midnight Veil 5pc: Havoc DMG for the incoming Resonator',
       stat: 'havocDmg',
       element: 'havocDmg',
@@ -444,6 +567,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'pact-of-neonlight-leap': [
     {
       id: 'set-pact-of-neonlight-leap',
+      incoming: true,
       label: 'Pact of Neonlight Leap 5pc: ATK for the incoming Resonator',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'After their Outro' },
@@ -452,6 +576,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     },
     {
       id: 'set-pact-of-neonlight-leap-tune',
+      incoming: true,
       label: 'Pact of Neonlight Leap 5pc: ATK +0.3% per point of this Resonator\'s Tune Break Boost, up to 15%',
       stat: 'atkPct',
       toggle: { kind: 'stacks', label: 'Tune Break Boost (0-50)', max: 50, start: 0 },
@@ -476,6 +601,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'chromatic-foam': [
     {
       id: 'set-chromatic-foam',
+      incoming: true,
       label: 'Chromatic Foam 5pc: Fusion DMG for the incoming Resonator after Fusion Burst',
       stat: 'fusionDmg',
       element: 'fusionDmg',
@@ -489,6 +615,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'wishes-of-quiet-snowfall': [
     {
       id: 'set-wishes-of-quiet-snowfall',
+      incoming: true,
       label: 'Wishes of Quiet Snowfall 5pc: Glacio DMG for the incoming Resonator',
       stat: 'glacioDmg',
       element: 'glacioDmg',
@@ -515,6 +642,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'flash-of-electric-reflection': [
     {
       id: 'set-flash-of-electric-reflection',
+      incoming: true,
       label: 'Flash of Electric Reflection 5pc: Electro DMG for the incoming Resonator after Electro Flare',
       stat: 'electroDmg',
       element: 'electroDmg',
@@ -550,6 +678,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   // Resonator's ATK by 40% for 15s or until they're switched out"
   'thorns-of-ambition': [{
     id: 'set-thorns-of-ambition',
+    incoming: true,
     label: 'Thorns of Ambition 5pc: ATK for the incoming Resonator after an Outro with Truce and Compulsion',
     stat: 'atkPct',
     toggle: { kind: 'switch', label: 'Healed themselves and inflicted Tune Concord - Shifting' },
@@ -576,10 +705,14 @@ type Outro = {
   label: string,
   amplify: AmplifyKey,
   value: number,
+  incoming?: boolean,
   element?: ElementDmgKey,
   toggle?: WuwaBuffToggle,
   offByDefault?: WuwaTeamBuff['offByDefault'],
 }
+
+// An Outro for "the incoming Resonator" only; outro() is for the whole team
+const incoming = (entries: Outro[]) => outro(entries.map((entry) => ({ ...entry, incoming: true })))
 
 function outro(entries: Outro[]): WuwaTeamBuff[] {
   return entries.map(({ amplify, value, ...entry }) => ({
@@ -594,7 +727,7 @@ function outro(entries: Outro[]): WuwaTeamBuff[] {
 // Same for each "<element> DMG Amplified by 20% and <kind> DMG Amplified by 25%" Outro
 function elementAndKind(name: string, element: ElementDmgKey, kind: AmplifyKey, kindLabel: string): WuwaTeamBuff[] {
   const elementName = element.replace('Dmg', '')
-  return outro([
+  return incoming([
     {
       id: 'outro-element',
       label: `${name}: ${elementName.charAt(0).toUpperCase()}${elementName.slice(1)} DMG Amplified 20%`,
@@ -611,13 +744,13 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'baizhi': outro([{ id: 'outro-all', label: 'Rejuvinating Flow: all DMG Amplified 15% (6s after healing)', amplify: 'amplify:all', value: 15 }]),
   'the-shorekeeper': outro([{ id: 'outro-all', label: 'Binary Butterfly: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
   'buling': outro([{ id: 'outro-all', label: 'Exorcism Spell: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
-  'augusta': outro([{ id: 'outro-all', label: 'Battlesong of the Unyielding: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
+  'augusta': incoming([{ id: 'outro-all', label: 'Battlesong of the Unyielding: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
   'mornye': outro([{ id: 'outro-all', label: 'Recursion: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
   'suisui': outro([{ id: 'outro-all', label: 'Rippling Waters: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
   'lucielle': outro([{ id: 'outro-all', label: 'Justice Calls: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
   'lily': outro([{ id: 'outro-all', label: 'Blooming Fragrance: all DMG Amplified 25%', amplify: 'amplify:all', value: 25 }]),
   // Resonance Mode - Tune Concord gives the Basic Attack part, Tune Rupture raises the 15% to 40% after a Shifting
-  'anna': outro([
+  'anna': incoming([
     { id: 'outro-all', label: 'Lingering Scent: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 },
     {
       id: 'outro-basic',
@@ -635,23 +768,39 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
       offByDefault: true,
     },
   ]),
-  'lynae': outro([
+  'lynae': incoming([
     { id: 'outro-all', label: 'Let\'s Hit the Road!: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 },
     { id: 'outro-liberation', label: 'Let\'s Hit the Road!: Resonance Liberation DMG Amplified 25%', amplify: 'amplify:liberation', value: 25 },
   ]),
-  'rebecca': outro([
+  'rebecca': incoming([
     { id: 'outro-all', label: 'Preem Choom: all DMG Amplified 15% (Edgerunner Bonds)', amplify: 'amplify:all', value: 15 },
     { id: 'outro-heavy', label: 'Preem Choom: Heavy Attack DMG Amplified up to 35% (Overlimit)', amplify: 'amplify:heavy', value: 35 },
   ]),
-  'sanhua': outro([{ id: 'outro-basic', label: 'Silversnow: Basic Attack DMG Amplified 38%', amplify: 'amplify:basic', value: 38 }]),
-  'taoqi': outro([{ id: 'outro-skill', label: 'Iron Will: Resonance Skill DMG Amplified 38%', amplify: 'amplify:skill', value: 38 }]),
-  'lumi': outro([{ id: 'outro-skill', label: 'Escorting: Resonance Skill DMG Amplified 38%', amplify: 'amplify:skill', value: 38 }]),
-  'mortefi': outro([{ id: 'outro-heavy', label: 'Rage Transposition: Heavy Attack DMG Amplified 38%', amplify: 'amplify:heavy', value: 38 }]),
-  'jianxin': outro([{ id: 'outro-liberation', label: 'Transcendence: Resonance Liberation DMG Amplified 38%', amplify: 'amplify:liberation', value: 38 }]),
-  'iuno': outro([{ id: 'outro-heavy', label: 'From Gloom to Gleam: Heavy Attack DMG Amplified 50%', amplify: 'amplify:heavy', value: 50 }]),
-  'lucy': outro([{ id: 'outro-basic', label: 'Countermeasure Program: Basic Attack DMG Amplified 25%', amplify: 'amplify:basic', value: 25 }]),
-  'qiuyuan': outro([{ id: 'outro-echo', label: 'Strike Before Ready: Echo Skill DMG Amplified 50%', amplify: 'amplify:echo', value: 50 }]),
-  'lucilla': outro([{
+  'sanhua': incoming([{ id: 'outro-basic', label: 'Silversnow: Basic Attack DMG Amplified 38%', amplify: 'amplify:basic', value: 38 }]),
+  'taoqi': incoming([{ id: 'outro-skill', label: 'Iron Will: Resonance Skill DMG Amplified 38%', amplify: 'amplify:skill', value: 38 }]),
+  'lumi': incoming([{ id: 'outro-skill', label: 'Escorting: Resonance Skill DMG Amplified 38%', amplify: 'amplify:skill', value: 38 }]),
+  'mortefi': incoming([{ id: 'outro-heavy', label: 'Rage Transposition: Heavy Attack DMG Amplified 38%', amplify: 'amplify:heavy', value: 38 }]),
+  'jianxin': incoming([{ id: 'outro-liberation', label: 'Transcendence: Resonance Liberation DMG Amplified 38%', amplify: 'amplify:liberation', value: 38 }]),
+  'iuno': incoming([{ id: 'outro-heavy', label: 'From Gloom to Gleam: Heavy Attack DMG Amplified 50%', amplify: 'amplify:heavy', value: 50 }]),
+  'lucy': [
+    ...incoming([{ id: 'outro-basic', label: 'Countermeasure Program: Basic Attack DMG Amplified 25%', amplify: 'amplify:basic', value: 25 }]),
+    ...outro([{
+      id: 'outro-all',
+      label: 'Countermeasure Program: all DMG Amplified 20% after they inflict Hack - Shifting',
+      amplify: 'amplify:all',
+      value: 20,
+      toggle: { kind: 'switch', label: 'After Hack - Shifting' },
+      offByDefault: (receiver) => !shiftsHack(receiver),
+    }]),
+  ],
+  'youhu': incoming([{
+    id: 'outro-coordinated',
+    label: 'Timeless Classics: Coordinated Attack DMG Amplified 100% for 28s',
+    amplify: 'amplify:coordinated',
+    value: 100,
+  }]),
+  'qiuyuan': incoming([{ id: 'outro-echo', label: 'Strike Before Ready: Echo Skill DMG Amplified 50%', amplify: 'amplify:echo', value: 50 }]),
+  'lucilla': incoming([{
     id: 'outro-echo',
     label: 'Montage: Echo Skill DMG Amplified 50% (Resonance Mode - Echo)',
     amplify: 'amplify:echo',
@@ -659,8 +808,8 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     toggle: { kind: 'switch', label: 'Echo mode Outro' },
     offByDefault: notEchoDealer,
   }]),
-  'danjin': outro([{ id: 'outro-element', label: 'Duality: Havoc DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'havocDmg' }]),
-  'aalto': outro([{ id: 'outro-element', label: 'Dissolving Mist: Aero DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'aeroDmg' }]),
+  'danjin': incoming([{ id: 'outro-element', label: 'Duality: Havoc DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'havocDmg' }]),
+  'aalto': incoming([{ id: 'outro-element', label: 'Dissolving Mist: Aero DMG Amplified 23%', amplify: 'amplify:all', value: 23, element: 'aeroDmg' }]),
   'yinlin': elementAndKind('Strategist', 'electroDmg', 'amplify:liberation', 'Resonance Liberation'),
   'changli': elementAndKind('Strategy of Duality', 'fusionDmg', 'amplify:liberation', 'Resonance Liberation'),
   'zhezhi': elementAndKind('Carve and Draw', 'glacioDmg', 'amplify:skill', 'Resonance Skill'),
@@ -669,7 +818,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'cantarella': elementAndKind('Gentle Tentacles', 'havocDmg', 'amplify:skill', 'Resonance Skill'),
   'lupa': elementAndKind('Stand by Me, Warrior', 'fusionDmg', 'amplify:basic', 'Basic Attack'),
   'phrolova': elementAndKind('Unfinished Piece', 'havocDmg', 'amplify:heavy', 'Heavy Attack'),
-  'suoming': outro([
+  'suoming': incoming([
     { id: 'outro-element', label: 'Canopy Rumble: Electro DMG Amplified 20%', amplify: 'amplify:all', value: 20, element: 'electroDmg' },
     {
       id: 'outro-skill',
@@ -707,26 +856,41 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     amplify: 'amplify:all',
     value: 20,
     element: 'havocDmg',
+    offByDefault: (receiver) => !inflictsHavocBane(receiver),
   }]),
-  'rover-electro': outro([{
+  'rover-electro': incoming([{
     id: 'outro-all',
     label: 'Rumbling Thunders: all DMG Amplified 25% after inflicting a Negative Status',
     amplify: 'amplify:all',
     value: 25,
+    offByDefault: (receiver, _, team) => !inflictsNegativeStatus(receiver, team),
   }]),
-  'aemeath': outro([{
-    id: 'outro-all',
-    label: 'Silent Protection: all DMG Amplified 10% (20% after Tune Rupture - Shifting or Fusion Burst: set 20 by hand on the enemy)',
-    amplify: 'amplify:all',
-    value: 10,
-  }]),
-  'denia': outro([{
+  'aemeath': outro([
+    { id: 'outro-all', label: 'Silent Protection: all DMG Amplified 10%', amplify: 'amplify:all', value: 10 },
+    {
+      id: 'outro-more',
+      label: 'Silent Protection: 10% more for Resonators who inflict her mode\'s Tune Rupture - Shifting or Fusion Burst',
+      amplify: 'amplify:all',
+      value: 10,
+      toggle: { kind: 'switch', label: 'After Shifting or Fusion Burst' },
+      offByDefault: (receiver) => !shiftsTuneRupture(receiver) && !inflictsFusionBurst(receiver),
+    },
+  ]),
+  'denia': incoming([{
     id: 'outro-all',
     label: 'Unfinished Lies: all DMG Amplified 15% (Resonance Mode - Tune Strain)',
     amplify: 'amplify:all',
     value: 15,
     toggle: { kind: 'switch', label: 'Tune Strain Outro' },
-    offByDefault: true,
+    // Resonators who inflict Tune Strain play with her in that mode
+    offByDefault: (receiver) => !shiftsTuneStrain(receiver),
+  }, {
+    id: 'outro-more',
+    label: 'Unfinished Lies: 25% more after they inflict Tune Strain - Shifting (Resonance Mode - Tune Strain)',
+    amplify: 'amplify:all',
+    value: 25,
+    toggle: { kind: 'switch', label: 'Tune Strain Outro, after Shifting' },
+    offByDefault: (receiver) => !shiftsTuneStrain(receiver),
   }]),
   'hsin': outro([{
     id: 'outro-all',
@@ -735,6 +899,14 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: 20,
     toggle: { kind: 'switch', label: 'This Resonator gets Unison' },
     offByDefault: (receiver) => !gainsUnison(receiver),
+  }, {
+    id: 'outro-flare',
+    label: 'Herself a Thousand Lanterns: Electro DMG Amplified 20% (Resonance Mode - Electro Flare, instead of Shared Light)',
+    amplify: 'amplify:all',
+    value: 20,
+    element: 'electroDmg',
+    toggle: { kind: 'switch', label: 'Electro Flare mode Outro' },
+    offByDefault: true,
   }]),
   // Confession Enhancement: "reducing the Spectro RES of nearby targets by 10%"
   'phoebe': [{

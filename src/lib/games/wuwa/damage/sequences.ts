@@ -13,7 +13,10 @@ import type {
 import {
   answersUnison,
   dealsEchoSkillDmg,
+  gainsShields,
+  inflictsNegativeStatus,
 } from 'lib/games/wuwa/damage/setTriggers'
+import { dealsStatus } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 import type {
@@ -35,7 +38,7 @@ import type { ElementDmgKey } from 'lib/games/wuwa/types'
 // Conditions start met, like the kits, except the ones a normal fight often misses (offByDefault). Counts of extra hits
 // are for one rotation (damage/defaultRotations.ts) and are our estimate where the text gives none.
 // Left out: healing, shields, energy and Concerto Energy, cooldowns and extra charges (raise the rotation's counts by hand),
-// interruption, and boosts to the Outro Skill's own hit, which has no line.
+// and interruption.
 // What Sequences do for Negative Status, Tune and Hack damage is mostly in damage/statusKits.ts and team/statusBuffs.ts.
 // Five Sequences change a kit entry instead: Lupa S3's Glory, Phrolova S2, Galbrena S2, Aemeath S3, Youhu S2 (combatEffects.ts).
 
@@ -64,6 +67,10 @@ type PartySpec = {
   off?: WuwaTeamBuff['offByDefault'],
   stat: WuwaTeamBuff['stat'],
   element?: ElementDmgKey,
+  // The giver has it even where off starts it off for others
+  ownOn?: boolean,
+  // Only for "the incoming Resonator" (WuwaTeamBuff.incoming)
+  incoming?: boolean,
   value: number | ((n: number) => number),
 }
 
@@ -86,8 +93,8 @@ function toggleOf(toggle: Spec['toggle']): WuwaEffectToggle | undefined {
 }
 
 // What a team buff does for its giver. 'elementDmg' becomes the giver's own element when the entry is built
-function ownShare({ toggle, off, stat, value }: PartySpec): Spec & { elementDmg?: Per<number> } {
-  const base = { toggle, off: Boolean(off) }
+function ownShare({ toggle, off, ownOn, stat, value }: PartySpec): Spec & { elementDmg?: Per<number> } {
+  const base = { toggle, off: Boolean(off) && !ownOn }
   if (stat === 'elementDmg') return { ...base, elementDmg: value }
   if (stat === 'resShred') return { ...base, resShred: value }
   if (stat.startsWith('amplify:')) return { ...base, amplify: (n) => ({ [stat.slice('amplify:'.length)]: per(value, n) }) }
@@ -122,13 +129,14 @@ function ownEffect(charId: string, id: string, { sequence, label }: Entry, spec:
   }
 }
 
-function teamBuff(id: string, { sequence, label }: Entry, { toggle, off, stat, element, value }: PartySpec): WuwaTeamBuff {
+function teamBuff(id: string, { sequence, label }: Entry, { toggle, off, stat, element, incoming, value }: PartySpec): WuwaTeamBuff {
   return {
     id,
     label: `S${sequence}: ${label}`,
     stat,
     minSequence: sequence,
     ...(element ? { element } : {}),
+    ...(incoming ? { incoming } : {}),
     ...(off ? { offByDefault: off } : {}),
     toggle: toggleOf(toggle),
     value: (c: WuwaBuffContext) => (c.setting === false ? 0 : per(value, countOf(c.setting))),
@@ -283,6 +291,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     }),
     all(4, 'Team Heavy Attack DMG +25% for 30s after his Liberation or Finale', { toggle: AFTER_LIBERATION, stat: 'heavyDmg', value: 25 }),
     own(5, 'ATK +3% per hit, up to 15', { toggle: ['Stacks', 15], bonus: (n) => ({ atkPct: 3 * n }) }),
+    own(5, 'Discipline (Outro) DMG Multiplier 120% higher', { buffs: [{ section: 'outro', multiplier: Array<number>(10).fill(120) }] }),
     own(6, 'Emerald Storm: Finale DMG Multiplier +120% per Momentum, up to 2', {
       toggle: ['Momentum', 2],
       scale: (n) => scaled(1.2 * n, 'Emerald Storm: Finale'),
@@ -309,7 +318,7 @@ const SEQUENCES: Record<string, Entry[]> = {
       buffs: [{ section: 'skill', atkPct: 58 }, { section: 'liberation', atkPct: 58 }],
     }),
     all(4, 'Team Basic Attack DMG +25% for 30s after her Intro Skill', { toggle: AFTER_INTRO, stat: 'basicDmg', value: 25 }),
-    own(5, 'Intro Skill DMG Multiplier +303%', { scale: [{ section: 'intro', scale: 3.03 }] }),
+    own(5, 'Intro Skill DMG Multiplier +303%, Outro Skill +68%', { scale: [{ section: 'intro', scale: 3.03 }, { section: 'outro', scale: 0.68 }] }),
     own(6, 'Sweet Dream +150% more', { toggle: 'In Budding Mode', scale: [{ section: 'skill', scale: 1.5 }] }),
     own(6, 'Perennial: one more hit of 100% of Ephemeral DMG', { toggle: 'Perennial cast', casts: [{ labelStart: 'Ephemeral', casts: 1 }] }),
   ],
@@ -420,6 +429,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     }),
     all(4, 'Team Resonance Liberation DMG +25% for 30s after his Liberation', { toggle: AFTER_LIBERATION, stat: 'libDmg', value: 25 }),
     own(5, 'Cogitation Model DMG Multiplier +100%', { scale: scaled(1, 'Cogitation Model') }),
+    own(5, 'Chain Rule (Outro) DMG Multiplier +222%', { scale: [{ section: 'outro', scale: 2.22 }] }),
     own(6, 'Law of Reigns DMG Multiplier +76%', { scale: scaled(0.76, 'Law of Reigns') }),
   ],
   'changli': [
@@ -524,6 +534,10 @@ const SEQUENCES: Record<string, Entry[]> = {
       toggle: 'In Confession',
       off: true,
       scale: [{ section: 'liberation', scale: 0.9 }],
+    }),
+    own(2, 'Absolution: Outro Skill DMG Amplified 120% on targets with Spectro Frazzle', {
+      toggle: 'In Absolution',
+      buffs: [{ section: 'outro', amplify: 120 }],
     }),
     own(3, 'Absolution: Starflash DMG Multiplier +91%', { toggle: 'In Absolution', scale: scaled(0.91, 'Heavy Attack: Starflash') }),
     all(4, 'Target\'s Spectro RES -10% for 30s after her Basic Attacks or Dodge Counters', {
@@ -680,6 +694,8 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(1, 'ATK +40% in Lunar Cycle', { toggle: 'In Lunar Cycle', bonus: { atkPct: 40 } }),
     all(2, 'All DMG Amplified 40% for Resonators with 10 Blessing of the Wan Light', {
       toggle: 'With 10 stacks',
+      off: (receiverId) => !gainsShields(receiverId),
+      ownOn: true,
       stat: 'amplify:all',
       value: 40,
     }),
@@ -720,7 +736,13 @@ const SEQUENCES: Record<string, Entry[]> = {
   'chisa': [
     own(1, 'ATK +30% for 15s after inflicting Unseen Snare', { toggle: 'After Unseen Snare', bonus: { atkPct: 30 } }),
     own(2, 'Ignores 10% Havoc RES', { resShred: 10 }),
-    all(2, 'DMG Bonus +50% for Resonators with Thread of Bane', { toggle: 'With Thread of Bane', stat: 'elementDmg', value: 50 }),
+    all(2, 'DMG Bonus +50% for Resonators with Thread of Bane', {
+      toggle: 'With Thread of Bane',
+      off: (receiverId, _, team) => !dealsStatus(receiverId) && !inflictsNegativeStatus(receiverId, team),
+      ownOn: true,
+      stat: 'elementDmg',
+      value: 50,
+    }),
     own(3, 'Sawring - Blitz, Chainsaw Mode - Dodge Counter and Sawring - Eradication DMG Multipliers +120%', {
       scale: scaled(1.2, 'Sawring - Blitz', 'Chainsaw Mode - Dodge Counter', 'Sawring - Eradication'),
     }),
@@ -758,7 +780,7 @@ const SEQUENCES: Record<string, Entry[]> = {
   'lynae': [
     own(1, 'Polychrome Leap DMG Multiplier +120%', { scale: scaled(1.2, 'Basic Attack - Polychrome Leap') }),
     own(2, 'All DMG Amplified 25%', { amplify: { all: 25 } }),
-    others(2, 'All DMG Amplified 25% for 14s for the incoming Resonator', { toggle: 'After her Outro', stat: 'amplify:all', value: 25 }),
+    others(2, 'All DMG Amplified 25% for 14s for the incoming Resonator', { toggle: 'After her Outro', incoming: true, stat: 'amplify:all', value: 25 }),
     own(3, 'Visual Impact and Iridescent Splash DMG Multipliers +90%', {
       scale: scaled(0.9, 'Basic Attack - Visual Impact', 'Basic Attack - Iridescent Splash'),
     }),
@@ -801,8 +823,8 @@ const SEQUENCES: Record<string, Entry[]> = {
       scale: scaled(1.36, 'Aureole of Execution', 'Gavel of Earthshaker', 'Ichor Deposit'),
     }),
     all(4, 'Team DMG +20% for 20s after a Tune Break', { toggle: 'After a Tune Break', stat: 'elementDmg', value: 20 }),
-    own(5, 'Intro Skill DMG +80%, Golden Reflux DMG Multiplier +50%', {
-      buffs: [{ section: 'intro', dmgBonus: 80 }],
+    own(5, 'Intro and Outro Skill DMG +80%, Golden Reflux DMG Multiplier +50%', {
+      buffs: [{ section: 'intro', dmgBonus: 80 }, { section: 'outro', dmgBonus: 80 }],
       scale: scaled(0.5, 'Golden Reflux'),
     }),
     own(6, 'Aureole of Execution, Ichor Deposit and Gavel of Earthshaker DMG +30% for 25s after a Tune Break', {
@@ -1092,10 +1114,11 @@ const SEQUENCES: Record<string, Entry[]> = {
   'suoming': [
     own(1, 'Intro Skill DMG Multipliers +60%', { scale: [{ section: 'intro', scale: 0.6 }] }),
     own(2, 'Crit DMG +40%', { bonus: { critDmg: 40 } }),
-    others(2, 'Crit DMG +10% for the incoming Resonator', { toggle: 'After her Outro', stat: 'critDmg', value: 10 }),
+    others(2, 'Crit DMG +10% for the incoming Resonator', { toggle: 'After her Outro', incoming: true, stat: 'critDmg', value: 10 }),
     others(2, 'Crit DMG +6% per Unison Boon for the incoming Resonator, up to 4', {
       toggle: ['Unison Boon stacks', 4, 2],
       off: (receiverId) => !answersUnison(receiverId),
+      incoming: true,
       stat: 'critDmg',
       value: (n) => 6 * n,
     }),
@@ -1105,6 +1128,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     others(6, 'Each Unison Boon gives 50% more: Electro DMG +10% per stack, up to 4', {
       toggle: ['Unison Boon stacks', 4, 2],
       off: (receiverId) => !answersUnison(receiverId),
+      incoming: true,
       stat: 'electroDmg',
       element: 'electroDmg',
       value: (n) => 10 * n,
@@ -1166,6 +1190,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(5, 'Moonlit Kiss (Liberation) DMG Multiplier +50%', { scale: [{ section: 'liberation', scale: 0.5 }] }),
     others(6, 'All DMG Amplified 25% for 16s for the incoming Resonator with Bloodbathed', {
       toggle: 'After her Outro',
+      incoming: true,
       stat: 'amplify:all',
       value: 25,
     }),

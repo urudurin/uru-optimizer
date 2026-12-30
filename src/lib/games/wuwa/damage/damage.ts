@@ -3,6 +3,7 @@ import {
   DEFAULT_ROTATIONS,
   type DefaultRotationSpec,
 } from 'lib/games/wuwa/damage/defaultRotations'
+import { OUTRO_HITS } from 'lib/games/wuwa/damage/outroHits'
 import {
   baseTuneBreakBoost,
   countsAsStatus,
@@ -51,8 +52,8 @@ import type {
 
 export type ScalingStat = 'atk' | 'hp' | 'def'
 export type HitType = 'basic' | 'heavy' | 'skill' | 'liberation' | 'intro' | 'outro' | 'echo' | 'none' | FixedKind
-// What DMG Amplified can reach: everything but the fixed lines, one kind, or every Negative Status
-export type AmplifyKind = HitType | 'all' | 'status'
+// What DMG Amplified can reach: everything but the fixed lines, one kind, every Negative Status, or Coordinated Attacks
+export type AmplifyKind = HitType | 'all' | 'status' | 'coordinated'
 export type Section = 'normal' | 'skill' | 'liberation' | 'intro' | 'forte' | 'outro' | 'sequence'
 
 export type SkillHit = {
@@ -71,12 +72,13 @@ export const DEFAULT_SKILL_LEVEL = 10
 
 // The DMG bonus stat each type takes, on top of the element's
 const TYPE_CRIT: Partial<Record<HitType, 'heavyCrit' | 'echoCrit'>> = { heavy: 'heavyCrit', echo: 'echoCrit' }
-const TYPE_BONUS: Partial<Record<HitType, ShownStat | 'echoDmg'>> = {
+const TYPE_BONUS: Partial<Record<HitType, ShownStat | 'echoDmg' | 'outroDmg'>> = {
   echo: 'echoDmg',
   basic: 'basicDmg',
   heavy: 'heavyDmg',
   skill: 'skillDmg',
   liberation: 'libDmg',
+  outro: 'outroDmg',
 }
 
 export type EnemySettings = {
@@ -289,15 +291,30 @@ export function migrateRotationCounts(id: string, counts: Record<string, number>
   )
 }
 
+// The Outro Skills' own damage (damage/outroHits.ts), as lines like the skill data's; the same at every skill level
+function outroHits(charId: string): SkillHit[] {
+  return (OUTRO_HITS[charId] ?? []).map(({ label, multiplier, type = 'outro' }) => ({
+    key: `outro:${label}`,
+    label,
+    section: 'outro' as const,
+    terms: [[type, 'atk', Array<number>(MAX_SKILL_LEVEL).fill(multiplier)] as SkillHit['terms'][number]],
+  }))
+}
+
 export function characterHits(charId: string): SkillHit[] {
   const hits = DATA[charId]?.hits ?? []
   const keys = hitKeys(hits)
-  return hits.map((hit, i) => ({
-    key: keys[i],
-    label: hit.label,
-    section: hit.section as Section,
-    terms: (hit.terms as [HitType, ScalingStat, number[]][]).map(([type, stat, values]) => [fixedKindOfLine(hit.label) ?? type, stat, values]),
-  }))
+  return [
+    ...hits.map((hit, i) => ({
+      key: keys[i],
+      label: hit.label,
+      section: hit.section as Section,
+      terms: (hit.terms as [HitType, ScalingStat, number[]][]).map((
+        [type, stat, values],
+      ): SkillHit['terms'][number] => [fixedKindOfLine(hit.label) ?? type, stat, values]),
+    })),
+    ...outroHits(charId),
+  ]
 }
 
 // An extra hit as a skill line, so the kit's line buffs reach it too
@@ -385,7 +402,7 @@ const TYPE_LABELS: Record<HitType, string> = {
 // count: how many times its lines land, for multiplier points; buffs: the line buffs all its lines get
 // elemental: takes the element DMG Bonus; extra: DMG Bonus with no stat behind it; amplify: DMG Amplified, in percent
 type Group = {
-  bonus?: ShownStat | 'echoDmg',
+  bonus?: ShownStat | 'echoDmg' | 'outroDmg',
   // The Crit Rate a full set gives this kind of hit alone
   crit?: 'heavyCrit' | 'echoCrit',
   coordinated?: boolean,
@@ -488,7 +505,7 @@ function prepare(setup: DamageSetup): Prepared {
           multiplier: 0,
           elemental: true,
           extra,
-          amplify: amplifyFor(type) + amplifyForStatus(status),
+          amplify: amplifyFor(type) + amplifyForStatus(status) + (coordinated ? setup.amplify?.coordinated ?? 0 : 0),
           count: 0,
           buffs,
           scale: lineFactor(buffs),

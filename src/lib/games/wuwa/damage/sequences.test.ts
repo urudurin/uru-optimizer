@@ -185,7 +185,8 @@ describe('WuWa Sequences', () => {
     expect(resolveWuwaCombat('aemeath', 3, { 'aemeath-between-the-stars': 3 }).bonus.critDmg).toBe(60)
     // Phoebe in Absolution: +480% instead of +255%
     expect(gain('phoebe', 'Skill', 1)).toBeGreaterThanOrEqual(1)
-    expect(resolveWuwaCombat('phoebe', 1, {}).lineScale.reduce((sum, { scale }) => sum + scale, 0)).toBeCloseTo(4.8, 6)
+    expect(resolveWuwaCombat('phoebe', 1, {}).lineScale.filter(({ section }) => section === 'liberation').reduce((sum, { scale }) => sum + scale, 0))
+      .toBeCloseTo(4.8, 6)
   })
 
   it('gives the team its share only from the Sequence that unlocks it', () => {

@@ -132,6 +132,20 @@ export const dealsEchoSkillDmg = (id: string) => ECHO_SKILL_DMG.has(id)
 export const gainsUnison = (id: string) => UNISON.has(id)
 export const answersUnison = (id: string) => UNISON_RESPONSE.has(id)
 
+// Who gains Shields again and again on the field (Iuno's Blessing of the Wan Light)
+export const gainsShields = (id: string) => SHIELDED.has(id)
+
+// Who puts a Negative Status on enemies. Rover: Aero needs someone else's first; Zani only turns Spectro Frazzle into
+// Heliacal Ember, which isn't one
+export const inflictsNegativeStatus = (id: string, team: string[]) =>
+  id !== 'zani' && (inflictsAnyStatus(id) || inflictsErosion(id, team.filter((other) => other !== id)))
+export const inflictsHavocBane = (id: string) => HAVOC_BANE.has(id)
+export const inflictsFusionBurst = (id: string) => FUSION_BURST.has(id)
+// Who inflicts each "- Shifting" themselves
+export const shiftsTuneRupture = (id: string) => TUNE_RUPTURE.has(id)
+export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
+export const shiftsHack = (id: string) => HACK.has(id)
+
 export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
 
 // The wearer's set effects that start other than their usual way: off when the kit can't trigger them, and Flower of

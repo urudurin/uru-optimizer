@@ -1,6 +1,6 @@
 // The rotation a Resonator starts with (and the Rotation card's Default), as counts by line.
 // Our own estimates, unverified, reviewed 2026-12-29: about 20-25 seconds of one Resonator's time on the field against one
-// enemy, or a support's usual hits, including one Intro Skill. Costs, cooldowns and how states follow each other come from
+// enemy, or a support's usual hits, including one Intro Skill and one Outro Skill. Costs, cooldowns and how states follow each other come from
 // the datamine's skill text; how many strings fit in between is our guess.
 //
 // Lines that exclude each other (press or hold, two forms of one attack, two modes) are never counted together, and Dodge
@@ -63,6 +63,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Enhanced Arc Beyond the Edge': 2,
       'Absolute Fullness': 1,
     },
+    outro: { 'From Gloom to Gleam': 1 },
   },
   'jianxin': {
     normal: stages('Stage', 1, 4),
@@ -78,6 +79,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Lance of Qingloong Stage 1': 3, 'Lance Of Qingloong Stage 2': 3, 'Lance Of Qingloong Stage 3': 2 },
     intro: INTRO,
     forte: { 'Emerald Storm: Finale': 1 },
+    outro: { 'Discipline Coordinated Attack, up to 2': 2 },
   },
   // Heart Sword Intent fills during Ephemeral Transcendence, then Heaven's Reckoning
   'qingxiao': {
@@ -86,6 +88,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { ...stages('Basic Attack - Ephemeral Transcendence Stage', 1, 4, 2), 'Heaven\'s Reckoning: Ephemeral Transcendence': 1 },
+    outro: { 'Lingering Song': 1 },
   },
   // The Intro Skill gives 400 of the 600 Swordster's Soliloquy, one Inkwash string the rest
   'qiuyuan': {
@@ -98,6 +101,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Thus Spoke the Blade: To Save': 1,
       'Thus Spoke the Blade: To Sacrifice': 1,
     },
+    outro: { 'Strike Before Ready': 1 },
   },
   // A healer's short turn: the Intro and Awakening Gale each lead into Cloudburst Dance, which is the 120 Windstrings Unbound
   // Flow needs (20 + 2 x 50)
@@ -114,6 +118,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Heavy Attack - Schemata of Runes': 2, 'Runic Outburst': 2, 'Forte Circuit - Learn My True Name': 1 },
+    outro: { 'In This Very Moment': 1 },
   },
   'yangyang': {
     normal: stages('Stage', 1, 4, 2),
@@ -145,6 +150,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: stages('Extermination Order Stage', 1, 3, 2),
     liberation: { 'Skill': 1, '"Necessary Means"': 1 },
     forte: { '"Mercy"': 1, '"Death Messenger"': 3 },
+    outro: { 'Shadowy Raid': 1 },
   },
   // Resonance Mode - Unison (the mode her kit effects start in).
   // Answering Form up to Realm Protector, Formshift, Illumining Form up to Pillars Across Heaven; 21 Edict
@@ -163,6 +169,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Resonance Skill - Illumining Form: Pillars Aligned': 1,
       'Heavy Attack - Illumining Form: Stilling All Horizons': 1,
     },
+    outro: { 'Herself a Thousand Lanterns': 1 },
   },
   // Both Spotlight modes, and the four Laser beams of a full Spark bar on the Outro Skill
   'lumi': {
@@ -214,6 +221,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Cogitation Model': 1, ...stages('Pivot - Impale Stage', 1, 3), 'Divergence': 2 },
     intro: INTRO,
     forte: { 'Decipher': 1, 'Law of Reigns': 3, 'Revamp': 3 },
+    outro: { 'Chain Rule, up to 3': 3 },
   },
   // Punishment Mark: a Judgment Strike a second for 18s
   'yinlin': {
@@ -280,6 +288,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Thermobaric Bullets': 30, 'Boom Boom': 1 },
+    outro: { 'Leaping Flames': 1 },
   },
   // The Erosion Field ticks every 4s for 30s
   'denia': {
@@ -300,6 +309,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { ...stages('Cosmos: Frolicking Stage', 1, 3, 3), 'Stage 4': 3, 'Cosmos Rampage': 2 },
     intro: INTRO,
     forte: { 'Cosmos Rupture': 1 },
+    outro: { 'Thermal Field, every 1.5s for 6s': 4 },
   },
   // Demon Hypostasis: Seraphic Execution loops from Stage 3
   'galbrena': {
@@ -322,6 +332,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Burial of Thousand Souls': 1, 'Chimei Wangliang': 4 },
     intro: INTRO,
     forte: { 'Heavy Attack - Soul Raid': 2, 'Heavy Attack - Stardome Meander': 2 },
+    outro: { 'Rising Fortune and Ebbing Evil': 1 },
   },
   // Dance With the Wolf, then the Climax in Burning Matchpoint. With the team's Pack Hunt at its cap the Intro Skill is
   // Nowhere to Run!
@@ -357,6 +368,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Skill': 1, 'Death Knell': 4, 'Fatal Finale': 1 },
     intro: INTRO,
     forte: { 'Imminent Oblivion': 1 },
+    outro: { 'Closing Remark': 1 },
   },
   // Frost Splinter, Inward Vision, then Foreclaimed Self with three Iai up to Blade Liberation
   'hiyuki': {
@@ -378,6 +390,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Glorious Plunge': 1, ...stages('Feral Gyrate Stage', 1, 2, 4), 'Mountain Roamer': 3, 'Stormy Kicks': 1, 'Tail Strike': 1 },
+    outro: { 'Frosty Marks': 1 },
   },
   // Three Photos: 150 Trace from the Intro Skill and Spotlight, so three Oblivions
   'lucilla': {
@@ -431,6 +444,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { Ephemeral: 1 },
+    outro: { 'Twining': 1, 'Twining, more after Ephemeral': 1 },
   },
   // Five Trance for five Phantom Stings, three Shiver for Perception Drain. The Diffusion line is all 21 Dreamweavers
   'cantarella': {
@@ -482,6 +496,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Devastation': 1, ...stages('Umbra: Basic Attack Stage', 1, 5, 2), 'Umbra: Lifetaker': 1 },
+    outro: { 'Soundweaver, every 2s for 6s': 3 },
   },
   'taoqi': { normal: stages('Stage', 1, 4), skill: { Skill: 1 }, liberation: { Skill: 1 }, intro: INTRO, forte: stages('Timed Counters Stage', 1, 3) },
   // One string in each stance, Heavy Azure (not Feather Fall) into Havoc in Bloom
@@ -495,6 +510,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Heavy Attack - Azure Sword Stance': 1,
       ...stages('Basic Attack - Havoc in Bloom Stage', 1, 3),
     },
+    outro: { 'As the Wind Wills': 1 },
   },
 
   // Spectro
@@ -569,6 +585,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Gavel of Earthshaker': 1 },
+    outro: { 'Bow to the Last Light': 1 },
   },
   // Three Polychrome Leaps for Visual Impact (25s cooldown), three more for Iridescent Splash
   'lynae': {
@@ -586,6 +603,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Basic Attack - Visual Impact': 1,
       'Basic Attack - Iridescent Splash': 1,
     },
+    outro: { 'Let\'s Hit the Road!': 1 },
   },
   // Absolution: 60 Divine Voice is four Starflashes, one after each Chamuel's Star string
   'phoebe': {
@@ -593,6 +611,7 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { Skill: 1 },
     intro: INTRO,
     forte: { 'Absolution Litany': 1, 'Heavy Attack: Starflash': 4 },
+    outro: { 'Attentive Heart': 1 },
   },
   'rover-spectro': {
     normal: { ...stages('Stage', 1, 4, 2), 'Heavy Attack - Resonance': 1, 'Heavy Attack - Aftertune': 1 },
@@ -623,5 +642,6 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Rekindle': 1, 'The Last Stand': 1 },
     intro: INTRO,
     forte: { 'Heavy Slash - Daybreak': 3, 'Heavy Slash - Dawning': 3, 'Heavy Slash - Nightfall': 3 },
+    outro: { 'Beacon For the Future': 1 },
   },
 }

@@ -13,6 +13,7 @@ import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import { NOT_TRIGGERED } from 'lib/games/wuwa/damage/setTriggers'
 import { erosionLimit } from 'lib/games/wuwa/damage/statusDamage'
 import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
+import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
 // What a Resonator's own kit does in combat (Inherent Skills, Forte states), on top of the stat screen: the buffs that
@@ -203,6 +204,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'zani-beacon',
+      label: 'Beacon For the Future (Outro): 10% more DMG per Heliacal Ember it removes (our estimate: 10)',
+      toggle: { kind: 'stacks', label: 'Heliacal Ember', max: 60, start: 10 },
+      lineScale: ({ setting }) => [{ section: 'outro', scale: 0.1 * stacks(setting) }],
+      confidence: 'sourced',
+    },
+    {
       id: 'zani-blaze',
       label: 'Scorching Light: Heavy Slash - Nightfall DMG Multiplier up per Blaze it consumes, up to 40',
       toggle: { kind: 'stacks', label: 'Blaze per Nightfall', max: 40 },
@@ -224,9 +232,9 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'phoebe-absolution-liberation',
-      label: 'Absolution Enhancement: Dawn of Enlightenment DMG Multiplier +255%',
+      label: 'Absolution Enhancement: Dawn of Enlightenment and Outro Skill DMG Multipliers +255%',
       toggle: { kind: 'switch', label: 'In Absolution' },
-      lineScale: () => [{ section: 'liberation', scale: 2.55 }],
+      lineScale: () => [{ section: 'liberation', scale: 2.55 }, { section: 'outro', scale: 2.55 }],
       confidence: 'sourced',
     },
     {
@@ -325,6 +333,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'roccia': [{
+    id: 'roccia-commedia',
+    label: 'Commedia Improvviso!: ATK +10 per 1% Crit Rate above 50%, up to 200, for 30s',
+    toggle: { kind: 'switch', label: 'After her Liberation' },
+    statsFromStats: [{ to: 'atk', stat: 'critRate', above: 50, upTo: 70, per: 10 }],
+    confidence: 'sourced',
+  }, {
     id: 'roccia-immersive',
     label: 'Immersive Performance: ATK +20% for 12s after her Resonance Skill or Heavy Attack',
     toggle: { kind: 'switch', label: 'After Skill or Heavy Attack' },
@@ -420,6 +434,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   ],
   'chisa': [
     {
+      id: 'chisa-thread-of-bane',
+      label: 'Thread of Bane: ignores 18% DEF of targets with Unseen Snare',
+      toggle: { kind: 'switch', label: 'Target has Unseen Snare' },
+      defIgnore: 18,
+      confidence: 'sourced',
+    },
+    {
       id: 'chisa-all-ends-here',
       label: 'All Ends Here: Havoc DMG +20% for 12s after her Intro Skill or Resonance Liberation',
       toggle: { kind: 'switch', label: 'After Intro or Liberation' },
@@ -453,6 +474,18 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'qiuyuan': [{
+    id: 'qiuyuan-sundering-strike',
+    label: 'Sundering Strike: Crit DMG +2% per 1% Crit Rate above 50%, up to 30%, for 30s',
+    toggle: { kind: 'switch', label: 'After his Liberation' },
+    statsFromStats: [{ to: 'critDmg', stat: 'critRate', above: 50, upTo: 65, per: 2 }],
+    confidence: 'sourced',
+  }, {
+    id: 'qiuyuan-bamboos-shade',
+    label: 'Bamboo\'s Shade: Echo Skill DMG +30% for 30s',
+    toggle: { kind: 'switch', label: 'In Bamboo\'s Shade' },
+    bonus: () => ({ echoDmg: 30 }),
+    confidence: 'sourced',
+  }, {
     id: 'qiuyuan-flowing-panacea',
     label: 'Drink Away Woes Age-Old: ATK +10% for 20s from Flowing Panacea',
     toggle: { kind: 'switch', label: 'Flowing Panacea' },
@@ -514,6 +547,20 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'lupa': [
+    {
+      id: 'lupa-pack-hunt',
+      label: 'Pack Hunt: ATK +6% per stack, up to 18%, for 35s after her Liberation',
+      toggle: { kind: 'stacks', label: 'Pack Hunt', max: 3 },
+      bonus: ({ setting }) => ({ atkPct: 6 * stacks(setting) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'lupa-pack-hunt-fusion',
+      label: 'Pack Hunt: Fusion DMG +10% against Overlord and Calamity targets (2: +20% with 3 Fusion Resonators)',
+      toggle: { kind: 'stacks', label: '1, or 2 with 3 Fusion Resonators', max: 2 },
+      bonus: ({ setting }) => ({ fusionDmg: 10 * stacks(setting) }),
+      confidence: 'sourced',
+    },
     {
       id: 'lupa-glory',
       label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators; always 15% at Sequence 3',
@@ -1115,6 +1162,10 @@ export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number
 // Cartethyia's stacks go as far as the target's Aero Erosion limit, which Rover: Aero raises. The damage she adds per stack
 // starts at the stacks her default rotation keeps up, the ones her Liberation removes at the most it can
 function kitStarts(charId: string, teammates: string[]): Record<string, number> {
+  // Pack Hunt's second 10% needs three Fusion Resonators; without a team it starts met, like her Glory
+  if (charId === 'lupa' && teammates.length > 0) {
+    return { 'lupa-pack-hunt-fusion': teammates.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1 }
+  }
   if (charId !== 'cartethyia') return {}
   const limit = erosionLimit(teammates)
   return { 'cartethyia-imprint': limit > 3 ? limit - 1 : limit, 'cartethyia-howling-squall': Math.min(5, limit) }
@@ -1137,7 +1188,7 @@ export function resolveWuwaCombat(
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
-// (Midnight Veil), raise Outro DMG (Lingering Tunes) or the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect
+// (Midnight Veil) or raise the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect
 // is situational (offByDefault) or the wearer's kit can't trigger it (damage/setTriggers.ts). They count per loadout only
 // when its set is complete (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
@@ -1200,9 +1251,14 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'lingering-tunes': [{
     id: 'set-lingering-tunes',
-    label: 'Lingering Tunes 5pc: ATK +5% every 1.5s on the field, up to 4 stacks (its Outro Skill DMG +60% isn\'t counted)',
+    label: 'Lingering Tunes 5pc: ATK +5% every 1.5s on the field, up to 4 stacks',
     toggle: { kind: 'stacks', label: 'Stacks', max: 4 },
     bonus: ({ setting }) => ({ atkPct: 5 * stackOf(setting) }),
+    confidence: 'sourced',
+  }, {
+    id: 'set-lingering-tunes-outro',
+    label: 'Lingering Tunes 5pc: Outro Skill DMG +60%',
+    bonus: () => ({ outroDmg: 60 }),
     confidence: 'sourced',
   }],
   'frosty-resolve': [

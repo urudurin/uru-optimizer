@@ -42,9 +42,10 @@ describe('wuwaTeamBuffsFor', () => {
 
   it('gives Outro DMG Amplified for every hit, an element or a kind of hit, and Fusion RES ignore', () => {
     const team = { characters: [...data.characters, resonator('sanhua'), resonator('yinlin'), resonator('changli'), resonator('lupa')], echoes: [] }
-    // Verina amplifies everything, Sanhua Basic Attacks; Yinlin's Electro part counts for Hsin, Changli's Fusion part doesn't
+    // Verina amplifies everything, Sanhua Basic Attacks; of two Outros for the incoming Resonator only the more useful one
+    // counts, Yinlin's for Hsin (Changli's Fusion part wouldn't)
     expect(wuwaTeamBuffsFor(hsin, { teammates: ['verina', 'sanhua'], settings: {} }, team).amplify).toEqual({ all: 15, basic: 38 })
-    expect(wuwaTeamBuffsFor(hsin, { teammates: ['yinlin', 'changli'], settings: {} }, team).amplify).toEqual({ all: 20, liberation: 50 })
+    expect(wuwaTeamBuffsFor(hsin, { teammates: ['yinlin', 'changli'], settings: {} }, team).amplify).toEqual({ all: 20, liberation: 25 })
     // Verina's ATK still goes to the stat calculator
     expect(wuwaTeamBuffsFor(hsin, { teammates: ['verina'], settings: {} }, team).bonus).toEqual({ atkPct: 20 })
     // Lupa's Glory only for Fusion Resonators, and full with two of them besides her

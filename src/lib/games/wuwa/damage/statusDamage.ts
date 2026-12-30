@@ -198,7 +198,11 @@ export function fixedKindOfLine(label: string): FixedKind | undefined {
 
 // Skill lines that are ordinary ATK or HP damage but also count as a status's, so that status's DMG Amplified reaches them
 const COUNTS_AS: Record<string, { section?: string, labelStart: string, kind: StatusKind }[]> = {
-  zani: ['Targeted Action', 'Forcible Riposte', 'Heavy Slash - '].map((labelStart) => ({ labelStart, kind: 'frazzle' as const })),
+  zani: [
+    ...['Targeted Action', 'Forcible Riposte', 'Heavy Slash - '].map((labelStart) => ({ labelStart, kind: 'frazzle' as const })),
+    // "This DMG is considered Spectro Frazzle DMG"
+    { section: 'outro', labelStart: 'Beacon For the Future', kind: 'frazzle' },
+  ],
   cartethyia: [{ section: 'normal', labelStart: 'Mid-air Attack', kind: 'erosion' }],
 }
 
@@ -222,10 +226,11 @@ export const baseTuneBreakBoost = (charId: string) => (STARTS_WITH_BOOST.has(cha
 export const TUNE_STRAIN_PER_POINT = 0.12
 
 // Rover: Aero's Outro (Storm's Echo) raises the most Aero Erosion stacks a target can have from 3 to 6: "increase the maximum
-// stack of Aero Erosion the target can receive by 3"
+// stack of Aero Erosion the target can receive by 3". Chisa's (Resonant Thread of Closure) does the same for every Negative
+// Status; "Unstackable", so both together are counted as one. The other statuses' stacks stay as they are: set them by hand
 const EROSION_LIMIT = 3
 const EROSION_LIMIT_RAISED = 6
-export const erosionLimit = (team: string[]) => (team.includes('rover-aero') ? EROSION_LIMIT_RAISED : EROSION_LIMIT)
+export const erosionLimit = (team: string[]) => (team.includes('rover-aero') || team.includes('chisa') ? EROSION_LIMIT_RAISED : EROSION_LIMIT)
 
 // A status line's stacks in a default rotation: the 3 more Rover: Aero allows are kept up too (our own estimate)
 export const defaultStacks = (kind: StatusKind, stacks: number, team: string[]) => (kind === 'erosion' ? stacks + erosionLimit(team) - EROSION_LIMIT : stacks)
