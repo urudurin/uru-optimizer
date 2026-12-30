@@ -5,6 +5,7 @@ import {
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
 import {
+  addAnomalyBonuses,
   type AnomalyBonuses,
   type EnemyDebuffs,
   type KindBonus,
@@ -68,6 +69,8 @@ export type ZzzTeamResult = {
   sheerDmg: number,
   // Laceration DMG for Armorer agents (Roxy), in percent
   lacerationDmg: number,
+  // DEF ignore for Aftershock hits (Orphie & Magus), in percent
+  aftershockDefIgnore: number,
   // Sharp DMG Bonus from the squad (Robin's Mindscape 6), in percent
   sharpDmg: number,
   // Bonuses to the receiver's anomalies (Remielle's Refringe)
@@ -85,6 +88,7 @@ export const NO_TEAM: ZzzTeamResult = {
   kindBonus: {},
   sheerDmg: 0,
   lacerationDmg: 0,
+  aftershockDefIgnore: 0,
   sharpDmg: 0,
   anomalyBonus: {},
   teamHits: [],
@@ -109,12 +113,13 @@ export function squadMember(agentId: string, mindscape: number): SquadMember | u
 }
 
 export function isDebuff(stat: string): stat is EnemyDebuffKey {
-  return stat === 'defShred' || stat === 'resShred' || stat === 'dmgTaken' || stat === 'stunBonus'
+  return stat === 'defShred' || stat === 'resShred' || stat === 'dmgTaken' || stat === 'stunBonus' || stat === 'directDmg'
 }
 
 function isHitBonus(stat: string): stat is HitBonusKey {
   return stat === 'aftershockDmg' || stat === 'sheerDmg' || stat === 'anomalyBuff' || stat === 'chainDmg' || stat === 'ultDmg' || stat === 'lacerationDmg'
     || stat === 'sharpDmg' || stat === 'disorderBuff' || stat === 'disorderStun' || stat === 'abloomBuff' || stat === 'abloomDefIgnore' || stat === 'catsGaze'
+    || stat === 'aftershockDefIgnore' || stat === 'anomalies'
 }
 
 function fourPieceSets(discs: Disc[]): string[] {
@@ -216,7 +221,7 @@ export function zzzTeamBuffsFor(
   }
 
   const debuffs: EnemyDebuffs = { ...NO_DEBUFFS }
-  for (const a of applied) if (a.counted && isDebuff(a.buff.stat)) debuffs[a.buff.stat] += a.value
+  for (const a of applied) if (a.counted && isDebuff(a.buff.stat)) debuffs[a.buff.stat] = (debuffs[a.buff.stat] ?? 0) + a.value
   const kindBonus: KindBonus = {}
   for (const a of applied) if (a.counted && a.buff.stat === 'aftershockDmg') kindBonus.aftershock = (kindBonus.aftershock ?? 0) + a.value
   for (const a of applied) if (a.counted && a.buff.stat === 'chainDmg') kindBonus.chain = (kindBonus.chain ?? 0) + a.value
@@ -251,5 +256,7 @@ export function zzzTeamBuffsFor(
     ...(disorderBuff > 0 || disorderStun > 0 ? { disorder: { buff: disorderBuff, stun: disorderStun } } : {}),
     ...(abloomBuff > 0 || abloomDefIgnore > 0 ? { abloom: { buff: abloomBuff, defIgnore: abloomDefIgnore } } : {}),
   }
-  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, sharpDmg, anomalyBonus, teamHits, applied, missing }
+  for (const a of applied) if (a.counted && a.buff.anomalies) addAnomalyBonuses(anomalyBonus, a.buff.anomalies(a.value, a.giver, squad))
+  const aftershockDefIgnore = total('aftershockDefIgnore')
+  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, aftershockDefIgnore, sharpDmg, anomalyBonus, teamHits, applied, missing }
 }

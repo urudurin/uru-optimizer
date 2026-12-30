@@ -67,6 +67,7 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
     debuffs.resShred ? `${debuffs.resShred}% RES shred` : '',
     debuffs.dmgTaken ? `${debuffs.dmgTaken}% more DMG taken` : '',
     debuffs.stunBonus ? `stun multiplier +${debuffs.stunBonus}%` : '',
+    debuffs.directDmg ? `direct DMG +${debuffs.directDmg}%` : '',
   ].filter(Boolean)
   return (
     <FormCard title='Enemy' size='narrow' description='DEF and RES of the enemy you fight. The team row adds its shred on top.'>

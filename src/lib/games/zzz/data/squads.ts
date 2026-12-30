@@ -73,10 +73,10 @@ export const SQUADS: Record<string, [string, string]> = {
   '1561': ['1221', '1411'],
   // Sigrid: Dialyn, Sunna
   '1591': ['1481', '1491'],
-  // Sunbringer: Dialyn, Robin
-  '1601': ['1481', '1661'],
-  // Claret: Dialyn, Robin
-  '1611': ['1481', '1661'],
+  // Sunbringer: Roxy (within 1% of Qingyi, and her buffs are for Armorers and don't wait for a stun), Robin
+  '1601': ['1621', '1661'],
+  // Claret: Roxy (within 1% of Qingyi, and her buffs are for Armorers and don't wait for a stun), Robin
+  '1611': ['1621', '1661'],
   // Severian: Roxy (his Core Skill wants another Wind agent), Sunna
   '1631': ['1621', '1491'],
   // Phoenix: Promeia, Caesar

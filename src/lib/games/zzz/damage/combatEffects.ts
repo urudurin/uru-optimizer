@@ -1,6 +1,7 @@
 import {
   addAnomalyBonuses,
   type AnomalyBonuses,
+  type BonusFromStat,
   type DefIgnoreFromStat,
   type HitScoped,
   type KindBonus,
@@ -69,6 +70,10 @@ export type ZzzCombatEffect = {
   defIgnore?: (context: ZzzCombatContext) => number,
   // Points on the enemy's stun multiplier (Nangong Yu's Misstep), added to the team's
   stunBonus?: (context: ZzzCombatContext) => number,
+  // Points on direct DMG, next to Windswept's (Roxy), added to the team's
+  directDmg?: (context: ZzzCombatContext) => number,
+  // DMG Bonus of one skill's hits that grows with a stat, by skill key (damage.ts BonusFromStat)
+  skillsFromStat?: Record<string, BonusFromStat>,
   // DEF ignore for some kinds of hits only, in percent (damage.ts rotationSkills)
   kindDefIgnore?: (context: ZzzCombatContext) => HitScoped,
   // CRIT DMG and CRIT Rate for some hits only (by kind, skill key or hit key), in percent (damage.ts rotationSkills)
@@ -142,6 +147,10 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
   return scale
 }
 
+// Burnice's and Rina's 3 more seconds of Burn (two 50% ticks a second) and Shock (one 125% tick), in percent of ATK
+export const BURNICE_BURN_TICKS = 6 * 50
+export const RINA_SHOCK_TICKS = 3 * 125
+
 const corrodeBones = (count: boolean | number): ExtraHits => ({ key: 'CorrodeBone:0', count: Number(count), needs: ['CorrodeBone:0'] })
 
 // Sigrid's Converging Spear stages, and the hits her Core Skill calls Unbridled Spear attacks
@@ -167,12 +176,27 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       skills: () => ({ BasicAttackShimotsuki: 60 }),
       confidence: 'sourced',
     },
+    // Only the next Shimotsuki Stance after a Disorder: one of the default rotation's two
+    {
+      id: 'miyabi-ability-res',
+      label: 'Additional Ability: Shimotsuki ignores 30% Ice RES in the stance after a Disorder',
+      toggle: { kind: 'stacks', label: 'Shimotsuki after a Disorder, of 2', max: 2, start: 1 },
+      kindResIgnore: ({ setting }) => ({ BasicAttackShimotsuki: 15 * Number(setting) }),
+      confidence: 'sourced',
+    },
     {
       id: 'miyabi-m2',
       label: 'Mindscape 2: Dodge Counter DMG +30% and CRIT Rate +15%',
       minMindscape: 2,
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 15 }],
       kinds: () => ({ dodgeCounter: 30 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'miyabi-m4',
+      label: 'Mindscape 4: Frostburn - Break DMG +30%',
+      minMindscape: 4,
+      skills: () => ({ FrostburnBreak: 30 }),
       confidence: 'sourced',
     },
   ],
@@ -212,8 +236,16 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1371': [
     {
       id: 'yixuan-core',
-      label: 'Core Skill: EX Special Attack, Assist Follow-Up, Chain Attack and Ultimate DMG +60%',
+      label: 'Core Skill: Auric Array, Qingming Eruption, EX Special Attack, Assist Follow-Up, Chain Attack and Ultimate DMG +60%',
       kinds: () => ({ exSpecial: 60, assistFollowUp: 60, chain: 60, ult: 60 }),
+      skills: () => ({ BasicAttackAuricArray: 60, BasicAttackQingmingEruption: 60 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'yixuan-ability-stunned',
+      label: 'Additional Ability: Cloud-Shaper and Ashen Ink Becomes Shadows DMG +30% on a stunned enemy, with a Stun, Support or Defense agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      skills: ({ enemyStunned }): Record<string, number> => enemyStunned ? { EXSpecialAttackCloudShaper: 30, EXSpecialAttackAshenInkBecomesShadows: 30 } : {},
       confidence: 'sourced',
     },
     {
@@ -292,6 +324,14 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'orphie-m1-dmg',
+      label: 'Mindscape 1: squad DMG +20% while Zeroed In',
+      minMindscape: 1,
+      toggle: { kind: 'switch', label: 'Zeroed In' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      confidence: 'sourced',
+    },
+    {
       id: 'orphie-m1-res-ignore',
       label: 'Mindscape 1: ignores 15% of the enemy\'s Fire RES',
       minMindscape: 1,
@@ -338,6 +378,23 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'alice-core-disorder',
       label: 'Core Skill: Physical Disorder multiplier +18% per second the Assault had left',
       anomalies: () => ({ disorder: { addPerSecondLeft: 18 } }),
+      confidence: 'sourced',
+    },
+    // The default rotation's five Assaults renew the same 10 seconds, so they share about 26 hits in 25 seconds
+    {
+      id: 'alice-core-physical',
+      label: 'Core Skill: 2.5% of the Assault\'s DMG again every 0.95s while the Physical anomaly lasts',
+      toggle: { kind: 'stacks', label: 'Extra hits per Assault', max: 10, start: 5 },
+      anomalies: ({ setting }) => ({ assault: { add: 713 * 0.025 * Number(setting) } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'alice-ability-ap',
+      label: 'Additional Ability: Anomaly Proficiency +1.6 per point of Anomaly Mastery above 140, with another Anomaly or Support agent in the squad',
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      stats: () => [
+        { stat: ZzzStats.ANOMALY_PROFICIENCY, value: 0, fromStat: { stat: 'anomalyMastery', above: 140, per: 1.6, max: Number.POSITIVE_INFINITY } },
+      ],
       confidence: 'sourced',
     },
     {
@@ -1155,6 +1212,23 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Burnice
   '1171': [{
+    id: 'burnice-core-afterburn',
+    label: 'Core Skill: Afterburn DMG +1% per 10 Anomaly Proficiency (up to 30%)',
+    skillsFromStat: { Afterburn: { stat: 'anomalyProficiency', per: 0.1, max: 30 } },
+    confidence: 'sourced',
+  }, {
+    id: 'burnice-ability-burn',
+    label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%), with another Anomaly agent or Sons of Calydon member in the squad',
+    toggle: { kind: 'switch', label: 'Squad qualifies' },
+    anomalies: () => ({ burn: { add: BURNICE_BURN_TICKS } }),
+    confidence: 'sourced',
+  }, {
+    id: 'burnice-m1',
+    label: 'Mindscape 1: Afterburn deals 100% of ATK more',
+    minMindscape: 1,
+    hitAdd: () => ({ Afterburn: 100 }),
+    confidence: 'sourced',
+  }, {
     id: 'burnice-m4',
     label: 'Mindscape 4: EX Special and Assist CRIT Rate +30%',
     minMindscape: 4,
@@ -1821,6 +1895,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'roxy-ability-windswept',
+      label: 'Additional Ability: direct Wind and Contamination attribute DMG +8% on a Windswept enemy',
+      toggle: { kind: 'switch', label: 'Windswept' },
+      directDmg: () => 8,
+      confidence: 'sourced',
+    },
+    {
       id: 'roxy-m1',
       label: 'Mindscape 1: CRIT DMG +40%; the enemy\'s RES -15%',
       minMindscape: 1,
@@ -2326,6 +2407,8 @@ export type ZzzResolvedCombat = {
   resIgnore: number,
   defIgnore: number,
   stunBonus: number,
+  directDmg: number,
+  skillsFromStat: Record<string, BonusFromStat>,
   kindDefIgnore: HitScoped,
   kindCritDmg: HitScoped,
   kindCritRate: HitScoped,
@@ -2405,6 +2488,8 @@ export function resolveZzzCombat(
     resIgnore: 0,
     defIgnore: 0,
     stunBonus: 0,
+    directDmg: 0,
+    skillsFromStat: {},
     kindDefIgnore: {},
     kindCritDmg: {},
     kindCritRate: {},
@@ -2452,6 +2537,8 @@ export function resolveZzzCombat(
     resolved.resIgnore += effect.resIgnore?.(context) ?? 0
     resolved.defIgnore += effect.defIgnore?.(context) ?? 0
     resolved.stunBonus += effect.stunBonus?.(context) ?? 0
+    resolved.directDmg += effect.directDmg?.(context) ?? 0
+    Object.assign(resolved.skillsFromStat, effect.skillsFromStat)
     addScoped(resolved.kindDefIgnore, effect.kindDefIgnore?.(context))
     addScoped(resolved.kindCritDmg, effect.kindCritDmg?.(context))
     addScoped(resolved.kindCritRate, effect.kindCritRate?.(context))

@@ -149,7 +149,7 @@ export function zzzDamageSetup(
         kit.skillBonus,
         {
           critDmgFromCritDmg: kit.aftershockCritDmg,
-          defIgnore: kit.aftershockDefIgnore,
+          defIgnore: kit.aftershockDefIgnore + teamResult.aftershockDefIgnore,
         },
         {
           defIgnore: kit.kindDefIgnore,
@@ -160,6 +160,7 @@ export function zzzDamageSetup(
           sheerDmg: kit.kindSheerDmg,
           scale: kit.hitScale,
           add: kit.hitAdd,
+          bonusFromStat: kit.skillsFromStat,
         },
       )
       const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(teamResult.teamHits, lines)]
@@ -189,6 +190,7 @@ export function zzzDamageSetup(
           dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
           // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
           stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
+          directDmg: (teamResult.debuffs.directDmg ?? 0) + kit.directDmg,
         }, extraBuffs),
       }
     }

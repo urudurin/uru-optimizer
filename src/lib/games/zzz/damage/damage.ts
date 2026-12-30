@@ -126,7 +126,8 @@ export const DEFAULT_ENEMY: EnemySettings = { def: 635, res: 0, stunned: false, 
 
 // What the team does to the enemy (team/teamBuffs.ts), in percent
 // stunBonus: points on the enemy's stun multiplier (Nangong Yu's Misstep: 150% -> 180%)
-export type EnemyDebuffs = { defShred: number, resShred: number, dmgTaken: number, stunBonus: number }
+// directDmg: points on direct DMG (skill hits, not anomalies), added to Windswept's 10% (Roxy)
+export type EnemyDebuffs = { defShred: number, resShred: number, dmgTaken: number, stunBonus: number, directDmg?: number }
 
 export const NO_DEBUFFS: EnemyDebuffs = { defShred: 0, resShred: 0, dmgTaken: 0, stunBonus: 0 }
 
@@ -162,6 +163,7 @@ export type DamageSetup = {
     resIgnore: number,
     penRatio?: number,
     sheerDmg?: number,
+    bonusFromStat?: BonusFromStat,
   }[],
   // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
   // bracket at most max
@@ -192,6 +194,9 @@ export type DamageSetup = {
 }
 
 export type AnomalyPart = Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm'>
+
+// A hit's own DMG Bonus in percent, per point of a stat (Burnice's Afterburn from Anomaly Proficiency)
+export type BonusFromStat = { stat: keyof FinalStats, per: number, max: number }
 
 export type DefIgnoreFromStat = { stat: keyof FinalStats, base: number, above: number, per: number, max: number, scale: number }
 
@@ -232,7 +237,7 @@ export function damageFactors(stats: FinalStats, setup: Omit<DamageSetup, 'multi
     crit: 1 + critRate * critDmg,
     def: defMultiplier(stats, setup),
     // Windswept: direct DMG (skill hits) +10%
-    direct: setup.enemy.windswept ? 1.1 : 1,
+    direct: 1 + ((setup.enemy.windswept ? 10 : 0) + (setup.debuffs.directDmg ?? 0)) / 100,
     res: 1 - setup.enemy.res / 100 + setup.debuffs.resShred / 100,
     dmgTaken: 1 + setup.debuffs.dmgTaken / 100,
     stun: setup.veilVulnerabilityCap
@@ -301,6 +306,11 @@ function anomalyDamage(stats: FinalStats, setup: DamageSetup, f: Factors, part: 
   return (stats.atk * hits / 100 + flat) * def * (ap / 100) * anomalyLevelMultiplier(setup.agentLevel)
 }
 
+// What a group's DMG Bonus from a stat adds to its bonusMultiplier
+function ownBonus(stats: FinalStats, { multiplier, bonusFromStat: from }: NonNullable<DamageSetup['hitGroups']>[number]): number {
+  return from ? multiplier * Math.min(from.max, from.per * stats[from.stat]) / 100 : 0
+}
+
 // Average damage of the whole rotation (crits counted at their rate; anomalies crit only with a kit that says so)
 export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
   const f = damageFactors(stats, setup)
@@ -318,7 +328,7 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
             setup,
             f,
             group.multiplier,
-            group.bonusMultiplier,
+            group.bonusMultiplier + ownBonus(stats, group),
             0,
             group.defIgnore,
             group.critDmg,
@@ -725,7 +735,8 @@ export function rotationAnomalyMultiplier(agentId: string, element: string, rota
 // Skills
 
 // What a hit counts as, for kit DMG Bonuses: from the skill's name, or its category when the name doesn't say
-export type HitKind = 'basic' | 'dash' | 'dodgeCounter' | 'special' | 'exSpecial' | 'chain' | 'ult' | 'quickAssist' | 'assist' | 'assistFollowUp'
+// other: additional DMG from a Core Skill that counts as no kind of attack (Nekomata's Super Mean Pawprint)
+export type HitKind = 'basic' | 'dash' | 'dodgeCounter' | 'special' | 'exSpecial' | 'chain' | 'ult' | 'quickAssist' | 'assist' | 'assistFollowUp' | 'other'
 
 const KIND_PREFIXES: [string, HitKind][] = [
   ['BasicAttack', 'basic'],
@@ -740,7 +751,7 @@ const KIND_PREFIXES: [string, HitKind][] = [
   ['DefensiveAssist', 'assist'],
   ['EvasiveAssist', 'assist'],
 ]
-const CATEGORY_KINDS: Record<string, HitKind> = { basic: 'basic', dodge: 'dash', special: 'special', chain: 'chain', assist: 'assistFollowUp' }
+const CATEGORY_KINDS: Record<string, HitKind> = { basic: 'basic', dodge: 'dash', special: 'special', chain: 'chain', assist: 'assistFollowUp', core: 'other' }
 
 export function hitKind(skill: string, category: string): HitKind {
   return KIND_PREFIXES.find(([prefix]) => skill.startsWith(prefix))?.[1] ?? CATEGORY_KINDS[category] ?? 'basic'
@@ -788,13 +799,23 @@ export const AFTERSHOCK_HITS: Record<string, string[]> = {
   '1661': ['SpecialAttackSongsInHarmony:0', 'EXSpecialAttackSeismicChorus:0', 'AssistFollowUpPerfectRhythm:0'],
 }
 
-type SkillEntry = { key: string, category: string, hits: number[][], label?: string }
+// kind: what the hit counts as, when neither the name nor the category says
+type SkillEntry = { key: string, category: string, hits: number[][], label?: string, kind?: HitKind }
 // hits: [multiplier at level 1, growth per level]
 const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skills: SkillEntry[] }> }).agents
 
 // Additional DMG that isn't in genshin-optimizer's skill data, from the in-game text at Core Skill level 7 (the user's
-// screenshots); these don't grow with the skill level and aren't in the default rotation
+// screenshots); these don't grow with the skill level and are only in the default rotation where defaultRotations.ts counts them
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
+  // Core Skill hits (Dec 30 2026, in-game text and genshin-optimizer's sheets, at Core Skill F, sourced)
+  // Nekomata: at most one a second for 40s after Fluffy Piercing Claw
+  '1021': [{ key: 'SuperMeanPawprint', category: 'core', hits: [[30, 0]], label: 'Core Skill: Super Mean Pawprint' }],
+  // Miyabi: with each Frostbite on an enemy with Icefire. Not a direct hit in genshin-optimizer either, it can CRIT
+  '1091': [{ key: 'FrostburnBreak', category: 'core', hits: [[1500, 0]], label: 'Core Skill: Frostburn - Break' }],
+  // Burnice: when a squadmate hits a Scorched enemy, at most one per 1.5s, 8 Heat each
+  '1171': [{ key: 'Afterburn', category: 'core', hits: [[350, 0]], label: 'Core Skill: Afterburn', kind: 'assist' }],
+  // Vivian: every 0.55s while the enemy has an anomaly
+  '1331': [{ key: 'ViviansProphecy', category: 'core', hits: [[55, 0]], label: 'Core Skill: Vivian\'s Prophecy' }],
   // Sunna's Cat's Gaze when she triggers it herself (Mindscape 6); what other agents trigger is in team/buffs.ts
   '1491': [{ key: 'CatsGaze', category: 'special', hits: [[300, 0]], label: 'Cat\'s Gaze (triggered by Sunna, Mindscape 6)' }],
   // Sigrid's Mindscape 1; its kit effect says how many (ZzzCombatEffect.extraHits)
@@ -807,7 +828,7 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   ],
   // Phoenix's Core Skill: Sear's additional DMG, 50% of ATK as EX Special Attack DMG (genshin-optimizer's Phoenix sheet,
   // core_dmg at Core Skill F)
-  '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], label: 'Core Skill: Sear' }],
+  '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], label: 'Core Skill: Sear', kind: 'exSpecial' }],
 }
 // Agents missing from data/generated/skills.json. Unlike EXTRA_SKILLS these count as the agent's own skills
 const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
@@ -995,7 +1016,7 @@ export function agentHits(agentId: string): SkillHit[] {
     skill.hits.map(([base, growth], index) => ({
       skill: skill.key,
       category: skill.category,
-      kind: hitKind(skill.key, skill.category),
+      kind: skill.kind ?? hitKind(skill.key, skill.category),
       aftershock: AFTERSHOCK_HITS[agentId]?.includes(`${skill.key}:${index}`) ?? false,
       index,
       label: skill.label ?? (skill.hits.length > 1 ? `${readable(skill.key)} ${index + 1}` : readable(skill.key)),
@@ -1114,6 +1135,8 @@ export function rotationSkills(
     sheerDmg?: HitScoped,
     scale?: HitScoped,
     add?: HitScoped,
+    // By skill key
+    bonusFromStat?: Record<string, BonusFromStat>,
   } = {},
 ): Pick<DamageSetup, 'multiplier' | 'bonusMultiplier' | 'aftershock' | 'hitGroups'> {
   const ownAftershock = !!aftershock.critDmgFromCritDmg || !!aftershock.defIgnore
@@ -1132,11 +1155,13 @@ export function rotationSkills(
       }
   const groupKey = (hit: SkillHit) => {
     const values = Object.values(groupOf(hit))
-    return values.some((value) => value > 0) ? values.join('|') : ''
+    const from = scoped.bonusFromStat?.[hit.skill] ? hit.skill : ''
+    return from || values.some((value) => value > 0) ? [...values, from].join('|') : ''
   }
   const groupValues = (hit: SkillHit) => {
     const { penRatio, sheerDmg, ...values } = groupOf(hit)
-    return { ...values, ...(penRatio ? { penRatio } : {}), ...(sheerDmg ? { sheerDmg } : {}) }
+    const from = scoped.bonusFromStat?.[hit.skill]
+    return { ...values, ...(penRatio ? { penRatio } : {}), ...(sheerDmg ? { sheerDmg } : {}), ...(from ? { bonusFromStat: from } : {}) }
   }
   const add = scoped.add ?? {}
   const scale = scoped.scale ?? {}
@@ -1187,6 +1212,7 @@ export const HIT_CATEGORY_LABELS: Record<string, string> = {
   special: 'Special Attack',
   chain: 'Chain Attack & Ultimate',
   assist: 'Assist',
+  core: 'Core Skill',
 }
 
 // The rotation's counted lines, for the damage breakdown (shared/damageBreakdown.ts)

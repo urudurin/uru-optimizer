@@ -6,7 +6,14 @@
 // damage.ts DEFAULT_COUNTS; damage.ts turns these into hit keys
 export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
   // Nekomata: Fluffy Piercing Claw from Purr Energy
-  '1021': { BasicAttackKittySlash: 2, DodgeCounterFluffyPiercingClaw: 3, EXSpecialAttackSuperSurpriseAttack: 2, ChainAttackClawSwipe: 1, UltimateClawSmash: 1 },
+  '1021': {
+    BasicAttackKittySlash: 2,
+    DodgeCounterFluffyPiercingClaw: 3,
+    EXSpecialAttackSuperSurpriseAttack: 2,
+    ChainAttackClawSwipe: 1,
+    UltimateClawSmash: 1,
+    SuperMeanPawprint: 20,
+  },
   // Soldier 11: Fire Suppression strings
   '1041': {
     'BasicAttackFireSuppression:0': 3,
@@ -35,13 +42,14 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'ChainAttackStarlightMirage': 1,
     'UltimateStarlightShineBright': 1,
   },
-  // Miyabi: two fully charged Shimotsuki
+  // Miyabi: two fully charged Shimotsuki, Frostburn - Break with her Frostbite
   '1091': {
     'BasicAttackKazahana': 1,
     'BasicAttackShimotsuki:2': 2,
     'EXSpecialAttackHisetsu': 1,
     'ChainAttackSpringsCall': 1,
     'UltimateLingeringSnow': 1,
+    'FrostburnBreak': 1,
     'anomaly:shatter': 1,
     'anomaly:disorder': 1,
   },
@@ -53,7 +61,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     ChainAttackGoGoGo: 1,
     UltimateGoGoGoGoGo: 1,
   },
-  // Burnice's Afterburn has no line
+  // Burnice: Afterburn from squadmates' hits, 10 of the 12 that 100 Heat pays for
   '1171': {
     'BasicAttackMixedFlameBlend': 1,
     'EXSpecialAttackIntenseHeatStirringMethod': 1,
@@ -61,6 +69,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'EXSpecialAttackIntenseHeatTossingMethod': 1,
     'ChainAttackFuelFedFlame': 1,
     'UltimateGloriousInferno': 1,
+    'Afterburn': 10,
     'anomaly:burn': 2,
     'anomaly:disorder': 1,
   },
@@ -156,13 +165,14 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     ChainAttackLunaluxSnare: 3,
     UltimateLunaluxGarroteTimbre: 1,
   },
-  // Vivian: an Abloom with every Featherbloom
+  // Vivian: an Abloom with every Featherbloom, her Prophecy over about 20s with an anomaly on the enemy
   '1331': {
     'BasicAttackFlutteringFrockSuspension': 2,
     'BasicAttackFeatherbloom': 4,
     'EXSpecialAttackVioletRequiem': 2,
     'ChainAttackChorusOfCelestialWings': 1,
     'UltimateSoaringBirdsSong': 1,
+    'ViviansProphecy': 36,
     'anomaly:corruption': 2,
     'anomaly:disorder': 1,
     'anomaly:abloom:Ether': 4,
@@ -274,6 +284,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'ChainAttackLastMinuteSalvation': 1,
     'UltimatePerpetualResurrection': 1,
     'SoulSearchingBlaze': 1,
+    'CoreSkillSear': 3,
     'anomaly:burn': 2,
     'anomaly:disorder': 1,
     'anomaly:abloom:phoenix-basic': 2,

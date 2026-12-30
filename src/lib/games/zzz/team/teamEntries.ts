@@ -19,6 +19,7 @@ const FLAT = new Set<string>([ZzzStats.ATK, ZzzStats.HP, ZzzStats.DEF, ZzzStats.
 
 function describeValue(entry: ZzzAppliedBuff): string {
   if (isDebuff(entry.buff.stat)) return `+${Math.round(entry.value * 10) / 10}% ${DEBUFF_LABELS[entry.buff.stat]}`
+  if (entry.buff.stat === 'anomalies') return `+${Math.round(entry.value * 10) / 10}% ${entry.buff.valueLabel ?? 'anomaly DMG'}`
   const stat = entry.buff.stat === ZzzStats.ELEMENT_DMG
     ? (entry.buff.element ? `${entry.buff.element} DMG` : 'DMG Bonus')
     : HIT_BONUS_LABELS[entry.buff.stat as HitBonusKey] ?? entry.buff.stat

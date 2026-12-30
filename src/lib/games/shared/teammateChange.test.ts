@@ -104,10 +104,13 @@ describe('a teammate\'s own damage', () => {
       discIds: Object.fromEntries(slots.map((slot) => [slot, `y-${slot}`])),
     }
     const mateDiscs = worn.map((disc) => ({ ...disc, id: `y-${disc.slot}`, setId: 'swing-jazz' }))
+    // A short rotation, so what Miyabi loses is less than Yixuan's gain
+    const defaults = zzzScoringDefaults(sample.agentId)
+    const rotation = { ...defaults.rotation, counts: { ...defaults.rotation.counts, 'BasicAttackShimotsuki:2': 1 } }
     const analysis = zzzScoreAnalysis(
       { agent, wEngine: wEngineAtBuild(sample), build: sample },
       worn,
-      { ...zzzScoringDefaults(sample.agentId), standardTeam: false, teammates: ['1371'] },
+      { ...defaults, rotation, standardTeam: false, teammates: ['1371'] },
       { builds: [sample, yixuan], discs: [...discs, ...mateDiscs] },
     )
     const [row] = analysis?.teammates?.swaps ?? []

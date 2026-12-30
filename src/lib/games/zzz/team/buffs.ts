@@ -1,3 +1,11 @@
+import {
+  BURNICE_BURN_TICKS,
+  RINA_SHOCK_TICKS,
+} from 'lib/games/zzz/damage/combatEffects'
+import {
+  AFTERSHOCK_HITS,
+  type AnomalyBonuses,
+} from 'lib/games/zzz/damage/damage'
 import type { Faction } from 'lib/games/zzz/data/factions'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import {
@@ -46,13 +54,14 @@ export type ZzzBuffContext = {
 }
 
 // Effects on the enemy rather than the agent, in percent (damage/damage.ts EnemyDebuffs)
-export type EnemyDebuffKey = 'defShred' | 'resShred' | 'dmgTaken' | 'stunBonus'
+export type EnemyDebuffKey = 'defShred' | 'resShred' | 'dmgTaken' | 'stunBonus' | 'directDmg'
 
 export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
   defShred: 'enemy DEF shred',
   resShred: 'enemy RES shred',
   dmgTaken: 'enemy DMG taken',
   stunBonus: 'enemy stun multiplier',
+  directDmg: 'direct DMG',
 }
 
 // DMG Bonus for some hits only, counted in rotation damage (damage/damage.ts KindBonus)
@@ -63,7 +72,8 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // sharpDmg: Sharp DMG Bonus, its own multiplier on Armorer agents' hits (Robin's Mindscape 6)
 // disorderBuff / abloomBuff: multipliers of their own on Disorder (Kafka) and Abloom (Promeia); disorderStun: Disorder's special
 // stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only. catsGaze: Sunna's Cat's Gaze hits the
-// receiver triggers, percent of ATK over the whole rotation (damage.ts TeamHit)
+// receiver triggers, percent of ATK over the whole rotation (damage.ts TeamHit). aftershockDefIgnore: DEF ignore for Aftershock hits
+// (Orphie & Magus). anomalies: any other bonus to the receiver's anomalies, given by ZzzTeamBuff.anomalies
 export type HitBonusKey =
   | 'aftershockDmg'
   | 'sheerDmg'
@@ -77,6 +87,8 @@ export type HitBonusKey =
   | 'abloomBuff'
   | 'abloomDefIgnore'
   | 'catsGaze'
+  | 'aftershockDefIgnore'
+  | 'anomalies'
 
 export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   aftershockDmg: 'Aftershock DMG',
@@ -91,6 +103,8 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   abloomBuff: 'Abloom DMG',
   abloomDefIgnore: 'Abloom DEF ignore',
   catsGaze: 'of ATK as Cat\'s Gaze DMG',
+  aftershockDefIgnore: 'Aftershock DEF ignore',
+  anomalies: 'anomaly DMG',
 }
 
 export type ZzzTeamBuff = {
@@ -102,6 +116,9 @@ export type ZzzTeamBuff = {
   // In display units (25 = 25%); 0 when it doesn't apply
   value: (context: ZzzBuffContext) => number,
   blockedBy?: (context: ZzzBuffContext) => string | undefined,
+  // With stat 'anomalies': what the value does to the receiver's anomalies (damage.ts AnomalyBonus), and what the card calls it
+  anomalies?: (value: number, giver: SquadMember, squad: SquadMember[]) => AnomalyBonuses,
+  valueLabel?: string,
   toggle?: ZzzBuffToggle,
   // Buffs in one group don't stack, only the biggest counts (two Swing Jazz wearers)
   nonStacking?: string,
@@ -131,6 +148,8 @@ const fireOrIce = (c: ZzzBuffContext) => c.receiver.element === 'Fire' || c.rece
 
 // Roxy's Additional Ability: an Attack, Rupture or Armorer agent in the squad
 const sunbringerQualifies = (c: ZzzBuffContext) => c.squad.some((m) => m.agentId !== c.giver.agentId && ['Stun', 'Defense', 'Armorer'].includes(m.specialty))
+const dialynQualifies = (c: ZzzBuffContext) => others(c).some((m) => ['Attack', 'Rupture'].includes(m.specialty))
+const needsDialyn = (c: ZzzBuffContext) => (dialynQualifies(c) ? undefined : 'Needs an Attack or Rupture agent')
 const roxyQualifies = (c: ZzzBuffContext) => c.squad.some((m) => ['Attack', 'Rupture', 'Armorer'].includes(m.specialty))
 
 // Remielle's Additional Ability: another Anomaly agent, or someone of her faction, in the squad
@@ -138,6 +157,8 @@ const remielleQualifies = (c: ZzzBuffContext) =>
   c.squad.some((m) => m !== c.giver && (m.specialty === 'Anomaly' || (c.giver.faction !== undefined && m.faction === c.giver.faction)))
 
 const others = (c: ZzzBuffContext) => c.squad.filter((m) => m.agentId !== c.giver.agentId)
+const onlyAnomaly = (c: ZzzBuffContext) => (c.receiver.specialty === 'Anomaly' ? undefined : 'Only for Anomaly agents')
+const orphieQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.specialty === 'Support')
 const sunnaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Attack' || m.faction === 'AngelsOfDelusion')
 // Cat's Gaze's percent of ATK per trigger, by who triggers it
 const catsGaze = (c: ZzzBuffContext) => {
@@ -146,6 +167,17 @@ const catsGaze = (c: ZzzBuffContext) => {
 }
 const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
 const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
+
+// Lucia's and Zhao's Ether Veil: the same one, so it counts once
+const WELLSPRING: ZzzTeamBuff = {
+  id: 'wellspring-hp',
+  label: 'Core Skill: Ether Veil: Wellspring, Max HP +5%',
+  stat: ZzzStats.HP_P,
+  toggle: { kind: 'switch', label: 'Ether Veil: Wellspring' },
+  value: (c) => (switchOn(c) ? 5 : 0),
+  nonStacking: 'wellspring',
+  confidence: 'sourced',
+}
 
 // By agent id
 // Robin's Guardian Aria at skill level 12: (44 + 3 x level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
@@ -282,6 +314,17 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'switch', label: 'Enemy Shocked' },
       value: (c) => (switchOn(c) && abilityCount(c.squad, 'Electric', 'VictoriaHousekeepingCo') >= 3 ? 10 : 0),
       blockedBy: needsSquad('Electric', 'VictoriaHousekeepingCo', 'Electric agent or Victoria Housekeeping member'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'ability-shock-longer',
+      label: 'Additional Ability: Shock lasts 3s longer (3 more ticks of 125%)',
+      stat: 'anomalies',
+      element: 'Electric',
+      valueLabel: 'of ATK per Shock',
+      value: (c) => (abilityCount(c.squad, 'Electric', 'VictoriaHousekeepingCo') >= 3 ? RINA_SHOCK_TICKS : 0),
+      blockedBy: needsSquad('Electric', 'VictoriaHousekeepingCo', 'Electric agent or Victoria Housekeeping member'),
+      anomalies: (add) => ({ shock: { add } }),
       confidence: 'sourced',
     },
   ],
@@ -460,10 +503,11 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'dialyn-dmg',
-      label: 'Additional Ability: squad DMG +40% with Overwhelmingly Positive (+15% with Malicious Complaint at Mindscape 2)',
+      label: 'Additional Ability: squad DMG +40% with Overwhelmingly Positive, with an Attack or Rupture agent (+15% with Malicious Complaint at Mindscape 2)',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'Overwhelmingly Positive' },
-      value: (c) => (switchOn(c) ? 40 + (c.giver.mindscape >= 2 ? 15 : 0) : 0),
+      value: (c) => (switchOn(c) ? (dialynQualifies(c) ? 40 : 0) + (c.giver.mindscape >= 2 ? 15 : 0) : 0),
+      blockedBy: needsDialyn,
       confidence: 'sourced',
     },
     {
@@ -471,8 +515,8 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Mindscape 1: RES ignore 15% with Overwhelmingly Positive',
       stat: 'resShred',
       toggle: { kind: 'switch', label: 'Overwhelmingly Positive' },
-      value: (c) => (switchOn(c) && c.giver.mindscape >= 1 ? 15 : 0),
-      blockedBy: needsMindscape(1),
+      value: (c) => (switchOn(c) && dialynQualifies(c) && c.giver.mindscape >= 1 ? 15 : 0),
+      blockedBy: (c) => needsDialyn(c) ?? needsMindscape(1)(c),
       confidence: 'sourced',
     },
   ],
@@ -573,6 +617,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       value: (c) => switchOn(c) ? Math.min(612 + 24 * ASSUMED_SKILL_LEVEL, 12 + c.giverStats.hp * 0.005 * (5 + 0.2 * ASSUMED_SKILL_LEVEL)) : 0,
       confidence: 'sourced',
     },
+    WELLSPRING,
     {
       id: 'lucia-dmg',
       label: 'Core Skill: Dreamer\'s Nursery Rhyme, DMG +20%',
@@ -618,6 +663,16 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       element: 'Ice',
       toggle: { kind: 'switch', label: 'After his EX Special or Follow-Up' },
       value: (c) => (switchOn(c) ? 25 : 0),
+      confidence: 'sourced',
+    },
+    // genshin-optimizer counts it as RES too
+    {
+      id: 'lycaon-other-dmg',
+      label: 'Core Skill: the enemy takes 30% more DMG of the other attributes after his EX Special or Assist Follow-Up hits',
+      stat: 'resShred',
+      toggle: { kind: 'switch', label: 'After his EX Special or Follow-Up' },
+      value: (c) => (switchOn(c) && c.receiver.element !== 'Ice' ? 30 : 0),
+      blockedBy: (c) => (c.receiver.element === 'Ice' ? 'Ice agents get the Ice RES cut instead' : undefined),
       confidence: 'sourced',
     },
     {
@@ -729,6 +784,15 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       stat: 'stunBonus',
       toggle: { kind: 'switch', label: 'Her hits landed' },
       value: (c) => (switchOn(c) && roxyQualifies(c) ? 30 + (c.giver.mindscape >= 2 ? 30 : 0) : 0),
+      blockedBy: (c) => (roxyQualifies(c) ? undefined : 'Needs an Attack, Rupture or Armorer agent'),
+      confidence: 'sourced',
+    },
+    {
+      id: 'roxy-windswept',
+      label: 'Additional Ability: direct Wind and Contamination attribute DMG +8% on a Windswept enemy, with an Attack, Rupture or Armorer agent',
+      stat: 'directDmg',
+      toggle: { kind: 'switch', label: 'Windswept' },
+      value: (c) => (switchOn(c) && roxyQualifies(c) ? 8 : 0),
       blockedBy: (c) => (roxyQualifies(c) ? undefined : 'Needs an Attack, Rupture or Armorer agent'),
       confidence: 'sourced',
     },
@@ -960,6 +1024,113 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       confidence: 'sourced',
     },
   ],
+  // Orphie & Magus: the same Zeroed In as their own (damage/combatEffects.ts), from their stat screen's Energy Regen
+  '1301': [
+    {
+      id: 'orphie-zeroed-in-atk',
+      label: 'Core Skill: Zeroed In, ATK +280, +20 per 0.1 of their Energy Regen above 1.6 (up to 700)',
+      stat: ZzzStats.ATK,
+      toggle: { kind: 'switch', label: 'Zeroed In' },
+      value: (c) => (switchOn(c) ? Math.min(700, 280 + 200 * Math.max(0, c.giverStats.energyRegen - 1.6)) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'orphie-aftershock-def',
+      label: 'Additional Ability: Aftershock ignores 25% DEF while Zeroed In, with another Stun or Support agent',
+      stat: 'aftershockDefIgnore',
+      toggle: { kind: 'switch', label: 'Zeroed In' },
+      value: (c) => (switchOn(c) && orphieQualifies(c) && AFTERSHOCK_HITS[c.receiver.agentId] ? 25 : 0),
+      blockedBy: (c) => !AFTERSHOCK_HITS[c.receiver.agentId] ? 'Only for agents with Aftershock hits' : 'Needs a Stun or Support agent',
+      confidence: 'sourced',
+    },
+    {
+      id: 'orphie-m1-dmg',
+      label: 'Mindscape 1: DMG +20% while Zeroed In',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'Zeroed In' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 1 ? 20 : 0),
+      blockedBy: needsMindscape(1),
+      confidence: 'sourced',
+    },
+  ],
+  // Anomaly agents' effects on the whole squad's anomalies, the same as their own kits'
+  // Yanagi
+  '1221': [{
+    id: 'yanagi-disorder',
+    label: 'Core Skill: the squad\'s Disorder multiplier +250% after her EX Special',
+    stat: 'anomalies',
+    valueLabel: 'Disorder multiplier',
+    toggle: { kind: 'switch', label: 'After her EX Special' },
+    value: (c) => (switchOn(c) && c.receiver.specialty === 'Anomaly' ? 250 : 0),
+    blockedBy: onlyAnomaly,
+    anomalies: (add) => ({ disorder: { add } }),
+    confidence: 'sourced',
+  }],
+  // Burnice
+  '1171': [{
+    id: 'burnice-burn',
+    label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%), with another Anomaly agent or Sons of Calydon member',
+    stat: 'anomalies',
+    element: 'Fire',
+    valueLabel: 'of ATK per Burn',
+    value: (c) => (others(c).some((m) => m.specialty === 'Anomaly' || m.faction === 'SonsOfCalydon') ? BURNICE_BURN_TICKS : 0),
+    blockedBy: () => 'Needs another Anomaly agent or Sons of Calydon member',
+    anomalies: (add) => ({ burn: { add } }),
+    confidence: 'sourced',
+  }],
+  // Alice
+  '1401': [{
+    id: 'alice-disorder',
+    label: 'Core Skill: Physical Disorder multiplier +18% per second the Physical anomaly had left',
+    stat: 'anomalies',
+    element: 'Physical',
+    valueLabel: 'Disorder multiplier per second',
+    value: (c) => (c.receiver.specialty === 'Anomaly' ? 18 : 0),
+    blockedBy: onlyAnomaly,
+    anomalies: (addPerSecondLeft) => ({ disorder: { addPerSecondLeft } }),
+    confidence: 'sourced',
+  }],
+  // Vivian
+  '1331': [
+    {
+      id: 'vivian-corruption',
+      label: 'Additional Ability: Corruption and its Disorder DMG +12% (a multiplier of its own), with another Anomaly or Ether agent',
+      stat: 'anomalies',
+      element: 'Ether',
+      valueLabel: 'Corruption and Disorder DMG',
+      value: (c) => (others(c).some((m) => m.specialty === 'Anomaly' || m.element === 'Ether') ? 12 : 0),
+      anomalies: (buff) => ({ corruption: { buff }, disorder: { buff } }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'vivian-m1-anomaly',
+      label: 'Mindscape 1: Anomaly and Disorder DMG +16% with her Prophecy (a multiplier of its own)',
+      stat: 'anomalies',
+      valueLabel: 'Anomaly and Disorder DMG',
+      toggle: { kind: 'switch', label: 'Prophecy' },
+      value: (c) => (switchOn(c) && c.giver.mindscape >= 1 && c.receiver.specialty === 'Anomaly' ? 16 : 0),
+      blockedBy: (c) => onlyAnomaly(c) ?? needsMindscape(1)(c),
+      anomalies: (buff) => ({ anomaly: { buff }, disorder: { buff } }),
+      confidence: 'sourced',
+    },
+  ],
+  // Phoenix: Sear
+  '1641': [{
+    id: 'phoenix-sear',
+    label: 'Core Skill: Sear, anomalies can CRIT: CRIT Rate 30% + 0.7% per point of her Anomaly Mastery above 155, CRIT DMG 25% (+15% with 3 Anomaly '
+      + 'or Krampus Compliance Authority agents, +25% at Mindscape 1)',
+    stat: 'anomalies',
+    valueLabel: 'anomaly CRIT Rate',
+    toggle: { kind: 'switch', label: 'Sear' },
+    value: (c) => (switchOn(c) && c.receiver.specialty === 'Anomaly' ? Math.min(100, 30 + 0.7 * Math.max(0, c.giverStats.anomalyMastery - 155)) : 0),
+    blockedBy: onlyAnomaly,
+    anomalies: (critRate, giver, squad) => {
+      const qualifies = abilityCount(squad, '', 'KrampusComplianceAuthority', ['Anomaly']) >= 3
+      const crit = { critRate, critDmg: 25 + (qualifies ? 15 : 0) + (giver.mindscape >= 1 ? 25 : 0) }
+      return { anomaly: crit, disorder: { ...crit } }
+    },
+    confidence: 'sourced',
+  }],
   // Seed: her Direct Strike partner
   '1461': [
     {
@@ -1035,6 +1206,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       value: (c) => (switchOn(c) ? 1000 : 0),
       confidence: 'sourced',
     },
+    WELLSPRING,
     {
       id: 'zhao-dmg',
       label: 'Additional Ability: DMG +10% in an Ether Veil, +1% per 400 of her HP above 15,000 (up to 40%)',
