@@ -50,6 +50,8 @@ export type WuwaTeamBuff = {
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
   offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[]) => boolean),
+  // Where its stacks start when that depends on the team (the receiver and the giver's other teammate)
+  startWith?: (others: string[]) => number,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only counts for Resonators of this element
@@ -172,6 +174,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     stat: 'resShred',
     element: 'fusionDmg',
     toggle: { kind: 'stacks', label: 'Fusion Resonators besides Lupa (0-2)', max: 2 },
+    startWith: (others) => others.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length,
     value: (c) => (c.giver.sequence >= 3 ? 15 : [3, 6, 15][stacks(c)] ?? 0),
     confidence: 'sourced',
   }],
@@ -740,7 +743,8 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     stat: 'resShred',
     element: 'spectroDmg',
     toggle: { kind: 'switch', label: 'Confession Outro' },
-    offByDefault: true,
+    // Zani lives off her Spectro Frazzle, so she plays Confession for her
+    offByDefault: (receiver) => receiver !== 'zani',
     value: (c) => (on(c) ? 10 : 0),
     confidence: 'sourced',
   }],

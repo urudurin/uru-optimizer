@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { currentScoringSettings } from 'lib/games/shared/damageWeights'
+import { scoringStore } from 'lib/games/shared/scoringOverrides'
+import { hasSkillData } from 'lib/games/wuwa/damage/damage'
+import {
+  CHARACTERS,
+  SONATA_SETS,
+  WEAPONS,
+} from 'lib/games/wuwa/data/gameData'
+import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
+import { TEAMS } from 'lib/games/wuwa/data/teams'
+import {
+  type WuwaDamageSettings,
+  wuwaDamageSetup,
+  wuwaScoringDefaults,
+} from 'lib/games/wuwa/optimizer/damageSetup'
+import {
+  defaultWuwaCharacter,
+  wuwaRoster,
+} from 'lib/games/wuwa/state/roster'
+import { computeWuwaStats } from 'lib/games/wuwa/stats/computeStats'
+import {
+  STANDARD_WEAPONS,
+  withStandardTeam,
+} from 'lib/games/wuwa/team/standardTeammates'
+import type {
+  CharacterState,
+  Echo,
+} from 'lib/games/wuwa/types'
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from 'vitest'
+
+const noEchoes: Echo[] = []
+const setupOf = (charId: string, settings: WuwaDamageSettings, saved: CharacterState[] = []) =>
+  wuwaDamageSetup(defaultWuwaCharacter(charId), settings, [], undefined, true, { characters: wuwaRoster(saved), echoes: noEchoes })
+const buffs = (charId: string, settings = wuwaScoringDefaults(charId)) =>
+  Object.fromEntries(setupOf(charId, settings).teamResult.applied.map((entry) => [entry.key, entry.value]))
+
+describe('standard builds for the Default team', () => {
+  afterEach(() => {
+    localStorage.clear()
+    scoringStore('wuwa').getState().reload()
+  })
+
+  it('has a team for every damage dealer, and a weapon of the right type for every teammate', () => {
+    // Buling heals; she just has no stat priorities yet
+    const dealers = Object.keys(CHARACTERS).filter((id) => hasSkillData(id) && !isSupport(id) && !ROLE_SETS[id]?.[0].team && id !== 'buling')
+    expect(Object.keys(TEAMS).sort()).toEqual(dealers.sort())
+    for (const [id, mates] of Object.entries(TEAMS)) {
+      expect(new Set([id, ...mates.map((mate) => mate.id)]).size, id).toBe(3)
+      for (const mate of mates) {
+        expect(WEAPONS[STANDARD_WEAPONS[mate.id]]?.weaponType, mate.id).toBe(CHARACTERS[mate.id].weaponType)
+        if (mate.fourPiece) expect(SONATA_SETS[mate.fourPiece], mate.fourPiece).toBeDefined()
+      }
+    }
+  })
+
+  it('gives the same buffs whatever the save has, and only in Default', () => {
+    const settings = wuwaScoringDefaults('carlotta')
+    const shorekeeper = { ...defaultWuwaCharacter('the-shorekeeper'), level: 20, sequence: 6 }
+    expect(setupOf('carlotta', settings, [shorekeeper]).damageSetup).toEqual(setupOf('carlotta', settings).damageSetup)
+    // Full from 250% Energy Regen
+    expect(buffs('carlotta')).toMatchObject({ 'the-shorekeeper:inner-stellarealm': 12.5, 'the-shorekeeper:supernal-stellarealm': 25 })
+
+    scoringStore('wuwa').getState().setMode('carlotta', 'custom')
+    const custom = currentScoringSettings('wuwa', 'carlotta', settings)
+    expect(custom).toEqual({ ...settings, standardTeam: false })
+    expect(buffs('carlotta', custom)['the-shorekeeper:supernal-stellarealm']).toBeLessThan(25)
+  })
+
+  it('makes five full echoes, enough Energy Regen for healers, and different sets for two teammates', () => {
+    const roster = { characters: wuwaRoster([]), echoes: noEchoes }
+    const healers = ['the-shorekeeper', 'lily']
+    const { characters, echoes } = withStandardTeam({ teammates: healers, teammateOverrides: {}, standardTeam: true }, roster)
+    expect(echoes).toHaveLength(10)
+    const sets = healers.map((id) => {
+      const mate = characters.find((c) => c.charId === id)!
+      const worn = echoes.filter((echo) => mate.echoIds.includes(echo.id))
+      expect(worn.reduce((sum, echo) => sum + echo.cost, 0)).toBe(12)
+      for (const echo of worn) expect(new Set(echo.substats.map((sub) => sub.stat)).size).toBe(5)
+      expect(computeWuwaStats(mate, worn).stats.energyRegen).toBeGreaterThanOrEqual(260)
+      return worn[0].setId
+    })
+    expect(new Set(sets).size).toBe(2)
+    expect(withStandardTeam({ teammates: healers, teammateOverrides: {}, standardTeam: false }, roster)).toBe(roster)
+  })
+
+  it('keeps the user\'s Unison team as they play it', () => {
+    expect(buffs('hsin')).toMatchObject({
+      'suoming:aligned-seals': 70,
+      'lily:set-flower-of-tinged-yearning': 10,
+      'lily:set-flower-of-tinged-yearning-unison': 15,
+    })
+  })
+
+  it('has Phoebe in Confession for Zani only, and counts the Fusion Resonators Lupa has', () => {
+    expect(buffs('zani')).toMatchObject({ 'phoebe:outro-res': 10, 'phoebe:confession-frazzle': 100 })
+    expect(buffs('rover-spectro', { ...wuwaScoringDefaults('rover-spectro'), teammates: ['phoebe'] })).toMatchObject({ 'phoebe:outro-res': 0 })
+    expect(buffs('encore')['lupa:glory-res']).toBe(6)
+    expect(buffs('changli')['lupa:glory-res']).toBe(15)
+  })
+})

@@ -44,7 +44,8 @@ function upgrades(sets: { suoming: string, lily: string }, suomingWeapon = true)
     characters: [hsin, suomingWeapon ? suoming : { ...suoming, weaponId: undefined }, resonator('lily')],
     echoes: [...worn, ...wearing('suoming', sets.suoming), ...wearing('lily', sets.lily)],
   }
-  return wuwaScoreAnalysis(hsin, worn, { ...wuwaScoringDefaults('hsin'), teammates: ['suoming', 'lily'] }, roster)?.teammates
+  return wuwaScoreAnalysis(hsin, worn, { ...wuwaScoringDefaults('hsin'), standardTeam: false, teammates: ['suoming', 'lily'], teammateOverrides: {} }, roster)
+    ?.teammates
 }
 
 const defaults = (receiver: string, teammates: string[]) =>

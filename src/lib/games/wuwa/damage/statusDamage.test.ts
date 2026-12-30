@@ -173,9 +173,10 @@ describe('Negative Status, Tune and Hack damage', () => {
       wuwaTeamBuffsFor(character(receiver), { teammates: [mate], settings }, { characters: [character(mate, sequence)], echoes: [] })
     expect(team('cartethyia', 'ciaccona').amplify.erosion).toBe(100)
     expect(team('verina', 'ciaccona').amplify.erosion).toBeUndefined()
-    // Phoebe starts in Absolution
-    expect(team('zani', 'phoebe').amplify.frazzle).toBeUndefined()
-    expect(team('zani', 'phoebe', { 'phoebe:confession-frazzle': true }).amplify.frazzle).toBe(100)
+    // Phoebe starts in Absolution, but plays Confession for Zani
+    expect(team('rover-spectro', 'phoebe').amplify.frazzle).toBeUndefined()
+    expect(team('rover-spectro', 'phoebe', { 'phoebe:confession-frazzle': true }).amplify.frazzle).toBe(100)
+    expect(team('zani', 'phoebe').amplify.frazzle).toBe(100)
     expect(team('luuk-herssen', 'lynae').tuneBreakBoost).toBe(40)
     expect(team('lucy', 'rebecca').tuneBreakBoost).toBe(30)
     expect(team('anna', 'rebecca').tuneBreakBoost).toBe(0)

@@ -58,12 +58,8 @@ const BEST_STAT_SLOTS = 12
 
 const benchmarkCache = new Map<string, number>()
 
-// The average echo score of the Resonator's standard build
-export function standardBenchmark(weights: Record<string, number>): number {
-  const key = JSON.stringify(weights)
-  const cached = benchmarkCache.get(key)
-  if (cached !== undefined) return cached
-
+// The substats on each echo of the standard build for these weights
+export function standardSubstats(weights: Record<string, number>): Set<SubstatKey>[] {
   const echoes = Array.from({ length: MAX_LOADOUT_ECHOES }, () => new Set<SubstatKey>())
   const total = MAX_LOADOUT_ECHOES * SUBSTATS_PER_ECHO
   let placed = 0
@@ -87,8 +83,16 @@ export function standardBenchmark(weights: Record<string, number>): number {
     }
     if (placed === before) break
   }
+  return echoes
+}
 
-  const scores = echoes.map((echo) =>
+// The average echo score of the Resonator's standard build
+export function standardBenchmark(weights: Record<string, number>): number {
+  const key = JSON.stringify(weights)
+  const cached = benchmarkCache.get(key)
+  if (cached !== undefined) return cached
+
+  const scores = standardSubstats(weights).map((echo) =>
     // Main stats aren't scored and substats may match them, so any main stat gives the same score
     scoreGear([...echo].map((stat) => ({ stat, units: avgRollPct(stat) })), 'critRate', weights, ECHO_RULES)?.percent ?? 0
   )

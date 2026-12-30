@@ -28,6 +28,7 @@ import {
   statPriority,
   weightsFromPriority,
 } from 'lib/games/wuwa/data/statPriorities'
+import { TEAMS } from 'lib/games/wuwa/data/teams'
 import { MAIN_STAT_MAX } from 'lib/games/wuwa/echoStats'
 import { WUWA_TARGETS } from 'lib/games/wuwa/optimizer/targets'
 import {
@@ -39,7 +40,7 @@ import {
 // weights from data/statPriorities.ts (Kuro's guide site or the skill descriptions), the optimizer's default rank
 // (rotation damage when the Resonator has skill data, average ATK hit otherwise) and the default rotation
 // (damage/damage.ts), and main stats per echo cost worked out from the same entry (mainStatsFor), which the DPS score's
-// benchmark also picks from. The benchmark's sets are data/recommendations.ts. No team yet.
+// benchmark also picks from. The benchmark's sets are data/recommendations.ts, the DPS score's Default team data/teams.ts.
 
 export type WuwaMetadata = CharacterMetadata<Rotation>
 
@@ -81,11 +82,11 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
     parts,
     sortOption: hasSkillData(charId) ? 'damage' : 'avg:atk',
     rotation,
-    // The benchmark may pick its mains and sets from these (no team); without main stats it tries every useful one
+    // The benchmark may pick its mains and sets from these ; without main stats it tries every useful one
     ...(listed || sets.length > 0
       ? {
         simulation: {
-          teammates: [],
+          teammates: TEAMS[charId] ?? [],
           rotation,
           sets,
           // Lists by role, none of them marked as in use: the worn set says which one it is

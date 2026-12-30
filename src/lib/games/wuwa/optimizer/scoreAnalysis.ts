@@ -38,6 +38,7 @@ import {
   toDisplayStats,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
+import { withStandardTeam } from 'lib/games/wuwa/team/standardTeammates'
 import {
   type CharacterState,
   type Echo,
@@ -109,7 +110,8 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
 
   const { setup, target, bonusFor, variants, score } = wuwaPageScore(character, worn, settings, roster)
   if (!score) return undefined
-  const members = wuwaOverrideMembers(charId, settings.teammates, roster.characters, roster.echoes)
+  const team = withStandardTeam(settings, roster)
+  const members = wuwaOverrideMembers(charId, settings.teammates, team.characters, team.echoes)
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = wuwaPageSetup(character, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeWuwaStats(character, worn, withFullSets(other.combatBonus, worn, other.fullSetBonus)).stats, other.damageSetup)
@@ -130,7 +132,7 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, roster)),
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, team)),
   })
 }
 
@@ -151,6 +153,8 @@ function teammateChange(charId: string, id: string, setId: string, settings: Wuw
   const { [id]: _own, ...others } = settings.teammateOverrides
   const setup: WuwaDamageSettings = {
     ...wuwaScoringDefaults(id),
+    // The roster has them already; the scored Resonator keeps their own build
+    standardTeam: false,
     teammates: [charId, ...settings.teammates.filter((other) => other !== id)],
     teammateOverrides: others,
     enemy: settings.enemy,

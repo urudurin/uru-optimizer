@@ -24,6 +24,7 @@ import {
   withWuwaExtraBuffs,
   wuwaExtraEnemy,
 } from 'lib/games/wuwa/team/extraBuffs'
+import { withStandardTeam } from 'lib/games/wuwa/team/standardTeammates'
 import { wuwaTeamBuffsFor } from 'lib/games/wuwa/team/teamBuffs'
 import type {
   CharacterState,
@@ -39,6 +40,8 @@ export type WuwaDamageSettings = {
   teammateOverrides: TeammateOverrides,
   // Buffs typed in by hand, added to every build (shared/extraBuffs.ts)
   extraBuffs: ExtraBuffs,
+  // Teammates on a standard build instead of the saved one (team/standardTeammates.ts): on for the DPS score's Default only
+  standardTeam: boolean,
   teamSettings: Record<string, WuwaBuffSetting>,
   // The rotation damage target (damage/damage.ts): the enemy and the rotation
   enemy: EnemySettings,
@@ -54,6 +57,7 @@ export function wuwaDamageDefaults(charId: string): WuwaDamageSettings {
     teamSettings: {},
     teammateOverrides: {},
     extraBuffs: {},
+    standardTeam: false,
     enemy: DEFAULT_ENEMY,
     rotation: wuwaMetadata(charId).rotation,
     combatSettings: {},
@@ -63,10 +67,10 @@ export function wuwaDamageDefaults(charId: string): WuwaDamageSettings {
 // The team buffs, kit and main-echo effects, full-set effects and damage setup for a Resonator with these settings.
 // shownSets: the full sets whose effects are worked out (setEffects.bonusBySet); mainEchoId: the main echo's id;
 // byDamage: the kit, main-echo and set bonuses count (ranking by rotation damage)
-// The Resonators page's DPS score Default: the Resonator's metadata simulation (team and rotation), the kit alone
-// without one (shared/scoringOverrides.ts scoringDefaults)
+// The Resonators page's DPS score Default: the Resonator's metadata simulation (team, on standard builds, and
+// rotation), the kit alone without one (shared/scoringOverrides.ts scoringDefaults)
 export function wuwaScoringDefaults(charId: string): WuwaDamageSettings {
-  return scoringDefaults(wuwaDamageDefaults(charId), wuwaMetadata(charId).simulation)
+  return scoringDefaults({ ...wuwaDamageDefaults(charId), standardTeam: true }, wuwaMetadata(charId).simulation)
 }
 
 export function wuwaDamageSetup(
@@ -75,8 +79,9 @@ export function wuwaDamageSetup(
   shownSets: string[],
   mainEchoId: string | undefined,
   byDamage: boolean,
-  { characters, echoes }: { characters: CharacterState[], echoes: Echo[] },
+  roster: { characters: CharacterState[], echoes: Echo[] },
 ) {
+  const { characters, echoes } = withStandardTeam(settings, roster)
   const { teammates, teamSettings, teammateOverrides, extraBuffs, enemy, rotation, combatSettings } = settings
   const teamOverrides = keepOverridesFor(teammateOverrides, teammates)
   const teamResult = wuwaTeamBuffsFor(character, { teammates, settings: teamSettings, overrides: teamOverrides }, { characters, echoes })

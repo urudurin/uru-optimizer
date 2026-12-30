@@ -47,9 +47,10 @@ describe('wuwaTeamBuffsFor', () => {
     expect(wuwaTeamBuffsFor(hsin, { teammates: ['yinlin', 'changli'], settings: {} }, team).amplify).toEqual({ all: 20, liberation: 50 })
     // Verina's ATK still goes to the stat calculator
     expect(wuwaTeamBuffsFor(hsin, { teammates: ['verina'], settings: {} }, team).bonus).toEqual({ atkPct: 20 })
-    // Lupa's Glory only for Fusion Resonators
+    // Lupa's Glory only for Fusion Resonators, and full with two of them besides her
     const changli = resonator('changli')
-    expect(wuwaTeamBuffsFor(changli, { teammates: ['lupa'], settings: {} }, team).resShred).toBe(15)
+    expect(wuwaTeamBuffsFor(changli, { teammates: ['lupa'], settings: {} }, team).resShred).toBe(6)
+    expect(wuwaTeamBuffsFor(changli, { teammates: ['lupa', 'brant'], settings: {} }, team).resShred).toBe(15)
     expect(wuwaTeamBuffsFor(hsin, { teammates: ['lupa'], settings: {} }, team).resShred).toBe(0)
   })
 

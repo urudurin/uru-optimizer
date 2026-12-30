@@ -20,6 +20,9 @@ const amplified = (id: string, label: string, kind: StatusKind | 'status', value
   ...extra,
 })
 
+// Who doesn't live off Phoebe's Spectro Frazzle
+const notZani = (receiverId: string) => receiverId !== 'zani'
+
 const boost = (id: string, label: string, value: number, toggle: string, extra: Extra = {}): WuwaTeamBuff => ({
   id,
   label,
@@ -31,13 +34,13 @@ const boost = (id: string, label: string, value: number, toggle: string, extra: 
 })
 
 export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
-  // Off like her Confession's RES shred: she starts in Absolution
+  // Off like her Confession's RES shred: she starts in Absolution, but plays Confession for Zani
   phoebe: [
     amplified('confession-frazzle', 'Attentive Heart (Confession): Spectro Frazzle DMG Amplified 100%', 'frazzle', 100, 'Confession Outro', {
-      offByDefault: true,
+      offByDefault: notZani,
     }),
     amplified('confession-frazzle-s2', 'S2: Attentive Heart (Confession): Spectro Frazzle DMG Amplified 120% more', 'frazzle', 120, 'Confession Outro', {
-      offByDefault: true,
+      offByDefault: notZani,
       minSequence: 2,
     }),
   ],

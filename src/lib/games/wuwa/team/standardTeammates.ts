@@ -1,0 +1,111 @@
+import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
+import {
+  setOptionPieces,
+  WEAPONS,
+} from 'lib/games/wuwa/data/gameData'
+import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import {
+  avgRollPct,
+  maxRoll,
+} from 'lib/games/wuwa/echoStats'
+import { standardSubstats } from 'lib/games/wuwa/stats/echoScore'
+import {
+  type CharacterState,
+  type Cost,
+  type Echo,
+  MAX_ECHO_LEVEL,
+  type StatKey,
+} from 'lib/games/wuwa/types'
+
+// The build the DPS score's Default gives each teammate, whatever the user has, like Genshin's (genshin/team/
+// standardTeammates.ts) after HSR's default teams: level 90, Sequence 0, the weapon below at level 90 R1, and five +25 echoes
+// (4-3-3-1-1) with the substats of our WuWa standard build (stats/echoScore.ts). What a team names (a set, a Sequence, a
+// weapon: data/teams.ts or the user's presets) still wins, as a teammate override.
+
+// Their signature, or a weapon they're commonly given. Our own picks from general game knowledge, unverified; the newest
+// Resonators' signatures looked up by web search (Dec 30 2026). A teammate who isn't listed keeps their saved weapon
+export const STANDARD_WEAPONS: Record<string, string> = {
+  'aemeath': 'everbright-polestar',
+  'anna': 'nightmares-desire',
+  'augusta': 'thunderflare-dominion',
+  'brant': 'unflickering-valor',
+  'cantarella': 'whispers-of-sirens',
+  'changli': 'blazing-brilliance',
+  'ciaccona': 'woodland-aria',
+  'hsin': 'blooming-jadehaven',
+  'iuno': 'moongazers-sigil',
+  'lily': 'lullaby',
+  'lucilla': 'freeze-frame',
+  'lucy': 'spectral-trigger',
+  'lupa': 'wildfire-mark',
+  'lynae': 'spectrum-blaster',
+  'mornye': 'starfield-calibrator',
+  'mortefi': 'static-mist',
+  'phoebe': 'luminous-hymn',
+  'qiuyuan': 'emerald-sentence',
+  'rebecca': 'skull-thrasher',
+  'roccia': 'tragicomedy',
+  'rover-aero': 'bloodpacts-pledge',
+  'rover-spectro': 'emerald-of-genesis',
+  'sanhua': 'emerald-of-genesis',
+  'suisui': 'firstlights-herald',
+  'suoming': 'unspoken-rue',
+  'the-shorekeeper': 'stellar-symphony',
+  'yinlin': 'stringmaster',
+  'zhezhi': 'rime-draped-sprouts',
+}
+
+const COSTS: Cost[] = [4, 3, 3, 1, 1]
+
+function standardBuild(saved: CharacterState, taken: Set<string>): { character: CharacterState, echoes: Echo[] } {
+  const { charId } = saved
+  const { parts, stats, simulation } = wuwaMetadata(charId)
+  // Two teammates in one set would waste its buff, so the second wears their next choice
+  const options = simulation?.sets ?? []
+  const option = options.find(([first]) => !taken.has(first)) ?? options[0] ?? ['']
+  taken.add(option[0])
+  const sets = setOptionPieces(option, COSTS.length).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
+  const substats = standardSubstats(stats)
+  const echoes = COSTS.map((cost, i): Echo => ({
+    // Five different echoes, so the set counts every one
+    id: `standard-${charId}-${i}`,
+    defId: `standard-${i}`,
+    cost,
+    setId: sets[i] ?? '',
+    mainStat: (parts[cost]?.[0] ?? 'atkPct') as StatKey,
+    level: MAX_ECHO_LEVEL,
+    substats: [...substats[i]].map((stat) => ({ stat, value: maxRoll(stat) * avgRollPct(stat) })),
+  }))
+  const weaponId = STANDARD_WEAPONS[charId]
+  return {
+    character: {
+      charId,
+      level: 90,
+      sequence: 0,
+      ...(WEAPONS[weaponId] ? { weaponId, weaponLevel: 90 } : { weaponId: saved.weaponId, weaponLevel: saved.weaponLevel }),
+      refinement: 1,
+      minorFortes: true,
+      echoIds: echoes.map((echo) => echo.id),
+    },
+    echoes,
+  }
+}
+
+type TeamSettings = { teammates: string[], teammateOverrides: TeammateOverrides, standardTeam: boolean }
+
+// The roster with a standard build on every teammate when the settings ask for one, else as it is
+export function withStandardTeam<T extends { characters: CharacterState[], echoes: Echo[] }>(settings: TeamSettings, roster: T): T {
+  const { teammates, teammateOverrides, standardTeam } = settings
+  if (!standardTeam || teammates.length === 0) return roster
+  const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []))
+  const builds = new Map<string, ReturnType<typeof standardBuild>>()
+  for (const id of teammates) {
+    const saved = roster.characters.find((c) => c.charId === id)
+    if (saved) builds.set(id, standardBuild(saved, taken))
+  }
+  return {
+    ...roster,
+    characters: roster.characters.map((c) => builds.get(c.charId)?.character ?? c),
+    echoes: [...roster.echoes, ...[...builds.values()].flatMap((build) => build.echoes)],
+  }
+}

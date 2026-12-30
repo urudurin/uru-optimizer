@@ -44,7 +44,8 @@ import {
 } from 'react'
 
 // The WuWa Resonators page's DPS score (shared/ui/CharacterScoring.tsx): Default is the Resonator's metadata
-// simulation or the kit alone, Custom their own scoring setup (wuwa-scoring-overrides); the worn main echo and complete
+// simulation (teammates on
+// standard builds, team/standardTeammates.ts) or the kit alone, Custom their own scoring setup (wuwa-scoring-overrides); the worn main echo and complete
 // Sonata sets count.
 export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: {
   character: CharacterState,
@@ -80,7 +81,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}
       defaultText={(wuwaMetadata(character.charId).simulation?.teammates.length ?? 0) > 0
-        ? 'Default: the recommended team and rotation.'
+        ? 'Default: the recommended team and rotation, with a standard build on each teammate (Sequence 0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}
       setup={
         <>
