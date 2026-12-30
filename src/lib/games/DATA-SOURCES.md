@@ -98,7 +98,7 @@ Builds by role (Dec 29 2026, `offField` in the same table): Anastasya's and Dani
 
 ## Inventory files (ZZZ, WuWa)
 
-Users can import files that other tools write about their own account (Dec 29 2026): ZOD files (`zzz/importer/zodParser.ts`, the open format of genshin-optimizer's Zenless Optimizer, written by scanners and packet capture tools) and WutheringTools echo scans (`wuwa/importer/wutheringToolsScan.ts`). Only the file formats are read, checked against the user's own two exports; none of those tools' code is in this repo and no export is committed. Phantom echoes also take the Sonata sets of the ordinary echo (`wuwa/data/gameData.ts`), because the user's scan has them in sets the datamine leaves out.
+Users can import files that other tools write about their own account (Dec 29 2026): ZOD files (`zzz/importer/zodParser.ts`, the open format of genshin-optimizer's Zenless Optimizer, written by scanners and packet capture tools) and echo scans from WaveScan (wavescan.app, a free desktop scanner) and the WutheringTools scanner, which share one documented format (`wuwa/importer/wutheringToolsScan.ts`; schema/scan.v1.json in the wavescan repo, whose ADR 37 welcomes other sites importing it). Only the file formats are read, checked against the user's own two exports; none of those tools' code is in this repo and no export is committed. Phantom echoes also take the Sonata sets of the ordinary echo (`wuwa/data/gameData.ts`), because the user's scan has them in sets the datamine leaves out.
 
 ## Imported presets (any game)
 

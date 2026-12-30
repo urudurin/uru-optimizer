@@ -5,6 +5,7 @@ import {
   SimpleGrid,
   Stack,
   Text,
+  Textarea,
 } from '@mantine/core'
 import {
   IconDownload,
@@ -60,12 +61,20 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
   const importParsed = useWuwaStore((s) => s.importParsed)
   const clear = useWuwaStore((s) => s.clear)
   const [mode, setMode] = useState<ImportMode>('merge')
+  const [pasted, setPasted] = useState('')
   const [restored, setRestored] = useState<string | null>(null)
 
   async function handleFile(file: File | null) {
-    if (!file) return
-    const text = await file.text()
-    // A backup saved from this page restores as-is, a WutheringTools echo scan is a whole inventory, anything else is read as
+    if (file) importText(await file.text())
+  }
+
+  function handlePaste() {
+    importText(pasted)
+    setPasted('')
+  }
+
+  function importText(text: string) {
+    // A backup saved from this page restores as-is, a WaveScan or WutheringTools echo scan is a whole inventory, anything else is read as
     // a WuwaEchoScorer user-data file
     const backup = readWuwaBackup(text)
     const json = backup ? undefined : readJson(text)
@@ -78,8 +87,13 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
     } else if (isWutheringToolsScan(json)) {
       const parsed = parseWutheringToolsScan(json, { echoes, characters, teams, priority }, mode)
       importParsed(parsed, mode, readImportChoice('wuwa'))
-      const wearers = parsed.characters.filter((c) => c.echoIds.some(Boolean)).length
-      setRestored(parsed.echoes.length > 0 ? `Read ${formatNumber(parsed.echoes.length)} echoes, worn by ${wearers} Resonators` : null)
+      const scanned = new Set(parsed.echoes.map((echo) => echo.id))
+      const wearers = parsed.characters.filter((c) => c.echoIds.some((id) => id && scanned.has(id))).length
+      setRestored(
+        parsed.echoes.length > 0
+          ? `Echoes read: ${formatNumber(parsed.echoes.length)}. Resonators wearing them: ${formatNumber(wearers)}`
+          : null,
+      )
     } else {
       importParsed(parseWuwaUserDataJson(text), mode, readImportChoice('wuwa'))
       setRestored(null)
@@ -116,7 +130,7 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
 
         <Panel
           title='Import'
-          description='An echo scan (.json) from the WutheringTools scanner, the user-data file exported from WuwaEchoScorer, or a backup saved here.'
+          description='An echo scan from WaveScan or the WutheringTools scanner, the user-data file exported from WuwaEchoScorer, or a backup saved here.'
         >
           <Stack gap='sm'>
             <FileInput
@@ -127,6 +141,15 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
               clearable
               onChange={handleFile}
             />
+            <Textarea
+              size='sm'
+              label='Or paste a scan'
+              description='In WaveScan, press "Copy scan only" on the Review screen and paste it here.'
+              placeholder='{"format":"WutheringToolsScan", ...}'
+              rows={3}
+              value={pasted}
+              onChange={(event) => setPasted(event.currentTarget.value)}
+            />
             <SegmentedControl
               value={mode}
               onChange={(value) => setMode(value === 'replace' ? 'replace' : 'merge')}
@@ -135,6 +158,7 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
                 { value: 'replace', label: 'Replace everything' },
               ]}
             />
+            {pasted.trim() && <Button leftSection={<IconFileImport size={16} />} onClick={handlePaste}>Import pasted scan</Button>}
             <Text size='xs' c='dimmed'>
               Echoes that break a game rule are skipped and listed below, so stats never use impossible gear. For a new scan pick Replace, so echoes you
               levelled or recycled since aren't left behind; Resonators keep their weapon, level and Sequence either way.

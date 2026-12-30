@@ -25,7 +25,8 @@ import {
   statLabel,
 } from 'lib/games/wuwa/types'
 
-// Reads an echo scan (format 'WutheringToolsScan', version 1): { format, version, meta, echoes: [{ scanId, echo, echoSet,
+// Reads an echo scan from WaveScan (wavescan.app) or the WutheringTools scanner, which share one format
+// ('WutheringToolsScan', version 1; schema/scan.v1.json in the wavescan repo): { format, version, meta, echoes: [{ scanId, echo, echoSet,
 // cost, rank, level, stat, substats: [{ type, value }], equippedBy, lowConfidence? }] }. Echoes only: Resonators are known by
 // what they wear, without weapon, level or Sequence, so saved ones keep theirs. Turned into the user-data format, whose
 // parser (userDataParser.ts) skips echoes that break a game rule, which is what a misread number usually does. Checked on
@@ -53,6 +54,9 @@ const STATS: Record<string, StatKey> = {
   Spectro: 'spectroDmg',
   Havoc: 'havocDmg',
 }
+
+// Echoes the scanners key by another name than the game's, as nameKey -> our id
+const ECHO_ALIASES: Record<string, string> = { youngroseshroom: 'baby-roseshroom' }
 
 type RawEcho = Record<string, unknown>
 
@@ -90,7 +94,7 @@ function roverId(worn: Echo[], saved: CharacterState[]): string | undefined {
 
 export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: ImportMode): ParsedWuwaData {
   const nothing = { echoes: [], characters: [], teams: [], priority: [] }
-  if (!isWutheringToolsScan(input) || !Array.isArray(input.echoes)) return { ...nothing, warnings: ['This isn\'t a WutheringTools echo scan'] }
+  if (!isWutheringToolsScan(input) || !Array.isArray(input.echoes)) return { ...nothing, warnings: ['This isn\'t a WaveScan or WutheringTools echo scan'] }
   if (input.version !== 1) return { ...nothing, warnings: [`Expected scan version 1, found ${JSON.stringify(input.version)}`] }
 
   const echoIds = nameIndex(ECHO_DEFINITIONS)
@@ -98,6 +102,8 @@ export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: I
   const charIds = nameIndex(CHARACTERS)
   const unknownSets = new Set<string>()
   const unsure: string[] = []
+  let lowRarity = 0
+  let unread = 0
 
   const raws = new Map<string, RawEcho>()
   const entries: [string, unknown][] = []
@@ -105,6 +111,16 @@ export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: I
   input.echoes.forEach((raw: unknown, index) => {
     if (!isRecord(raw)) return
     const scanId = text(raw.scanId) || `#${index + 1}`
+    // The app's main stat values are for 5-star echoes only
+    if (typeof raw.rank === 'number' && raw.rank < 5) {
+      lowRarity++
+      return
+    }
+    // The scanners write null for what they couldn't read
+    if ([raw.echoSet, raw.stat, raw.level].includes(null)) {
+      unread++
+      return
+    }
     const setId = setIds.get(nameKey(text(raw.echoSet)))
     if (!setId) {
       unknownSets.add(text(raw.echoSet) || '(no name)')
@@ -114,7 +130,7 @@ export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: I
     const substats = (Array.isArray(raw.substats) ? raw.substats : []).filter(isRecord).map((s) => ({ stat: STATS[text(s.type)], value: s.value }))
     const echo = {
       // A Phantom the game data doesn't list counts as the ordinary echo it's a skin of
-      defId: echoIds.get(name) ?? echoIds.get(name.replace(/^phantom/, '')) ?? text(raw.echo),
+      defId: ECHO_ALIASES[name] ?? echoIds.get(name) ?? echoIds.get(name.replace(/^phantom/, '')) ?? text(raw.echo),
       setId,
       cost: raw.cost,
       level: raw.level,
@@ -131,9 +147,15 @@ export function parseWutheringToolsScan(input: unknown, saved: WuwaData, mode: I
   })
 
   const parsed = parseWuwaUserData({ version: USER_DATA_VERSION, echoes: Object.fromEntries(entries) })
-  // Nothing readable: don't touch the saved Resonators either
-  if (parsed.echoes.length === 0) return { ...nothing, warnings: ['No echoes in this scan could be read', ...parsed.warnings] }
   const warnings: string[] = []
+  if (lowRarity > 0) warnings.push(`Skipped ${lowRarity} echo${lowRarity === 1 ? '' : 'es'} below 5 stars, which this app doesn't use`)
+  if (unread > 0) {
+    warnings.push(
+      `Skipped ${unread} echo${unread === 1 ? '' : 'es'} whose set, main stat or level the scanner couldn't read. Fill them in there and import again`,
+    )
+  }
+  // Nothing readable: don't touch the saved Resonators either
+  if (parsed.echoes.length === 0) return { ...nothing, warnings: ['No echoes in this scan could be read', ...warnings, ...parsed.warnings] }
 
   // Worn echoes by the name in the scan, in scan order
   const ids = keepSavedIds(parsed.echoes, saved.echoes, echoContent)

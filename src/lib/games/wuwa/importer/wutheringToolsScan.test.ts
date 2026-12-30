@@ -98,6 +98,22 @@ describe('WutheringTools echo scan', () => {
     expect(parseWutheringToolsScan(scan([unlisted]), EMPTY_WUWA_DATA, 'merge').echoes[0].defId).toBe('sentry-construct')
   })
 
+  it('knows Baby Roseshroom by the scanners\' key', () => {
+    const baby = echo('a', { echo: 'YoungRoseshroom', echoSet: 'HavocEclipse', cost: 1, stat: 'ATK', substats: [] })
+    expect(parseWutheringToolsScan(scan([baby]), EMPTY_WUWA_DATA, 'merge').echoes[0].defId).toBe('baby-roseshroom')
+  })
+
+  it('skips echoes below 5 stars and ones the scanner couldn\'t read, and says so', () => {
+    const { echoes, warnings } = parseWutheringToolsScan(
+      scan([echo('a'), echo('b', { rank: 4 }), echo('c', { echoSet: null }), echo('d', { level: null })]),
+      EMPTY_WUWA_DATA,
+      'merge',
+    )
+    expect(echoes).toHaveLength(1)
+    expect(warnings.join('\n')).toMatch(/Skipped 1 echo below 5 stars/)
+    expect(warnings.join('\n')).toMatch(/Skipped 2 echoes whose set, main stat or level/)
+  })
+
   it('leaves the save alone when nothing can be read', () => {
     const data = { ...EMPTY_WUWA_DATA, characters: [saved({})] }
     for (const input of [null, scan([]), { ...scan([echo('a')]), version: 9 }]) {
