@@ -166,6 +166,21 @@ export const shiftsTuneRupture = (id: string) => TUNE_RUPTURE.has(id)
 export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
 export const shiftsHack = (id: string) => HACK.has(id)
 
+// More of the lists above, for weapons' conditions (damage/weaponEffects.ts)
+export const inflictsGlacioChafe = (id: string) => GLACIO_CHAFE.has(id)
+export const inflictsElectroFlare = (id: string) => ELECTRO_FLARE.has(id)
+// Zani only uses up what others inflict
+export const inflictsSpectroFrazzle = (id: string) => id !== 'zani' && FRAZZLE.has(id)
+export const inflictsAeroErosion = (id: string, team: string[]) => inflictsErosion(id, team.filter((other) => other !== id))
+export const healsTeam = (id: string) => HEALERS.has(id)
+export const castsEchoSkills = (id: string) => ECHO_SKILL_CASTS.has(id)
+export const dealsEchoAndHeavy = (id: string) => ECHO_AND_HEAVY.has(id)
+export const hasCoordinatedAttacks = (id: string) => COORDINATED.has(id)
+export const shiftsTuneConcord = (id: string) => SELF_HEAL_AND_CONCORD.has(id)
+// Spend Concerto Energy without leaving: Camellya's Ephemeral (70), and Suoming's Rift Cleaver with Unison (20), which makes
+// her Seal Master, a state that starts off
+export const spendsConcerto = (id: string, isOn: (settingId: string) => boolean) => id === 'camellya' || (id === 'suoming' && isOn('suoming-seal-master'))
+
 export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
 
 // The wearer's set effects that start other than their usual way: off when the kit can't trigger them, and Flower of

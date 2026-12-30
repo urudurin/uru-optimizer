@@ -33933,7 +33933,24 @@
         "stat": "hpPct"
       },
       "weaponType": 2,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "hpPct": 12
+        },
+        "2": {
+          "hpPct": 15
+        },
+        "3": {
+          "hpPct": 18
+        },
+        "4": {
+          "hpPct": 21
+        },
+        "5": {
+          "hpPct": 24
+        }
+      }
     },
     "discord": {
       "baseAtkByLevel": {
@@ -34932,7 +34949,49 @@
         "stat": "critRate"
       },
       "weaponType": 2,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "glacioDmg": 12,
+          "fusionDmg": 12,
+          "electroDmg": 12,
+          "aeroDmg": 12,
+          "spectroDmg": 12,
+          "havocDmg": 12
+        },
+        "2": {
+          "glacioDmg": 15,
+          "fusionDmg": 15,
+          "electroDmg": 15,
+          "aeroDmg": 15,
+          "spectroDmg": 15,
+          "havocDmg": 15
+        },
+        "3": {
+          "glacioDmg": 18,
+          "fusionDmg": 18,
+          "electroDmg": 18,
+          "aeroDmg": 18,
+          "spectroDmg": 18,
+          "havocDmg": 18
+        },
+        "4": {
+          "glacioDmg": 21,
+          "fusionDmg": 21,
+          "electroDmg": 21,
+          "aeroDmg": 21,
+          "spectroDmg": 21,
+          "havocDmg": 21
+        },
+        "5": {
+          "glacioDmg": 24,
+          "fusionDmg": 24,
+          "electroDmg": 24,
+          "aeroDmg": 24,
+          "spectroDmg": 24,
+          "havocDmg": 24
+        }
+      }
     },
     "fables-of-wisdom": {
       "baseAtkByLevel": {
@@ -35511,7 +35570,24 @@
         "stat": "energyRegen"
       },
       "weaponType": 5,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "hpPct": 12
+        },
+        "2": {
+          "hpPct": 15
+        },
+        "3": {
+          "hpPct": 18
+        },
+        "4": {
+          "hpPct": 21
+        },
+        "5": {
+          "hpPct": 24
+        }
+      }
     },
     "forged-dwarf-star": {
       "baseAtkByLevel": {
@@ -47157,7 +47233,24 @@
         "stat": "energyRegen"
       },
       "weaponType": 1,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "defPct": 16
+        },
+        "2": {
+          "defPct": 20
+        },
+        "3": {
+          "defPct": 24
+        },
+        "4": {
+          "defPct": 28
+        },
+        "5": {
+          "defPct": 32
+        }
+      }
     },
     "static-mist": {
       "baseAtkByLevel": {
@@ -51918,7 +52011,24 @@
         "stat": "energyRegen"
       },
       "weaponType": 2,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "critRate": 8
+        },
+        "2": {
+          "critRate": 10
+        },
+        "3": {
+          "critRate": 12
+        },
+        "4": {
+          "critRate": 14
+        },
+        "5": {
+          "critRate": 16
+        }
+      }
     },
     "unspoken-rue": {
       "baseAtkByLevel": {
@@ -54000,7 +54110,24 @@
         "stat": "energyRegen"
       },
       "weaponType": 3,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "hpPct": 12
+        },
+        "2": {
+          "hpPct": 15
+        },
+        "3": {
+          "hpPct": 18
+        },
+        "4": {
+          "hpPct": 21
+        },
+        "5": {
+          "hpPct": 24
+        }
+      }
     },
     "old-fang": {
       "baseAtkByLevel": {
@@ -54193,7 +54320,24 @@
         "stat": "critRate"
       },
       "weaponType": 1,
-      "rarity": 4
+      "rarity": 4,
+      "passiveStats": {
+        "1": {
+          "libDmg": 12
+        },
+        "2": {
+          "libDmg": 15
+        },
+        "3": {
+          "libDmg": 18
+        },
+        "4": {
+          "libDmg": 21
+        },
+        "5": {
+          "libDmg": 24
+        }
+      }
     },
     "meow": {
       "baseAtkByLevel": {
@@ -54386,7 +54530,24 @@
         "stat": "energyRegen"
       },
       "weaponType": 3,
-      "rarity": 5
+      "rarity": 5,
+      "passiveStats": {
+        "1": {
+          "hpPct": 12
+        },
+        "2": {
+          "hpPct": 15
+        },
+        "3": {
+          "hpPct": 18
+        },
+        "4": {
+          "hpPct": 21
+        },
+        "5": {
+          "hpPct": 24
+        }
+      }
     },
     "nightmares-desire": {
       "baseAtkByLevel": {

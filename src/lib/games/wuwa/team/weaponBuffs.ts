@@ -14,7 +14,8 @@ import type {
 // Textmaps/en/multi_text/MultiText.json); each entry quotes it. Personal, non-commercial use.
 //
 // Who can set each one off is in damage/setTriggers.ts (WEAPON_TEAM_TRIGGERS). "Effects of the same name cannot be
-// stacked": two teammates with one weapon give it once. The wielder's own part of a passive isn't counted here.
+// stacked": two teammates with one weapon give it once. The wielder's own part is in damage/weaponEffects.ts, which
+// uses the ids here to count an effect once.
 
 const on = (context: WuwaBuffContext) => context.setting !== false
 

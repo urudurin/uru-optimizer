@@ -108,11 +108,13 @@ for (const role of read('BinData/role/roleinfo.json')) {
 const ELEMENTS = Object.values(ELEMENT_IDS)
 const PASSIVE_PATTERNS = [
   [/^(Increases ATK by|ATK is increased by|Increase ATK by|ATK increased by) \{0\}\.$/, ['atkPct']],
-  [/^Increase HP by \{0\}\.$/, ['hpPct']],
+  [/^(Increases? (Max )?HP by|Max HP is increased by) \{0\}\.$/, ['hpPct']],
+  [/^Increases DEF by \{0\}\.$/, ['defPct']],
+  [/^Increase Crit\. Rate by \{0\}\.$/, ['critRate']],
   [/^Increases Energy Regen by \{0\}\.$/, ['energyRegen']],
-  [/^(Grants \{0\} (All-)?Attribute DMG Bonus|Increases Attribute DMG Bonus by \{0\}|Gain \{0\} Attribute DMG Bonus)\.$/, ELEMENTS],
+  [/^(Grants \{0\} (All-)?Attribute DMG Bonus|Increases (All-)?Attribute DMG Bonus by \{0\}|Gain \{0\} Attribute DMG Bonus)\.$/, ELEMENTS],
   [/^Resonance Skill DMG Bonus is increased by \{0\}\.$/, ['skillDmg']],
-  [/^Increases Resonance Liberation DMG Bonus by \{0\}\.$/, ['libDmg']],
+  [/^(Increases Resonance Liberation DMG Bonus by \{0\}|Grants \{0\} Resonance Liberation DMG Bonus)\.$/, ['libDmg']],
   [/^Increases Basic Attack( DMG Bonus)? and Heavy Attack DMG Bonus by \{0\}\.$/, ['basicDmg', 'heavyDmg']],
 ]
 
@@ -128,7 +130,8 @@ for (const weapon of read('BinData/weapon/weaponconf.json')) {
   if (target && weapon.QualityId) target.rarity = weapon.QualityId
   const description = text.get(weapon.Desc)
   if (!target || !description) continue
-  const first = description.replace(/<[^>]+>/g, '').split(/(?<=\.)\s/)[0].trim()
+  // "Crit. Rate" doesn't end a sentence
+  const first = description.replace(/<[^>]+>/g, '').split(/(?<=(?<!Crit)\.)\s/)[0].trim()
   const match = PASSIVE_PATTERNS.find(([pattern]) => pattern.test(first))
   const values = weapon.DescParams?.[0]?.ArrayString
   // Only percentages, one per refinement
@@ -141,7 +144,15 @@ for (const weapon of read('BinData/weapon/weaponconf.json')) {
 
 const missing = Object.keys(data.bases).filter((id) => !characters[id])
 data.characters = Object.fromEntries(Object.keys(characters).sort().map((id) => [id, characters[id]]))
-data.provenance.included = ['bases.baseByLevel', 'weapons', 'echoes', 'sets', 'characters (element, rarity, weaponType, minorFortes)', 'weapons.rarity', 'weapons.passiveStats']
+data.provenance.included = [
+  'bases.baseByLevel',
+  'weapons',
+  'echoes',
+  'sets',
+  'characters (element, rarity, weaponType, minorFortes)',
+  'weapons.rarity',
+  'weapons.passiveStats',
+]
 data.provenance.weaponPassives =
   `Always-on weapon passive bonuses per refinement, from the first sentence of each passive description and its values (BinData/weapon/weaponconf.json Desc, DescParams), branch ${branch}, same script and date as characters`
 data.provenance.characters =

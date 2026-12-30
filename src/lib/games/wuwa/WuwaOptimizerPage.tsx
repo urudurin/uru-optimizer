@@ -439,7 +439,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const pickedEchoes = result?.outcome.ok ? result.outcome.builds[selected]?.echoes ?? [] : []
   const shownSets = [...new Set([...(fullSet ? [fullSet] : []), ...completeSets(wornEchoes), ...completeSets(pickedEchoes)])]
   // What the team gives this Resonator and the damage setup, the same for every loadout (optimizer/damageSetup.ts)
-  const { teamResult, kit, combatBonus, teamBonus, setEffects, fullSetBonus, damageSetup } = wuwaDamageSetup(
+  const { teamResult, kit, weapon: weaponEffects, combatBonus, teamBonus, setEffects, fullSetBonus, damageSetup } = wuwaDamageSetup(
     character,
     settings,
     shownSets,
@@ -863,6 +863,17 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
             />
             <KitEffectsCard
               name={characterName(character.charId)}
+              title='Weapon effects'
+              description='What the equipped weapon does in combat at its Rank, counted only when ranking by rotation damage. Always-on parts are on the stat screen already.'
+              emptyText='No weapon, or one without combat effects for its wielder.'
+              applied={weaponEffects.applied}
+              onSetting={(id, value) => {
+                setCombatSettings((current) => ({ ...current, [id]: value }))
+                setResult(undefined)
+              }}
+            />
+            <KitEffectsCard
+              name={characterName(character.charId)}
               title='Set effects'
               description='Full-set Sonata effects, counted for every loadout that completes its set with different echoes, only when ranking by rotation damage. Shown for the Full set filter and the complete sets in the current and picked loadouts.'
               emptyText='Pick a set under Full set, or a loadout with a complete set, to see its effects.'
@@ -1024,6 +1035,13 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                     ...kit.applied.map((entry) => ({
                       group: 'Own effects',
                       source: characterName(character.charId),
+                      label: entry.effect.label,
+                      detail: entry.reason,
+                      counted: entry.counted,
+                    })),
+                    ...weaponEffects.applied.map((entry) => ({
+                      group: 'Weapon',
+                      source: weapon?.name ?? 'Weapon',
                       label: entry.effect.label,
                       detail: entry.reason,
                       counted: entry.counted,

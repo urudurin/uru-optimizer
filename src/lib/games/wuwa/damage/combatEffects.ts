@@ -1532,7 +1532,7 @@ export function resolveWuwaSetEffects(
   return { applied, bonusBySet }
 }
 
-function resolveEffects(
+export function resolveEffects(
   effects: WuwaCombatEffect[],
   sequence: number,
   settings: Record<string, boolean | number>,

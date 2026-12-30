@@ -123,6 +123,14 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
           />
           <KitEffectsCard
             name={name}
+            title='Weapon effects'
+            description='What the equipped weapon does in combat at its Rank, counted only when ranking by rotation damage. Always-on parts are on the stat screen already.'
+            emptyText='No weapon, or one without combat effects for its wielder.'
+            applied={setup.weapon.applied}
+            onSetting={(id, value) => edit({ combatSettings: { ...custom.combatSettings, [id]: value } })}
+          />
+          <KitEffectsCard
+            name={name}
             title='Set effects'
             description='Full-set Sonata effects of the complete sets in the worn loadout.'
             emptyText='The worn loadout completes no set.'

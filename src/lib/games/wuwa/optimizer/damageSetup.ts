@@ -16,6 +16,7 @@ import {
 } from 'lib/games/wuwa/damage/damage'
 import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
 import { setEffectStarts } from 'lib/games/wuwa/damage/setTriggers'
+import { resolveWuwaWeaponEffects } from 'lib/games/wuwa/damage/weaponEffects'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { prepareWuwaCharacter } from 'lib/games/wuwa/stats/computeStats'
@@ -46,7 +47,7 @@ export type WuwaDamageSettings = {
   // The rotation damage target (damage/damage.ts): the enemy and the rotation
   enemy: EnemySettings,
   rotation: Rotation,
-  // Toggles of the Resonator's own kit effects (damage/combatEffects.ts)
+  // Toggles of the Resonator's own kit effects (damage/combatEffects.ts), weapon and full sets
   combatSettings: Record<string, boolean | number>,
 }
 
@@ -87,14 +88,17 @@ export function wuwaDamageSetup(
   const teamResult = wuwaTeamBuffsFor(character, { teammates, settings: teamSettings, overrides: teamOverrides }, { characters, echoes })
   // The Resonator's own kit effects, counted only when ranking by rotation damage
   const kit = resolveWuwaCombat(character.charId, character.sequence, combatSettings, teammates)
+  // What their own weapon does in combat, without what a teammate's gives already
+  const weapon = resolveWuwaWeaponEffects(character, combatSettings, teammates, teamResult.applied)
   // The main echo's main-slot buff counts like the kit's
   const mainEcho = mainEchoBonus(mainEchoId, character.charId)
-  // The team's bonus with the extra buffs, for every target; kit and main-echo buffs join it when ranking by damage
+  // The team's bonus with the extra buffs, for every target; kit, weapon and main-echo buffs join it when ranking by damage
   const teamBonus = withWuwaExtraBuffs(teamResult.bonus, extraBuffs, CHARACTER_INFO[character.charId]?.element ?? undefined)
   const extraEnemy = wuwaExtraEnemy(extraBuffs)
   const combatBonus = { ...teamBonus }
   if (byDamage) {
-    for (const [stat, value] of [...Object.entries(kit.bonus), ...Object.entries(mainEcho.stats)] as [keyof typeof combatBonus, number][]) {
+    const ownBonuses = [kit.bonus, weapon.bonus, mainEcho.stats].flatMap((bonus) => Object.entries(bonus))
+    for (const [stat, value] of ownBonuses as [keyof typeof combatBonus, number][]) {
       combatBonus[stat] = (combatBonus[stat] ?? 0) + value
     }
   }
@@ -107,23 +111,29 @@ export function wuwaDamageSetup(
     energyNeed: energyRegenNeed(character.charId, rotation, teammates),
     enemy: {
       ...enemy,
-      defIgnore: enemy.defIgnore + kit.defIgnore + teamResult.defIgnore + extraEnemy.defIgnore,
-      resShred: enemy.resShred + kit.resShred + teamResult.resShred + extraEnemy.resShred,
+      defIgnore: enemy.defIgnore + kit.defIgnore + weapon.defIgnore + teamResult.defIgnore + extraEnemy.defIgnore,
+      resShred: enemy.resShred + kit.resShred + weapon.resShred + teamResult.resShred + extraEnemy.resShred,
     },
     element: CHARACTER_INFO[character.charId]?.element ?? undefined,
-    // The kit's and the team's DMG Amplified add up per kind
+    // The kit's, the weapon's and the team's DMG Amplified add up per kind
     amplify: Object.fromEntries(
-      [...new Set([...Object.keys(kit.amplify), ...Object.keys(teamResult.amplify), ...(extraEnemy.amplify ? ['all'] : [])])].map((kind) => [
-        kind,
-        (kit.amplify[kind as keyof typeof kit.amplify] ?? 0) + (teamResult.amplify[kind as keyof typeof teamResult.amplify] ?? 0)
-        + (kind === 'all' ? extraEnemy.amplify : 0),
-      ]),
+      [...new Set([...Object.keys(kit.amplify), ...Object.keys(weapon.amplify), ...Object.keys(teamResult.amplify), ...(extraEnemy.amplify ? ['all'] : [])])]
+        .map((kind) => [
+          kind,
+          (kit.amplify[kind as keyof typeof kit.amplify] ?? 0) + (weapon.amplify[kind as keyof typeof weapon.amplify] ?? 0)
+          + (teamResult.amplify[kind as keyof typeof teamResult.amplify] ?? 0)
+          + (kind === 'all' ? extraEnemy.amplify : 0),
+        ]),
     ),
     typeBonus: { echo: mainEcho.echoDmg + teamResult.echoDmg },
     coordinatedDmg: mainEcho.coordinatedDmg,
     lineScale: kit.lineScale,
     retype: kit.retype,
-    lineBuffs: teamResult.echoCritDmg > 0 ? [...kit.lineBuffs, { types: ['echo' as const], critDmg: teamResult.echoCritDmg }] : kit.lineBuffs,
+    lineBuffs: [
+      ...kit.lineBuffs,
+      ...weapon.lineBuffs,
+      ...(teamResult.echoCritDmg > 0 ? [{ types: ['echo' as const], critDmg: teamResult.echoCritDmg }] : []),
+    ],
     statsFromStats: kit.statsFromStats,
     extraHits: kit.extraHits,
     extraCasts: kit.extraCasts,
@@ -132,5 +142,5 @@ export function wuwaDamageSetup(
     amplifyPerBoost: kit.amplifyPerBoost,
     baseAtk: prepareWuwaCharacter(character).baseAtk,
   }
-  return { teamResult, kit, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
+  return { teamResult, kit, weapon, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
 }

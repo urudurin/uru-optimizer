@@ -120,7 +120,8 @@ export type ExtraHit = { key: string, label: string, type: HitType, stat?: Scali
 export type ExtraCasts = LineScope & { casts: number }
 
 // Which lines something reaches
-export type LineScope = { section?: Section, labelStart?: string | string[] }
+// field: 'off' = only Coordinated Attacks, which go on while the Resonator is off the field; 'on' = everything else
+export type LineScope = { section?: Section, labelStart?: string | string[], field?: 'on' | 'off' }
 
 export type DamageSetup = {
   charId: string,
@@ -177,6 +178,8 @@ export type LineBuff = LineScope & {
   atk?: FromStat,
   // Enemy DEF ignored by these lines, added to the enemy card's
   defIgnore?: number,
+  // Enemy RES of the Resonator's element ignored by these lines, on top of the enemy card's RES shred
+  resIgnore?: number,
   // "Targets take 40% more DMG from her": a multiplier of its own
   taken?: number,
 }
@@ -212,6 +215,7 @@ function lineScaleFor(hit: SkillHit, scales: LineScale[] | undefined): number {
 export function lineReaches(entry: LineScope, hit: SkillHit): boolean {
   const starts = typeof entry.labelStart === 'string' ? [entry.labelStart] : entry.labelStart
   return (!entry.section || entry.section === hit.section) && (!starts || starts.some((start) => hit.label.startsWith(start)))
+    && (!entry.field || (entry.field === 'off') === isCoordinatedAttack(hit))
 }
 
 type EchoSkillFile = {
@@ -450,8 +454,10 @@ function prepare(setup: DamageSetup): Prepared {
   const groups = new Map<string, Group>()
   // What these lines' own DEF ignore and extra damage taken add to the setup's factor
   const lineFactor = (buffs: LineBuff[]) => {
-    const sum = (key: 'defIgnore' | 'taken') => buffs.reduce((total, buff) => total + (buff[key] ?? 0), 0)
+    const sum = (key: 'defIgnore' | 'resIgnore' | 'taken') => buffs.reduce((total, buff) => total + (buff[key] ?? 0), 0)
+    const res = enemy.res - enemy.resShred
     return defFactor(enemy.defIgnore + sum('defIgnore')) / defFactor(enemy.defIgnore) * (1 + sum('taken') / 100)
+      * resMultiplier((res - sum('resIgnore')) / 100) / resMultiplier(res / 100)
   }
   const own = 800 + 8 * setup.characterLevel
   const defFactor = (ignore: number) => own / (own + (8 * enemy.level + 792) * Math.max(0, 1 - ignore / 100))
@@ -517,6 +523,10 @@ function prepare(setup: DamageSetup): Prepared {
     }
   }
   if (rotation.echo) {
+    // Buffs that name no lines reach the main echo's hits too, when they're for Echo Skill DMG or every kind
+    const buffs = (setup.lineBuffs ?? []).filter((buff) =>
+      !buff.section && !buff.labelStart && buff.field !== 'off' && (!buff.types || buff.types.includes('echo'))
+    )
     for (const hit of echoSkillHits(rotation.echo.id)) {
       const count = rotation.echo.counts[hit.key] ?? 0
       if (count <= 0) continue
@@ -532,8 +542,8 @@ function prepare(setup: DamageSetup): Prepared {
           extra: setup.typeBonus?.echo ?? 0,
           amplify: amplifyFor('echo'),
           count: 0,
-          buffs: [],
-          scale: 1,
+          buffs,
+          scale: lineFactor(buffs),
         }
       group.multiplier += count * hit.multiplier
       groups.set(key, group)
