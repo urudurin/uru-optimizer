@@ -168,7 +168,8 @@ function withCosts(echoes: Echo[], costs: Cost[]): Echo[] {
 // The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): the usual 4-3-3-1-1 loadout, and the worn
 // costs when they are five echoes that use all 12, with a set option over the whole loadout (or 2 + the rest) and every
 // choice of main stats at +25
-export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadata<unknown>): Echo[][] {
+// plainSets: false leaves out the element's set for Resonators without curated ones (support scores)
+export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadata<unknown>, plainSets = true): Echo[][] {
   const element = CHARACTER_INFO[metadata.characterId]?.element ?? undefined
   const elementSet = element && ELEMENT_SETS[element]
   const worn = echoes.map((echo) => echo.cost).sort((a, b) => b - a)
@@ -185,7 +186,7 @@ export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadat
       // Everything but other elements' DMG (Energy Regen can add damage: Brant)
       legalMains: (cost) =>
         Object.keys(MAIN_STAT_MAX[Number(cost) as Cost]).filter((stat) => !(ELEMENT_DMG_KEYS as readonly string[]).includes(stat) || stat === element),
-      fallbackSets: elementSet ? [[elementSet]] : [],
+      fallbackSets: elementSet && plainSets ? [[elementSet]] : [],
       withMain: (
         echo,
         stat,

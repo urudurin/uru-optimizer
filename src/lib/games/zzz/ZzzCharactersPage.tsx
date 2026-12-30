@@ -53,6 +53,7 @@ import {
   zzzBuildScore,
   zzzBuildWeights,
 } from 'lib/games/zzz/optimizer/discWeights'
+import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
 import { defaultZzzBuild } from 'lib/games/zzz/state/roster'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
@@ -187,6 +188,7 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   setNameOf: (disc) => disc.setName,
   buildScore: (build, worn) => zzzBuildScore(build, worn, currentRoster()),
   isSupport: (build) => AGENTS[build.agentId] !== undefined && isSupportAgent(AGENTS[build.agentId]),
+  supportScore: zzzSupportScore,
   buildScoreLabel: 'Disc score',
   scoring: (build) => {
     const worn = wornNow(build)

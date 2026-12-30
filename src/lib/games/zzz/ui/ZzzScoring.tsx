@@ -32,6 +32,7 @@ import {
   wornSets,
   zzzBuildScore,
 } from 'lib/games/zzz/optimizer/discWeights'
+import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
@@ -82,6 +83,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       name={agent.name}
       score={score}
       gearRating={isSupportAgent(agent) ? { score: zzzBuildScore(build, worn, { builds: roster, discs }), label: 'Disc score' } : undefined}
+      supportRating={zzzSupportScore(build, worn)}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}

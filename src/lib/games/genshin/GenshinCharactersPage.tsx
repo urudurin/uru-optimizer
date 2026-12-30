@@ -17,6 +17,7 @@ import {
   defaultBuildWeights,
   genshinBuildWeights,
 } from 'lib/games/genshin/optimizer/artifactWeights'
+import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
@@ -137,6 +138,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Artifact score',
   isSupport: (character) => isSupport(character.id),
+  supportScore: genshinSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
     current: genshinBuildWeights(character, wornNow(character), currentRoster()),

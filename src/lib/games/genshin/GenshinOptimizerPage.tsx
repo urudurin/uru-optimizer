@@ -68,6 +68,7 @@ import {
   genshinRole,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import { artifactSearch } from 'lib/games/genshin/optimizer/optimizerClient'
+import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import {
   GENSHIN_SETTINGS_KEY as SETTINGS_KEY,
   GENSHIN_TARGETS as TARGETS,
@@ -137,6 +138,7 @@ import {
   type StatSimulation,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { SUPPORT_SCORE_LABEL } from 'lib/games/shared/supportScore'
 import {
   fourPieceSetsOf,
   NO_SET,
@@ -569,7 +571,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
       combat,
     )
     : {}
-  // Supports are rated by their gear
+  // Supports are rated by what they give the team, or their gear
+  const pickedSupportScore = build && result ? genshinSupportScore(character, build.artifacts) : undefined
   const pickedDpsScore = build && result && !isSupport(character.id)
     ? genshinDamageScore(character, build.artifacts, result.target, teamBuffs, combat, genshinBenchmarkVariants(build.artifacts, metadata), setupForSets)
     : undefined
@@ -1037,8 +1040,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                 </Group>
               }
               rows={genshinStatRows(character, build.stats)}
-              rating={pickedDpsScore ?? genshinBuildScore(character, build.artifacts, pickedWeights)}
-              ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Artifact score'}
+              rating={pickedSupportScore ?? pickedDpsScore ?? genshinBuildScore(character, build.artifacts, pickedWeights)}
+              ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Artifact score'}
               gear={build.artifacts.map((artifact) => (
                 <ArtifactCard
                   key={artifact.id}

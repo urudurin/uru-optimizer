@@ -11,7 +11,7 @@ import {
   it,
 } from 'vitest'
 
-// Supports are rated by their gear score, everyone else by their DPS score
+// Supports are rated by their support score (supportScore.test.ts) or gear score, everyone else by their DPS score
 describe('support ratings', () => {
   it('knows the supports in each game', () => {
     expect(['lily', 'verina', 'the-shorekeeper', 'youhu', 'mornye'].filter((id) => !isWuwaSupport(id))).toEqual([])

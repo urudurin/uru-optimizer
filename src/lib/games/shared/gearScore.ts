@@ -10,7 +10,8 @@ import { SimScoreGrades } from 'lib/scoring/scoreScales'
 
 // ofBenchmark: DPS scores only, the build's damage as a percent of the benchmark build's (shared/damageScore.ts)
 // ofBenchmark, energy: DPS scores only (shared/damageScore.ts)
-export type GearScore = { percent: number, rating: string, ofBenchmark?: number, energy?: EnergyNeed }
+// measures: support scores only, what ofBenchmark is a share of ('buffs and healing', shared/supportScore.ts)
+export type GearScore = { percent: number, rating: string, ofBenchmark?: number, energy?: EnergyNeed, measures?: string }
 
 // How a piece's substats roll
 export type PieceRules = {

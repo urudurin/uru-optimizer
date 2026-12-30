@@ -46,6 +46,7 @@ import {
   defaultBuildEchoWeights,
   wuwaBuildWeights,
 } from 'lib/games/wuwa/optimizer/echoWeights'
+import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import {
@@ -156,6 +157,7 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, currentRoster())),
   buildScoreLabel: 'Echo score',
   isSupport: (character) => isSupport(character.charId),
+  supportScore: wuwaSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_KEYS.map((stat) => ({ value: stat, label: statLabel(stat) })),
     current: wuwaBuildWeights(character, wornNow(character), currentRoster()),

@@ -20,6 +20,7 @@ import {
   genshinRole,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
+import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinBuildScore } from 'lib/games/genshin/stats/artifactScore'
 import type {
   Artifact,
@@ -79,6 +80,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       gearRating={isSupport(character.id)
         ? { score: genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts })), label: 'Artifact score' }
         : undefined}
+      supportRating={genshinSupportScore(character, worn)}
       scoring={scoring}
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}

@@ -29,6 +29,7 @@ import {
   completeSonataSets,
   wuwaBuildWeights,
 } from 'lib/games/wuwa/optimizer/echoWeights'
+import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import { wuwaBuildScore } from 'lib/games/wuwa/stats/echoScore'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
 import type {
@@ -81,6 +82,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
       gearRating={isSupport(character.charId)
         ? { score: wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, { characters: roster, echoes })), label: 'Echo score' }
         : undefined}
+      supportRating={wuwaSupportScore(character, worn)}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}

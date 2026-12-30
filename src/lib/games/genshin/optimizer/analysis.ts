@@ -152,7 +152,8 @@ const ELEMENT_SETS: Record<string, string> = {
 
 // The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): a 4-piece set (and the fifth piece as it
 // is) or 2 + 2, with every choice of main stats at +20
-export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>): Artifact[][] {
+// plainSets: false leaves out the element's sets for characters without curated ones (support scores)
+export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>, plainSets = true): Artifact[][] {
   const element = elementOfCharacter(metadata.characterId)
   const elementSet = element && ELEMENT_SETS[element]
   const elementDmg = element && `${element.toLowerCase()}Dmg`
@@ -163,7 +164,7 @@ export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: Charac
       FIXED_MAIN[slot]
         ? [FIXED_MAIN[slot]]
         : (MAIN_STAT_OPTIONS[slot as MainStatSlot] ?? []).filter((stat) => !stat.endsWith('Dmg') || ['critDmg', 'physicalDmg', elementDmg].includes(stat)),
-    fallbackSets: elementSet ? [[elementSet, 'GladiatorsFinale']] : [],
+    fallbackSets: elementSet && plainSets ? [[elementSet, 'GladiatorsFinale']] : [],
     withMain: (artifact, stat) => {
       const value = MAX_MAIN_VALUE[stat as GenshinStatKey]
       const legal = FIXED_MAIN[artifact.slot]

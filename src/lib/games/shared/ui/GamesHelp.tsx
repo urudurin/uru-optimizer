@@ -34,7 +34,7 @@ const STEPS: GuideStep[] = [
   {
     title: 'Check your characters',
     text:
-      'The characters page shows every character with their stats, gear and DPS score. Default scores the kit (or the character\'s recommended team when it has one); Custom is your own team and rotation, set in the scoring setup (the gear button), apart from the optimizer.',
+      'The characters page shows every character with their stats, gear and DPS score. Supports get a support score instead: how much their buffs, healing and shields give the team. Default scores the kit (or the character\'s recommended team when it has one); Custom is your own team and rotation, set in the scoring setup (the gear button), apart from the optimizer.',
   },
   {
     title: 'Optimize',

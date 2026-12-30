@@ -31,6 +31,8 @@ export type SimParams = {
   deductionPerMain: number,
   // Different substats on every piece
   pieceSubstats: number,
+  // Also tries several rolls of a stat at once, for what only starts past a threshold (support scores)
+  lookahead?: boolean,
 }
 
 export type DamageScoreParams = {
@@ -63,6 +65,8 @@ export type DamageScore = GearScore & {
   baseline: number,
   benchmark: number,
   perfect: number,
+  // The benchmark build: which variant (none: the build's own sets and mains) and the extra stats its rolls make
+  build: { variant?: number, extra: Record<string, number> },
   // The benchmark's main stats (variants); the build's own without any
   benchmarkMains?: string[],
 }
@@ -93,21 +97,25 @@ export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 
   let current = input.score(extraFor(input, rolls, kind))
   let left = params.goal - params.free * input.stats.length
   while (left > 0) {
-    const step = Math.min(1, left)
-    let best: { stat: string, score: number } | undefined
+    // One roll at a time, or as many as it takes to reach what a stat only gives past a threshold (params.lookahead)
+    const steps = params.lookahead ? Array.from({ length: Math.ceil(left) }, (_, i) => Math.min(i + 1, left)) : [Math.min(1, left)]
+    let best: { stat: string, step: number, score: number, gain: number } | undefined
     for (const stat of input.stats) {
-      if (rolls[stat] + step > cap(stat)) continue
-      const next = { ...rolls, [stat]: rolls[stat] + step }
-      // The rolls left after this one must still be able to fill every piece's substats
-      if (unfilled(next) > Math.max(left - step, unfilled(rolls) - step)) continue
-      const score = input.score(extraFor(input, next, kind))
-      if (!best || score > best.score) best = { stat, score }
+      for (const step of steps) {
+        if (rolls[stat] + step > cap(stat)) break
+        const next = { ...rolls, [stat]: rolls[stat] + step }
+        // The rolls left after this one must still be able to fill every piece's substats
+        if (unfilled(next) > Math.max(left - step, unfilled(rolls) - step)) continue
+        const score = input.score(extraFor(input, next, kind))
+        const gain = params.lookahead ? (score - current) / step : score
+        if (!best || gain > best.gain) best = { stat, step, score, gain }
+      }
     }
     // Nothing left to raise: the remaining rolls can't add damage
     if (!best || best.score <= current) break
-    rolls[best.stat] += step
+    rolls[best.stat] += best.step
     current = best.score
-    left -= step
+    left -= best.step
   }
   return { score: current, rolls }
 }
@@ -213,6 +221,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
       baseline: baseline.damage,
       benchmark: benchmark.damage,
       perfect: perfect.damage,
+      build: { variant: builds.variant, extra: benchmark.extra },
       ...(variants.length > 0 ? { benchmarkMains: builds.mains } : {}),
     }
   }

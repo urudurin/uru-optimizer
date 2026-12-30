@@ -64,7 +64,7 @@ export function zzzSubstatUpgrades(input: ComputeInput, sortBy: RankKey, damage?
 // maximumScoringParams), since six S-rank discs have HSR's 54 rolls: the benchmark is 48 rolls at 80% value (HSR's low
 // roll; ZZZ rolls are one fixed value), 2 on every substat and the rest placed, at most 30 less 5 per matching main;
 // perfect is 54 full rolls, at most 36 less 6 per matching main
-const BENCHMARK_QUALITY = 0.8
+export const BENCHMARK_QUALITY = 0.8
 export const ZZZ_SCORE_PARAMS: DamageScoreParams = {
   benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5, pieceSubstats: 4 },
   perfect: { goal: 54, free: 0, maxPerSub: 36, deductionPerMain: 6, pieceSubstats: 4 },
@@ -124,8 +124,8 @@ const ELEMENT_SETS: Record<string, string> = {
 
 // The builds the DPS score's benchmark may be (shared/benchmarkVariants.ts): a 4-piece + 2-piece set option with every
 // choice of main stats on S-rank discs at +15. Without curated sets, two 4-pieces every fighting agent can keep up
-// (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece
-export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>): Disc[][] {
+// (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece; plainSets: false leaves those out (support scores)
+export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>, plainSets = true): Disc[][] {
   const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
   const parts = { ...curatedMainStats(metadata) }
   let { simulation } = metadata
@@ -141,7 +141,7 @@ export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<
       FIXED_MAIN[slot]
         ? [FIXED_MAIN[slot]]
         : (MAIN_STATS_BY_SLOT[Number(slot) as MainStatSlot] ?? []),
-    fallbackSets: ['woodpecker-electro', 'hormone-punk'].map((four) => (elementSet ? [four, elementSet] : [four])),
+    fallbackSets: plainSets ? ['woodpecker-electro', 'hormone-punk'].map((four) => (elementSet ? [four, elementSet] : [four])) : [],
     withMain: (disc, stat) => {
       const value = sMainValue(stat as ZzzStatsValues, 15)
       const legal = FIXED_MAIN[disc.slot] ? FIXED_MAIN[disc.slot] === stat : MAIN_STATS_BY_SLOT[disc.slot as MainStatSlot]?.includes(stat as ZzzStatsValues)

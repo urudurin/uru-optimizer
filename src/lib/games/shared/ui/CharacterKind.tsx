@@ -8,6 +8,10 @@ import { rememberedDamageScore } from 'lib/games/shared/damageScore'
 import type { GearOption } from 'lib/games/shared/gear/gearKind'
 import type { GearScore } from 'lib/games/shared/gearScore'
 import {
+  SUPPORT_SCORE_LABEL,
+  type SupportScore,
+} from 'lib/games/shared/supportScore'
+import {
   BuildRating,
   DPS_SCORE_LABEL,
 } from 'lib/games/shared/ui/BuildRating'
@@ -36,8 +40,10 @@ export type CharacterKind<Owner, Piece extends { id: string }> = {
   // The loadout's gear score (shared/gearScore.ts scoreBuild), for the rating and Sort by effective substats, and its label
   buildScore: (owner: Owner, worn: Piece[]) => GearScore | undefined,
   buildScoreLabel: string,
-  // Rated by the gear score even when there's a DPS score
+  // Rated by their support score (the gear score without one) even when there's a DPS score
   isSupport: (owner: Owner) => boolean,
+  // What a support's gear gives the team (shared/supportScore.ts); undefined when none of it depends on their stats
+  supportScore: (owner: Owner, worn: Piece[]) => SupportScore | undefined,
   // The Scoring weights window: the substats in the game's order, and the weights now and by default
   scoring: (owner: Owner) => { stats: GearOption[], current: Record<string, number>, defaults: Record<string, number> },
   // The store's verbs (shared/gearStore.ts) and Equip
@@ -61,6 +67,7 @@ export function CharacterKindMenu<Owner, Piece extends { id: string }>({ kind, o
   const characterId = kind.characterId(owner)
   const builds = useSavedBuilds(kind.game, characterId)
   const worn = kind.wornBy(owner, gearById)
+  const scoreOf = (o: Owner) => kind.supportScore(o, kind.wornBy(o, gearById)) ?? kind.buildScore(o, kind.wornBy(o, gearById))
   const piecesOf = (pieceIds: string[]) => pieceIds.flatMap((pieceId) => gearById.get(pieceId) ?? [])
 
   return (
@@ -85,7 +92,7 @@ export function CharacterKindMenu<Owner, Piece extends { id: string }>({ kind, o
         // Each character by their first owner's loadout (ZZZ: an agent's first saved build)
         const first = new Map<string, Owner>()
         for (const o of owners) if (!first.has(kind.characterId(o))) first.set(kind.characterId(o), o)
-        const scored = [...first].map(([charId, o]) => ({ id: charId, score: kind.buildScore(o, kind.wornBy(o, gearById))?.percent ?? 0 }))
+        const scored = [...first].map(([charId, o]) => ({ id: charId, score: scoreOf(o)?.percent ?? 0 }))
         writePriority(kind.game, scored.sort((a, b) => b.score - a.score).map((s) => s.id))
       }}
       onScoring={() => openScoringModal({ game: kind.game, characterId, name, ...kind.scoring(owner) })}
@@ -94,12 +101,14 @@ export function CharacterKindMenu<Owner, Piece extends { id: string }>({ kind, o
 }
 
 // The rating under the stat list: the optimizer's DPS score for exactly these pieces when it has one (shared/damageScore.ts
-// RememberDamageScore), the gear score otherwise and for supports
+// RememberDamageScore), the gear score otherwise; supports their support score first
 export function CharacterBuildRating<Owner, Piece extends { id: string }>({ kind, owner, worn }: {
   kind: CharacterKind<Owner, Piece>,
   owner: Owner,
   worn: Piece[],
 }) {
+  const support = kind.supportScore(owner, worn)
+  if (support) return <BuildRating score={support} label={SUPPORT_SCORE_LABEL} />
   const dpsScore = kind.isSupport(owner) ? undefined : rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
   return <BuildRating score={dpsScore ?? kind.buildScore(owner, worn)} label={dpsScore ? DPS_SCORE_LABEL : kind.buildScoreLabel} />
 }

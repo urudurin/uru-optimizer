@@ -28,6 +28,10 @@ import {
   type ScoringMode,
   scoringStore,
 } from 'lib/games/shared/scoringOverrides'
+import {
+  SUPPORT_SCORE_LABEL,
+  type SupportScore,
+} from 'lib/games/shared/supportScore'
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
   BuildRating,
@@ -105,11 +109,13 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
 
 export type ScoringTeammate = { id: string, name: string, icon?: string }
 
-export function CharacterScoringPanel({ name, score, gearRating, scoring, teammates, slots, defaultText, setup }: {
+export function CharacterScoringPanel({ name, score, gearRating, supportRating, scoring, teammates, slots, defaultText, setup }: {
   name: string,
   score: DamageScore,
-  // Supports: their gear score leads, with their own damage as a line under it, since it isn't why they're played
+  // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
+  // their stats, with their own damage as a line under it, since it isn't why they're played
   gearRating?: { score?: GearScore, label: string },
+  supportRating?: SupportScore,
   // useScoringSetup's result (the setup's type doesn't matter here)
   scoring: Omit<ScoringSetup<unknown>, 'settings' | 'custom' | 'edit'>,
   teammates: ScoringTeammate[],
@@ -122,23 +128,37 @@ export function CharacterScoringPanel({ name, score, gearRating, scoring, teamma
 }) {
   const [open, setOpen] = useState(false)
   const { mode, setMode } = scoring
+  const rating = supportRating ?? gearRating?.score
   const openSetup = () => {
     if (mode !== 'custom') setMode('custom')
     setOpen(true)
   }
   return (
     <Stack gap={6} align='center'>
-      {gearRating?.score
+      {rating
         ? (
           <>
-            <BuildRating score={gearRating.score} label={gearRating.label} />
-            <Text size='xs' c='dimmed' ta='center'>Rated as a support, by substats rather than their own damage.</Text>
+            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} />
+            {supportRating && supportRating.parts.length > 1 && (
+              <Stack gap={0} align='center'>
+                {supportRating.parts.map((part) => (
+                  <Text key={part.kind} size='xs' c='dimmed' ta='center' title={part.names.join('\n')}>
+                    {`${{ buff: 'Buffs', heal: 'Healing', shield: 'Shields' }[part.kind]} ${part.ofBenchmark.toFixed(1)}%`}
+                  </Text>
+                ))}
+              </Stack>
+            )}
+            <Text size='xs' c='dimmed' ta='center'>
+              {supportRating
+                ? 'Rated as a support, by what their stats give the team. Set effects aren\'t in it.'
+                : 'Rated as a support, by substats rather than their own damage.'}
+            </Text>
           </>
         )
         : <BuildRating score={score} label={DPS_SCORE_LABEL} />}
       <Text size='xs' c='dimmed' ta='center'>
         {`Rotation damage ${formatNumber(Math.round(score.damage))}${
-          gearRating?.score && score.ofBenchmark !== undefined ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's` : ''
+          rating && score.ofBenchmark !== undefined ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's` : ''
         }`}
       </Text>
       <Group gap='xs' justify='center'>

@@ -27,6 +27,7 @@ import {
   type StatSimulation,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { SUPPORT_SCORE_LABEL } from 'lib/games/shared/supportScore'
 import { keepOverridesFor } from 'lib/games/shared/teammateOverrides'
 import {
   BuildAnalysis,
@@ -137,6 +138,7 @@ import {
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
 import { wuwaTargetWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import { echoSearch } from 'lib/games/wuwa/optimizer/optimizerClient'
+import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import {
   WUWA_SETTINGS_KEY as SETTINGS_KEY,
   WUWA_TARGETS as TARGETS,
@@ -563,6 +565,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     ? wuwaTargetWeights(character, build.echoes, result.target, withFullSets(combatBonus, build.echoes, fullSetBonus))
     : {}
   // Supports are rated by their gear
+  const pickedSupportScore = build && result ? wuwaSupportScore(character, build.echoes) : undefined
   const pickedDpsScore = build && result && !isSupport(character.charId)
     ? wuwaDamageScore(
       character,
@@ -977,8 +980,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                 </Group>
               }
               rows={wuwaStatRows(toDisplayStats(build.stats), element)}
-              rating={pickedDpsScore ?? wuwaBuildScore(character, build.echoes, pickedWeights)}
-              ratingLabel={pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
+              rating={pickedSupportScore ?? pickedDpsScore ?? wuwaBuildScore(character, build.echoes, pickedWeights)}
+              ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
               footer={<Text size='xs' c='dimmed'>Pick the main echo (its skill) yourself: echo skills don't change the overview screen.</Text>}
               gear={build.echoes.map((echo) => (
                 <EchoCard
