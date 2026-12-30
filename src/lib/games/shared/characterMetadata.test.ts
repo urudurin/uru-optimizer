@@ -51,6 +51,7 @@ import {
   getPreset,
   PRESETS,
 } from 'lib/games/zzz/data/presets'
+import { SQUADS } from 'lib/games/zzz/data/squads'
 import {
   describe,
   expect,
@@ -249,7 +250,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
       const simulation = zzzMetadata(agent).simulation
       if (PRESETS[agent.id]?.sets.length) {
         expect(simulation?.sets.length).toBe(PRESETS[agent.id].sets.length)
-        expect(simulation?.teammates).toEqual([])
+        expect(simulation?.teammates.map((mate) => mate.id)).toEqual(SQUADS[agent.id] ?? [])
       } else {
         expect(simulation).toBeUndefined()
       }

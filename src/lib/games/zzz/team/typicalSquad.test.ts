@@ -40,7 +40,7 @@ describe('typical squad buffs', () => {
   })
 
   it('give way to picked teammates and typed-in buffs', () => {
-    expect(counted({ ...zzzScoringDefaults(MIYABI.id), teammates: ['1371'] })).toBe(0)
+    expect(counted({ ...zzzScoringDefaults(MIYABI.id), standardTeam: false, teammates: ['1371'] })).toBe(0)
     expect(counted({ ...zzzScoringDefaults(MIYABI.id), teammates: [], extraBuffs: { ATK: 500 } })).toBe(0)
   })
 })

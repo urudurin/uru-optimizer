@@ -33,6 +33,7 @@ import {
   withZzzExtraDebuffs,
   zzzExtraEffects,
 } from 'lib/games/zzz/team/extraBuffs'
+import { withStandardSquad } from 'lib/games/zzz/team/standardSquad'
 import {
   zzzTeamBuffsFor,
   type ZzzTeamResult,
@@ -53,6 +54,8 @@ export type ZzzDamageSettings = {
   // Count a damage dealer's typical squad buffs (team/typicalSquad.ts) while no teammate is picked: on for DPS scores, off in
   // the optimizer. A picked squad replaces them
   typicalSquad: boolean,
+  // Teammates on a standard build instead of the saved one (team/standardSquad.ts): on for the DPS score's Default only
+  standardTeam: boolean,
   teamSettings: Record<string, ZzzBuffSetting>,
   // The enemy and the rotation, for ranking by damage (damage/damage.ts)
   enemy: EnemySettings,
@@ -70,6 +73,7 @@ export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
     teammateOverrides: {},
     extraBuffs: {},
     typicalSquad: false,
+    standardTeam: false,
     enemy: DEFAULT_ENEMY,
     // The agent's metadata rotation once their data is loaded (data/metadata.ts); the same default rotation
     rotation: AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).rotation : defaultRotation(agentId),
@@ -79,10 +83,13 @@ export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
 
 // The gear the setup counts: the W-Engine and the 4-piece / 2-piece sets every build has (the optimizer's loadout and
 // set filters, or the worn ones on the Agents page)
-// The Agents page's DPS score Default: the agent's metadata simulation (squad and rotation), typical squad buffs without one
-// (shared/scoringOverrides.ts scoringDefaults)
+// The Agents page's DPS score Default: the agent's metadata simulation (squad, on standard builds, and rotation), typical squad buffs
+// without a squad (shared/scoringOverrides.ts scoringDefaults)
 export function zzzScoringDefaults(agentId: string): ZzzDamageSettings {
-  return scoringDefaults({ ...zzzDamageDefaults(agentId), typicalSquad: true }, AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).simulation : undefined)
+  return scoringDefaults(
+    { ...zzzDamageDefaults(agentId), typicalSquad: true, standardTeam: true },
+    AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).simulation : undefined,
+  )
 }
 
 export type ZzzSetupGear = { wEngineId: string, refinement: number, fourPieceSet?: string, twoPieceSet?: string }
@@ -94,18 +101,21 @@ export function zzzDamageSetup(
   settings: ZzzDamageSettings,
   gear: ZzzSetupGear,
   byDamage: boolean,
-  { builds, discs }: { builds: ImportedBuild[], discs: Disc[] },
+  roster: { builds: ImportedBuild[], discs: Disc[] },
 ) {
+  const { builds, discs } = withStandardSquad(settings, roster)
   const { teammates, teamSettings, teammateOverrides, extraBuffs, typicalSquad, enemy, rotation, combatSettings } = settings
-  // Buffs typed in by hand replace them too: they usually stand for a squad
-  const assumesSquad = byDamage && typicalSquad && teammates.length === 0 && !Object.values(extraBuffs).some(Boolean)
-  const assumedSquad = assumesSquad ? typicalSquadEffects(agent) : []
   const loadout = { wEngineId: gear.wEngineId, refinement: String(gear.refinement) }
   const fourPieceSet = gear.fourPieceSet ?? null
   const twoPieceSet = gear.twoPieceSet ?? null
   // What the squad gives this agent, the same for every build
   const team = { teammates, settings: teamSettings, overrides: keepOverridesFor(teammateOverrides, teammates) }
   const teamResult = zzzTeamBuffsFor(agent.id, team, { builds, discs }, fourPieceSet ?? undefined)
+  // No squad, or the Default one while its agents' data hasn't loaded. Buffs typed in by hand replace the typical ones too:
+  // they usually stand for a squad
+  const noSquad = teammates.length === 0 || (settings.standardTeam && teamResult.missing.length >= teammates.length)
+  const assumesSquad = byDamage && typicalSquad && noSquad && !Object.values(extraBuffs).some(Boolean)
+  const assumedSquad = assumesSquad ? typicalSquadEffects(agent) : []
   // Gear effects on some hits only: the W-Engine picked for the search and the sets the set filters pick
   const combatGear = {
     wEngineId: loadout.wEngineId,

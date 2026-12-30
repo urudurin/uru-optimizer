@@ -14,6 +14,7 @@ import {
 import { wornSets } from 'lib/games/zzz/optimizer/discWeights'
 import { computeStats } from 'lib/games/zzz/stats/computeStats'
 import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
+import { withStandardSquad } from 'lib/games/zzz/team/standardSquad'
 import { withOverride } from 'lib/games/zzz/team/teamBuffs'
 import type { Disc } from 'lib/games/zzz/types'
 
@@ -25,9 +26,10 @@ const FIGHTING: ActiveConditions = { onField: true, inEtherVeil: true, veilTrigg
 // are for the agent they buff (Astral Voice). Not known without their W-Engine and six discs. The third agent's damage isn't counted
 export function zzzTeammateChange(
   agentId: string,
-  settings: Pick<ZzzDamageSettings, 'teammates' | 'enemy'> & { teammateOverrides: TeammateOverrides },
-  { builds, discs }: { builds: ImportedBuild[], discs: Disc[] },
+  settings: Pick<ZzzDamageSettings, 'teammates' | 'enemy' | 'standardTeam'> & { teammateOverrides: TeammateOverrides },
+  saved: { builds: ImportedBuild[], discs: Disc[] },
 ): (id: string, setId: string) => number | undefined {
+  const { builds, discs } = withStandardSquad(settings, saved)
   return (id, setId) => {
     const saved = builds.find((b) => b.agentId === id)
     if (!saved) return undefined
@@ -39,6 +41,8 @@ export function zzzTeammateChange(
     const teammates = [agentId, ...settings.teammates.filter((other) => other !== id)]
     const setup: ZzzDamageSettings = {
       ...zzzScoringDefaults(id),
+      // Already on the squadmates above; the scored agent keeps their own build
+      standardTeam: false,
       conditions: FIGHTING,
       teammates,
       teammateOverrides: keepOverridesFor(settings.teammateOverrides, teammates),

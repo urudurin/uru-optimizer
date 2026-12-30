@@ -42,7 +42,8 @@ import {
   useMemo,
 } from 'react'
 
-// The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation or the
+// The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation (squadmates on
+// standard builds, team/standardSquad.ts) or the
 // kit with typical squad buffs (stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's
 // W-Engine and worn sets count.
 export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images, fallback }: {
@@ -84,7 +85,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}
       defaultText={(zzzMetadata(agent).simulation?.teammates.length ?? 0) > 0
-        ? 'Default: the recommended squad and rotation.'
+        ? 'Default: the recommended squad and rotation, with a standard build on each squadmate (Mindscape 0, level 60). Custom uses your own squadmates.'
         : typical
         ? `Default: no picked squad, but typical squad buffs (${typical}, our estimate).`
         : 'Default: the kit alone, no squad.'}

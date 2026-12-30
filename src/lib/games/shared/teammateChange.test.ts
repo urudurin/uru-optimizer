@@ -76,7 +76,7 @@ describe('a teammate\'s own damage', () => {
       ...change,
     })
     const lossOf = (id: string, own: string, to: string, change: Partial<ImportedBuild> = {}) =>
-      zzzTeammateChange(sample.agentId, { ...zzzScoringDefaults(sample.agentId), teammates: [id] }, {
+      zzzTeammateChange(sample.agentId, { ...zzzScoringDefaults(sample.agentId), standardTeam: false, teammates: [id] }, {
         builds: [sample, agent(id, change)],
         discs: [
           ...discs,
@@ -107,7 +107,7 @@ describe('a teammate\'s own damage', () => {
     const analysis = zzzScoreAnalysis(
       { agent, wEngine: wEngineAtBuild(sample), build: sample },
       worn,
-      { ...zzzScoringDefaults(sample.agentId), teammates: ['1371'] },
+      { ...zzzScoringDefaults(sample.agentId), standardTeam: false, teammates: ['1371'] },
       { builds: [sample, yixuan], discs: [...discs, ...mateDiscs] },
     )
     const [row] = analysis?.teammates?.swaps ?? []

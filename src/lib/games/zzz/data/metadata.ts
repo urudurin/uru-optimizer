@@ -21,6 +21,7 @@ import {
   PRESETS,
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
+import { SQUADS } from 'lib/games/zzz/data/squads'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
 import {
@@ -39,7 +40,8 @@ import {
 // (data/presets.ts): substat weights from the preset's substat priority (1, 0.8, 0.6, 0.4, 0.2), ideal main stats from
 // its main stats, the optimizer's default rank (rotation damage when the agent has skill data, CRIT DMG otherwise) and
 // the default rotation (damage/damage.ts). The preset itself rides along for the optimizer's preset picker. A preset
-// with sets (our hand-written ones) also gives the DPS score's benchmark its sets and mains (the simulation; no team).
+// with sets (our hand-written ones) also gives the DPS score's benchmark its sets and mains (the simulation), with the squad
+// from data/squads.ts.
 
 export type ZzzMetadata = CharacterMetadata<Rotation> & { preset: BuildPreset }
 
@@ -62,7 +64,7 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
     ...(preset.sets.length > 0
       ? {
         simulation: {
-          teammates: [],
+          teammates: (SQUADS[agent.id] ?? []).map((id) => ({ id })),
           rotation,
           sets: preset.sets.map((set) => set.twoPiece ? [set.fourPiece, set.twoPiece] : [set.fourPiece]),
           parts,

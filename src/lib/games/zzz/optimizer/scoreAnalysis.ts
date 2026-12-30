@@ -42,6 +42,7 @@ import {
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
+import { withStandardSquad } from 'lib/games/zzz/team/standardSquad'
 import {
   type Disc,
   ZzzStats,
@@ -104,7 +105,8 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
 
   const { setup, setupFor, input, variants, score } = zzzPageScore(scored, worn, settings, roster)
   if (!score) return undefined
-  const members = zzzOverrideMembers(agent.id, settings.teammates, roster.builds, roster.discs)
+  const squad = withStandardSquad(settings, roster)
+  const members = zzzOverrideMembers(agent.id, settings.teammates, squad.builds, squad.discs)
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = zzzPageSetup(scored, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeStats({ ...input, teamEffects: other.combatEffects }).stats, other.damageSetup)
