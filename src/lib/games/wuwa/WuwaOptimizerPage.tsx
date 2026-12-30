@@ -101,11 +101,14 @@ import {
   SONATA_SETS,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
+import {
+  useResonatorPortrait,
+  useWuwaImages,
+} from 'lib/games/wuwa/data/images'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { wuwaImports } from 'lib/games/wuwa/data/metadata'
 import { wuwaSampleData } from 'lib/games/wuwa/data/sampleData'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
-import { useUserArt } from 'lib/games/wuwa/data/userArt'
 import { SUBSTAT_KEYS } from 'lib/games/wuwa/echoStats'
 import { MAIN_STAT_MAX } from 'lib/games/wuwa/echoStats'
 import {
@@ -348,7 +351,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   WuwaOptimizerData
 >): OptimizerView {
   const { gear: echoes, characters, teams, priority } = data
-  const art = useUserArt()
+  const images = useWuwaImages()
+  const portrait = useResonatorPortrait(character.charId)
   const saveCharacter = useWuwaStore((s) => s.saveCharacter)
   const { running, result, setResult, selected, setSelected } = search
 
@@ -646,14 +650,14 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
           <FormRow id='wuwa-resonator' title='Resonator' summary={`${characterName(character.charId)} · ${targetLabel(target)}`}>
             <CharacterPortrait
               name={characterName(character.charId)}
-              portrait={art[character.charId]?.portrait}
+              portrait={portrait}
               accent={element && `var(--mantine-color-${elementColor(element)}-6)`}
-              weapon={weapon && { name: weapon.name }}
+              weapon={weapon && { image: images.weapons[weapon.id], name: weapon.name }}
             />
             <FormCard title='Resonator'>
               <WuwaCharacterSelect
                 characters={characters}
-                art={art}
+                art={images.characters}
                 value={character.charId}
                 onChange={(value) => {
                   openCharacter(value)
@@ -753,7 +757,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               <SetPicker
                 label='Full set (5-piece, or 3 for three-piece sets)'
                 max={1}
-                options={setOptions}
+                options={setOptions.map((o) => ({ ...o, icon: images.sets[o.value] }))}
                 value={fullSet ? [fullSet] : []}
                 onChange={(ids) => {
                   setFullSet(ids[0] ?? null)
@@ -964,8 +968,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               }`}
               name={characterName(character.charId)}
               accent={element && `var(--mantine-color-${elementColor(element)}-6)`}
-              portrait={art[character.charId]?.portrait}
-              weapon={weapon && { name: weapon.name, meta: `Lv ${character.weaponLevel} · R${character.refinement}` }}
+              portrait={portrait}
+              weapon={weapon && { image: images.weapons[weapon.id], name: weapon.name, meta: `Lv ${character.weaponLevel} · R${character.refinement}` }}
               heading={
                 <Group gap={6} mt={4}>
                   {element && <Badge size='sm' variant='light' color={elementColor(element)}>{elementName(element)}</Badge>}
@@ -980,6 +984,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                 <EchoCard
                   key={echo.id}
                   echo={echo}
+                  images={images}
                   owner={ownerOf.get(echo.id)}
                   score={scoreEcho(echo, pickedWeights, character.charId)}
                 />

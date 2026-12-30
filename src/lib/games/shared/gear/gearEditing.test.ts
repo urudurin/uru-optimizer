@@ -244,7 +244,7 @@ describe('WuWa echoes', () => {
   })
 
   it('needs an echo that drops at that cost in that set, and real roll tiers', () => {
-    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
+    const kind = wuwaEchoKind({ characters: [], images: { characters: {}, weapons: {}, echoes: {}, sets: {} }, weightsFor: () => ({}) })
     const base = { ...kind.newDraft(), slot: '3', setId: 'midnight-veil', mainStat: 'atkPct', extra: { defId: 'abyssal-gladius' } }
     expect(kind.fromDraft({ ...base, substats: [{ stat: 'critRate', value: 10.5 }] }).errors).toEqual([])
     expect(kind.fromDraft({ ...base, extra: {} }).errors).toEqual(['Pick which echo it is'])

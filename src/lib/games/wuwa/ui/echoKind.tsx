@@ -9,6 +9,7 @@ import {
   ECHO_DEFINITIONS,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
+import type { WuwaImages } from 'lib/games/wuwa/data/images'
 import { validateEcho } from 'lib/games/wuwa/echoRules'
 import {
   MAIN_STAT_MAX,
@@ -78,8 +79,9 @@ const echoesFor = (cost: string, setId: string) =>
     .filter((def) => def.cost === Number(cost) && (!setId || def.setIds.includes(setId)))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-export function wuwaEchoKind({ characters, weightsFor }: {
+export function wuwaEchoKind({ characters, images, weightsFor }: {
   characters: CharacterState[],
+  images: WuwaImages,
   // The substat weights for a Resonator's current loadout (optimizer/echoWeights.ts)
   weightsFor: (character: CharacterState) => Record<string, number>,
 }): GearKind<Echo> {
@@ -107,6 +109,7 @@ export function wuwaEchoKind({ characters, weightsFor }: {
     sets: () => setOptions,
     setOf: (echo) => echo.setId,
     setName: (echo) => `${SONATA_SETS[echo.setId]?.name ?? echo.setId} · ${echoName(echo)}`,
+    setIcon: (echo) => images.echoes[echo.defId],
     rarities: [{ value: '5', label: '5★' }],
     rarityOf: () => '5',
     levelOf: (echo) => echo.level,
@@ -130,7 +133,9 @@ export function wuwaEchoKind({ characters, weightsFor }: {
       const weights = weightsOf(id)
       return weights ? echoPotential(echo, weights) : undefined
     },
-    preview: (echo) => <EchoCard echo={echo} owner={wearer.has(echo.id) ? characterName(wearer.get(echo.id)!.charId) : undefined} score={score(echo)} />,
+    preview: (echo) => (
+      <EchoCard echo={echo} images={images} owner={wearer.has(echo.id) ? characterName(wearer.get(echo.id)!.charId) : undefined} score={score(echo)} />
+    ),
 
     maxLevel: () => MAX_ECHO_LEVEL,
     substatCount: 5,

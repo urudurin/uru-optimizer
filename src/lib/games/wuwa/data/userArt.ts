@@ -1,16 +1,11 @@
 import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
-import {
-  useEffect,
-  useState,
-} from 'react'
 
-// Character art the user saved into wuwa/user-art/ themselves (see the README there). The folder is gitignored and the
-// site never fetches art from anywhere: there's no image source for WuWa we can use (Enka doesn't cover it, the datamine
-// is text only, Fandom's terms forbid automated access). Vite lists the files at build time and only hands out their
-// addresses; the images load when a banner or card shows them. Without a file, pages show initials.
+// Character art the user saved into wuwa/user-art/ themselves (see the README there). The folder is gitignored. Vite lists
+// the files at build time and only hands out their addresses; the images load when a banner or card shows them.
+// Without a file, images come from encore.moe (images.ts).
 
 export type ResonatorArt = {
-  portrait: string,
+  portrait?: string,
   icon?: string,
 }
 
@@ -46,18 +41,4 @@ export function loadUserArt(): Promise<Record<string, ResonatorArt>> {
     return Object.fromEntries([...ids].map((id) => [id, { portrait: portraits[id] ?? icons[id], icon: icons[id] }]))
   })
   return pending
-}
-
-export function useUserArt(): Record<string, ResonatorArt> {
-  const [art, setArt] = useState<Record<string, ResonatorArt>>({})
-  useEffect(() => {
-    let live = true
-    void loadUserArt().then((result) => {
-      if (live) setArt(result)
-    })
-    return () => {
-      live = false
-    }
-  }, [])
-  return art
 }

@@ -1,7 +1,7 @@
 import { CharacterBuildRating } from 'lib/games/shared/ui/CharacterKind'
 import { TeamsView } from 'lib/games/shared/ui/TeamsView'
 import { characterName } from 'lib/games/wuwa/data/gameData'
-import { useUserArt } from 'lib/games/wuwa/data/userArt'
+import { useWuwaImages } from 'lib/games/wuwa/data/images'
 import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { WUWA_CHARACTER_KIND } from 'lib/games/wuwa/WuwaCharactersPage'
@@ -11,7 +11,7 @@ import { useMemo } from 'react'
 export function WuwaTeamsPage() {
   const saved = useWuwaStore((s) => s.characters)
   const echoes = useWuwaStore((s) => s.echoes)
-  const art = useUserArt()
+  const art = useWuwaImages().characters
   const roster = useMemo(() => wuwaRoster(saved), [saved])
   const options = useMemo(
     () => roster.map((c) => ({ value: c.charId, label: characterName(c.charId), icon: art[c.charId]?.icon ?? art[c.charId]?.portrait })),

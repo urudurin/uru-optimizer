@@ -11,13 +11,14 @@ import {
   WEAPON_TYPES,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
+import { useWuwaImages } from 'lib/games/wuwa/data/images'
 import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import type { CharacterState } from 'lib/games/wuwa/types'
 import { elementName } from 'lib/games/wuwa/ui/EchoCard'
 import { useMemo } from 'react'
 
-// WuWa Resonator and weapon pickers on HSR's card-grid window (shared/ui/CardSelect.tsx). Resonator art is whatever the
-// user saved (data/userArt.ts); weapons have none, so their cards show names only
+// WuWa Resonator and weapon pickers on HSR's card-grid window (shared/ui/CardSelect.tsx). Images are from
+// data/images.ts; cards show names only until they load
 
 const WEAPON_ORDER = Object.values(WEAPON_TYPES)
 
@@ -61,11 +62,12 @@ export function WuwaWeaponSelect({ weaponType, value, onChange, label = 'Weapon'
   label?: string,
   size?: MantineSize,
 }) {
+  const { weapons: weaponImages } = useWuwaImages()
   const options = useMemo<CardOption[]>(() =>
     Object.values(WEAPONS)
       .filter((w) => weaponType == null || w.weaponType === weaponType)
-      .map((w) => ({ id: w.id, label: w.name, rarity: w.rarity ?? 0, tags: { weaponType: WEAPON_TYPES[w.weaponType] ?? '' } }))
-      .sort((a, b) => a.label.localeCompare(b.label)), [weaponType])
+      .map((w) => ({ id: w.id, label: w.name, rarity: w.rarity ?? 0, image: weaponImages[w.id], tags: { weaponType: WEAPON_TYPES[w.weaponType] ?? '' } }))
+      .sort((a, b) => a.label.localeCompare(b.label)), [weaponType, weaponImages])
   const filters = useMemo(
     () => [...(weaponType == null ? [tagFilter('weaponType', options, WEAPON_ORDER)] : []), rarityFilter()],
     [options, weaponType],

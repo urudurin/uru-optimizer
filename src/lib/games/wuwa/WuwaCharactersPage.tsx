@@ -31,11 +31,12 @@ import {
   SONATA_SETS,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
-import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import {
-  type ResonatorArt,
-  useUserArt,
-} from 'lib/games/wuwa/data/userArt'
+  useResonatorPortrait,
+  useWuwaImages,
+  type WuwaImages,
+} from 'lib/games/wuwa/data/images'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import { validateLoadout } from 'lib/games/wuwa/echoRules'
 import {
   maxRoll,
@@ -81,14 +82,15 @@ import {
 // The Resonators page, after HSR's Characters page like ZZZ's Agents page: a roster of banners and one showcase card
 // (shared/ui/Showcase.tsx). The roster lists every Resonator in the datamine, like HSR: ones not in the save have a default
 // build (state/roster.ts) and are saved once changed (Edit, Equip...). Art is
-// whatever the user saved into wuwa/user-art/ (data/userArt.ts); without it, initials on the element's color.
+// whatever the user saved into wuwa/user-art/ (data/userArt.ts), else from encore.moe (data/images.ts); without it, initials on the element's color.
 
 const accentOf = (element: ElementDmgKey | undefined) => element && `var(--mantine-color-${elementColor(element)}-6)`
 
 export function WuwaCharactersPage() {
   const saved = useWuwaStore((s) => s.characters)
   const characters = useMemo(() => wuwaRoster(saved), [saved])
-  const art = useUserArt()
+  const images = useWuwaImages()
+  const art = images.characters
   const [picked, setPicked] = useState<string | null>(null)
 
   // Roster groups are element names; this finds their colors again
@@ -124,12 +126,12 @@ export function WuwaCharactersPage() {
             meta: c ? `Lv ${c.level} · S${c.sequence} · ${w ? `${w.name} R${c.refinement}` : 'No weapon'}` : '',
             group: info ? elementName(info.element) : 'Unknown',
             subgroup: WEAPON_TYPES[CHARACTERS[charId]?.weaponType ?? w?.weaponType ?? 0],
-            portrait: art[charId]?.portrait,
+            portrait: art[charId]?.portrait ?? art[charId]?.icon,
             circle: art[charId]?.icon ?? art[charId]?.portrait,
           }
         })}
       >
-        {character && <SavedResonator key={character.charId} character={character} art={art[character.charId]} allArt={art} />}
+        {character && <SavedResonator key={character.charId} character={character} images={images} />}
       </RosterLayout>
     </Stack>
   )
@@ -165,8 +167,9 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   equip: (character, pieces) => useWuwaStore.getState().equip(character, pieces),
 }
 
-function SavedResonator({ character, art, allArt }: { character: CharacterState, art?: ResonatorArt, allArt: Record<string, ResonatorArt> }) {
+function SavedResonator({ character, images }: { character: CharacterState, images: WuwaImages }) {
   const echoes = useWuwaStore((s) => s.echoes)
+  const portrait = useResonatorPortrait(character.charId)
   const saveCharacter = useWuwaStore((s) => s.saveCharacter)
   const [editing, setEditing] = useState(false)
   // The Character menu (after HSR's): every other saved Resonator to switch with, and saved builds
@@ -205,9 +208,13 @@ function SavedResonator({ character, art, allArt }: { character: CharacterState,
       }}
       name={name}
       accent={accentOf(element)}
-      portrait={art?.portrait}
+      portrait={portrait}
       weapon={weapon
-        && { name: weapon.name, meta: `${WEAPON_TYPES[weapon.weaponType] ?? 'Weapon'} · Lv ${character.weaponLevel} · R${character.refinement}` }}
+        && {
+          image: images.weapons[weapon.id],
+          name: weapon.name,
+          meta: `${WEAPON_TYPES[weapon.weaponType] ?? 'Weapon'} · Lv ${character.weaponLevel} · R${character.refinement}`,
+        }}
       info={
         <>
           <div>
@@ -246,7 +253,7 @@ function SavedResonator({ character, art, allArt }: { character: CharacterState,
             worn={loadout}
             roster={roster}
             echoes={echoes}
-            art={allArt}
+            art={images.characters}
             fallback={<CharacterBuildRating kind={WUWA_CHARACTER_KIND} owner={character} worn={loadout} />}
           />
           <Text size='xs' c={cost > MAX_LOADOUT_COST ? 'red' : 'dimmed'}>{`Echo cost ${cost} / ${MAX_LOADOUT_COST} · main echo first`}</Text>
@@ -254,7 +261,7 @@ function SavedResonator({ character, art, allArt }: { character: CharacterState,
         </>
       }
       gear={loadout.length > 0
-        ? loadout.map((echo) => <EchoCard key={echo.id} echo={echo} score={scoreEcho(echo, echoWeights, character.charId)} />)
+        ? loadout.map((echo) => <EchoCard key={echo.id} echo={echo} images={images} score={scoreEcho(echo, echoWeights, character.charId)} />)
         : <Text size='sm' c='dimmed'>No echoes equipped. Pick some on the Optimizer page and equip them.</Text>}
     />
   )

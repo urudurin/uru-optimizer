@@ -155,7 +155,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a WuWa echo from the OCR of a real screenshot\'s panel, with a stat icon read as letters', () => {
-    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
+    const kind = wuwaEchoKind({ characters: [], images: { characters: {}, weapons: {}, echoes: {}, sets: {} }, weightsFor: () => ({}) })
     // Tesseract's text for the user's Jade Nether Serpent screenshot (Oct 31 2026), cropped to the details panel
     const lines = [
       'Jade Nether Serpent +25 ®',
@@ -194,7 +194,7 @@ describe('gear screenshots', () => {
   })
 
   it('fills a WuWa echo, skipping its fixed flat stat and picking the echo by name', () => {
-    const kind = wuwaEchoKind({ characters: [], weightsFor: () => ({}) })
+    const kind = wuwaEchoKind({ characters: [], images: { characters: {}, weapons: {}, echoes: {}, sets: {} }, weightsFor: () => ({}) })
     const set = kind.sets()[0]
     const base = kind.newDraft()
     const echo = kind.screenshot!.extra!.options({ ...base, slot: '4', setId: set.value })[0]

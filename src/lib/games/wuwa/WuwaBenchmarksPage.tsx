@@ -14,11 +14,11 @@ import {
   setOptionPieces,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
+import { useWuwaImages } from 'lib/games/wuwa/data/images'
 import {
   type WuwaMetadata,
   wuwaMetadata,
 } from 'lib/games/wuwa/data/metadata'
-import { useUserArt } from 'lib/games/wuwa/data/userArt'
 import { MAIN_STAT_MAX } from 'lib/games/wuwa/echoStats'
 import {
   WUWA_SCORE_PARAMS,
@@ -71,7 +71,7 @@ const describeSets = (echoes: Echo[]) =>
 export function WuwaBenchmarksPage() {
   const saved = useWuwaStore((s) => s.characters)
   const echoes = useWuwaStore((s) => s.echoes)
-  const art = useUserArt()
+  const art = useWuwaImages().characters
   const roster = useMemo(() => wuwaRoster(saved), [saved])
   const usable = useMemo(() => roster.filter((c) => hasSkillData(c.charId)), [roster])
   const [picked, setPicked] = useState<string | null>(null)

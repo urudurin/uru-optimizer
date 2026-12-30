@@ -1,7 +1,7 @@
 # Your WuWa character art
 
-Images you put here show on the Resonators page. The folder is gitignored: nothing in it
-except this file is ever committed, and the site never downloads art from anywhere itself.
+Optional: the site shows images from encore.moe by itself, and images you put here replace
+them. The folder is gitignored: nothing in it except this file is ever committed.
 Save the images by hand, from wherever you're comfortable getting them; the art belongs to
 Kuro Games, so keep it to personal use.
 
@@ -9,7 +9,7 @@ Name each file after the Resonator's name or id (case doesn't matter, words join
 hyphens), as `.png`, `.jpg` or `.webp`:
 
 - `hsin.png`: full character art, for the showcase card and the roster banner
-- `hsin-icon.png` (optional): a small square or round icon; without one the banner uses the full art
+- `hsin-icon.png` (optional): a small square or round icon; without one the encore.moe icon shows
 
 Names work for everyone (`Shorekeeper.png`, `Xiangli-Yao.png`). Ids are the keys in
 `../data/generated/datamine.json` under `characters`, e.g. `aalto`, `the-shorekeeper`,

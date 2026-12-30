@@ -1,16 +1,13 @@
-import {
-  Badge,
-  Group,
-  Text,
-} from '@mantine/core'
 import { roundHalfUp } from 'lib/games/shared/format'
 import type { GearScore } from 'lib/games/shared/gearScore'
 import gear from 'lib/games/shared/ui/GearCard.module.css'
+import { GearHeader } from 'lib/games/shared/ui/GearHeader'
 import { GearScoreLine } from 'lib/games/shared/ui/GearScoreLine'
 import {
   ECHO_DEFINITIONS,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
+import type { WuwaImages } from 'lib/games/wuwa/data/images'
 import {
   mainStatValue,
   SECONDARY_MAIN,
@@ -60,17 +57,18 @@ function TierDots({ tier, of }: { tier: number, of: number }) {
   )
 }
 
-// score: for the Resonator shown (stats/echoScore.ts)
-export function EchoCard({ echo, owner, score }: { echo: Echo, owner?: string, score?: GearScore }) {
+// images: data/images.ts (names show until they load); score: for the Resonator shown (stats/echoScore.ts)
+export function EchoCard({ echo, images, owner, score }: { echo: Echo, images: WuwaImages, owner?: string, score?: GearScore }) {
   const secondary = SECONDARY_MAIN[echo.cost]
   return (
     <div className={gear.card}>
-      <Group justify='space-between' gap={6} wrap='nowrap'>
-        <Badge size='sm' variant='light' radius='sm'>{`Cost ${echo.cost}`}</Badge>
-        <Text size='xs' c='dimmed'>{`+${echo.level}`}</Text>
-      </Group>
-      <div className={gear.title} title={echoName(echo)}>{echoName(echo)}</div>
-      <div className={gear.subtitle}>{setName(echo.setId)}</div>
+      <GearHeader
+        icon={images.echoes[echo.defId]}
+        name={echoName(echo)}
+        slot={`Cost ${echo.cost}`}
+        level={`+${echo.level}`}
+        set={{ icon: images.sets[echo.setId], name: setName(echo.setId) }}
+      />
       <div className={gear.main}>
         <span>{statLabel(echo.mainStat)}</span>
         <span>{roundHalfUp(mainStatValue(echo.cost, echo.mainStat, echo.level), 1)}</span>
