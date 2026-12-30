@@ -13,6 +13,7 @@ import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
 import {
   NOT_TRIGGERED,
   teamSetUntriggered,
+  teamWeaponUntriggered,
 } from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
@@ -33,6 +34,7 @@ import {
   type WuwaTeamBuff,
 } from 'lib/games/wuwa/team/buffs'
 import { STATUS_TEAM_BUFFS } from 'lib/games/wuwa/team/statusBuffs'
+import { WEAPON_TEAM_BUFFS } from 'lib/games/wuwa/team/weaponBuffs'
 import type {
   CharacterState,
   Echo,
@@ -58,6 +60,8 @@ export type WuwaAppliedBuff = {
   setting: WuwaBuffSetting,
   // The Sonata set it comes from
   setId?: string,
+  // The weapon it comes from
+  weaponId?: string,
   value: number,
   counted: boolean,
   reason?: string,
@@ -181,13 +185,17 @@ export function wuwaTeamBuffsFor(
       .flatMap((setId) => (SET_TEAM_BUFFS[setId] ?? []).map((buff) => ({ buff, setId })))
     const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...(STATUS_TEAM_BUFFS[id] ?? []), ...(SEQUENCE_TEAM_BUFFS[id] ?? [])].map((
       buff,
-    ) => ({ buff, setId: undefined }))
-    for (const { buff, setId } of [...own, ...setBuffs]) {
+    ) => ({ buff }))
+    const { weaponId = '' } = giver
+    const weaponBuffs = (WEAPON_TEAM_BUFFS[weaponId] ?? []).map((buff) => ({ buff, weaponId }))
+    for (const { buff, setId, weaponId } of [...own, ...weaponBuffs, ...setBuffs] as { buff: WuwaTeamBuff, setId?: string, weaponId?: string }[]) {
       const key = settingKey(buff, id)
-      // A set whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
-      const untriggered = setId !== undefined && teamSetUntriggered(buff.id, id, [receiver.charId, ...setup.teammates])
+      // A set or weapon whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
+      const team = [receiver.charId, ...setup.teammates]
+      const untriggered = (setId !== undefined && teamSetUntriggered(buff.id, id, team))
+        || (weaponId !== undefined && teamWeaponUntriggered(weaponId, id, team))
       const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, id, setup.teammates)
-      const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
+      const base = { buff, setId, weaponId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })
         continue
@@ -206,11 +214,11 @@ export function wuwaTeamBuffsFor(
     }
   }
   onlyLastOutro(applied, setup.settings, receiver.charId)
-  // Two teammates in the same set give its effect once, the larger one
+  // Two teammates in the same set, or with the same weapon, give its effect once, the larger one
   for (const entry of applied) {
-    if (!entry.setId || !entry.counted) continue
+    if ((!entry.setId && !entry.weaponId) || !entry.counted) continue
     const other = applied.find((a) => a !== entry && a.counted && a.buff.id === entry.buff.id && a.value >= entry.value)
-    if (other) Object.assign(entry, { value: 0, counted: false, reason: `Same set effect as ${other.sourceName}'s` })
+    if (other) Object.assign(entry, { value: 0, counted: false, reason: `Same ${entry.weaponId ? 'weapon' : 'set'} effect as ${other.sourceName}'s` })
   }
   const result: WuwaTeamResult = { ...NO_WUWA_TEAM, bonus: {}, amplify: {}, sharedSets: {}, applied }
   for (const { buff, setId, value, counted } of applied) {

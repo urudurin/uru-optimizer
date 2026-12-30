@@ -121,6 +121,26 @@ export const SET_TEAM_TRIGGERS: Record<string, Trigger> = {
   'set-vow-for-tomorrow': oneOf(HEAL_AND_SPEND_HP),
 }
 
+// The team buffs of a teammate's weapon (team/weaponBuffs.ts), by weapon. Lullaby needs healing with a Heavy Attack, Stellar
+// Symphony healing with a Resonance Skill
+export const WEAPON_TEAM_TRIGGERS: Record<string, Trigger> = {
+  'stellar-symphony': oneOf(who('the-shorekeeper', 'baizhi')),
+  'bloodpacts-pledge': oneOf(who('rover-aero')),
+  'woodland-aria': inflictsErosion,
+  'kumokiri': (id, team) => inflictsAnyStatus(id) || inflictsErosion(id, team),
+  'spectrum-blaster': inflictsTuneState,
+  'starfield-calibrator': oneOf(HEALERS),
+  'forged-dwarf-star': oneOf(FUSION_BURST, TUNE_STRAIN),
+  'freeze-frame': oneOf(GLACIO_CHAFE),
+  'firstlights-herald': (id) => GLACIO_CHAFE.has(id) && HEALERS.has(id),
+  'blooming-jadehaven': oneOf(ELECTRO_FLARE, UNISON_RESPONSE),
+  'skull-thrasher': oneOf(HACK),
+  'unspoken-rue': oneOf(UNISON),
+  'lullaby': oneOf(who('lily')),
+  'nightmares-desire': oneOf(TUNE_RUPTURE, SELF_HEAL_AND_CONCORD),
+  'meow': oneOf(HEAL_AND_SPEND_HP),
+}
+
 // Wishes of Quiet Snowfall's effect goes to whichever comes first: the wearer's own Resonance Liberation DMG, or their
 // Outro Skill. Who deals none of that DMG (Lucilla, Suisui) always hands it on
 export const spendsSnowfall = (id: string) => LIBERATION_DMG.has(id)
@@ -156,6 +176,12 @@ export function setEffectStarts(charId: string, teammates: string[]): Record<str
   for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team)) starts[id] = false
   if (HEALERS.has(charId) && !UNISON.has(charId)) starts['set-flower-of-tinged-yearning'] = 1
   return starts
+}
+
+// The same for a teammate's weapon
+export function teamWeaponUntriggered(weaponId: string, giverId: string, team: string[]): boolean {
+  const trigger = WEAPON_TEAM_TRIGGERS[weaponId]
+  return trigger !== undefined && !trigger(giverId, team.filter((id) => id !== giverId))
 }
 
 // Whether a teammate's set buff starts off because their kit can't trigger it
