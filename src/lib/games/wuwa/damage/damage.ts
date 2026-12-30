@@ -7,6 +7,7 @@ import {
   baseTuneBreakBoost,
   countsAsStatus,
   DEFAULT_STATUS_LINES,
+  defaultStacks,
   electroRageFactor,
   fixedBase,
   type FixedKind,
@@ -325,7 +326,7 @@ export function rotationFrom(charId: string, spec: DefaultRotationSpec): Record<
   return counts
 }
 
-export function defaultRotation(charId: string): Rotation {
+export function defaultRotation(charId: string, teammates: string[] = []): Rotation {
   const counts: Record<string, number> = {}
   const hits = characterHits(charId)
   const spec = DEFAULT_ROTATIONS[charId]
@@ -337,7 +338,7 @@ export function defaultRotation(charId: string): Rotation {
   const statusStacks: Rotation['statusStacks'] = {}
   for (const [kind, line] of Object.entries(DEFAULT_STATUS_LINES[charId] ?? {}) as [StatusKind, { count: number, stacks: number }][]) {
     counts[`status:${kind}`] = line.count
-    statusStacks[kind] = line.stacks
+    statusStacks[kind] = defaultStacks(kind, line.stacks, teammates)
   }
   return { counts, skillLevel: DEFAULT_SKILL_LEVEL, ...(Object.keys(statusStacks).length > 0 ? { statusStacks } : {}) }
 }

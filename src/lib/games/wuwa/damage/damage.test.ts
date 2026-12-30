@@ -116,7 +116,8 @@ describe('WuWa damage', () => {
     expect(hsin.bonus).toEqual({ atkPct: 50 })
     expect(resolveWuwaCombat('hsin', 0, { 'hsin-tides-electro': 2 }).bonus).toEqual({ atkPct: 50, electroDmg: 50 })
     expect(resolveWuwaCombat('changli', 0, {}).defIgnore).toBe(15)
-    expect(resolveWuwaCombat('cartethyia', 0, {}).amplify).toEqual({ all: 60 })
+    expect(resolveWuwaCombat('cartethyia', 0, {}).amplify).toEqual({ all: 30 })
+    expect(resolveWuwaCombat('cartethyia', 0, { 'cartethyia-imprint': 6 }).amplify).toEqual({ all: 60 })
     expect(resolveWuwaCombat('cartethyia', 0, { 'cartethyia-imprint': 2 }).amplify).toEqual({ all: 30 })
   })
 

@@ -86,7 +86,7 @@ export function wuwaDamageSetup(
   const teamOverrides = keepOverridesFor(teammateOverrides, teammates)
   const teamResult = wuwaTeamBuffsFor(character, { teammates, settings: teamSettings, overrides: teamOverrides }, { characters, echoes })
   // The Resonator's own kit effects, counted only when ranking by rotation damage
-  const kit = resolveWuwaCombat(character.charId, character.sequence, combatSettings)
+  const kit = resolveWuwaCombat(character.charId, character.sequence, combatSettings, teammates)
   // The main echo's main-slot buff counts like the kit's
   const mainEcho = mainEchoBonus(mainEchoId, character.charId)
   // The team's bonus with the extra buffs, for every target; kit and main-echo buffs join it when ranking by damage

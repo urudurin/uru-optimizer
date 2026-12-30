@@ -87,7 +87,7 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
       ? {
         simulation: {
           teammates: TEAMS[charId] ?? [],
-          rotation,
+          rotation: defaultRotation(charId, (TEAMS[charId] ?? []).map((mate) => mate.id)),
           sets,
           // Lists by role, none of them marked as in use: the worn set says which one it is
           ...(ROLE_SETS[charId] ? { roles: ROLE_SETS[charId].map((role) => ({ label: role.label, sets: role.sets, parts, active: false })) } : {}),

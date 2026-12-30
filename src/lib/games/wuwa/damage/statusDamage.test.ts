@@ -17,6 +17,7 @@ import {
 } from 'lib/games/wuwa/damage/statusDamage'
 import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
 import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
+import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import type { WuwaStats } from 'lib/games/wuwa/stats/computeStats'
 import { STATUS_TEAM_BUFFS } from 'lib/games/wuwa/team/statusBuffs'
 import { wuwaTeamBuffsFor } from 'lib/games/wuwa/team/teamBuffs'
@@ -181,6 +182,20 @@ describe('Negative Status, Tune and Hack damage', () => {
     expect(team('lucy', 'rebecca').tuneBreakBoost).toBe(30)
     expect(team('anna', 'rebecca').tuneBreakBoost).toBe(0)
     expect(team('hiyuki', 'chisa', {}, 6).amplify.status).toBe(30)
+  })
+
+  it('raises the Aero Erosion limit from 3 to 6 with Rover (Aero)', () => {
+    expect(defaultRotation('cartethyia').statusStacks).toEqual({ erosion: 2 })
+    expect(defaultRotation('cartethyia', ['ciaccona', 'rover-aero']).statusStacks).toEqual({ erosion: 5 })
+    expect(defaultRotation('rover-spectro', ['rover-aero']).statusStacks).toEqual({ frazzle: 8 })
+    expect(wuwaMetadata('cartethyia').simulation?.rotation?.statusStacks).toEqual({ erosion: 5 })
+    const kit = (teammates: string[], settings = {}) => {
+      const { amplify, lineBuffs } = resolveWuwaCombat('cartethyia', 0, settings, teammates)
+      return [amplify.all, lineBuffs.find((buff) => buff.labelStart === 'Blade of Howling Squall')?.amplify]
+    }
+    expect(kit(['ciaccona'])).toEqual([30, 60])
+    expect(kit(['ciaccona', 'rover-aero'])).toEqual([50, 100])
+    expect(kit(['ciaccona'], { 'cartethyia-imprint': 6 })).toEqual([60, 60])
   })
 
   it('names Resonators who exist, with an id per effect', () => {

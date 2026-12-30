@@ -11,6 +11,7 @@ import type {
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import { NOT_TRIGGERED } from 'lib/games/wuwa/damage/setTriggers'
+import { erosionLimit } from 'lib/games/wuwa/damage/statusDamage'
 import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
@@ -1111,8 +1112,26 @@ export function defaultEffectSetting(effect: WuwaCombatEffect): boolean | number
   return effect.toggle?.kind === 'stacks' ? effect.toggle.start ?? effect.toggle.max : true
 }
 
-export function resolveWuwaCombat(charId: string, sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
-  return resolveEffects([...(KIT_EFFECTS[charId] ?? []), ...(STATUS_KITS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])], sequence, settings)
+// Cartethyia's stacks go as far as the target's Aero Erosion limit, which Rover: Aero raises. The damage she adds per stack
+// starts at the stacks her default rotation keeps up, the ones her Liberation removes at the most it can
+function kitStarts(charId: string, teammates: string[]): Record<string, number> {
+  if (charId !== 'cartethyia') return {}
+  const limit = erosionLimit(teammates)
+  return { 'cartethyia-imprint': limit > 3 ? limit - 1 : limit, 'cartethyia-howling-squall': Math.min(5, limit) }
+}
+
+export function resolveWuwaCombat(
+  charId: string,
+  sequence: number,
+  settings: Record<string, boolean | number>,
+  teammates: string[] = [],
+): WuwaResolvedCombat {
+  return resolveEffects(
+    [...(KIT_EFFECTS[charId] ?? []), ...(STATUS_KITS[charId] ?? []), ...(SEQUENCE_EFFECTS[charId] ?? [])],
+    sequence,
+    settings,
+    kitStarts(charId, teammates),
+  )
 }
 
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7

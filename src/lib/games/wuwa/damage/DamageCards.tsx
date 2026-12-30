@@ -162,7 +162,7 @@ export function RotationCard({ charId, rotation, teammates, mainEcho, damage, on
           value={rotation.energyTarget ?? ''}
           onChange={(value) => onChange({ ...rotation, energyTarget: value === '' ? undefined : Number(value) })}
         />
-        {modes.length === 0 && <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(charId))}>Default</Button>}
+        {modes.length === 0 && <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(charId, teammates))}>Default</Button>}
         {modes.map((mode) => (
           <Tooltip key={mode.id} label={mode.description}>
             <Button size='xs' variant='light' onClick={() => onMode(modeRotation(mode, rotation), mode.combatSettings)}>{mode.label}</Button>

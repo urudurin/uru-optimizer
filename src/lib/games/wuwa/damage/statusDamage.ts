@@ -221,6 +221,15 @@ export const baseTuneBreakBoost = (charId: string) => (STARTS_WITH_BOOST.has(cha
 // "For each stack of Tune Strain - Interfered on the target, each point of Tune Break Boost increases total DMG by 0.12%"
 export const TUNE_STRAIN_PER_POINT = 0.12
 
+// Rover: Aero's Outro (Storm's Echo) raises the most Aero Erosion stacks a target can have from 3 to 6: "increase the maximum
+// stack of Aero Erosion the target can receive by 3"
+const EROSION_LIMIT = 3
+const EROSION_LIMIT_RAISED = 6
+export const erosionLimit = (team: string[]) => (team.includes('rover-aero') ? EROSION_LIMIT_RAISED : EROSION_LIMIT)
+
+// A status line's stacks in a default rotation: the 3 more Rover: Aero allows are kept up too (our own estimate)
+export const defaultStacks = (kind: StatusKind, stacks: number, team: string[]) => (kind === 'erosion' ? stacks + erosionLimit(team) - EROSION_LIMIT : stacks)
+
 // Status lines in the default rotations: how often they hit and at how many stacks. Our own estimates, unverified, reviewed
 // 2026-12-29, for the Resonator alone in the mode their default rotation is in. Not here (add them by hand): Phoebe
 // (Absolution), Hsin (Unison), Aemeath (Tune Rupture), Rover: Aero and Zani, who need a teammate's statuses

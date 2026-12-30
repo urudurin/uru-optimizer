@@ -124,7 +124,9 @@ describe('line boosts', () => {
   it('amplify the named lines, added to the DMG Amplified of the rest', () => {
     expect(gain('phoebe', 'forte', 'Heavy Attack: Starflash')).toBeCloseTo(3.56, 6)
     expect(gain('phoebe', 'forte', 'Heavy Attack: Starflash', {}, { amplify: { all: 20 } })).toBeCloseTo(3.76, 6)
-    expect(gain('cartethyia', 'liberation', 'Blade of Howling Squall')).toBeCloseTo(2, 6)
+    // 3 Aero Erosion stacks to remove alone, 5 of the 6 Rover (Aero) allows
+    expect(gain('cartethyia', 'liberation', 'Blade of Howling Squall')).toBeCloseTo(1.6, 6)
+    expect(gain('cartethyia', 'liberation', 'Blade of Howling Squall', { 'cartethyia-howling-squall': 5 })).toBeCloseTo(2, 6)
     expect(gain('aemeath', 'skill', 'Heavy Attack - Mech Charged II')).toBeCloseTo(3, 6)
     expect(gain('aemeath', 'liberation', 'Heavenfall Edict: Finale')).toBeCloseTo(1, 6)
     expect(gain('aemeath', 'liberation', 'Heavenfall Edict: Finale', { 'aemeath-between-the-stars': 3 })).toBeCloseTo(1.25, 6)
