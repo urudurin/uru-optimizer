@@ -25,6 +25,7 @@ import {
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
 import {
+  customDefaults,
   type ScoringMode,
   scoringStore,
 } from 'lib/games/shared/scoringOverrides'
@@ -84,10 +85,10 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   const mode = store((s) => s.modes[characterId]) ?? 'default'
   const saved = store((s) => s.overrides.byCharacter[characterId])
   const optimizerSaved = optimizerSettingsStore(`${game}-optimizer-settings`)((s) => s.saved.byCharacter[characterId])
-  const custom = mergeSettings(defaults, saved)
+  const custom = mergeSettings(customDefaults(defaults), saved)
   const { setMode, setOverride } = store.getState()
   const edit = (change: Partial<T>) => {
-    const current = mergeSettings(defaults, store.getState().overrides.byCharacter[characterId])
+    const current = mergeSettings(customDefaults(defaults), store.getState().overrides.byCharacter[characterId])
     setOverride(characterId, { ...current, ...change })
     if (mode !== 'custom') setMode(characterId, 'custom')
   }

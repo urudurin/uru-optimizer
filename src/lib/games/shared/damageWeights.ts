@@ -3,7 +3,10 @@ import type { GearScore } from 'lib/games/shared/gearScore'
 import { mergeSettings } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
 import { useScoreWeightsVersion } from 'lib/games/shared/scoreWeights'
-import { scoringStore } from 'lib/games/shared/scoringOverrides'
+import {
+  customDefaults,
+  scoringStore,
+} from 'lib/games/shared/scoringOverrides'
 
 // Gear score weights from what each substat adds to the character's rotation damage in the build they wear, so the piece
 // scores agree with the DPS score: CRIT Rate a set already covers is worth nothing, and stats behind reactions or
@@ -59,7 +62,7 @@ export function sameWeights(a: Record<string, number>, b: Record<string, number>
 // (shared/scoringOverrides.ts)
 export function currentScoringSettings<T extends object>(game: string, characterId: string, defaults: T): T {
   const { modes, overrides } = scoringStore(game).getState()
-  return modes[characterId] === 'custom' ? mergeSettings(defaults, overrides.byCharacter[characterId]) : defaults
+  return modes[characterId] === 'custom' ? mergeSettings(customDefaults(defaults), overrides.byCharacter[characterId]) : defaults
 }
 
 // For the clean-up lists: a piece at the better of its scores for the current build and for the character in general, so

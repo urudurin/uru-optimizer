@@ -46,6 +46,8 @@ export function genshinTeammateChange(
     const rotation = defaultRotation(id, elements, teamReactions([id, ...teammates]), mate.constellation)
     const setup: GenshinDamageSettings = {
       ...defaults,
+      // characters are already as this team has them
+      standardTeam: false,
       teammates,
       teammateOverrides: keepOverridesFor(settings.teammateOverrides, teammates),
       enemy: settings.enemy,

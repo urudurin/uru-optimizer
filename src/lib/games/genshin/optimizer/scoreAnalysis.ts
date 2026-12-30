@@ -24,6 +24,7 @@ import {
 } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
+import { withStandardTeam } from 'lib/games/genshin/team/standardTeammates'
 import {
   type Artifact,
   type GenshinCharacter,
@@ -100,7 +101,8 @@ export function genshinScoreAnalysis(
 
   const { setup, setupFor, metadata, variants, target, score } = genshinPageScore(character, worn, settings, roster)
   if (!score) return undefined
-  const members = genshinOverrideMembers(character.id, settings.teammates, { ...roster, images, setName: nameFromGoodKey })
+  const team = withStandardTeam(settings, roster)
+  const members = genshinOverrideMembers(character.id, settings.teammates, { ...team, images, setName: nameFromGoodKey })
   const fourPiece = fourPieceSetsOf(worn.map((a) => a.setId))[0]
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = genshinDamageSetup(character, { ...settings, teammateOverrides }, fourPiece, roster)
@@ -125,6 +127,6 @@ export function genshinScoreAnalysis(
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, roster)),
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, team)),
   })
 }

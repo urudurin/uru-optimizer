@@ -82,7 +82,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}
       defaultText={(genshinMetadata(character.id).simulation?.teammates.length ?? 0) > 0
-        ? 'Default: the recommended team and rotation.'
+        ? 'Default: the recommended team and rotation, with a standard build on each teammate (C0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}
       setup={
         <>

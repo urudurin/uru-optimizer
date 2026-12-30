@@ -27,6 +27,10 @@ import {
   withGenshinExtraDebuffs,
 } from 'lib/games/genshin/team/extraBuffs'
 import {
+  type StandardTeamSettings,
+  withStandardTeam,
+} from 'lib/games/genshin/team/standardTeammates'
+import {
   type TeamBuffResult,
   teamBuffsFor,
   teamFourPieces,
@@ -50,6 +54,9 @@ export type GenshinDamageSettings = {
   onField: boolean,
   // Rank, weapon and 4-piece changes per teammate, for the team buffs only (shared/teammateOverrides.ts)
   teammateOverrides: TeammateOverrides,
+  // The teammates have a standard build instead of the saved one (team/standardTeammates.ts): on for the DPS score's
+  // Default only, so it's the same for everyone
+  standardTeam: boolean,
   // Buffs typed in by hand, added to every build (shared/extraBuffs.ts)
   extraBuffs: ExtraBuffs,
   teamSettings: Record<string, BuffSetting>,
@@ -67,6 +74,7 @@ export function genshinDamageDefaults(characterId: string, constellation = 0): G
     onField: usuallyOnField(characterId),
     teamSettings: {},
     teammateOverrides: {},
+    standardTeam: false,
     extraBuffs: {},
     enemy: DEFAULT_ENEMY,
     rotation: genshinMetadata(characterId, constellation).rotation,
@@ -77,15 +85,16 @@ export function genshinDamageDefaults(characterId: string, constellation = 0): G
 // The characters page's DPS score Default: the character's metadata simulation (team and rotation), the kit alone
 // without one (shared/scoringOverrides.ts scoringDefaults)
 export function genshinScoringDefaults(characterId: string, constellation = 0): GenshinDamageSettings {
-  return scoringDefaults(genshinDamageDefaults(characterId, constellation), genshinMetadata(characterId, constellation).simulation)
+  return scoringDefaults({ ...genshinDamageDefaults(characterId, constellation), standardTeam: true }, genshinMetadata(characterId, constellation).simulation)
 }
 
 // The character's role in this setup, which some recommended sets depend on (data/metadata.ts)
 export function genshinRole(
-  { teammates, teammateOverrides, onField }: Pick<GenshinDamageSettings, 'teammates' | 'teammateOverrides' | 'onField'>,
+  settings: StandardTeamSettings,
   data: { characters: GenshinCharacter[], artifacts: Artifact[] },
 ): GenshinRole {
-  return { onField, teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, data) }
+  const { teammates, teammateOverrides, onField } = settings
+  return { onField, teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, withStandardTeam(settings, data)) }
 }
 
 function addByKey<K extends string>(own: Partial<Record<K, number>>, team: Partial<Record<K, number>>): Partial<Record<K, number>> {
@@ -110,12 +119,12 @@ export function genshinDamageSetup(
   character: GenshinCharacter,
   settings: GenshinDamageSettings,
   fourPieceSet: string | undefined,
-  { characters, artifacts }: { characters: GenshinCharacter[], artifacts: Artifact[] },
+  data: { characters: GenshinCharacter[], artifacts: Artifact[] },
 ) {
   const { teammates, onField, teamSettings, teammateOverrides, extraBuffs, enemy, rotation, combatSettings } = settings
   // What the team gives this character, the same for every build
   const team = { teammates, onField, settings: teamSettings, overrides: keepOverridesFor(teammateOverrides, teammates) }
-  const teamResult = teamBuffsFor(character, team, { characters, artifacts })
+  const teamResult = teamBuffsFor(character, team, withStandardTeam(settings, data))
   const teamBuffs = withGenshinExtraBuffs({ premod: teamResult.premod, total: teamResult.total }, extraBuffs)
   const teamElements = teamResult.members.flatMap((member) => member.element ?? [])
   // The Lunar and Stellar kinds this team can trigger; the page only offers those

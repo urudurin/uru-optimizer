@@ -116,6 +116,11 @@ export function reloadScoringOverrides(game: string) {
   stores.get(game)?.getState().reload()
 }
 
+// What Custom starts from: Default, but with the teammates as saved instead of a standard build (Genshin's standardTeam)
+export function customDefaults<T extends object>(defaults: T): T {
+  return 'standardTeam' in defaults ? { ...defaults, standardTeam: false } : defaults
+}
+
 // The settings fields a scoring Default takes from a metadata simulation
 type SimulatedFields<Rotation> = { teammates: string[], teammateOverrides: TeammateOverrides, rotation: Rotation }
 

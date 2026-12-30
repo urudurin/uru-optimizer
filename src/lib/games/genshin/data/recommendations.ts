@@ -9,7 +9,8 @@ import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 // user reviews it. Characters not listed (Somnia, no talent data yet) keep "any main stat" and their own sets.
 //
 // Teams list teammates whose buffs we model (team/buffs.ts) where we can; a teammate's fourPiece is the set they wear
-// in the score (a teammate override). Teammates come from the roster, with their own gear, weapon and constellation.
+// in the score (a teammate override). Default gives them a standard build (team/standardTeammates.ts):
+// a new teammate needs a weapon there.
 
 export type GenshinRecommendation = {
   parts: Partial<Record<MainStatSlot, GenshinStatKey[]>>,

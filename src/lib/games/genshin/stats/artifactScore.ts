@@ -85,7 +85,8 @@ const MAIN_OPTIONS: Record<ArtifactSlot, GenshinStatKey[]> = {
   circlet: ['critRate', 'critDmg', 'atkPct', 'hpPct', 'defPct', 'elementalMastery', 'healingBonus'],
 }
 
-function kqmsAverage(weights: Record<string, number>, mains: GenshinStatKey[]): number {
+// The KQM Standards substats on five artifacts with these main stats, in average rolls per artifact
+export function kqmsRolls(weights: Record<string, number>, mains: GenshinStatKey[]): { main: GenshinStatKey, rolls: Record<string, number> }[] {
   const pieces = mains.map((main) => ({ main, rolls: {} as Record<string, number> }))
   const add = (piece: (typeof pieces)[number], stat: string, rolls: number) => piece.rolls[stat] = (piece.rolls[stat] ?? 0) + rolls
   // 2 fixed rolls of every substat, on the artifacts with the fewest so far
@@ -105,7 +106,11 @@ function kqmsAverage(weights: Record<string, number>, mains: GenshinStatKey[]): 
       left -= rolls
     }
   }
-  const scores = pieces.map((p) =>
+  return pieces
+}
+
+function kqmsAverage(weights: Record<string, number>, mains: GenshinStatKey[]): number {
+  const scores = kqmsRolls(weights, mains).map((p) =>
     scoreGear(Object.entries(p.rolls).map(([stat, rolls]) => ({ stat, units: rolls * AVERAGE_ROLL })), p.main, weights, ARTIFACT_RULES)?.percent ?? 0
   )
   return scores.reduce((sum, s) => sum + s, 0) / scores.length
