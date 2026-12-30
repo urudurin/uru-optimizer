@@ -1,0 +1,59 @@
+import {
+  agentHits,
+  anomalyHits,
+  defaultRotation,
+  hitKey,
+} from 'lib/games/zzz/damage/damage'
+import { DEFAULT_ROTATIONS } from 'lib/games/zzz/damage/defaultRotations'
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest'
+
+// Attributes of the Anomaly agents with anomaly lines (Remielle has none), written out since tests don't load Enka's data
+const ANOMALY_ELEMENTS: Record<string, string> = {
+  '1091': 'Ice',
+  '1171': 'Fire',
+  '1181': 'Electric',
+  '1221': 'Electric',
+  '1261': 'Physical',
+  '1281': 'Physical',
+  '1331': 'Ether',
+  '1401': 'Physical',
+  '1501': 'Ether',
+  '1541': 'Ice',
+  '1561': 'Wind',
+  '1641': 'Fire',
+  '1651': 'Electric',
+}
+
+describe('ZZZ default rotations', () => {
+  it('only name lines that exist', () => {
+    for (const [id, counts] of Object.entries(DEFAULT_ROTATIONS)) {
+      const hits = agentHits(id)
+      const element = ANOMALY_ELEMENTS[id]
+      const known = new Set([
+        ...hits.map((hit) => hit.skill),
+        ...hits.map(hitKey),
+        ...(element ? anomalyHits(id, element).map((hit) => hit.key) : []),
+      ])
+      expect(Object.keys(counts).filter((key) => !known.has(key)), id).toEqual([])
+    }
+  })
+
+  it('give every Anomaly agent some anomaly damage', () => {
+    for (const id of Object.keys(ANOMALY_ELEMENTS)) {
+      expect(Object.keys(defaultRotation(id).counts).some((key) => key.startsWith('anomaly:')), id).toBe(true)
+    }
+  })
+
+  it('count one of the lines that exclude each other', () => {
+    const evelyn = defaultRotation('1321').counts
+    expect(evelyn['UltimateLunaluxGarroteTimbre:0']).toBe(1)
+    expect(evelyn['UltimateLunaluxGarroteShadow:0']).toBeUndefined()
+    const miyabi = defaultRotation('1091').counts
+    expect(miyabi['BasicAttackShimotsuki:2']).toBe(2)
+    expect(miyabi['BasicAttackShimotsuki:0']).toBeUndefined()
+  })
+})

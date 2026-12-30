@@ -106,6 +106,73 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
   '1621': [KING, { fourPiece: 'swing-jazz', twoPiece: 'moonlight-lullaby' }, { fourPiece: 'bloodwing-nocturne', twoPiece: 'swing-jazz' }],
 }
 
+// 4-pieces for damage dealers without a preset, by their own rotation damage (Dec 30 2026, unverified): every 4-piece with
+// every 2-piece at benchmark substats, their own S-rank W-Engine and no squad, on the default rotations; a second one only
+// within about 5%. Left out where the agent can't be counted on for the condition: Fanged, Inferno and Thunder Metal's
+// 4-pieces but for Anomaly agents of that attribute, Shadow Harmony without Aftershocks or Dash Attacks, squad sets.
+// Hormone Punk counted at half uptime, Chaotic Metal without Corruption but for Ether Anomaly agents. Remielle has none: most
+// of her damage (Luminize) isn't modelled
+export const DAMAGE_SETS: Record<string, SetChoice[]> = {
+  // Nekomata
+  '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  // Soldier 11
+  '1041': [{ fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'inferno-metal' }],
+  // Yidhari
+  '1051': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }],
+  // Corin
+  '1061': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'branch-blade-song' }],
+  // Billy
+  '1081': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  // Anton
+  '1111': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'dawns-bloom', twoPiece: 'woodpecker-electro' }],
+  // Burnice
+  '1171': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
+  // Grace
+  '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'chaos-jazz', twoPiece: 'thunder-metal' }],
+  // Ellen
+  '1191': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }],
+  // Harumasa
+  '1201': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'shadow-harmony', twoPiece: 'thunder-metal' }],
+  // Yanagi
+  '1221': [{ fourPiece: 'chaos-jazz', twoPiece: 'thunder-metal' }, { fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }],
+  // Zhu Yuan
+  '1241': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'chaotic-metal' }],
+  // Jane
+  '1261': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  // Piper
+  '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  // Hugo
+  '1291': [{ fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }, { fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }],
+  // Orphie & Magus
+  '1301': [{ fourPiece: 'shadow-harmony', twoPiece: 'branch-blade-song' }, { fourPiece: 'woodpecker-electro', twoPiece: 'shadow-harmony' }],
+  // Evelyn
+  '1321': [{ fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'inferno-metal' }],
+  // Vivian
+  '1331': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }],
+  // Alice
+  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  // Manato
+  '1441': [{ fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
+  // Seed
+  '1461': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  // Banyue
+  '1471': [{ fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
+  // Aria
+  '1501': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }],
+  // Pyrois
+  '1551': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'chaotic-metal' }],
+  // Velina
+  '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }],
+  // Sunbringer
+  '1601': [{ fourPiece: 'monument-of-the-star', twoPiece: 'inferno-metal' }, { fourPiece: 'thorned-rose', twoPiece: 'inferno-metal' }],
+  // Claret
+  '1611': [{ fourPiece: 'thorned-rose', twoPiece: 'thunder-metal' }],
+  // Severian
+  '1631': [{ fourPiece: 'woodpecker-electro', twoPiece: 'wuthering-salon' }, { fourPiece: 'dawns-bloom', twoPiece: 'wuthering-salon' }],
+  // Phoenix
+  '1641': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
+}
+
 export const PRESETS: Record<string, BuildPreset> = {
   // Miyabi
   '1091': {
@@ -354,18 +421,21 @@ export function getPreset(agent: AgentData): BuildPreset {
   const preset = PRESETS[agent.id]
   if (preset) return preset
   const squadSets = SQUAD_SETS[agent.id]
+  const damageSets = DAMAGE_SETS[agent.id]
   return {
     // Specialties newer than this list (Armorer) start from the Attack one
     ...(SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack),
-    sets: squadSets ?? [],
+    sets: squadSets ?? damageSets ?? [],
     notes: squadSets
       ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. ${
         agent.specialty === 'Stun' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
       }The main stats are a generic ${agent.specialty} starting point`
+      : damageSets
+      ? `Sets picked by ${agent.name}'s own damage on the default rotation, best first. The main stats are a generic ${agent.specialty} starting point`
       : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
     source: GENERIC_SOURCE,
     confidence: 'unverified',
-    reviewed: squadSets ? '2026-12-30' : '2026-10-25',
+    reviewed: squadSets || damageSets ? '2026-12-30' : '2026-10-25',
   }
 }
 

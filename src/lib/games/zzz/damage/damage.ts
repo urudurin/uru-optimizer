@@ -1,4 +1,5 @@
 import type { DamageLine } from 'lib/games/shared/damageBreakdown'
+import { DEFAULT_ROTATIONS } from 'lib/games/zzz/damage/defaultRotations'
 import skillData from 'lib/games/zzz/data/generated/skills.json'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 
@@ -759,7 +760,7 @@ export type SkillHit = {
 
 // Aftershock hits by agent id, as hit keys: genshin-optimizer's sheets mark them damageType2 'aftershock'. Soldier 0 -
 // Anby's Chain Attack and Ultimate are Aftershock with a Stun or Support agent in the squad (her Additional Ability)
-const AFTERSHOCK_HITS: Record<string, string[]> = {
+export const AFTERSHOCK_HITS: Record<string, string[]> = {
   // Orphie & Magus
   '1301': [
     'BasicAttackHighPressureFlamethrower:5',
@@ -1025,11 +1026,20 @@ export type Rotation = {
 
 export const DEFAULT_SKILL_LEVEL = 12
 
-// A starting point: every hit of the Ultimate, Chain Attack and EX Special once
+// A starting point: the agent's own, else every hit of the Ultimate, Chain Attack and EX Special once
 export function defaultRotation(agentId: string): Rotation {
   const preset = DEFAULT_COUNTS[agentId]
   if (preset) return { counts: { ...preset }, skillLevel: DEFAULT_SKILL_LEVEL }
   const counts: Record<string, number> = {}
+  const own = DEFAULT_ROTATIONS[agentId]
+  if (own) {
+    for (const hit of agentHits(agentId)) {
+      const count = own[hitKey(hit)] ?? own[hit.skill]
+      if (count) counts[hitKey(hit)] = count
+    }
+    for (const [key, count] of Object.entries(own)) if (key.startsWith('anomaly:')) counts[key] = count
+    return { counts, skillLevel: DEFAULT_SKILL_LEVEL }
+  }
   for (const hit of agentHits(agentId)) {
     if ((hit.category === 'chain' || hit.skill.startsWith('EXSpecial')) && !EXTRA_KEYS.has(hit.skill)) counts[hitKey(hit)] = 1
   }
