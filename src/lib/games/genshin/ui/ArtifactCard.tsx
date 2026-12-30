@@ -1,9 +1,4 @@
 import {
-  Badge,
-  Group,
-  Text,
-} from '@mantine/core'
-import {
   type Artifact,
   type Element,
   formatStatValue,
@@ -12,6 +7,7 @@ import {
 } from 'lib/games/genshin/types'
 import type { GearScore } from 'lib/games/shared/gearScore'
 import gear from 'lib/games/shared/ui/GearCard.module.css'
+import { GearHeader } from 'lib/games/shared/ui/GearHeader'
 import { GearScoreLine } from 'lib/games/shared/ui/GearScoreLine'
 
 // Mantine colors for Genshin elements, used for character badges
@@ -38,18 +34,11 @@ function RollDots({ rolls }: { rolls: number }) {
   )
 }
 
-// icon: the piece's art (data/images.ts), when it has loaded; score: for the character shown (stats/artifactScore.ts)
+// icon: the piece's art (data/images.ts), when it has loaded (the set's name shows without it); score: for the character shown (stats/artifactScore.ts)
 export function ArtifactCard({ artifact, owner, icon, score }: { artifact: Artifact, owner?: string, icon?: string, score?: GearScore }) {
   return (
     <div className={gear.card}>
-      <Group justify='space-between' gap={6} wrap='nowrap'>
-        <Badge size='sm' variant='light' radius='sm'>{SLOT_LABELS[artifact.slot]}</Badge>
-        <Text size='xs' c='dimmed'>{`${artifact.rarity}★ · +${artifact.level}`}</Text>
-      </Group>
-      <Group gap={8} wrap='nowrap'>
-        {icon && <img src={icon} alt='' width={30} height={30} style={{ objectFit: 'contain', flexShrink: 0 }} />}
-        <div className={gear.title} title={artifact.setName}>{artifact.setName}</div>
-      </Group>
+      <GearHeader icon={icon} name={artifact.setName} slot={SLOT_LABELS[artifact.slot]} level={`${artifact.rarity}★ · +${artifact.level}`} />
       <div className={gear.main}>
         <span>{statLabel(artifact.main.stat)}</span>
         <span>{formatStatValue(artifact.main.stat, artifact.main.value)}</span>

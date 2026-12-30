@@ -1,10 +1,6 @@
-import {
-  Badge,
-  Group,
-  Text,
-} from '@mantine/core'
 import type { GearScore } from 'lib/games/shared/gearScore'
 import gear from 'lib/games/shared/ui/GearCard.module.css'
+import { GearHeader } from 'lib/games/shared/ui/GearHeader'
 import { GearScoreLine } from 'lib/games/shared/ui/GearScoreLine'
 import { getSubstatValue } from 'lib/games/zzz/discStats'
 import type { Disc } from 'lib/games/zzz/types'
@@ -32,18 +28,11 @@ function RollDots({ rolls }: { rolls: number }) {
   )
 }
 
-// icon: the set's art (data/images.ts), when it has loaded; score: for the agent shown (stats/discScore.ts)
+// icon: the set's art (data/images.ts), when it has loaded (the set's name shows without it); score: for the agent shown (stats/discScore.ts)
 export function DiscCard({ disc, owner, icon, score }: { disc: Disc, owner?: string, icon?: string, score?: GearScore }) {
   return (
     <div className={gear.card}>
-      <Group justify='space-between' gap={6} wrap='nowrap'>
-        <Badge size='sm' variant='light' radius='sm'>{`Slot ${disc.slot}`}</Badge>
-        <Text size='xs' c='dimmed'>{`${disc.rarity} · +${disc.level}`}</Text>
-      </Group>
-      <Group gap={8} wrap='nowrap'>
-        {icon && <img src={icon} alt='' width={30} height={30} style={{ objectFit: 'contain', flexShrink: 0 }} />}
-        <div className={gear.title} title={disc.setName}>{disc.setName}</div>
-      </Group>
+      <GearHeader icon={icon} name={disc.setName} slot={`Slot ${disc.slot}`} level={`${disc.rarity} · +${disc.level}`} />
       <div className={gear.main}>
         <span>{disc.main.element ? `${disc.main.element} DMG%` : disc.main.stat}</span>
         <span>{disc.main.value}</span>
