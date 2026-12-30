@@ -171,6 +171,8 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
                     <Table.Th className={tableClasses.substatHeader}>{t(($) => $.Set)}</Table.Th>
                     <Table.Th className={tableClasses.columnHeader}>Δ %</Table.Th>
                     <Table.Th className={tableClasses.columnHeader} title={scoreLabel}>Δ</Table.Th>
+                    <Table.Th className={tableClasses.columnHeader}>{t(($) => $.TeammateOwn)}</Table.Th>
+                    <Table.Th className={tableClasses.columnHeader}>{t(($) => $.Together)}</Table.Th>
                   </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -193,6 +195,12 @@ export function BuildAnalysis({ buildLabel, rows, upgrades, scoreLabel, formatRo
                       </Table.Td>
                       <Table.Td className={tableClasses.centeredCell}>
                         <Text size='xs' c={row.delta < 0 ? 'red' : undefined}>{formatGain(row.delta)}</Text>
+                      </Table.Td>
+                      <Table.Td className={tableClasses.centeredCell}>
+                        <Text size='xs' c={(row.own ?? 0) < 0 ? 'red' : undefined}>{row.own === undefined ? t(($) => $.NotKnown) : formatGain(row.own)}</Text>
+                      </Table.Td>
+                      <Table.Td className={tableClasses.centeredCell}>
+                        <Text size='xs' c={row.total < 0 ? 'red' : undefined}>{formatGain(row.total)}</Text>
                       </Table.Td>
                     </Table.Tr>
                   ))}

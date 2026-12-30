@@ -74,6 +74,7 @@ import {
   GENSHIN_TARGETS as TARGETS,
   genshinTarget,
 } from 'lib/games/genshin/optimizer/targets'
+import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
 import { genshinPiecesTaken } from 'lib/games/genshin/state/genshinState'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
@@ -147,6 +148,7 @@ import {
   NO_SET,
 } from 'lib/games/shared/teammateOverrides'
 import {
+  betterSwaps,
   rankTeammateUpgrades,
   teammateSetTries,
 } from 'lib/games/shared/teammateUpgrades'
@@ -644,8 +646,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
       const tries = teammateSetTries(
         mates,
         (id, set) => damageWith({ ...team.overrides, [id]: { ...team.overrides[id], fourPiece: set } }),
+        genshinTeammateChange(character.id, { ...settings, teammateOverrides: team.overrides }, { characters, artifacts }),
       )
-      return rankTeammateUpgrades(damageWith(team.overrides), tries)
+      return betterSwaps(rankTeammateUpgrades(damageWith(team.overrides), tries))
     })()
     : undefined
 

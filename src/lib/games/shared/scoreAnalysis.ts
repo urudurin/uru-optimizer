@@ -11,6 +11,7 @@ import type {
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import { NO_SET } from 'lib/games/shared/teammateOverrides'
 import {
+  betterSwaps,
   rankTeammateUpgrades,
   teammateSetTries,
   type TeammateUpgrades,
@@ -214,7 +215,5 @@ export function teammateSetUpgrades(
     return { id: member.id, name: member.name, fourPiece: override === NO_SET ? undefined : override ?? member.roster.fourPiece, sets: member.recommended }
   })
   const tries = teammateSetTries(mates, (id, set) => damageWith({ ...overrides, [id]: { ...overrides[id], fourPiece: set } }), ownChange)
-  const ranked = rankTeammateUpgrades(damageWith(overrides), tries)
-  const better = (rows: TeammateUpgrades['swaps']) => rows.filter((row) => row.total > 0)
-  return { bySet: better(ranked.bySet), swaps: better(ranked.swaps) }
+  return betterSwaps(rankTeammateUpgrades(damageWith(overrides), tries))
 }

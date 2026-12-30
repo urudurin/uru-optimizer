@@ -64,7 +64,7 @@ export type TeamSetup = {
 }
 
 // The teammate with their override's constellation and weapon (a new weapon at level 90)
-function withOverride(character: GenshinCharacter, override: TeammateOverride | undefined): GenshinCharacter {
+export function withOverride(character: GenshinCharacter, override: TeammateOverride | undefined): GenshinCharacter {
   if (!override) return character
   const roster = { rank: character.constellation, weaponId: character.weapon?.id, refinement: character.weapon?.refinement ?? 1 }
   const shown = resolveTeammate(roster, override)

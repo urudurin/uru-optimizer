@@ -22,6 +22,7 @@ import {
   genshinSupportInput,
   genshinSupportScore,
 } from 'lib/games/genshin/optimizer/supportScore'
+import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
 import {
   type Artifact,
@@ -124,6 +125,6 @@ export function genshinScoreAnalysis(
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith),
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, roster)),
   })
 }

@@ -112,7 +112,10 @@ BuildAnalysis:
   NoUpgrade: No substat raises {{score}}.
   Substat: Substat
   TeammateUpgrades: Teammate set upgrades
-  TeammateUpgradesHelp: This build's rotation damage with one teammate wearing a different squad 4-piece set instead.
+  TeammateUpgradesHelp: This build's rotation damage with one teammate wearing another of their recommended 4-piece sets, and what the teammate's own damage gains or loses.
+  TeammateOwn: Teammate Δ
+  Together: Together
+  NotKnown: Not known
   Set: Set
   AllSwaps: All swaps ({{count}})
   Swap: '{{teammate}}: {{from}} → {{to}}'

@@ -1,5 +1,8 @@
+import { NO_SET } from 'lib/games/shared/teammateOverrides'
 import {
+  betterSwaps,
   rankTeammateUpgrades,
+  setsAfterSwap,
   teammateSets,
   teammateSetTries,
 } from 'lib/games/shared/teammateUpgrades'
@@ -39,5 +42,16 @@ describe('teammate set upgrades', () => {
     const ranked = rankTeammateUpgrades(100, teammateSetTries(mates, (id, set) => damage[`${id}:${set}`], (id) => (id === 'b' ? -30 : 0)))
     expect(ranked.swaps[0]).toMatchObject({ teammateId: 'a', to: 'y', total: 10 })
     expect(ranked.swaps.find((r) => r.teammateId === 'b' && r.to === 'y')).toMatchObject({ delta: 20, own: -30, total: -10 })
+    expect(betterSwaps(ranked).swaps.map((r) => `${r.teammateId}:${r.to}`)).toEqual(['a:y'])
+  })
+
+  it('changes the 4-piece and keeps the other pieces', () => {
+    expect(setsAfterSwap(['a', 'a', 'a', 'a', 'b', 'b'], 'c')).toEqual(['c', 'c', 'c', 'c', 'b', 'b'])
+    // The new set was the 2-piece: they trade places
+    expect(setsAfterSwap(['a', 'a', 'a', 'a', 'b', 'b'], 'b')).toEqual(['b', 'b', 'b', 'b', 'a', 'a'])
+    expect(setsAfterSwap(['a', 'a', 'x', 'a', 'a'], 'c')).toEqual(['c', 'c', 'x', 'c', 'c'])
+    expect(setsAfterSwap(['a', 'a', 'b', 'b', 'x'], 'c').filter((set) => set === 'c')).toHaveLength(4)
+    expect(setsAfterSwap(['a', 'a', 'a', 'a', 'b'], NO_SET)).toEqual(['', '', '', '', 'b'])
+    expect(setsAfterSwap(['a', 'a', 'a', 'a', 'b'], 'a')).toEqual(['a', 'a', 'a', 'a', 'b'])
   })
 })

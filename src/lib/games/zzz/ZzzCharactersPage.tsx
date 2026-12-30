@@ -227,8 +227,9 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const [editing, setEditing] = useState(false)
   // The Character menu (after HSR's), on the build shown: other saved builds to switch with, and saved builds
   const allBuilds = useZzzStore((s) => s.builds)
-  // Every agent's build, for the DPS score's squad
-  const roster = useMemo(() => zzzRoster(allBuilds), [allBuilds])
+  // Every agent's build, for the DPS score's squad. gameData: most teammates' stats arrive after the first render, and the
+  // DPS Benchmark tab is worked out again when this changes
+  const roster = useMemo(() => zzzRoster(allBuilds), [allBuilds, gameData])
   const discById = useMemo(() => new Map(discs.map((disc) => [disc.id, disc])), [discs])
   // Re-render when the scoring weights or the DPS score's setup change
   useBuildWeightsVersion('zzz')

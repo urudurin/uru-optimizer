@@ -36,6 +36,7 @@ import {
   NO_SET,
 } from 'lib/games/shared/teammateOverrides'
 import {
+  betterSwaps,
   rankTeammateUpgrades,
   teammateSetTries,
 } from 'lib/games/shared/teammateUpgrades'
@@ -170,6 +171,7 @@ import {
 import { discSearch } from 'lib/games/zzz/optimizer/optimizerClient'
 import type { DiscWorkerResponse } from 'lib/games/zzz/optimizer/optimizerWorker'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
+import { zzzTeammateChange } from 'lib/games/zzz/optimizer/teammateChange'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { zzzPiecesTaken } from 'lib/games/zzz/state/zzzState'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
@@ -662,8 +664,9 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       const tries = teammateSetTries(
         mates,
         (id, set) => damageWith({ ...team.overrides, [id]: { ...team.overrides[id], fourPiece: set } }),
+        zzzTeammateChange(agent.id, { ...settings, teammateOverrides: team.overrides }, { builds, discs }),
       )
-      return rankTeammateUpgrades(damageWith(team.overrides), tries)
+      return betterSwaps(rankTeammateUpgrades(damageWith(team.overrides), tries))
     })()
     : undefined
   // Each rotation line's share of the picked build's damage, for the build analysis

@@ -1,3 +1,8 @@
+import {
+  fourPieceSetsOf,
+  NO_SET,
+} from 'lib/games/shared/teammateOverrides'
+
 // Teammate set upgrades, after HSR's TeammateUpgrades (lib/tabs/tabOptimizer/analysis/TeammateUpgrades.tsx): the picked
 // build's rotation damage with one teammate wearing a different squad 4-piece set, through each game's teammate
 // overrides (shared/teammateOverrides.ts fourPiece). Each set's best swap, then every swap that changes the damage.
@@ -46,6 +51,12 @@ export function rankTeammateUpgrades(base: number, tries: TeammateSetTry[]): Tea
   return { bySet: [...best.values()], swaps: rows }
 }
 
+// Only the swaps worth making: more damage from the two together
+export function betterSwaps(ranked: TeammateUpgrades): TeammateUpgrades {
+  const better = (rows: TeammateUpgradeRow[]) => rows.filter((row) => row.total > 0)
+  return { bySet: better(ranked.bySet), swaps: better(ranked.swaps) }
+}
+
 // The tries for every teammate and each of the sets they would wear (their recommended ones): damageWith(teammateId, setId) is the build's damage with that teammate on that set
 export function teammateSetTries(
   teammates: { id: string, name: string, fourPiece?: string, sets: string[] }[],
@@ -73,4 +84,15 @@ export function teammateSets(
 ): string[] {
   const options = [...simulation?.sets ?? [], ...(simulation?.roles ?? []).flatMap((role) => role.sets)]
   return options.length > 0 ? [...new Set(options.flatMap((option) => pick(option) ?? []))] : withTeamBuffs
+}
+
+// The worn pieces' sets after changing the 4-piece to setId (NO_SET: none): the pieces of the 4-piece they wear now take the
+// new set, and pieces already in the new set take the old one's place, so 4 + 2 stays 4 + 2. Without a 4-piece now, the first
+// four pieces change
+export function setsAfterSwap(worn: string[], setId: string): string[] {
+  const four = fourPieceSetsOf(worn)[0]
+  if (setId === four) return worn
+  let left = 4
+  const next = worn.map((set) => (four === undefined || set === four) && left > 0 ? (left--, setId) : set === setId ? four ?? '' : set)
+  return setId === NO_SET ? next.map((set) => (set === NO_SET ? '' : set)) : next
 }

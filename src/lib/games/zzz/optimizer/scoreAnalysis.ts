@@ -35,6 +35,7 @@ import {
   zzzSupportInput,
   zzzSupportScore,
 } from 'lib/games/zzz/optimizer/supportScore'
+import { zzzTeammateChange } from 'lib/games/zzz/optimizer/teammateChange'
 import {
   computeStats,
   type FinalStats,
@@ -129,6 +130,6 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith),
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, zzzTeammateChange(agent.id, settings, roster)),
   })
 }
