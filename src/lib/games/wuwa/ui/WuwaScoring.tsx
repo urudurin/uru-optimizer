@@ -5,39 +5,43 @@ import {
 } from 'lib/games/shared/ui/CharacterScoring'
 import { TeamCards } from 'lib/games/shared/ui/optimizer/TeamCards'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
+import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
 import {
   EnemyCard,
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/wuwa/damage/DamageCards'
+import { SONATA_SETS } from 'lib/games/wuwa/data/gameData'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import {
-  wuwaBenchmarkVariants,
-  wuwaDamageScore,
-} from 'lib/games/wuwa/optimizer/analysis'
-import {
   wuwaDamageDefaults,
-  wuwaDamageSetup,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
-import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaBuildWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import {
-  completeSonataSets,
-  wuwaBuildWeights,
-} from 'lib/games/wuwa/optimizer/echoWeights'
+  wuwaPageScore,
+  wuwaScoreAnalysis,
+} from 'lib/games/wuwa/optimizer/scoreAnalysis'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import { wuwaBuildScore } from 'lib/games/wuwa/stats/echoScore'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
+import {
+  type StatKey,
+  statLabel,
+} from 'lib/games/wuwa/types'
 import type {
   CharacterState,
   Echo,
 } from 'lib/games/wuwa/types'
 import { wuwaOverrideMembers } from 'lib/games/wuwa/ui/teammateOverrideMembers'
-import type { ReactNode } from 'react'
+import {
+  type ReactNode,
+  useMemo,
+} from 'react'
 
 // The WuWa Resonators page's DPS score (shared/ui/CharacterScoring.tsx): Default is the Resonator's metadata
 // simulation or the kit alone, Custom their own scoring setup (wuwa-scoring-overrides); the worn main echo and complete
@@ -58,18 +62,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  const setup = wuwaDamageSetup(character, settings, completeSonataSets(worn), settings.rotation.echo?.id ?? worn[0]?.defId, true, {
-    characters: roster,
-    echoes,
-  })
-  const score = wuwaDamageScore(
-    character,
-    worn,
-    { kind: 'damage', setup: setup.damageSetup },
-    withFullSets(setup.combatBonus, worn, setup.fullSetBonus),
-    wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId)),
-    (list) => withFullSets(setup.combatBonus, list, setup.fullSetBonus),
-  )
+  const { setup, score } = wuwaPageScore(character, worn, settings, { characters: roster, echoes })
   if (!score) return <>{fallback}</>
 
   const name = characterName(character.charId)
@@ -138,5 +131,40 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
         </>
       }
     />
+  )
+}
+
+// The DPS Benchmark tab under the card: why the score is what it is (shared/ui/ScoreAnalysisPanel.tsx)
+export function WuwaScoreAnalysis({ character, worn, roster, echoes, setIcons, children }: {
+  character: CharacterState,
+  worn: Echo[],
+  roster: CharacterState[],
+  echoes: Echo[],
+  setIcons: Record<string, string>,
+  children?: ReactNode,
+}) {
+  const id = character.charId
+  const { settings } = useScoringSetup('wuwa', id, wuwaScoringDefaults(id), wuwaDamageDefaults(id))
+  // An imported presets file can change the main stats and sets too
+  const { parts, simulation } = wuwaMetadata(id)
+  const settingsKey = JSON.stringify([settings, parts, simulation])
+  const wornKey = worn.map((echo) => echo.id).join()
+  const analysis = useMemo(
+    () => (hasSkillData(id) && worn.length > 0 && character.weaponId
+      ? wuwaScoreAnalysis(character, worn, settings, { characters: roster, echoes })
+      : undefined),
+    [character, wornKey, settingsKey, roster, echoes],
+  )
+  return (
+    <ScoreAnalysisPanel
+      analysis={analysis}
+      noWeapon={character.weaponId === undefined ? 'weapon' : undefined}
+      statLabel={(stat) => statLabel(stat as StatKey)}
+      slotLabel={(cost) => `Cost ${cost}`}
+      setName={(setId) => SONATA_SETS[setId]?.name ?? setId}
+      setIcon={(setId) => setIcons[setId]}
+    >
+      {children}
+    </ScoreAnalysisPanel>
   )
 }

@@ -69,6 +69,8 @@ export type DamageScore = GearScore & {
   build: { variant?: number, extra: Record<string, number> },
   // The benchmark's main stats (variants); the build's own without any
   benchmarkMains?: string[],
+  // The three simulated builds behind the numbers above, for the score analysis (shared/scoreAnalysis.ts)
+  builds: BenchmarkBuilds,
 }
 
 // The extra stats that turn the build's substats into these rolls
@@ -222,6 +224,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
       benchmark: benchmark.damage,
       perfect: perfect.damage,
       build: { variant: builds.variant, extra: benchmark.extra },
+      builds,
       ...(variants.length > 0 ? { benchmarkMains: builds.mains } : {}),
     }
   }
@@ -236,7 +239,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
 // once the gear changes it no longer shows. A cache only, so it isn't in backups.
 
 // Scores worked out with other rules than today's (no version: before Dec 29 2026) don't show either
-const SCORE_VERSION = 5
+const SCORE_VERSION = 6
 
 type RememberedScores = Record<string, { version?: number, gear: string, percent: number, rating: string, ofBenchmark?: number }>
 

@@ -4,6 +4,7 @@ import {
 } from 'lib/games/shared/analysis'
 import {
   benchmarkVariants,
+  type PieceOps,
   setsKey,
   setupPerSets,
 } from 'lib/games/shared/benchmarkVariants'
@@ -126,7 +127,11 @@ const ELEMENT_SETS: Record<string, string> = {
 // choice of main stats on S-rank discs at +15. Without curated sets, two 4-pieces every fighting agent can keep up
 // (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece; plainSets: false leaves those out (support scores)
 export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>, plainSets = true): Disc[][] {
-  const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
+  return benchmarkVariants(discs, zzzBenchmarkMetadata(discs, metadata), zzzPieceOps(metadata, plainSets))
+}
+
+// The metadata with only the main stats the benchmark may have
+export function zzzBenchmarkMetadata(discs: Disc[], metadata: CharacterMetadata<unknown>): CharacterMetadata<unknown> {
   const parts = { ...curatedMainStats(metadata) }
   let { simulation } = metadata
   const slot6 = simulation?.parts[6] ?? metadata.parts[6]
@@ -135,7 +140,12 @@ export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<
     parts[6] = [ZzzStats.ENERGY_REGEN]
     if (simulation) simulation = { ...simulation, parts: { ...simulation.parts, 6: [ZzzStats.ENERGY_REGEN] } }
   }
-  return benchmarkVariants(discs, { ...metadata, parts, simulation }, {
+  return { ...metadata, parts, simulation }
+}
+
+export function zzzPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Disc> {
+  const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
+  return {
     slotOf: (disc) => String(disc.slot),
     legalMains: (slot) =>
       FIXED_MAIN[slot]
@@ -150,7 +160,7 @@ export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<
     },
     withSet: (disc, setId) => ({ ...disc, setId, setName: SETS[setId]?.name ?? setId }),
     setPattern: (option) => (option.length === 1 ? [4] : [4, 2]),
-  })
+  }
 }
 
 // Stat simulation (shared/statSimulation.ts): one S-rank roll of each disc substat (ZZZ rolls have one value)

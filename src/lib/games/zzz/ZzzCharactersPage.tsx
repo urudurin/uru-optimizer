@@ -68,6 +68,7 @@ import {
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
 import {
+  discPotential,
   scoreDisc,
 } from 'lib/games/zzz/stats/discScore'
 import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
@@ -80,8 +81,12 @@ import {
   DiscCard,
   elementColor,
 } from 'lib/games/zzz/ui/DiscCard'
-import { ZzzScoring } from 'lib/games/zzz/ui/ZzzScoring'
 import {
+  ZzzScoreAnalysis,
+  ZzzScoring,
+} from 'lib/games/zzz/ui/ZzzScoring'
+import {
+  type ReactNode,
   useMemo,
   useState,
 } from 'react'
@@ -269,9 +274,24 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
           heading={{ rank: images.agentInfo[entry.agentId]?.rank }}
           colorKey={`zzz:${entry.agentId}`}
           breakdown={{
-            pieces: worn.map((d) => ({ key: d.id, label: `Slot ${d.slot} · ${d.setName}`, score: scoreDisc(d, discWeights, agent) })),
+            pieces: worn.map((d) => ({
+              key: d.id,
+              label: `Slot ${d.slot} · ${d.setName}`,
+              score: scoreDisc(d, discWeights, agent),
+              potential: discPotential(d, discWeights),
+              substats: d.substats.map((s) => ({ label: s.stat, rolls: s.rolls, weight: discWeights[s.stat] ?? 0 })),
+            })),
             rolls: sumRolls(worn.flatMap((d) => d.substats.map((s) => ({ stat: s.stat, rolls: s.rolls }))), (stat) => stat, discWeights),
             rollUnit: 'rolls',
+            ...(agent
+              ? {
+                benchmark: (pieces: ReactNode) => (
+                  <ZzzScoreAnalysis agent={agent} wEngine={wEngine} build={build} worn={worn} roster={roster} discs={discs} images={images}>
+                    {pieces}
+                  </ZzzScoreAnalysis>
+                ),
+              }
+              : {}),
           }}
           name={agent.name}
           accent={art?.accent}

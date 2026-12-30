@@ -78,9 +78,33 @@ export function maxRoll(stat: SubstatKey): number {
   return tiers[tiers.length - 1]
 }
 
-// Mean tier value as a fraction of the max roll, assuming every tier is equally likely
+// How often each tier comes up, in percent, lowest first: Kuro Games' own published odds (its Korean product information
+// page, wutheringwaves.kurogames.com/p/language_ko/product_info.html, part 5, read Dec 30 2026). Which substat comes up
+// is even across all 13
+const ODDS_8 = [6.7961, 7.767, 20.3883, 24.2718, 17.4757, 14.5631, 5.8252, 2.9126] as const
+const CRIT_ODDS = [23.3333, 23.3333, 23.3333, 8, 8, 8, 3, 3] as const
+
+export const SUBSTAT_TIER_ODDS: Record<SubstatKey, readonly number[]> = {
+  critRate: CRIT_ODDS,
+  critDmg: CRIT_ODDS,
+  atkPct: ODDS_8,
+  hpPct: ODDS_8,
+  defPct: ODDS_8,
+  energyRegen: ODDS_8,
+  basicDmg: ODDS_8,
+  heavyDmg: ODDS_8,
+  skillDmg: ODDS_8,
+  libDmg: ODDS_8,
+  atkFlat: [6.7961, 52.4272, 37.8641, 2.9126],
+  defFlat: [14.5631, 44.6602, 32.0388, 8.7379],
+  hpFlat: ODDS_8,
+}
+
+// The average roll as a fraction of the max roll, by how often each tier comes up
 export function avgRollPct(stat: SubstatKey): number {
   const tiers = SUBSTAT_TIERS[stat]
-  const mean = tiers.reduce((sum, tier) => sum + tier, 0) / tiers.length
+  const odds = SUBSTAT_TIER_ODDS[stat]
+  const total = odds.reduce((sum, chance) => sum + chance, 0)
+  const mean = tiers.reduce((sum, tier, i) => sum + tier * odds[i], 0) / total
   return mean / maxRoll(stat)
 }

@@ -13,6 +13,7 @@ import {
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
+import { maxRoll } from 'lib/games/genshin/goodKeys'
 import {
   defaultBuildWeights,
   genshinBuildWeights,
@@ -20,7 +21,9 @@ import {
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
+import { farmingEstimate } from 'lib/games/genshin/stats/artifactFarming'
 import {
+  artifactPotential,
   genshinBuildScore,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
@@ -42,12 +45,16 @@ import {
   ELEMENT_ACCENTS,
   genshinStatRows,
 } from 'lib/games/genshin/ui/characterStats'
-import { GenshinScoring } from 'lib/games/genshin/ui/GenshinScoring'
+import {
+  GenshinScoreAnalysis,
+  GenshinScoring,
+} from 'lib/games/genshin/ui/GenshinScoring'
 import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
+import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -185,9 +192,20 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
           key: a.id,
           label: `${a.slot[0].toUpperCase()}${a.slot.slice(1)} · ${a.setName}`,
           score: scoreArtifact(a, artifactWeights, character.id),
+          potential: artifactPotential(a, artifactWeights),
+          substats: a.substats.map((s) => ({
+            label: statLabel(s.stat),
+            rolls: maxRoll(s.stat) > 0 ? s.value / maxRoll(s.stat) : 0,
+            weight: artifactWeights[s.stat] ?? 0,
+          })),
+          farming: farmingLine(a, artifactWeights),
         })),
         rolls: sumRolls(worn.flatMap((a) => a.substats.map((s) => ({ stat: s.stat, rolls: s.rolls ?? 0 }))), statLabel, artifactWeights),
         rollUnit: 'rolls',
+        farmingNote: FARMING_NOTE,
+        benchmark: (pieces) => (
+          <GenshinScoreAnalysis character={character} worn={worn} roster={roster} artifacts={artifacts} images={images}>{pieces}</GenshinScoreAnalysis>
+        ),
       }}
       name={character.name}
       accent={character.element ? ELEMENT_ACCENTS[character.element] : undefined}
@@ -266,4 +284,19 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
         : <Text size='sm' c='dimmed'>No artifacts equipped. Pick some on the Optimizer page and equip them.</Text>}
     />
   )
+}
+
+const FARMING_NOTE = 'To beat: the average time to farm the same set, slot and main stat with more weighted rolls, spending all '
+  + '180 daily resin on its domain. An estimate from community drop rates. The Artifact Strongbox and artifacts of other '
+  + 'sets are not counted, and more weighted rolls is not always more damage.'
+
+function farmingLine(artifact: Artifact, weights: Record<string, number>): { label: string, value: string } | undefined {
+  const estimate = farmingEstimate(artifact, weights)
+  if (!estimate) return undefined
+  if (estimate.kind === 'boss') return { label: 'To beat', value: 'Boss drop, no estimate' }
+  if (estimate.kind === 'best') return { label: 'To beat', value: 'Already the best possible' }
+  const days = Math.max(1, Math.round(estimate.days))
+  // Whole runs of 20 resin
+  const resin = Math.ceil(estimate.resin / 20) * 20
+  return { label: 'To beat', value: `~${formatNumber(days)} ${days === 1 ? 'day' : 'days'} · ${formatNumber(resin)} resin` }
 }

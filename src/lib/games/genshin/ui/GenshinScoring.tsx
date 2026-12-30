@@ -9,19 +9,21 @@ import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { GenshinTeamCards } from 'lib/games/genshin/GenshinTeamCards'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
-import {
-  genshinBenchmarkVariants,
-  genshinDamageScore,
-} from 'lib/games/genshin/optimizer/analysis'
 import { genshinBuildWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   genshinDamageDefaults,
-  genshinDamageSetup,
-  genshinRole,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
+import {
+  genshinPageScore,
+  genshinScoreAnalysis,
+} from 'lib/games/genshin/optimizer/scoreAnalysis'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinBuildScore } from 'lib/games/genshin/stats/artifactScore'
+import {
+  type GenshinStatKey,
+  statLabel,
+} from 'lib/games/genshin/types'
 import type {
   Artifact,
   GenshinCharacter,
@@ -33,7 +35,11 @@ import {
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
-import type { ReactNode } from 'react'
+import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
+import {
+  type ReactNode,
+  useMemo,
+} from 'react'
 
 // The Genshin Characters page's DPS score (shared/ui/CharacterScoring.tsx): Default is the character's metadata
 // simulation or the kit alone, Custom their own scoring setup (genshin-scoring-overrides); the worn 4-piece counts in
@@ -59,16 +65,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
 
   const { settings, custom, edit } = scoring
   const fourPieceSet = fourPieceSetsOf(worn.map((a) => a.setId))[0]
-  const setup = genshinDamageSetup(character, settings, fourPieceSet, { characters: roster, artifacts })
-  const score = genshinDamageScore(
-    character,
-    worn,
-    { kind: 'damage', setup: setup.damageSetup },
-    setup.teamBuffs,
-    setup.combat,
-    genshinBenchmarkVariants(worn, genshinMetadata(character.id, 0, genshinRole(settings, { characters: roster, artifacts }))),
-    (pieces) => genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], { characters: roster, artifacts }),
-  )
+  const { setup, score } = genshinPageScore(character, worn, settings, { characters: roster, artifacts })
   if (!score) return <>{fallback}</>
 
   const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts }))
@@ -128,5 +125,45 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
         </>
       }
     />
+  )
+}
+
+// The DPS Benchmark tab under the card: why the score is what it is (shared/ui/ScoreAnalysisPanel.tsx)
+export function GenshinScoreAnalysis({ character, worn, roster, artifacts, images, children }: {
+  character: GenshinCharacter,
+  worn: Artifact[],
+  roster: GenshinCharacter[],
+  artifacts: Artifact[],
+  images: GenshinImages,
+  children?: ReactNode,
+}) {
+  const { settings } = useScoringSetup(
+    'genshin',
+    character.id,
+    genshinScoringDefaults(character.id, character.constellation),
+    genshinDamageDefaults(character.id, character.constellation),
+  )
+  // An imported presets file can change the main stats and sets too
+  const { parts, simulation } = genshinMetadata(character.id)
+  const settingsKey = JSON.stringify([settings, parts, simulation])
+  const wornKey = worn.map((artifact) => artifact.id).join()
+  const analysis = useMemo(
+    () =>
+      hasTalentData(character.id) && worn.length >= 5 && character.weapon
+        ? genshinScoreAnalysis(character, worn, settings, { characters: roster, artifacts }, images)
+        : undefined,
+    [character, wornKey, settingsKey, roster, artifacts, images],
+  )
+  return (
+    <ScoreAnalysisPanel
+      analysis={analysis}
+      noWeapon={character.weapon ? undefined : 'weapon'}
+      statLabel={(stat) => statLabel(stat as GenshinStatKey)}
+      slotLabel={(slot) => `${slot[0].toUpperCase()}${slot.slice(1)}`}
+      setName={nameFromGoodKey}
+      setIcon={(setId) => images.artifacts[setId]?.flower}
+    >
+      {children}
+    </ScoreAnalysisPanel>
   )
 }

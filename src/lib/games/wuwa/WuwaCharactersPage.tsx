@@ -54,6 +54,7 @@ import {
   toDisplayStats,
 } from 'lib/games/wuwa/stats/computeStats'
 import {
+  echoPotential,
   scoreEcho,
   wuwaBuildScore,
 } from 'lib/games/wuwa/stats/echoScore'
@@ -74,7 +75,10 @@ import {
   WEAPON_TYPES,
 } from 'lib/games/wuwa/ui/ResonatorForm'
 import { wuwaStatRows } from 'lib/games/wuwa/ui/resonatorStats'
-import { WuwaScoring } from 'lib/games/wuwa/ui/WuwaScoring'
+import {
+  WuwaScoreAnalysis,
+  WuwaScoring,
+} from 'lib/games/wuwa/ui/WuwaScoring'
 import {
   useMemo,
   useState,
@@ -205,10 +209,15 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
           key: e.id,
           label: `Cost ${e.cost} · ${ECHO_DEFINITIONS[e.defId]?.name ?? e.defId}`,
           score: scoreEcho(e, echoWeights, character.charId),
+          potential: echoPotential(e, echoWeights),
+          substats: e.substats.map((s) => ({ label: statLabel(s.stat), rolls: s.value / maxRoll(s.stat), weight: echoWeights[s.stat] ?? 0 })),
         })),
         // Echo substats roll once, so they add up in max rolls (value / its highest roll)
         rolls: sumRolls(loadout.flatMap((e) => e.substats.map((s) => ({ stat: s.stat, rolls: s.value / maxRoll(s.stat) }))), statLabel, echoWeights),
         rollUnit: 'max rolls',
+        benchmark: (pieces) => (
+          <WuwaScoreAnalysis character={character} worn={loadout} roster={roster} echoes={echoes} setIcons={images.sets}>{pieces}</WuwaScoreAnalysis>
+        ),
       }}
       name={name}
       accent={accentOf(element)}

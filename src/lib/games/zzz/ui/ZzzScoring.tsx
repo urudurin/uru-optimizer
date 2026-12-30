@@ -4,12 +4,12 @@ import {
 } from 'lib/games/shared/ui/CharacterScoring'
 import { TeamCards } from 'lib/games/shared/ui/optimizer/TeamCards'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
+import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
 import {
   EnemyCard,
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/zzz/damage/DamageCards'
-import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
   AgentData,
@@ -17,26 +17,28 @@ import type {
 } from 'lib/games/zzz/data/dataTypes'
 import type { ZzzImages } from 'lib/games/zzz/data/images'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
-  zzzBenchmarkVariants,
-  zzzDamageScore,
-} from 'lib/games/zzz/optimizer/analysis'
-import {
   zzzDamageDefaults,
-  zzzDamageSetup,
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import {
   isSupportAgent,
-  wornSets,
   zzzBuildScore,
 } from 'lib/games/zzz/optimizer/discWeights'
+import {
+  zzzPageScore,
+  zzzScoreAnalysis,
+} from 'lib/games/zzz/optimizer/scoreAnalysis'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
-import type { ReactNode } from 'react'
+import {
+  type ReactNode,
+  useMemo,
+} from 'react'
 
 // The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation or the
 // kit alone (no squad, stat screen conditions), Custom their own scoring setup (zzz-scoring-overrides); the build's
@@ -59,19 +61,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   if (worn.length < 6) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  const gear = { wEngineId: build.wEngineId ?? '', refinement: build.wEngineRefinement ?? 1 }
-  const setupFor = (list: Disc[]) => zzzDamageSetup(agent, settings, { ...gear, ...wornSets(list) }, true, { builds: roster, discs })
-  const setup = setupFor(worn)
-  const input = {
-    agent,
-    wEngine,
-    wEngineRefinement: build.wEngineRefinement ?? 1,
-    coreSkillLevel: buildCoreSkill(build),
-    conditions: settings.conditions,
-    teamEffects: setup.combatEffects,
-    discs: worn,
-  }
-  const score = zzzDamageScore(input, setup.damageSetup, zzzBenchmarkVariants(worn, zzzMetadata(agent)), setupFor)
+  const { setup, score } = zzzPageScore({ agent, wEngine, build }, worn, settings, { builds: roster, discs })
   if (!score) return <>{fallback}</>
   const gearScore = zzzBuildScore(build, worn, { builds: roster, discs })
 
@@ -133,5 +123,39 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
         </>
       }
     />
+  )
+}
+
+// The DPS Benchmark tab under the card: why the score is what it is (shared/ui/ScoreAnalysisPanel.tsx)
+export function ZzzScoreAnalysis({ agent, wEngine, build, worn, roster, discs, images, children }: {
+  agent: AgentData,
+  wEngine?: WEngineData,
+  build: ImportedBuild,
+  worn: Disc[],
+  roster: ImportedBuild[],
+  discs: Disc[],
+  images: ZzzImages,
+  children?: ReactNode,
+}) {
+  const { settings } = useScoringSetup('zzz', agent.id, zzzScoringDefaults(agent.id), zzzDamageDefaults(agent.id))
+  // An imported presets file can change the main stats and sets too
+  const { parts, simulation } = zzzMetadata(agent)
+  const settingsKey = JSON.stringify([settings, parts, simulation])
+  const wornKey = worn.map((disc) => disc.id).join()
+  const analysis = useMemo(
+    () => (worn.length >= 6 && build.wEngineId ? zzzScoreAnalysis({ agent, wEngine, build }, worn, settings, { builds: roster, discs }) : undefined),
+    [agent, wEngine?.id, build, wornKey, settingsKey, roster, discs],
+  )
+  return (
+    <ScoreAnalysisPanel
+      analysis={analysis}
+      noWeapon={build.wEngineId ? undefined : 'W-Engine'}
+      statLabel={(stat) => stat}
+      slotLabel={(slot) => `Slot ${slot}`}
+      setName={(setId) => SETS[setId]?.name ?? setId}
+      setIcon={(setId) => images.sets[setId]}
+    >
+      {children}
+    </ScoreAnalysisPanel>
   )
 }

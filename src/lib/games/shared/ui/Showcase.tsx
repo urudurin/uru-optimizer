@@ -34,6 +34,7 @@ import {
   readStorage,
   writeStorage,
 } from 'lib/games/shared/storage'
+import analysisClasses from 'lib/games/shared/ui/ScoreAnalysisPanel.module.css'
 import classes from 'lib/games/shared/ui/Showcase.module.css'
 import { useScreenshotAction } from 'lib/hooks/useScreenshotAction'
 import { Assets } from 'lib/rendering/assets'
@@ -389,16 +390,78 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
 // What the tabs under the card show, after HSR's DPS Benchmark / Substat Rolls / None tabs: each piece's score, and the
 // substat rolls of the whole build (rolls in the game's own unit) with how much the character wants each stat
 export type ShowcaseBreakdown = {
-  pieces: { key: string, label: string, score?: { percent: number, rating: string } }[],
+  pieces: {
+    key: string,
+    label: string,
+    score?: { percent: number, rating: string },
+    // The score once fully levelled (gearPotential), and each substat's rolls (1 = a highest roll) and weight
+    potential?: { avg: number, max: number },
+    substats?: { label: string, rolls: number, weight: number }[],
+    // How long farming a better one takes, for games whose drop rates are known (Genshin)
+    farming?: { label: string, value: string },
+  }[],
   rolls: { stat: string, label: string, rolls: number, weight: number }[],
   // e.g. 'rolls' (Genshin, ZZZ) or 'max rolls' (WuWa, whose substats roll once)
   rollUnit: string,
+  // The DPS Benchmark tab (shared/ui/ScoreAnalysisPanel.tsx), the first one; pieces: HSR's rarity section to put in it
+  benchmark?: (pieces: ReactNode) => ReactNode,
+  // What the pieces' farming lines mean and assume
+  farmingNote?: string,
 }
 
-type BreakdownTab = 'scores' | 'rolls' | 'none'
+type BreakdownTab = 'benchmark' | 'scores' | 'rolls' | 'none'
+
+// Each piece's rolls and what they count for, after HSR's relic rarity cards (EstimatedTbpRelicsDisplay.tsx)
+// most: the most rolls one substat can have
+function PieceRarity({ pieces, most, farmingNote }: { pieces: ShowcaseBreakdown['pieces'], most: number, farmingNote?: string }) {
+  if (pieces.length === 0) return null
+  return (
+    <div className={analysisClasses.section}>
+      <div className={analysisClasses.sectionTitle}>Gear roll quality</div>
+      <div className={analysisClasses.pieces}>
+        {pieces.map((piece) => {
+          const substats = piece.substats ?? []
+          const weighted = substats.reduce((sum, sub) => sum + sub.rolls * sub.weight, 0)
+          const percent = piece.score?.percent ?? 0
+          const growth = piece.potential && piece.potential.avg - percent > 0.1 ? piece.potential : undefined
+          return (
+            <div key={piece.key} className={analysisClasses.piece}>
+              <Text size='sm' fw={600} truncate>{piece.label}</Text>
+              {substats.map((sub) => (
+                <div key={sub.label} className={analysisClasses.pieceLine} data-unwanted={sub.weight <= 0 || undefined}>
+                  <span>{sub.label}</span>
+                  <div className={classes.bar}>
+                    <div style={{ width: `${Math.min(100, sub.rolls / most * 100)}%` }} />
+                  </div>
+                  <span>{sub.rolls.toFixed(1)}</span>
+                  <span>{`⨯ ${sub.weight.toFixed(2)}`}</span>
+                </div>
+              ))}
+              <div className={analysisClasses.pieceFoot}>
+                <span>{`Weighted rolls ${weighted.toFixed(1)}`}</span>
+                <span>{piece.score ? `Perfection ${percent.toFixed(0)}% (${piece.score.rating})` : 'Not scored'}</span>
+              </div>
+              <div className={classes.bar}>
+                <div style={{ width: `${Math.min(100, percent)}%` }} />
+              </div>
+              {growth && <Text size='xs' c='dimmed'>{`Fully levelled: ${growth.avg.toFixed(0)}% on average, ${growth.max.toFixed(0)}% at best`}</Text>}
+              {piece.farming && (
+                <div className={analysisClasses.pieceFoot}>
+                  <span>{piece.farming.label}</span>
+                  <span>{piece.farming.value}</span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {farmingNote && pieces.some((piece) => piece.farming) && <Text size='xs' c='dimmed'>{farmingNote}</Text>}
+    </div>
+  )
+}
 
 function ShowcaseTabs({ breakdown }: { breakdown: ShowcaseBreakdown }) {
-  const [tab, setTab] = useState<BreakdownTab>('scores')
+  const [tab, setTab] = useState<BreakdownTab>(breakdown.benchmark ? 'benchmark' : 'scores')
   const rolls = [...breakdown.rolls].filter((r) => r.rolls > 0).sort((a, b) => b.weight - a.weight || b.rolls - a.rolls)
   const most = Math.max(1, ...rolls.map((r) => r.rolls))
   const useful = rolls.reduce((sum, r) => sum + r.rolls * r.weight, 0)
@@ -407,11 +470,19 @@ function ShowcaseTabs({ breakdown }: { breakdown: ShowcaseBreakdown }) {
   return (
     <div className={classes.tabs}>
       <SegmentedControl
-        w={420}
+        w={breakdown.benchmark ? 560 : 420}
         value={tab}
         onChange={(value) => setTab(value as BreakdownTab)}
-        data={[{ value: 'scores', label: 'Gear scores' }, { value: 'rolls', label: 'Substat rolls' }, { value: 'none', label: 'None' }]}
+        data={[
+          ...(breakdown.benchmark ? [{ value: 'benchmark', label: 'DPS Benchmark' }] : []),
+          { value: 'scores', label: 'Gear scores' },
+          { value: 'rolls', label: 'Substat rolls' },
+          { value: 'none', label: 'None' },
+        ]}
       />
+      {tab === 'benchmark' && breakdown.benchmark?.(
+        <PieceRarity pieces={breakdown.pieces} most={breakdown.rollUnit === 'max rolls' ? 1 : 6} farmingNote={breakdown.farmingNote} />,
+      )}
       {tab === 'scores' && (
         <div className={classes.tabPanel}>
           {breakdown.pieces.map((piece) => (

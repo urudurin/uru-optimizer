@@ -1,0 +1,106 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.sectionTitle {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.notes {
+  width: 100%;
+  margin: 0;
+  padding: 10px 16px 10px 32px;
+  border-radius: 6px;
+  background: var(--layer-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Values of the four builds side by side; the character's own column stands out */
+.builds td,
+.builds th {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.builds td:first-child {
+  text-align: left;
+}
+
+.builds td[data-own],
+.builds th[data-own] {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.builds .group td {
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.statName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.setLine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.setLine img {
+  width: 22px;
+  height: 22px;
+}
+
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+.piece {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: var(--layer-2);
+  font-size: 13px;
+}
+
+.pieceLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 44px 44px;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pieceLine[data-unwanted] {
+  opacity: 0.35;
+}
+
+.pieceFoot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

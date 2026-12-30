@@ -4,6 +4,7 @@ import {
 } from 'lib/games/shared/analysis'
 import {
   benchmarkVariants,
+  type PieceOps,
   setsKey,
 } from 'lib/games/shared/benchmarkVariants'
 import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
@@ -170,8 +171,6 @@ function withCosts(echoes: Echo[], costs: Cost[]): Echo[] {
 // choice of main stats at +25
 // plainSets: false leaves out the element's set for Resonators without curated ones (support scores)
 export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadata<unknown>, plainSets = true): Echo[][] {
-  const element = CHARACTER_INFO[metadata.characterId]?.element ?? undefined
-  const elementSet = element && ELEMENT_SETS[element]
   const worn = echoes.map((echo) => echo.cost).sort((a, b) => b - a)
   const layouts = [USUAL_COSTS]
   if (
@@ -180,22 +179,27 @@ export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadat
   ) {
     layouts.push(worn)
   }
-  return layouts.flatMap((costs) =>
-    benchmarkVariants(withCosts(echoes, costs), metadata, {
-      slotOf: (echo) => String(echo.cost),
-      // Everything but other elements' DMG (Energy Regen can add damage: Brant)
-      legalMains: (cost) =>
-        Object.keys(MAIN_STAT_MAX[Number(cost) as Cost]).filter((stat) => !(ELEMENT_DMG_KEYS as readonly string[]).includes(stat) || stat === element),
-      fallbackSets: elementSet && plainSets ? [[elementSet]] : [],
-      withMain: (
-        echo,
-        stat,
-      ) => (MAIN_STAT_MAX[echo.cost]?.[stat as StatKey] === undefined ? undefined : { ...echo, mainStat: stat as StatKey, level: MAX_ECHO_LEVEL }),
-      // Different echoes, so the set counts every one
-      withSet: (echo, setId) => ({ ...echo, setId, defId: `benchmark-${echo.id}` }),
-      setPattern: setOptionPieces,
-    })
-  )
+  const ops = wuwaPieceOps(metadata, plainSets)
+  return layouts.flatMap((costs) => benchmarkVariants(withCosts(echoes, costs), metadata, ops))
+}
+
+export function wuwaPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Echo> {
+  const element = CHARACTER_INFO[metadata.characterId]?.element ?? undefined
+  const elementSet = element && ELEMENT_SETS[element]
+  return {
+    slotOf: (echo) => String(echo.cost),
+    // Everything but other elements' DMG (Energy Regen can add damage: Brant)
+    legalMains: (cost) =>
+      Object.keys(MAIN_STAT_MAX[Number(cost) as Cost]).filter((stat) => !(ELEMENT_DMG_KEYS as readonly string[]).includes(stat) || stat === element),
+    fallbackSets: elementSet && plainSets ? [[elementSet]] : [],
+    withMain: (
+      echo,
+      stat,
+    ) => (MAIN_STAT_MAX[echo.cost]?.[stat as StatKey] === undefined ? undefined : { ...echo, mainStat: stat as StatKey, level: MAX_ECHO_LEVEL }),
+    // Different echoes, so the set counts every one
+    withSet: (echo, setId) => ({ ...echo, setId, defId: `benchmark-${echo.id}` }),
+    setPattern: setOptionPieces,
+  }
 }
 
 // Stat simulation (shared/statSimulation.ts): one average roll (the tiers' mean) of each echo substat

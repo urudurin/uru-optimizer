@@ -32,6 +32,7 @@ import {
 } from 'lib/games/shared/analysis'
 import {
   benchmarkVariants,
+  type PieceOps,
   setsKey,
   setupPerSets,
 } from 'lib/games/shared/benchmarkVariants'
@@ -154,10 +155,14 @@ const ELEMENT_SETS: Record<string, string> = {
 // is) or 2 + 2, with every choice of main stats at +20
 // plainSets: false leaves out the element's sets for characters without curated ones (support scores)
 export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>, plainSets = true): Artifact[][] {
+  return benchmarkVariants(artifacts, metadata, genshinPieceOps(metadata, plainSets))
+}
+
+export function genshinPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Artifact> {
   const element = elementOfCharacter(metadata.characterId)
   const elementSet = element && ELEMENT_SETS[element]
   const elementDmg = element && `${element.toLowerCase()}Dmg`
-  return benchmarkVariants(artifacts, metadata, {
+  return {
     slotOf: (artifact) => artifact.slot,
     // Everything but other elements' DMG
     legalMains: (slot) =>
@@ -175,7 +180,7 @@ export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: Charac
     },
     withSet: (artifact, setId) => ({ ...artifact, setId, setName: nameFromGoodKey(setId) }),
     setPattern: (option) => (option.length === 1 ? [4] : option.map(() => 2)),
-  })
+  }
 }
 
 // Stat simulation (shared/statSimulation.ts): one average roll of each artifact substat

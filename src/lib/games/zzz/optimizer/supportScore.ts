@@ -3,6 +3,7 @@ import {
   type SupportPart,
   type SupportScore,
   supportScore,
+  type SupportScoreInput,
 } from 'lib/games/shared/supportScore'
 import { FACTIONS } from 'lib/games/zzz/data/factions'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
@@ -75,6 +76,12 @@ function buffPart(buff: ZzzTeamBuff, giver: SquadMember, refinement: number, own
 }
 
 export function zzzSupportScore(build: ImportedBuild, worn: Disc[]): SupportScore | undefined {
+  const input = zzzSupportInput(build, worn)
+  return input && supportScore(input)
+}
+
+// What the score is worked out from, undefined for anyone but a support with full gear
+export function zzzSupportInput(build: ImportedBuild, worn: Disc[]): SupportScoreInput<Disc, FinalStats> | undefined {
   const resolved = resolveBuild(build, worn)
   const giver = squadMember(build.agentId, build.mindscapeLevel)
   if (!resolved.ok || !giver || worn.length < 6 || !isSupportAgent(resolved.build.agent)) return undefined
@@ -84,7 +91,7 @@ export function zzzSupportScore(build: ImportedBuild, worn: Disc[]): SupportScor
     computeStats({ ...resolved.build, discs, conditions: statScreenConditions(), extraStats }).stats
   const own = statsWith(worn, {})
   const buffs = [...(AGENT_BUFFS[agent.id] ?? []), ...(W_ENGINE_TEAM_BUFFS[build.wEngineId ?? ''] ?? [])]
-  return supportScore({
+  return {
     parts: buffs.map((buff) => buffPart(buff, giver, refinement, own)),
     pieces: worn,
     variants: zzzBenchmarkVariants(worn, zzzMetadata(agent), false),
@@ -95,5 +102,5 @@ export function zzzSupportScore(build: ImportedBuild, worn: Disc[]): SupportScor
     mainOf: (disc) => disc.main.stat,
     setsOf: setsKey,
     statsWith,
-  })
+  }
 }

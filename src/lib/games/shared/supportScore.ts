@@ -85,7 +85,8 @@ export function supportScore<Piece, Stats extends object>(input: SupportScoreInp
   return memo.get(key)
 }
 
-function workOut<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>): SupportScore | undefined {
+// What the score measures and its inputs (shared/damageScore.ts) for any pieces; undefined when gear changes nothing they give
+function measure<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>) {
   const { params, stats, roll, actual, statsWith, energy } = input
   // About the most a benchmark-sized build can give of each: its rolls on one substat, as many as fit
   const { free, goal, maxPerSub } = params.benchmark
@@ -129,6 +130,20 @@ function workOut<Piece, Stats extends object>(input: SupportScoreInput<Piece, St
     damage: (extra) => worth(statsWith(pieces, extra)),
     ...(energy ? { energy: { stat: energy.stat, label: energy.label, need: energy.need, have: energy.of(statsWith(pieces, {})) } } : {}),
   })
+  return { inputFor, worthOf, measured, kinds, worn }
+}
+
+// The score's inputs for these pieces (the score analysis' main stat and set swaps, shared/scoreAnalysis.ts)
+export function supportScoreInputs<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>, lists: Piece[][]): DamageScoreInput[] {
+  const measuredParts = measure(input)
+  return measuredParts ? lists.map(measuredParts.inputFor) : []
+}
+
+function workOut<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>): SupportScore | undefined {
+  const { params, statsWith } = input
+  const parts = measure(input)
+  if (!parts) return undefined
+  const { inputFor, worthOf, measured, kinds, worn } = parts
   const score = damageScore(
     inputFor(input.pieces),
     { benchmark: { ...params.benchmark, lookahead: true }, perfect: { ...params.perfect, lookahead: true } },

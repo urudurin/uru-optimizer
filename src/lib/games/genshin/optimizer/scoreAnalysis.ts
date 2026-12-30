@@ -1,0 +1,129 @@
+import {
+  type DamageSetup,
+  rotationDamage,
+  rotationLines,
+  singleLineRotation,
+} from 'lib/games/genshin/damage/damage'
+import type { GenshinImages } from 'lib/games/genshin/data/images'
+import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
+import {
+  genshinBenchmarkVariants,
+  genshinDamageScore,
+  genshinPieceOps,
+  genshinScoreInputs,
+} from 'lib/games/genshin/optimizer/analysis'
+import {
+  type GenshinDamageSettings,
+  genshinDamageSetup,
+  genshinRole,
+} from 'lib/games/genshin/optimizer/damageSetup'
+import {
+  genshinSupportInput,
+  genshinSupportScore,
+} from 'lib/games/genshin/optimizer/supportScore'
+import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
+import {
+  type Artifact,
+  type GenshinCharacter,
+  type GenshinStatKey,
+  statLabel,
+} from 'lib/games/genshin/types'
+import { genshinStatRows } from 'lib/games/genshin/ui/characterStats'
+import { genshinOverrideMembers } from 'lib/games/genshin/ui/teammateOverrideMembers'
+import { setupPerSets } from 'lib/games/shared/benchmarkVariants'
+import { splitDamage } from 'lib/games/shared/damageBreakdown'
+import {
+  analyseScore,
+  type ScoreAnalysis,
+  teammateSetUpgrades,
+} from 'lib/games/shared/scoreAnalysis'
+import { supportScoreInputs } from 'lib/games/shared/supportScore'
+import {
+  fourPieceSetsOf,
+  type TeammateOverrides,
+} from 'lib/games/shared/teammateOverrides'
+
+type Roster = { characters: GenshinCharacter[], artifacts: Artifact[] }
+
+// The Characters page's score for this setup, with the setup itself
+export function genshinPageScore(character: GenshinCharacter, worn: Artifact[], settings: GenshinDamageSettings, roster: Roster) {
+  const setupFor = setupPerSets((pieces: Artifact[]) => genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], roster))
+  const setup = setupFor(worn)
+  const metadata = genshinMetadata(character.id, 0, genshinRole(settings, roster))
+  const variants = genshinBenchmarkVariants(worn, metadata)
+  const target = { kind: 'damage' as const, setup: setup.damageSetup }
+  const score = genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor)
+  return { setup, setupFor, metadata, variants, target, score }
+}
+
+function partsOf(setup: DamageSetup, stats: Partial<Record<GenshinStatKey, number>>) {
+  return splitDamage(
+    rotationLines(setup.characterId, setup.element, setup.rotation, setup.teamReactions, setup.teamHits, setup.fixedHits),
+    (line) => rotationDamage(stats, { ...setup, rotation: singleLineRotation(setup.rotation, line) }),
+  )
+}
+
+// Why a character's score is what it is (shared/scoreAnalysis.ts): the support score's for supports who have one
+export function genshinScoreAnalysis(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  settings: GenshinDamageSettings,
+  roster: Roster,
+  images: GenshinImages,
+): ScoreAnalysis | undefined {
+  const common = {
+    pieces: worn,
+    mainOf: (artifact: Artifact) => artifact.main.stat as string,
+    slotLabel: (slot: string) => `${slot[0].toUpperCase()}${slot.slice(1)}`,
+    statLabel: (stat: string) => statLabel(stat as GenshinStatKey),
+    critRateStat: 'critRate',
+  }
+
+  const support = genshinSupportScore(character, worn)
+  const supportInput = support && genshinSupportInput(character, worn)
+  if (support && supportInput) {
+    const metadata = genshinMetadata(character.id)
+    return analyseScore({
+      ...common,
+      kind: 'support',
+      score: support,
+      variants: supportInput.variants,
+      parts: metadata.simulation?.parts ?? metadata.parts,
+      ops: genshinPieceOps(metadata, false),
+      setPieces: 4,
+      inputsFor: (lists) => supportScoreInputs(supportInput, lists),
+      view: (pieces, extra) => ({ basic: genshinStatRows(character, supportInput.statsWith(pieces, extra)) }),
+    })
+  }
+
+  const { setup, setupFor, metadata, variants, target, score } = genshinPageScore(character, worn, settings, roster)
+  if (!score) return undefined
+  const members = genshinOverrideMembers(character.id, settings.teammates, { ...roster, images, setName: nameFromGoodKey })
+  const fourPiece = fourPieceSetsOf(worn.map((a) => a.setId))[0]
+  const damageWith = (teammateOverrides: TeammateOverrides) => {
+    const other = genshinDamageSetup(character, { ...settings, teammateOverrides }, fourPiece, roster)
+    return rotationDamage(computeGenshinStats(character, worn, {}, other.teamBuffs, other.combat).stats, other.damageSetup)
+  }
+  return analyseScore({
+    ...common,
+    kind: 'dps',
+    score,
+    variants,
+    parts: metadata.simulation?.parts ?? metadata.parts,
+    ops: genshinPieceOps(metadata),
+    setPieces: 4,
+    inputsFor: (lists) => genshinScoreInputs(character, worn, target, setup.teamBuffs, setup.combat, lists, setupFor)?.variants ?? [],
+    view: (pieces, extra) => {
+      const own = setupFor(pieces)
+      const { stats } = computeGenshinStats(character, pieces, extra, own.teamBuffs, own.combat)
+      return {
+        basic: genshinStatRows(character, computeGenshinStats(character, pieces, extra).stats),
+        combat: genshinStatRows(character, stats),
+        parts: partsOf(own.damageSetup, stats),
+        critRate: stats.critRate,
+      }
+    },
+    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith),
+  })
+}

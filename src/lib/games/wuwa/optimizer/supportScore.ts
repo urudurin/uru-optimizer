@@ -6,6 +6,7 @@ import {
   type SupportPart,
   type SupportScore,
   supportScore,
+  type SupportScoreInput,
 } from 'lib/games/shared/supportScore'
 import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
 import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
@@ -68,10 +69,16 @@ function supportParts(giver: CharacterState): SupportPart<WuwaStats>[] {
 }
 
 export function wuwaSupportScore(character: CharacterState, worn: Echo[]): SupportScore | undefined {
+  const input = wuwaSupportInput(character, worn)
+  return input && supportScore(input)
+}
+
+// What the score is worked out from, undefined for anyone but a support with full gear
+export function wuwaSupportInput(character: CharacterState, worn: Echo[]): SupportScoreInput<Echo, WuwaStats> | undefined {
   if (!isSupport(character.charId) || !isFullLoadout(worn)) return undefined
   const { rotation, teammates } = currentScoringSettings('wuwa', character.charId, wuwaScoringDefaults(character.charId))
   const need = energyRegenNeed(character.charId, rotation, teammates)
-  return supportScore({
+  return {
     parts: supportParts(character),
     pieces: worn,
     variants: wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId), false),
@@ -83,5 +90,5 @@ export function wuwaSupportScore(character: CharacterState, worn: Echo[]): Suppo
     setsOf: setsKey,
     statsWith: (echoes, extra) => computeWuwaStats(character, echoes, extra).stats,
     energy: need ? { stat: 'energyRegen', label: statLabel('energyRegen'), need, of: (stats) => stats.energyRegen } : undefined,
-  })
+  }
 }

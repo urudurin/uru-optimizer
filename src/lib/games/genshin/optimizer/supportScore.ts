@@ -42,6 +42,7 @@ import {
   type SupportPart,
   type SupportScore,
   supportScore,
+  type SupportScoreInput,
 } from 'lib/games/shared/supportScore'
 
 // A Genshin support's score (shared/supportScore.ts): the kit's and weapon's team buffs that grow with their stats, and
@@ -96,6 +97,12 @@ function supportParts(giver: GenshinCharacter, ownStats: Stats): SupportPart<Sta
 }
 
 export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[]): SupportScore | undefined {
+  const input = genshinSupportInput(character, worn)
+  return input && supportScore(input)
+}
+
+// What the score is worked out from, undefined for anyone but a support with full gear
+export function genshinSupportInput(character: GenshinCharacter, worn: Artifact[]): SupportScoreInput<Artifact, Stats> | undefined {
   if (!isSupport(character.id) || worn.length < 5) return undefined
   const { rotation, teammates, onField } = currentScoringSettings(
     'genshin',
@@ -104,7 +111,7 @@ export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[
   )
   const need = energyRechargeNeed(character.id, rotation, teammates, onField)
   const statsWith = (artifacts: Artifact[], extra: Record<string, number>): Stats => computeGenshinStats(character, artifacts, extra).stats
-  return supportScore({
+  return {
     parts: supportParts(character, statsWith(worn, {})),
     pieces: worn,
     variants: genshinBenchmarkVariants(worn, genshinMetadata(character.id), false),
@@ -116,5 +123,5 @@ export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[
     setsOf: setsKey,
     statsWith,
     energy: need ? { stat: 'energyRecharge', label: statLabel('energyRecharge'), need, of: (given) => given.energyRecharge ?? 100 } : undefined,
-  })
+  }
 }

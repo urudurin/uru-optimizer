@@ -4,6 +4,8 @@ import {
   mainStatValue,
   maxRoll,
   secondaryMainValue,
+  SUBSTAT_KEYS,
+  SUBSTAT_TIER_ODDS,
   SUBSTAT_TIERS,
   tierOf,
 } from 'lib/games/wuwa/echoStats'
@@ -50,8 +52,18 @@ describe('substat tiers', () => {
     expect(tierOf('critRate', 9.0)).toBeUndefined()
   })
 
-  it('averages tier values as a fraction of the max roll', () => {
-    expect(avgRollPct('critRate')).toBeCloseTo(0.8, 6)
-    expect(avgRollPct('atkPct')).toBeCloseTo(0.775862, 5)
+  it('has odds for every tier that add up to 100%', () => {
+    for (const stat of SUBSTAT_KEYS) {
+      expect(SUBSTAT_TIER_ODDS[stat]).toHaveLength(SUBSTAT_TIERS[stat].length)
+      expect(SUBSTAT_TIER_ODDS[stat].reduce((sum, chance) => sum + chance, 0)).toBeCloseTo(100, 2)
+    }
+  })
+
+  it('averages rolls by how often each tier comes up, as a fraction of the max roll', () => {
+    // 6.9 x 70% + 8.7 x 24% + 10.2 x 6% = 7.53 of 10.5
+    expect(avgRollPct('critRate')).toBeCloseTo(7.53 / 10.5, 5)
+    expect(avgRollPct('critDmg')).toBeCloseTo(7.53 / 10.5, 5)
+    expect(avgRollPct('atkPct')).toBeCloseTo(0.75611, 5)
+    expect(avgRollPct('atkFlat')).toBeCloseTo(0.728155, 5)
   })
 })
