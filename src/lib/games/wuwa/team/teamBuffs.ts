@@ -5,6 +5,10 @@ import {
 } from 'lib/games/shared/teammateOverrides'
 import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_TEAM_BUFFS } from 'lib/games/wuwa/damage/sequences'
+import {
+  NOT_TRIGGERED,
+  teamSetUntriggered,
+} from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   characterName,
@@ -74,9 +78,8 @@ export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
   return `${giverId}:${buff.id}`
 }
 
-function defaultSetting(buff: WuwaTeamBuff, giverId: string): WuwaBuffSetting {
-  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(giverId) : buff.offByDefault
-  if (off) return buff.toggle?.kind === 'stacks' ? 0 : false
+function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean): WuwaBuffSetting {
+  if (buff.offByDefault || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   return buff.toggle?.kind === 'stacks' ? buff.toggle.start ?? buff.toggle.max : true
 }
 
@@ -111,14 +114,17 @@ export function wuwaTeamBuffsFor(
     ) => ({ buff, setId: undefined }))
     for (const { buff, setId } of [...own, ...setBuffs]) {
       const key = settingKey(buff, id)
-      const setting = setup.settings[key] ?? defaultSetting(buff, id)
+      // A set whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
+      const untriggered = setId !== undefined && teamSetUntriggered(buff.id, id, [receiver.charId, ...setup.teammates])
+      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered)
       const base = { buff, setId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })
         continue
       }
-      if (setting === false) {
-        applied.push({ ...base, value: 0, counted: false, reason: 'Turned off' })
+      const offByKit = untriggered && setup.settings[key] === undefined
+      if (setting === false || offByKit) {
+        applied.push({ ...base, value: 0, counted: false, reason: offByKit ? NOT_TRIGGERED : 'Turned off' })
         continue
       }
       if (buff.element && buff.element !== receiverElement) {

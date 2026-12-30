@@ -1,6 +1,5 @@
 import {
   KIT_EFFECTS,
-  REEL_EFFECT,
   resolveWuwaCombat,
 } from 'lib/games/wuwa/damage/combatEffects'
 import {
@@ -161,7 +160,7 @@ describe('Tune Break Boost from a full set', () => {
     const bonus = (charId: string) => {
       const character = { charId, level: 90, sequence: 0, weaponId: null, refinement: 1, minorFortes: true, echoIds: [] } as unknown as CharacterState
       const { fullSetBonus } = wuwaDamageSetup(character, wuwaDamageDefaults(charId), [], undefined, true, { characters: [], echoes: [] })
-      return fullSetBonus?.[REEL_EFFECT.replace('set-', '')]
+      return fullSetBonus?.['reel-of-spliced-memories']
     }
     expect(bonus('lynae')).toEqual({ tuneBreakBoost: 20 })
     expect(bonus('lucy')).toBeUndefined()

@@ -1,0 +1,138 @@
+// Which Resonators can trigger each Sonata set's full-set effect. An effect with a condition starts on only when the
+// wearer's own kit meets it, or a teammate brings what it needs (Windward Pilgrimage's Aero Erosion on the target);
+// everyone else starts with it off, and can switch it on by hand. Used for the wearer's effects (damage/combatEffects.ts
+// SET_FULL_EFFECTS) and for the team buffs of a teammate's set (team/buffs.ts SET_TEAM_BUFFS).
+//
+// Hand-written from the 4.0 datamine's skill text (reviewed 2026-12-29), checked against the skill data where it says
+// (setTriggers.test.ts). Conditions any Resonator meets in an ordinary rotation (Basic Attacks, a Resonance Skill or
+// Liberation, coming in) aren't listed.
+
+const who = (...ids: string[]) => new Set(ids)
+
+const FRAZZLE = who('rover-spectro', 'phoebe', 'ciaccona', 'zani')
+// Enough of it for 10 stacks. Zani's Heliacal Ember counts for Eternal Radiance ("counted toward the Spectro Frazzle
+// stacks"); it comes from teammates' Frazzle, which her default rotation assumes too
+const FRAZZLE_STACKS = who('rover-spectro', 'phoebe', 'zani')
+const EROSION = who('ciaccona', 'cartethyia')
+const HAVOC_BANE = who('chisa', 'yangyang-xuanling')
+const FUSION_BURST = who('aemeath', 'denia')
+const GLACIO_CHAFE = who('lucilla', 'hiyuki', 'suisui')
+const ELECTRO_FLARE = who('buling', 'rover-electro', 'hsin')
+const TUNE_RUPTURE = who('lynae', 'aemeath', 'anna')
+// Mornye and Lucielle only respond to Tune states, they don't inflict them
+const TUNE_STRAIN = who('lynae', 'luuk-herssen', 'denia', 'qingxiao')
+const HACK = who('rebecca', 'lucy')
+const UNISON = who('hsin', 'suoming', 'jinhsi')
+// Heal the team; Taoqi, Anna, Danjin and Cartethyia heal only themselves
+const HEALERS = who(
+  'verina',
+  'baizhi',
+  'the-shorekeeper',
+  'mornye',
+  'suisui',
+  'lily',
+  'lucielle',
+  'youhu',
+  'buling',
+  'chisa',
+  'brant',
+  'cantarella',
+  'iuno',
+  'jianxin',
+  'rover-aero',
+  'rover-electro',
+)
+// Gain a Shield again and again while attacking, so the short stacks stay up
+const SHIELDED = who('augusta', 'iuno', 'jingran')
+// "holds up to 0 Resonance Energy"
+const NO_ENERGY = who('phrolova', 'lucilla')
+const ECHO_SKILL_DMG = who('galbrena', 'phrolova', 'qiuyuan', 'sigrika')
+// Skills "considered as casting Echo Skill"; anyone else casts one now and then, for a few seconds of effect
+const ECHO_SKILL_CASTS = who('cantarella', 'phrolova', 'qiuyuan', 'lucilla')
+const ECHO_AND_HEAVY = who('galbrena', 'qiuyuan')
+const COORDINATED = who(
+  'verina',
+  'baizhi',
+  'mortefi',
+  'yinlin',
+  'yuanwu',
+  'zhezhi',
+  'cantarella',
+  'hsin',
+  'suoming',
+  'lucielle',
+)
+const LIBERATION_DMG = who('hiyuki')
+const SELF_HEAL_AND_CONCORD = who('anna')
+// Heal and spend HP themselves
+const HEAL_AND_SPEND_HP = who('lucielle', 'buling')
+
+const inflictsAnyStatus = (id: string) => [FRAZZLE_STACKS, FRAZZLE, HAVOC_BANE, FUSION_BURST, GLACIO_CHAFE, ELECTRO_FLARE, EROSION].some((list) => list.has(id))
+
+// Rover: Aero turns the statuses teammates put on the target into Aero Erosion
+const inflictsErosion = (id: string, team: string[]) => EROSION.has(id) || (id === 'rover-aero' && team.some(inflictsAnyStatus))
+const inflictsTuneState = (id: string) => TUNE_RUPTURE.has(id) || TUNE_STRAIN.has(id)
+
+// team: the Resonator's teammates, without themselves
+type Trigger = (id: string, team: string[]) => boolean
+const oneOf = (...lists: Set<string>[]): Trigger => (id) => lists.some((list) => list.has(id))
+
+export const SET_TRIGGERS: Record<string, Trigger> = {
+  // The wearer's effects
+  'set-reel-of-spliced-memories': inflictsTuneState,
+  'set-rejuvenating-glow': oneOf(HEALERS),
+  'set-eternal-radiance-crit': oneOf(FRAZZLE),
+  'set-eternal-radiance-spectro': (id, team) => [id, ...team].some((one) => FRAZZLE_STACKS.has(one)),
+  'set-gusts-of-welkin': inflictsErosion,
+  'set-windward-pilgrimage': (id, team) => [id, ...team].some((one) => inflictsErosion(one, [id, ...team].filter((other) => other !== one))),
+  'set-dream-of-the-lost': oneOf(NO_ENERGY),
+  'set-crown-of-valor': oneOf(SHIELDED),
+  'set-law-of-harmony': oneOf(ECHO_SKILL_CASTS),
+  'set-flamewings-shadow': oneOf(ECHO_AND_HEAVY),
+  'set-thread-of-severed-fate': oneOf(HAVOC_BANE),
+  'set-trailblazing-star': oneOf(FUSION_BURST, TUNE_RUPTURE),
+  'set-chromatic-foam': oneOf(FUSION_BURST),
+  'set-sound-of-true-name': oneOf(ECHO_SKILL_DMG),
+  'set-wishes-of-quiet-snowfall-glacio': oneOf(GLACIO_CHAFE),
+  'set-wishes-of-quiet-snowfall-crit': (id) => GLACIO_CHAFE.has(id) && LIBERATION_DMG.has(id),
+  'set-shadow-of-shattered-dreams': oneOf(HACK),
+  'set-song-of-feathered-trace-xuanling': oneOf(HAVOC_BANE),
+  'set-heart-of-evils-purge': oneOf(TUNE_STRAIN),
+  'set-lamp-of-nether-road': oneOf(SHIELDED),
+  'set-heart-of-sworn-vigil': oneOf(ELECTRO_FLARE, UNISON),
+  'set-flash-of-electric-reflection': oneOf(ELECTRO_FLARE),
+  'set-flower-of-tinged-yearning': oneOf(HEALERS),
+}
+
+// The team buffs of a teammate's set, with that teammate as the Resonator and the rest as their team
+export const SET_TEAM_TRIGGERS: Record<string, Trigger> = {
+  'set-reel-of-spliced-memories': inflictsTuneState,
+  'set-rejuvenating-glow': oneOf(HEALERS),
+  'set-empyrean-anthem': oneOf(COORDINATED),
+  'set-gusts-of-welkin': inflictsErosion,
+  'set-halo-of-starry-radiance': oneOf(HEALERS),
+  'set-chromatic-foam': oneOf(FUSION_BURST),
+  'set-song-of-feathered-trace': oneOf(GLACIO_CHAFE),
+  'set-flash-of-electric-reflection': oneOf(ELECTRO_FLARE),
+  'set-flower-of-tinged-yearning': oneOf(HEALERS),
+  'set-thorns-of-ambition': oneOf(SELF_HEAL_AND_CONCORD),
+  'set-vow-for-tomorrow': oneOf(HEAL_AND_SPEND_HP),
+}
+
+export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
+
+// The wearer's set effects that start other than their usual way: off when the kit can't trigger them, and Flower of
+// Tinged Yearning at 1 for healers who never get Unison
+export function setEffectStarts(charId: string, teammates: string[]): Record<string, boolean | number> {
+  const team = teammates.filter((id) => id !== charId)
+  const starts: Record<string, boolean | number> = {}
+  for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team)) starts[id] = false
+  if (HEALERS.has(charId) && !UNISON.has(charId)) starts['set-flower-of-tinged-yearning'] = 1
+  return starts
+}
+
+// Whether a teammate's set buff starts off because their kit can't trigger it
+export function teamSetUntriggered(buffId: string, giverId: string, team: string[]): boolean {
+  const trigger = SET_TEAM_TRIGGERS[buffId]
+  return trigger !== undefined && !trigger(giverId, team.filter((id) => id !== giverId))
+}

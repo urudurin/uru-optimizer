@@ -215,8 +215,6 @@ export function dealsStatus(charId: string, kind?: StatusKind): boolean {
 // Tune Break Boost every Resonator who responds to Tune or Hack states starts with (datamine baseproperty.json
 // WeaknessMastery 10)
 const STARTS_WITH_BOOST = new Set(['lynae', 'mornye', 'luuk-herssen', 'aemeath', 'denia', 'rebecca', 'lucy', 'qingxiao', 'lucielle', 'anna'])
-// Those who inflict Tune Rupture or Tune Strain - Shifting; Lucy and Rebecca inflict Hack - Shifting
-export const inflictsTune = (charId: string) => STARTS_WITH_BOOST.has(charId) && charId !== 'lucy' && charId !== 'rebecca'
 
 export const baseTuneBreakBoost = (charId: string) => (STARTS_WITH_BOOST.has(charId) ? 10 : 0)
 

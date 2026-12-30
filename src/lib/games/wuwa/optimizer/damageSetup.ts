@@ -5,7 +5,6 @@ import {
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
 import {
-  REEL_EFFECT,
   resolveWuwaCombat,
   resolveWuwaSetEffects,
 } from 'lib/games/wuwa/damage/combatEffects'
@@ -16,7 +15,7 @@ import {
   type Rotation,
 } from 'lib/games/wuwa/damage/damage'
 import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
-import { inflictsTune } from 'lib/games/wuwa/damage/statusDamage'
+import { setEffectStarts } from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { prepareWuwaCharacter } from 'lib/games/wuwa/stats/computeStats'
@@ -94,8 +93,7 @@ export function wuwaDamageSetup(
       combatBonus[stat] = (combatBonus[stat] ?? 0) + value
     }
   }
-  const setSettings = inflictsTune(character.charId) ? combatSettings : { [REEL_EFFECT]: false, ...combatSettings }
-  const setEffects = resolveWuwaSetEffects(shownSets, character.sequence, setSettings, teamResult.sharedSets)
+  const setEffects = resolveWuwaSetEffects(shownSets, character.sequence, combatSettings, teamResult.sharedSets, setEffectStarts(character.charId, teammates))
   const fullSetBonus = byDamage ? setEffects.bonusBySet : undefined
   const damageSetup = {
     charId: character.charId,

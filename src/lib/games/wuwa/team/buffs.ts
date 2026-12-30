@@ -43,7 +43,7 @@ export type WuwaTeamBuff = {
   label: string,
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in
-  offByDefault?: boolean | ((giverId: string) => boolean),
+  offByDefault?: boolean,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only counts for Resonators of this element
@@ -450,7 +450,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     },
   ],
   // "Upon inflicting Glacio Chafe, ... a 0.1% increase in ATK to Resonators in the team for every 1% of the Resonator's
-  // Energy Regen, up to 25%, lasting 10s". Only Glacio Resonators inflict it
+  // Energy Regen, up to 25%, lasting 10s"
   'song-of-feathered-trace': [
     {
       id: 'set-song-of-feathered-trace',
@@ -458,7 +458,6 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'atkPct',
       wearerToo: true,
       toggle: { kind: 'switch', label: 'After they inflict Glacio Chafe' },
-      offByDefault: (giverId) => CHARACTER_INFO[giverId]?.element !== 'glacioDmg',
       value: (c) => (on(c) ? Math.min(25, c.giverStats.energyRegen / 10) : 0),
       confidence: 'sourced',
     },

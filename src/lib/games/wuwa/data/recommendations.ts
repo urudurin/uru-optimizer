@@ -15,7 +15,8 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'carlotta': [['frosty-resolve'], ['freezing-frost']],
   'hiyuki': [['wishes-of-quiet-snowfall'], ['freezing-frost']],
   'lingyang': [['freezing-frost'], ['frosty-resolve']],
-  'lucilla': [['wishes-of-quiet-snowfall'], ['freezing-frost']],
+  // Holds 0 Resonance Energy, so Dream of the Lost is always on; no Resonance Liberation DMG for Snowfall's Crit Rate
+  'lucilla': [['freezing-frost', 'dream-of-the-lost'], ['freezing-frost'], ['wishes-of-quiet-snowfall']],
   'sanhua': [['freezing-frost'], ['frosty-resolve'], ['moonlit-clouds']],
   // Inklit Spirits are Coordinated Attacks
   'zhezhi': [['freezing-frost'], ['empyrean-anthem'], ['moonlit-clouds']],
@@ -73,7 +74,7 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'jiyan': [['sierra-gale']],
   // Inflicts Tune Strain
   'qingxiao': [['heart-of-evils-purge'], ['sierra-gale']],
-  // Heavy Attack and Echo Skill DMG; Law of Harmony also raises the team's Echo Skill DMG
+  // Heavy Attack and Echo Skill DMG, and casts Echo Skills; Law of Harmony also raises the team's Echo Skill DMG
   'qiuyuan': [['sound-of-true-name'], ['sierra-gale', 'law-of-harmony'], ['sierra-gale']],
   // Aero Erosion only in place of a teammate's statuses, so not Windward Pilgrimage; heals with the Liberation
   'rover-aero': [['sierra-gale'], ['rejuvenating-glow']],

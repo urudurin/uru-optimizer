@@ -1,4 +1,5 @@
 import { NO_SET } from 'lib/games/shared/teammateOverrides'
+import { NOT_TRIGGERED } from 'lib/games/wuwa/damage/setTriggers'
 import {
   ECHO_DEFINITIONS,
   SONATA_SETS,
@@ -84,7 +85,7 @@ describe('team buffs from full sets', () => {
         ['gusts-of-welkin', 15, 'jiyan', 'ciaccona'],
         ['flaming-clawprint', 15, 'changli', 'lupa'],
         ['chromatic-foam', 25, 'changli', 'denia'],
-        ['flash-of-electric-reflection', 25, 'hsin', 'yinlin'],
+        ['flash-of-electric-reflection', 25, 'hsin', 'buling'],
       ] as const
     ) {
       expect(total(helped, { [giver]: setId }), setId).toBe(value)
@@ -113,12 +114,18 @@ describe('team buffs from full sets', () => {
     expect(wuwaDamageSetup(hsin, settings, [], undefined, true, data).damageSetup.typeBonus).toEqual({ echo: 4 })
   })
 
+  it('starts off when the teammate\'s kit can\'t trigger it, and can be switched on', () => {
+    expect(total('hsin', { yinlin: 'rejuvenating-glow' })).toBe(0)
+    expect(fromSets('hsin', { yinlin: 'rejuvenating-glow' }).sets[0]).toMatchObject({ counted: false, reason: NOT_TRIGGERED })
+    expect(total('hsin', { yinlin: 'rejuvenating-glow' }, { 'yinlin:set-rejuvenating-glow': true })).toBe(15)
+  })
+
   it('gives the same set from two teammates once', () => {
     const { result, sets } = fromSets('changli', { verina: 'moonlit-clouds', yinlin: 'moonlit-clouds' })
     // Verina's own 20% and one 22.5%
     expect(result.bonus.atkPct).toBe(42.5)
     expect(sets.filter((entry) => entry.counted)).toHaveLength(1)
-    expect(total('changli', { verina: 'moonlit-clouds', yinlin: 'rejuvenating-glow' })).toBe(37.5)
+    expect(total('changli', { verina: 'moonlit-clouds', baizhi: 'rejuvenating-glow' })).toBe(37.5)
   })
 
   it('takes a team-wide set effect off the Resonator\'s own copy of the set', () => {
@@ -132,10 +139,10 @@ describe('team buffs from full sets', () => {
     expect(bonusOf('changli', {})['flaming-clawprint']).toEqual({ fusionDmg: 15, libDmg: 20 })
     expect(bonusOf('changli', { lupa: 'flaming-clawprint' })['flaming-clawprint']).toEqual({ fusionDmg: 0, libDmg: 20 })
     // The wearer's extra 15% stays
-    expect(bonusOf('jiyan', { ciaccona: 'gusts-of-welkin' })['gusts-of-welkin']).toEqual({ aeroDmg: 15 })
+    expect(bonusOf('cartethyia', { ciaccona: 'gusts-of-welkin' })['gusts-of-welkin']).toEqual({ aeroDmg: 15 })
     expect(bonusOf('changli', { verina: 'rejuvenating-glow' })['rejuvenating-glow']).toBeUndefined()
     // Buffs for the incoming Resonator are separate from the wearer's
-    expect(bonusOf('changli', { denia: 'chromatic-foam' })['chromatic-foam']).toEqual({ fusionDmg: 10 })
+    expect(bonusOf('aemeath', { denia: 'chromatic-foam' })['chromatic-foam']).toEqual({ fusionDmg: 10 })
   })
 
   it('counts a picked set instead of the worn one, without needing echoes', () => {

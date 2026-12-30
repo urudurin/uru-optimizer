@@ -9,6 +9,7 @@ import type {
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
+import { NOT_TRIGGERED } from 'lib/games/wuwa/damage/setTriggers'
 import { STATUS_KITS } from 'lib/games/wuwa/damage/statusKits'
 import type { Bonus } from 'lib/games/wuwa/stats/computeStats'
 
@@ -1087,14 +1088,13 @@ export function resolveWuwaCombat(charId: string, sequence: number, settings: Re
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
-// (Midnight Veil), raise Outro DMG (Lingering Tunes) or the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect is situational (offByDefault). They count per loadout only when its set is complete
-// (different echoes), and only when ranking by rotation damage
+// (Midnight Veil), raise Outro DMG (Lingering Tunes) or the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect
+// is situational (offByDefault) or the wearer's kit can't trigger it (damage/setTriggers.ts). They count per loadout only
+// when its set is complete (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
-// Off for Resonators who can't inflict either (optimizer/damageSetup.ts)
-export const REEL_EFFECT = 'set-reel-of-spliced-memories'
 export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'reel-of-spliced-memories': [{
-    id: REEL_EFFECT,
+    id: 'set-reel-of-spliced-memories',
     label: 'Reel of Spliced Memories 5pc: Tune Break Boost +20 for 30s after inflicting Tune Rupture or Tune Strain - Shifting',
     toggle: { kind: 'switch', label: 'After Tune Rupture or Tune Strain' },
     bonus: () => ({ tuneBreakBoost: 20 }),
@@ -1406,26 +1406,33 @@ export type WuwaResolvedSets = {
   bonusBySet: Record<string, Bonus>,
 }
 
+// starts: effects that start other than their usual way for this Resonator (damage/setTriggers.ts setEffectStarts)
 // shared: what a teammate's copy of a set already gives (WuwaTeamResult.sharedSets), taken off that set's own bonus
 export function resolveWuwaSetEffects(
   shownSets: string[],
   sequence: number,
   settings: Record<string, boolean | number>,
   shared: Record<string, Bonus> = {},
+  starts: Record<string, boolean | number> = {},
 ): WuwaResolvedSets {
   const bonusBySet: Record<string, Bonus> = {}
   for (const [setId, effects] of Object.entries(SET_FULL_EFFECTS)) {
-    const bonus = resolveEffects(effects, sequence, settings).bonus
+    const bonus = resolveEffects(effects, sequence, settings, starts).bonus
     for (const [stat, value] of Object.entries(shared[setId] ?? {}) as [keyof Bonus, number][]) {
       if (bonus[stat]) bonus[stat] = Math.max(0, bonus[stat] - value)
     }
     if (Object.values(bonus).some((value) => value)) bonusBySet[setId] = bonus
   }
-  const applied = shownSets.flatMap((setId) => resolveEffects(SET_FULL_EFFECTS[setId] ?? [], sequence, settings).applied)
+  const applied = shownSets.flatMap((setId) => resolveEffects(SET_FULL_EFFECTS[setId] ?? [], sequence, settings, starts).applied)
   return { applied, bonusBySet }
 }
 
-function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings: Record<string, boolean | number>): WuwaResolvedCombat {
+function resolveEffects(
+  effects: WuwaCombatEffect[],
+  sequence: number,
+  settings: Record<string, boolean | number>,
+  starts: Record<string, boolean | number> = {},
+): WuwaResolvedCombat {
   const resolved: WuwaResolvedCombat = {
     applied: [],
     bonus: {},
@@ -1442,13 +1449,19 @@ function resolveEffects(effects: WuwaCombatEffect[], sequence: number, settings:
     amplifyPerBoost: [],
   }
   for (const effect of effects) {
-    const setting = settings[effect.id] ?? defaultEffectSetting(effect)
+    const start = starts[effect.id] === false && effect.toggle?.kind === 'stacks' ? 0 : starts[effect.id]
+    const setting = settings[effect.id] ?? start ?? defaultEffectSetting(effect)
     if ((effect.minSequence ?? 0) > sequence) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Sequence ${effect.minSequence}` })
       continue
     }
     const counted = setting !== false && setting !== 0
-    resolved.applied.push({ effect, setting, counted, reason: counted ? undefined : 'Turned off' })
+    resolved.applied.push({
+      effect,
+      setting,
+      counted,
+      reason: counted ? undefined : settings[effect.id] === undefined && starts[effect.id] === false ? NOT_TRIGGERED : 'Turned off',
+    })
     if (!counted) continue
     const context = { sequence, setting }
     for (const [stat, value] of Object.entries(effect.bonus?.(context) ?? {}) as [keyof Bonus, number][]) {
