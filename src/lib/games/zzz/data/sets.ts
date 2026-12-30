@@ -28,7 +28,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'astral-voice',
     name: 'Astral Voice',
     twoPiece: twoPiece('Astral Voice', ZzzStats.ATK_P, 10),
-    fourPiece: [inCombat('Astral Voice', ZzzStats.ELEMENT_DMG, 24, '3 Astral stacks')],
+    fourPiece: [inCombat('Astral Voice', ZzzStats.ELEMENT_DMG, 24, '3 Astral stacks, for whoever enters by Quick Assist', { when: 'quickAssist' })],
     fourPieceModeled: true,
   },
   // These two from genshin-optimizer's 3.4 update (pull request 3366, not merged yet)
@@ -52,8 +52,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'bunny-in-wonderland',
     name: 'Bunny in Wonderland',
     twoPiece: twoPiece('Bunny in Wonderland', ZzzStats.HP_P, 10),
-    // Its squad DMG Bonus needs a Defense wearer; team/buffs.ts
-    fourPiece: [],
+    fourPiece: [inCombat('Bunny in Wonderland', ZzzStats.ELEMENT_DMG, 18, '3 stacks, Defense wearer', { specialty: 'Defense' })],
     fourPieceModeled: true,
   },
   'chaos-jazz': {
@@ -120,9 +119,12 @@ const GO_SETS: Record<string, SetData> = {
   'king-of-the-summit': {
     id: 'king-of-the-summit',
     name: 'King of the Summit',
-    // Daze; the 4-piece's squad CRIT DMG is in team/buffs.ts
+    // Daze
     twoPiece: [],
-    fourPiece: [],
+    fourPiece: [
+      inCombat('King of the Summit', ZzzStats.CRIT_DMG, 15, 'after an EX Special or Chain Attack', { specialty: 'Stun' }),
+      inCombat('King of the Summit', ZzzStats.CRIT_DMG, 15, '50% CRIT Rate', { specialty: 'Stun', minStat: { stat: 'critRate', atLeast: 50 } }),
+    ],
     fourPieceModeled: true,
   },
   'moonlight-lullaby': {

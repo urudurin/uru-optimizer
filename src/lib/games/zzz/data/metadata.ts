@@ -16,6 +16,7 @@ import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { parseImportedZzzPresets } from 'lib/games/zzz/data/importedPresets'
 import {
   type BuildPreset,
+  curatedMainStats,
   getPreset,
   PRESETS,
 } from 'lib/games/zzz/data/presets'
@@ -50,7 +51,8 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
   const preset = getPreset(agent)
   const rotation = defaultRotation(agent.id)
   const weights = weightsFromPriority(preset.substatPriority)
-  const parts = Object.fromEntries(Object.entries(preset.mainStats).filter(([, stats]) => stats.length > 0))
+  // Only the ones picked for this agent: a specialty's usual ones mustn't limit the benchmark
+  const parts = Object.fromEntries(Object.entries(curatedMainStats({ source: preset.source, parts: preset.mainStats })).filter(([, stats]) => stats.length > 0))
   const metadata: ZzzMetadata = {
     characterId: agent.id,
     stats: weights,

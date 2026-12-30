@@ -17,11 +17,12 @@ import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
 import { withOverride } from 'lib/games/zzz/team/teamBuffs'
 import type { Disc } from 'lib/games/zzz/types'
 
-const FIGHTING: ActiveConditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true }
+const FIGHTING: ActiveConditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }
 
 // What a teammate's own damage gains or loses in another 4-piece (Teammate set upgrades): their worn discs as if they were of
 // that set, with their default rotation in this squad. Their gear's conditions count as
-// met (on the field, in an Ether Veil, after Freeze), like the set lists assume. Not known without their W-Engine and six discs. The third agent's damage isn't counted
+// met (on the field, in an Ether Veil, after Freeze), like the set lists assume, except that they swap in without a Quick Assist: those
+// are for the agent they buff (Astral Voice). Not known without their W-Engine and six discs. The third agent's damage isn't counted
 export function zzzTeammateChange(
   agentId: string,
   settings: Pick<ZzzDamageSettings, 'teammates' | 'enemy'> & { teammateOverrides: TeammateOverrides },

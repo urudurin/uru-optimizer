@@ -68,12 +68,12 @@ export type ComputeResult = {
 }
 
 export function defaultConditions(): ActiveConditions {
-  return { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false }
+  return { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }
 }
 
 // What the in-game agent stat screen shows: out of combat, so nothing that needs the agent on the field or an Ether Veil applies
 export function statScreenConditions(): ActiveConditions {
-  return { onField: false, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false }
+  return { onField: false, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }
 }
 
 // Rounds the way the stat screen shows values

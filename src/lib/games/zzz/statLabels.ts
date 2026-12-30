@@ -10,6 +10,7 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   inEtherVeil: 'Inside an Ether Veil',
   veilTriggered: 'Ether Veil just activated',
   freezeOrShatter: 'A squad member applied Freeze or triggered Shatter',
+  quickAssist: 'Entered the field by Quick Assist',
 }
 
 export const CORE_SKILL_OPTIONS = CORE_SKILL_NAMES.map((label, i) => ({ value: String(i), label: `Core Skill ${label}` }))

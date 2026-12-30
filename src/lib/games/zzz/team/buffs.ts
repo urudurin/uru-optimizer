@@ -1075,7 +1075,9 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   ],
 }
 
-// By disc set id (the slugified name, data/sets.ts)
+// By disc set id (the slugified name, data/sets.ts), checked against the in-game text (Dec 30 2026, genshin-optimizer's
+// disc_<Set>_gen.json). Yunkui Tales isn't one: its Sheer DMG is the wearer's only, though genshin-optimizer's sheet gives
+// it to the squad
 export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
   'swing-jazz': [{
     id: 'swing-jazz',
@@ -1088,9 +1090,10 @@ export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
   }],
   'astral-voice': [{
     id: 'astral-voice',
-    label: 'Astral Voice 4-piece: DMG Bonus per Astral stack',
+    label: 'Astral Voice 4-piece: DMG +8% per Astral stack, only for the agent who enters by Quick Assist',
     stat: ZzzStats.ELEMENT_DMG,
-    toggle: { kind: 'stacks', label: 'Astral stacks (max 3)', max: () => 3 },
+    // One stack per Quick Assist, for 15s. Astra Yao keeps setting them off; the others do about once a turn (our estimate)
+    toggle: { kind: 'stacks', label: 'Astral stacks on entering (max 3)', max: () => 3, start: (giver) => (giver.agentId === '1311' ? 3 : 1) },
     value: (c) => (typeof c.setting === 'number' ? 8 * c.setting : 0),
     nonStacking: 'astral-voice',
     confidence: 'sourced',
@@ -1115,13 +1118,13 @@ export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
     nonStacking: 'king-of-the-summit',
     confidence: 'sourced',
   }],
-  'yunkui-tales': [{
-    id: 'yunkui-tales-sheer',
-    label: 'Yunkui Tales 4-piece: Sheer DMG at 3 stacks',
-    stat: 'sheerDmg',
-    toggle: { kind: 'switch', label: '3 stacks' },
-    value: (c) => (switchOn(c) ? 10 : 0),
-    nonStacking: 'yunkui-tales',
+  'proto-punk': [{
+    id: 'proto-punk',
+    label: 'Proto Punk 4-piece: DMG +15% after a Defensive or Evasive Assist',
+    stat: ZzzStats.ELEMENT_DMG,
+    toggle: { kind: 'switch', label: 'After a Defensive or Evasive Assist' },
+    value: (c) => (switchOn(c) ? 15 : 0),
+    nonStacking: 'proto-punk',
     confidence: 'sourced',
   }],
   'bloodwing-nocturne': [{

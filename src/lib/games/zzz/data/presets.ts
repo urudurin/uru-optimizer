@@ -51,6 +51,39 @@ const CRIT_SUBS = [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG]
 // Assault, Astral Voice, Hormone Punk's half uptime, Shining Aria's stunned enemy)
 const OWN_SWEEP = 'Our own, from comparing sets and main stats with the damage calculator and the skill text'
 
+// 4-pieces for Support and Defense agents, worn for what they give the squad (Dec 30 2026, unverified). Ranked by the
+// agent's and a fitting main damage dealer's rotation damage together, two damage dealers each: Moonlight Lullaby 18% for
+// Supports, Bunny in Wonderland 18% for Defense agents, Swing Jazz and Proto Punk 15% for anyone, so the first is also the
+// longest lasting (25s against 10-12s). Two agents with the same set don't add up, hence the others. The 2-piece raises what
+// the agent's buff or shield grows with
+const supportSets = (twoPiece: string): SetChoice[] => ['moonlight-lullaby', 'swing-jazz'].map((fourPiece) => ({ fourPiece, twoPiece }))
+const defenseSets = (twoPiece: string): SetChoice[] => ['bunny-in-wonderland', 'proto-punk', 'swing-jazz'].map((fourPiece) => ({ fourPiece, twoPiece }))
+
+export const SQUAD_SETS: Record<string, SetChoice[]> = {
+  // Nicole: her DEF shred is fixed, so Energy Regen for more EX Specials
+  '1031': [{ fourPiece: 'moonlight-lullaby', twoPiece: 'swing-jazz' }, { fourPiece: 'swing-jazz', twoPiece: 'moonlight-lullaby' }],
+  // Soukaku, Lucy, Yuzuha: ATK
+  '1131': supportSets('astral-voice'),
+  '1151': supportSets('astral-voice'),
+  '1411': supportSets('astral-voice'),
+  // Rina: PEN Ratio
+  '1211': supportSets('puffer-electro'),
+  // Astra Yao: she keeps setting off Quick Assists, so Astral Voice reaches its 24% for whoever enters by one
+  '1311': [{ fourPiece: 'astral-voice', twoPiece: 'hormone-punk' }, ...supportSets('astral-voice')],
+  // Lucia: HP
+  '1451': supportSets('yunkui-tales'),
+  // Caesar: her shield grows with Impact
+  '1071': defenseSets('shockstar-disco'),
+  // Ben: DEF
+  '1121': defenseSets('soul-rock'),
+  // Seth and Pan Yinhu: ATK
+  '1271': defenseSets('hormone-punk'),
+  '1421': defenseSets('hormone-punk'),
+  // Zhao and Robin: HP
+  '1341': defenseSets('yunkui-tales'),
+  '1661': defenseSets('yunkui-tales'),
+}
+
 export const PRESETS: Record<string, BuildPreset> = {
   // Miyabi
   '1091': {
@@ -119,7 +152,7 @@ export const PRESETS: Record<string, BuildPreset> = {
   },
   // Robin: a buffer, so what her Core Skill scales on rather than damage
   '1661': {
-    sets: [],
+    sets: SQUAD_SETS['1661'],
     mainStats: {
       4: [ZzzStats.HP_P],
       5: [ZzzStats.HP_P],
@@ -154,7 +187,7 @@ export const PRESETS: Record<string, BuildPreset> = {
   },
   // Sunna: a buffer, so the ATK her Core Skill shares rather than damage
   '1491': {
-    sets: [{ fourPiece: 'moonlight-lullaby', twoPiece: 'astral-voice' }, { fourPiece: 'astral-voice', twoPiece: 'moonlight-lullaby' }],
+    sets: supportSets('astral-voice'),
     mainStats: {
       4: [ZzzStats.ATK_P],
       5: [ZzzStats.ATK_P],
@@ -165,7 +198,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     buffer: true,
     thenBy: ['energyRegen'],
     notes:
-      'She gives the squad 30% of her stat screen ATK, up to 3,500 ATK. Past that go for Energy Regen. Don\'t wear the 4-piece another support in the squad already has. Moonlight Lullaby needs an EX Special or Ultimate, Astral Voice a Quick Assist',
+      'She gives the squad 30% of her stat screen ATK, up to 3,500 ATK. Past that go for Energy Regen. Don\'t wear the 4-piece another support in the squad already has. Moonlight Lullaby needs an EX Special or Ultimate, Swing Jazz a Chain Attack or Ultimate',
     source: 'Our own, from her skill text and the stat calculator',
     confidence: 'unverified',
     reviewed: '2026-12-29',
@@ -298,14 +331,17 @@ const GENERIC_SOURCE = 'Generic default for the specialty'
 export function getPreset(agent: AgentData): BuildPreset {
   const preset = PRESETS[agent.id]
   if (preset) return preset
+  const squadSets = SQUAD_SETS[agent.id]
   return {
     // Specialties newer than this list (Armorer) start from the Attack one
     ...(SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack),
-    sets: [],
-    notes: `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
+    sets: squadSets ?? [],
+    notes: squadSets
+      ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. The main stats are a generic ${agent.specialty} starting point`
+      : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
     source: GENERIC_SOURCE,
     confidence: 'unverified',
-    reviewed: '2026-10-25',
+    reviewed: squadSets ? '2026-12-30' : '2026-10-25',
   }
 }
 

@@ -22,7 +22,7 @@ import {
 // and double count percent bonuses, so only CRIT, Anomaly, Impact, PEN and Energy Regen are compared against it
 const parsed = parseZzzBuildsExport(exportFixture)
 
-function statsFor(agentId: string, conditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true }) {
+function statsFor(agentId: string, conditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }) {
   const build = parsed.builds.find((b) => b.agentId === agentId)
   if (!build) throw new Error(`No build for ${agentId} in the fixture`)
   const resolved = resolveBuild(build, parsed.discs)
