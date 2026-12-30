@@ -163,6 +163,8 @@ export type LineBuff = LineScope & {
   multiplier?: number[] | FromStat,
   amplify?: number,
   atkPct?: number,
+  // Flat ATK that grows with another stat (Brant's, in Aflame)
+  atk?: FromStat,
   // Enemy DEF ignored by these lines, added to the enemy card's
   defIgnore?: number,
   // "Targets take 40% more DMG from her": a multiplier of its own
@@ -527,7 +529,7 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
       dmgBonus += valueOf(buff.dmgBonus, stats, level)
       multiplier += group.count * valueOf(buff.multiplier, stats, level)
       amplify += buff.amplify ?? 0
-      if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * (buff.atkPct ?? 0) / 100
+      if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * (buff.atkPct ?? 0) / 100 + valueOf(buff.atk, stats, level)
     }
     const crit = 1 + Math.min(Math.max(critRate, 0), 100) / 100 * (critDmg - 100) / 100
     total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit * group.scale

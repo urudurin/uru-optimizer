@@ -82,6 +82,19 @@ describe('WuWa 4.0', () => {
     }
   })
 
+  it('gives Brant ATK from Energy Regen above 150%, more in Aflame, up to 280%', () => {
+    const at = (energyRegen: number) => ({ ...stats, energyRegen })
+    // 200%: 50 x 20 = 1,000 ATK in Aflame on top of 1,000, 50 x 12 = 600 outside it and on the Liberation itself
+    expect(gain('brant', 'Returned from Ashes', {}, at(200))).toBeCloseTo(2, 6)
+    expect(gain('brant', 'Returned from Ashes', { 'brant-my-moment': false }, at(200))).toBeCloseTo(1.6, 6)
+    const liberation = characterHits('brant').find((h) => h.section === 'liberation')!
+    expect(resolveWuwaCombat('brant', 0, {}).lineBuffs.some((buff) => lineReaches(buff, liberation))).toBe(false)
+    expect(gain('brant', 'Returned from Ashes', {}, at(150))).toBeCloseTo(1, 6)
+    // Capped at 2,600 and 1,560
+    expect(gain('brant', 'Returned from Ashes', {}, at(400))).toBeCloseTo(3.6, 6)
+    expect(gain('brant', 'Returned from Ashes', { 'brant-my-moment': false }, at(400))).toBeCloseTo(2.56, 6)
+  })
+
   it('gives Crit from Energy Regen to the named lines only, up to its cap', () => {
     // 200% Energy Regen: +50 Crit Rate, +100 Crit DMG
     expect(gain('lily', 'Intro Skill - Eternal Bloom')).toBeCloseTo(crit(60, 250) / crit(10, 150), 6)
@@ -148,7 +161,7 @@ describe('WuWa 4.0', () => {
     expect(buffs({ ...lucielle, echoIds: [...lucielle.echoIds.slice(0, 4), null] })).toEqual({})
   })
 
-  it('finds Jingran\'s and Mornye\'s best loadout with stat-scaled damage, as brute force does', () => {
+  it('finds Jingran\'s, Mornye\'s and Brant\'s best loadout with stat-scaled damage, as brute force does', () => {
     const defs = ['polemos', 'ceto', 'spiny-saucer', 'iron-roar', 'boomie-zoomie', 'deep-digger', 'scavenging-miner']
     const mains: StatKey[] = ['hpPct', 'atkPct', 'defPct']
     const subs: [SubstatKey, number][] = [['energyRegen', 12.4], ['hpPct', 11.6], ['critDmg', 21], ['critRate', 10.5], ['defPct', 14.7]]
@@ -157,7 +170,7 @@ describe('WuWa 4.0', () => {
       id: `e${i}`,
       substats: [0, 1].map((n) => ({ stat: subs[(i + 2 * n) % 5][0], value: subs[(i + 2 * n) % 5][1] })),
     }))
-    for (const charId of ['jingran', 'mornye']) {
+    for (const charId of ['jingran', 'mornye', 'brant']) {
       const character = resonator(charId)
       const { lineBuffs, statsFromStats } = resolveWuwaCombat(charId, 0, {})
       const setup: DamageSetup = { charId, characterLevel: 90, rotation: wuwaMetadata(charId).rotation, enemy: DEFAULT_ENEMY, lineBuffs, statsFromStats }

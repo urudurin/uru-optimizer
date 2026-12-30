@@ -331,6 +331,18 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     label: 'Trial by Fire and Tide: Fusion DMG +15%',
     bonus: () => ({ fusionDmg: 15 }),
     confidence: 'sourced',
+  }, {
+    id: 'brant-theatrical-moment',
+    label: 'Theatrical Moment: ATK +12 per 1% Energy Regen above 150%, up to 1,560 (280%)',
+    statsFromStats: [{ to: 'atk', stat: 'energyRegen', above: 150, upTo: 280, per: 12 }],
+    confidence: 'sourced',
+  }, {
+    // Aflame starts once the Liberation has hit and ends after Returned from Ashes, so the Liberation and Intro stay at 12
+    id: 'brant-my-moment',
+    label: '"My" Moment: in Aflame, ATK +20 per 1% instead of 12, up to 2,600 (not on his Intro and Liberation)',
+    toggle: { kind: 'switch', label: 'In Aflame, after his Liberation' },
+    lineBuffs: () => (['normal', 'skill', 'forte'] as const).map((section) => ({ section, atk: { stat: 'energyRegen', above: 150, upTo: 280, per: 8 } })),
+    confidence: 'sourced',
   }],
   'cantarella': [{
     id: 'cantarella-poison',
