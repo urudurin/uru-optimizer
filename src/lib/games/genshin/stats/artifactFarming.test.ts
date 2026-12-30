@@ -3,7 +3,7 @@ import {
   SUBSTAT_STATS,
 } from 'lib/games/genshin/goodKeys'
 import {
-  chanceOfMore,
+  ARTIFACT_ODDS,
   farmingEstimate,
   MAIN_STAT_CHANCES,
   SUBSTAT_ODDS,
@@ -12,6 +12,7 @@ import type {
   Artifact,
   GenshinStatKey,
 } from 'lib/games/genshin/types'
+import { chanceOfMore as chanceWith } from 'lib/games/shared/pieceOdds'
 import { seededRandom } from 'lib/games/shared/sampleData'
 import {
   describe,
@@ -20,6 +21,8 @@ import {
 } from 'vitest'
 
 const WEIGHTS = { critRate: 1, critDmg: 1, atkPct: 0.75, atk: 0.25, energyRecharge: 0.5 }
+
+const chanceOfMore = (main: GenshinStatKey, weights: Record<string, number>, toBeat: number) => chanceWith(main, weights, toBeat, ARTIFACT_ODDS)!
 
 const artifact = (rolls: Partial<Record<GenshinStatKey, number>>, change: Partial<Artifact> = {}): Artifact => ({
   id: 'a',

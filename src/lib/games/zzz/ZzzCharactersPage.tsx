@@ -15,6 +15,7 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
+import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -67,6 +68,10 @@ import {
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
+import {
+  BATTERY_PER_RUN,
+  discEstimate,
+} from 'lib/games/zzz/stats/discFarming'
 import {
   discPotential,
   scoreDisc,
@@ -280,9 +285,11 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
               score: scoreDisc(d, discWeights, agent),
               potential: discPotential(d, discWeights),
               substats: d.substats.map((s) => ({ label: s.stat, rolls: s.rolls, weight: discWeights[s.stat] ?? 0 })),
+              farming: farmingLine(d, discWeights),
             })),
             rolls: sumRolls(worn.flatMap((d) => d.substats.map((s) => ({ stat: s.stat, rolls: s.rolls }))), (stat) => stat, discWeights),
             rollUnit: 'rolls',
+            farmingNote: FARMING_NOTE,
             ...(agent
               ? {
                 benchmark: (pieces: ReactNode) => (
@@ -475,4 +482,19 @@ function AgentHeading({ entry, status }: { entry: RosterAgent, status: string })
       </Group>
     </div>
   )
+}
+
+const FARMING_NOTE = 'To beat (est.): our best estimate, not fully researched. The average time to farm the same set, slot and '
+  + 'main stat with more weighted rolls, spending all 240 daily battery on its Routine Cleanup at level 60. ZZZ\'s real odds '
+  + 'aren\'t published, so this assumes 2 S-rank discs per run and that every main stat and substat is equally likely. Discs '
+  + 'you craft are not counted, and more weighted rolls is not always more damage.'
+
+function farmingLine(disc: Disc, weights: Record<string, number>): { label: string, value: string } | undefined {
+  const estimate = discEstimate(disc, weights)
+  if (!estimate) return undefined
+  const label = 'To beat (est.)'
+  if (estimate.kind === 'best') return { label, value: 'Already the best possible' }
+  const days = Math.max(1, Math.round(estimate.days))
+  const battery = Math.ceil(estimate.battery / BATTERY_PER_RUN) * BATTERY_PER_RUN
+  return { label, value: `~${formatNumber(days)} ${days === 1 ? 'day' : 'days'} · ${formatNumber(battery)} battery` }
 }

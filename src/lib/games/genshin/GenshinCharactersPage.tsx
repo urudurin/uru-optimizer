@@ -286,17 +286,18 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
   )
 }
 
-const FARMING_NOTE = 'To beat: the average time to farm the same set, slot and main stat with more weighted rolls, spending all '
-  + '180 daily resin on its domain. An estimate from community drop rates. The Artifact Strongbox and artifacts of other '
+const FARMING_NOTE =
+  'To beat (est.): our best estimate, not fully researched. The average time to farm the same set, slot and main stat with more weighted rolls, spending all '
+  + '180 daily resin on its domain. The drop rates are community figures. The Artifact Strongbox and artifacts of other '
   + 'sets are not counted, and more weighted rolls is not always more damage.'
 
 function farmingLine(artifact: Artifact, weights: Record<string, number>): { label: string, value: string } | undefined {
   const estimate = farmingEstimate(artifact, weights)
   if (!estimate) return undefined
-  if (estimate.kind === 'boss') return { label: 'To beat', value: 'Boss drop, no estimate' }
-  if (estimate.kind === 'best') return { label: 'To beat', value: 'Already the best possible' }
+  if (estimate.kind === 'boss') return { label: 'To beat (est.)', value: 'Boss drop, no estimate' }
+  if (estimate.kind === 'best') return { label: 'To beat (est.)', value: 'Already the best possible' }
   const days = Math.max(1, Math.round(estimate.days))
   // Whole runs of 20 resin
   const resin = Math.ceil(estimate.resin / 20) * 20
-  return { label: 'To beat', value: `~${formatNumber(days)} ${days === 1 ? 'day' : 'days'} · ${formatNumber(resin)} resin` }
+  return { label: 'To beat (est.)', value: `~${formatNumber(days)} ${days === 1 ? 'day' : 'days'} · ${formatNumber(resin)} resin` }
 }
