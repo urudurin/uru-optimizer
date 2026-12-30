@@ -1,5 +1,6 @@
 import {
   ANASTASYA_NEW_WORLD,
+  type CombatParty,
   DANICA_GUARD_ATK,
   DANICA_GUARD_CAP,
   NICOLE_GRACE_ATK,
@@ -15,6 +16,7 @@ import {
   MOONSIGN,
   NICOLE_PROJECTION,
   type SpecialKind,
+  type TalentLevels,
 } from 'lib/games/genshin/damage/damage'
 import { healing } from 'lib/games/genshin/data/healers'
 import {
@@ -59,9 +61,18 @@ export type BuffTarget =
 
 export type BuffToggle =
   // offByDefault: starts off (it depends on something the page can't tell, like who is a Moonsign character)
-  | { kind: 'switch', label: string, offByDefault?: boolean }
-  // A count from 0 to max (Fanfare points), beginning at max unless start says otherwise
-  | { kind: 'stacks', label: string, max: (giver: GenshinCharacter) => number, step: number, start?: (giver: GenshinCharacter) => number }
+  // onWith: whether it starts on, from the party (it wins over offByDefault where the party is known)
+  | { kind: 'switch', label: string, offByDefault?: boolean, onWith?: (party: CombatParty, giver: GenshinCharacter) => boolean }
+  // A count from 0 to max (Fanfare points), beginning at max unless start says otherwise. startWith: where it begins in
+  // a known party (how many Geo members there are)
+  | {
+    kind: 'stacks',
+    label: string,
+    max: (giver: GenshinCharacter) => number,
+    step: number,
+    start?: (giver: GenshinCharacter) => number,
+    startWith?: (party: CombatParty, giver: GenshinCharacter) => number,
+  }
   // Which element, for swirl and crystallize effects
   | { kind: 'element', label: string, options: Element[] }
 
@@ -102,7 +113,15 @@ export type BuffStat =
   | 'reactionCrit'
   | 'reactionFlat'
   | 'hitBuff'
+  | TalentLevelKey
   | SpecialStat
+
+// Talent levels the giver's kit adds for the party (Tartaglia's Normal Attack level)
+export type TalentLevelKey = `talentLevel:${keyof TalentLevels}`
+
+export function isTalentLevel(stat: BuffStat): stat is TalentLevelKey {
+  return stat.startsWith('talentLevel:')
+}
 
 export function isSpecialStat(stat: BuffStat): stat is SpecialStat {
   return stat.startsWith('special')
@@ -124,6 +143,9 @@ export type BuffContext = {
   // The giver's own stats (stat screen, no other buffs) and base ATK (character + weapon)
   giverStats: Partial<Record<GenshinStatKey, number>>,
   giverBaseAtk: number,
+  // Their base HP and DEF, for what a weapon adds to their own stats first
+  giverBaseHp?: number,
+  giverBaseDef?: number,
   receiver: GenshinCharacter,
   // The toggle's value: true/false, a stack count, or an element
   setting: BuffSetting,
@@ -157,6 +179,10 @@ export type TeamBuff = {
   // or kinds of attack, by their DMG Bonus stat (Yun Jin)
   flatCategories?: GenshinStatKey[],
   flatTriggers?: number,
+  // For hitFlat: the giver's buff (its id) whose stacks toggle says how many hits (Illuga's A4 on his Nightingale's Song)
+  flatTriggersOf?: string,
+  // For hitFlat: its hit count also runs out on this kind's hits (Nightingale's Song on Geo and Lunar-Crystallize hits)
+  sharesHitsWith?: SpecialKind,
   // For specialFlat: its stacks toggle is how many hits get the flat DMG (Lauma's Pale Hymn, Illuga's Nightingale's Song)
   capsHits?: boolean,
   // For extraHit: the hit's name, and flat DMG each one adds
@@ -755,6 +781,28 @@ const JAHODA_BUFFS: TeamBuff[] = [
   })),
 ]
 
+const needsGleam = ({ moonsign }: BuffContext) => (moonsign >= 2 ? undefined : 'Needs Moonsign: Ascendant Gleam')
+
+const countOf = (party: CombatParty, elements: Element[]) => party.elements.filter((element) => elements.includes(element)).length
+
+// Nightingale's Song: 21 stacks from Illuga's Burst and 5 per Geo Construct, up to 15 more, with someone who makes them.
+// Its Geo and Lunar-Crystallize hits use the same stacks
+const CONSTRUCT_MAKERS = new Set(['Albedo', 'AratakiItto', 'Kachina', 'Ningguang', 'TravelerGeo', 'Zhongli'])
+const SONG_STACKS: BuffToggle = {
+  kind: 'stacks',
+  label: 'Nightingale\'s Song stacks',
+  max: () => 36,
+  step: 1,
+  startWith: ({ members = [] }) => (members.some(({ id }) => CONSTRUCT_MAKERS.has(id)) ? 36 : 21),
+}
+const HYDRO_GEO: BuffToggle = {
+  kind: 'stacks',
+  label: 'Hydro and Geo members',
+  max: () => 3,
+  step: 1,
+  startWith: (party) => Math.min(3, countOf(party, ['Hydro', 'Geo'])),
+}
+
 const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
   Columbina: [{
     id: 'columbina-burst-lunar',
@@ -796,8 +844,8 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: 'special:lunarbloom',
-      value: ({ giver }) => (giver.constellation >= 2 ? 40 : 0),
-      blockedBy: needsConstellation(2),
+      value: ({ giver, moonsign }) => (giver.constellation >= 2 && moonsign >= 2 ? 40 : 0),
+      blockedBy: (c) => needsConstellation(2)(c) ?? needsGleam(c),
       confidence: 'sourced',
     },
     {
@@ -806,8 +854,8 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: 'specialCritRate:lunarbloom',
-      value: ({ giver }) => (ascensionOf(giver) >= 1 ? 10 : 0),
-      blockedBy: needsAscension(1),
+      value: ({ giver, moonsign }) => (ascensionOf(giver) >= 1 && moonsign >= 2 ? 10 : 0),
+      blockedBy: (c) => needsAscension(1)(c) ?? needsGleam(c),
       toggle: { kind: 'switch', label: 'After her Skill' },
       confidence: 'sourced',
     },
@@ -817,8 +865,8 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: 'specialCritDmg:lunarbloom',
-      value: ({ giver }) => (ascensionOf(giver) >= 1 ? 20 : 0),
-      blockedBy: needsAscension(1),
+      value: ({ giver, moonsign }) => (ascensionOf(giver) >= 1 && moonsign >= 2 ? 20 : 0),
+      blockedBy: (c) => needsAscension(1)(c) ?? needsGleam(c),
       toggle: { kind: 'switch', label: 'After her Skill' },
       confidence: 'sourced',
     },
@@ -841,8 +889,8 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       target: 'active',
       stage: 'premod',
       stat: 'lunarBonus',
-      value: ({ giver }) => (giver.constellation >= 6 ? 20 : 0),
-      blockedBy: needsConstellation(6),
+      value: ({ giver, moonsign }) => (giver.constellation >= 6 && moonsign >= 2 ? 20 : 0),
+      blockedBy: (c) => needsConstellation(6)(c) ?? needsGleam(c),
       toggle: { kind: 'switch', label: 'Ascendant Gleam' },
       confidence: 'sourced',
     },
@@ -873,50 +921,52 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
     id: 'illuga-burst-lunarcrystallize',
     label:
       'Shadowless Reflection: Nightingale\'s Song, the active member\'s Lunar-Crystallize hits add a share of his Elemental Mastery by Burst level, one stack each (21, up to 15 more from Geo Constructs)',
-    target: 'team',
+    target: 'active',
     stage: 'premod',
     stat: 'specialFlat:lunarcrystallize',
     capsHits: true,
     value: ({ giver, giverStats, setting }) => setting === 0 ? 0 : (ILLUGA_SONG_EM[burstLevel(giver, 3) - 1] ?? 0) * (giverStats.elementalMastery ?? 0),
-    toggle: { kind: 'stacks', label: 'Nightingale\'s Song stacks', max: () => 36, step: 1 },
+    toggle: SONG_STACKS,
     confidence: 'confirmed',
   }, {
     // The user's screenshots of his whole kit (Oct 30 2026); amounts by Burst level from genshin-optimizer
     id: 'illuga-burst-geo',
     label:
       'Shadowless Reflection: Nightingale\'s Song, the active member\'s Geo hits add a share of his Elemental Mastery by Burst level, one stack each (21, up to 15 more from Geo Constructs)',
-    target: 'team',
+    target: 'active',
     stage: 'premod',
     stat: 'hitFlat',
     flatElements: ['Geo'],
+    sharesHitsWith: 'lunarcrystallize',
     value: ({ giver, giverStats }) => (ILLUGA_SONG_GEO_EM[burstLevel(giver, 3) - 1] ?? 0) / 100 * (giverStats.elementalMastery ?? 0),
-    toggle: { kind: 'stacks', label: 'Nightingale\'s Song stacks', max: () => 36, step: 1 },
+    toggle: SONG_STACKS,
     confidence: 'confirmed',
   }, {
     id: 'illuga-a4-geo',
     label:
-      'Demonhunter\'s Dusk: Nightingale\'s Song adds 7/14/24% more of his Elemental Mastery to Geo hits with 1/2/3 Hydro or Geo members (counted for the 21 Burst stacks)',
-    target: 'team',
+      'Demonhunter\'s Dusk: Nightingale\'s Song adds 7/14/24% more of his Elemental Mastery to Geo hits with 1/2/3 Hydro or Geo members (on the same stacks)',
+    target: 'active',
     stage: 'premod',
     stat: 'hitFlat',
     flatElements: ['Geo'],
-    flatTriggers: 21,
+    flatTriggersOf: 'illuga-burst-geo',
+    sharesHitsWith: 'lunarcrystallize',
     value: ({ giver, giverStats, setting }) =>
       ascensionOf(giver) >= 4 && typeof setting === 'number' ? ([0, 0.07, 0.14, 0.24][setting] ?? 0) * (giverStats.elementalMastery ?? 0) : 0,
     blockedBy: needsAscension(4),
-    toggle: { kind: 'stacks', label: 'Hydro and Geo members', max: () => 3, step: 1 },
+    toggle: HYDRO_GEO,
     confidence: 'confirmed',
   }, {
     // The A1 and A4 below are from the user's in-game screenshots (Oct 30 2026)
     id: 'illuga-a4-lunarcrystallize',
     label: 'Demonhunter\'s Dusk: Nightingale\'s Song adds 48/96/160% more of his Elemental Mastery to Lunar-Crystallize hits with 1/2/3 Hydro or Geo members',
-    target: 'team',
+    target: 'active',
     stage: 'premod',
     stat: 'specialFlat:lunarcrystallize',
     value: ({ giver, giverStats, setting }) =>
       ascensionOf(giver) >= 4 && typeof setting === 'number' ? ([0, 0.48, 0.96, 1.6][setting] ?? 0) * (giverStats.elementalMastery ?? 0) : 0,
     blockedBy: needsAscension(4),
-    toggle: { kind: 'stacks', label: 'Hydro and Geo members', max: () => 3, step: 1 },
+    toggle: HYDRO_GEO,
     confidence: 'confirmed',
   }, {
     id: 'illuga-a1-crit',
@@ -944,8 +994,8 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
     target: 'others',
     stage: 'premod',
     stat: 'elementalMastery',
-    value: ({ giver }) => (ascensionOf(giver) >= 1 ? (giver.constellation >= 6 ? 80 : 50) : 0),
-    blockedBy: needsAscension(1),
+    value: ({ giver, moonsign }) => (ascensionOf(giver) >= 1 && moonsign >= 2 ? (giver.constellation >= 6 ? 80 : 50) : 0),
+    blockedBy: (c) => needsAscension(1)(c) ?? needsGleam(c),
     toggle: { kind: 'switch', label: 'Lightkeeper\'s Oath at Ascendant Gleam' },
     confidence: 'confirmed',
   }],
@@ -998,6 +1048,16 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
     },
   ],
 }
+
+// Chevreuse's Coordinated Tactics
+const needsOverloadParty = ({ elements }: BuffContext) =>
+  elements.every((element) => element === 'Pyro' || element === 'Electro') && elements.includes('Pyro') && elements.includes('Electro')
+    ? undefined
+    : 'Needs a party of only Pyro and Electro, one of each at least'
+
+// Nilou's Golden Chalice's Bounty
+const chaliceParty = ({ elements }: CombatParty) =>
+  elements.every((element) => element === 'Dendro' || element === 'Hydro') && elements.includes('Dendro') && elements.includes('Hydro')
 
 export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
   // Mona's Hexerei: Secret Rite, from the user's screenshots (Oct 30 2026)
@@ -1176,8 +1236,8 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: (c) => (receiverElement(c, ['Pyro', 'Electro']) ? `resShred:${receiverElement(c, ['Pyro', 'Electro'])}` as EnemyDebuffKey : undefined),
-      value: ({ giver }) => (ascensionOf(giver) >= 1 ? 40 : 0),
-      blockedBy: (c) => needsAscension(1)(c) ?? onlyFor(['Pyro', 'Electro'])(c),
+      value: (c) => (ascensionOf(c.giver) >= 1 && !needsOverloadParty(c) ? 40 : 0),
+      blockedBy: (c) => needsAscension(1)(c) ?? onlyFor(['Pyro', 'Electro'])(c) ?? needsOverloadParty(c),
       toggle: { kind: 'switch', label: 'After Overloaded (Pyro + Electro party only)' },
       confidence: 'sourced',
     },
@@ -1236,7 +1296,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     stat: (c) => (receiverElement(c, ['Cryo', 'Hydro']) ? `resShred:${receiverElement(c, ['Cryo', 'Hydro'])}` as EnemyDebuffKey : undefined),
     value: ({ giver, setting }) => (ascensionOf(giver) >= 4 && typeof setting === 'number' ? [0, 5, 10, 15, 55][setting] ?? 0 : 0),
     blockedBy: (c) => needsAscension(4)(c) ?? onlyFor(['Cryo', 'Hydro'])(c),
-    toggle: { kind: 'stacks', label: 'Hydro and Cryo members', max: () => 4, step: 1 },
+    toggle: { kind: 'stacks', label: 'Hydro and Cryo members', max: () => 4, step: 1, startWith: (party) => countOf(party, ['Hydro', 'Cryo']) },
     confidence: 'sourced',
   }],
   Faruzan: [
@@ -1337,8 +1397,9 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       target: 'active',
       stage: 'premod',
       stat: 'geoDmg',
-      value: () => 15,
-      toggle: { kind: 'switch', label: '3 Geo members, in the field', offByDefault: true },
+      value: ({ elements }) => (elements.filter((element) => element === 'Geo').length >= 3 ? 15 : 0),
+      blockedBy: () => 'Needs 3 Geo members',
+      toggle: { kind: 'switch', label: 'In Gorou\'s field' },
       confidence: 'sourced',
     },
     {
@@ -1360,7 +1421,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'critDmg',
       value: (c) => (c.giver.constellation >= 6 && c.receiver.element === 'Geo' && typeof c.setting === 'number' ? [0, 10, 20, 40][c.setting] ?? 0 : 0),
       blockedBy: (c) => needsConstellation(6)(c) ?? onlyFor(['Geo'])(c),
-      toggle: { kind: 'stacks', label: 'Geo members', max: () => 3, step: 1 },
+      toggle: { kind: 'stacks', label: 'Geo members', max: () => 3, step: 1, startWith: (party) => Math.min(3, countOf(party, ['Geo'])) },
       confidence: 'sourced',
     },
   ],
@@ -1652,7 +1713,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'elementalMastery',
       value: ({ giver }) => (ascensionOf(giver) >= 1 ? 100 : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'switch', label: 'Golden Chalice\'s Bounty, hit by Dendro', offByDefault: true },
+      toggle: { kind: 'switch', label: 'Golden Chalice\'s Bounty, hit by Dendro', offByDefault: true, onWith: chaliceParty },
       confidence: 'confirmed',
     },
     {
@@ -1663,7 +1724,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'bloomBonus',
       value: ({ giver, giverStats }) => ascensionOf(giver) >= 4 ? Math.min(400, Math.max(0, (giverStats.hp ?? 0) - 30000) / 1000 * 9) : 0,
       blockedBy: needsAscension(4),
-      toggle: { kind: 'switch', label: 'Golden Chalice\'s Bounty (Dendro and Hydro party)', offByDefault: true },
+      toggle: { kind: 'switch', label: 'Golden Chalice\'s Bounty (Dendro and Hydro party)', offByDefault: true, onWith: chaliceParty },
       confidence: 'confirmed',
     },
   ],
@@ -1730,88 +1791,18 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
 // The Lunar characters' buffs go with any others they have (Mona's Hexerei is in the list above)
 for (const [id, buffs] of [...Object.entries(LUNAR_KIT_BUFFS), ...Object.entries(MORE_BUFFS)]) CHARACTER_BUFFS[id] = [...(CHARACTER_BUFFS[id] ?? []), ...buffs]
 
-const byRefinement = (r1: number, step: number) => (giver: GenshinCharacter) => r1 + step * ((giver.weapon?.refinement ?? 1) - 1)
-
-// By GOOD weapon key
-export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
-  TorrentsOfSpring: [{
-    id: 'torrents-of-spring',
-    label: 'Torrents of Spring: Attendant\'s Measure, the active member\'s Stellar-Conduct DMG +20%, twice that once enhanced',
-    target: 'active',
-    stage: 'premod',
-    stat: 'special:stellarconduct',
-    value: ({ giver, setting }) => (typeof setting === 'number' ? setting * byRefinement(20, 5)(giver) : 0),
-    toggle: { kind: 'stacks', label: '1 active, 2 enhanced', max: () => 2, step: 1 },
-    confidence: 'sourced',
-  }],
-  ThrillingTalesOfDragonSlayers: [
-    {
-      id: 'ttds',
-      label: 'Thrilling Tales of Dragon Slayers: ATK% for the next character on the field',
-      target: 'next',
-      stage: 'premod',
-      stat: 'atkPct',
-      value: ({ giver }) => byRefinement(24, 6)(giver),
-      toggle: { kind: 'switch', label: 'Switched in after the wearer' },
-      nonStacking: 'ttds',
-      confidence: 'sourced',
-    },
-  ],
-  FreedomSworn: [
-    {
-      id: 'freedom-sworn-atk',
-      label: 'Freedom-Sworn: Millennial Movement ATK%',
-      target: 'team',
-      stage: 'premod',
-      stat: 'atkPct',
-      value: ({ giver }) => byRefinement(20, 5)(giver),
-      toggle: { kind: 'switch', label: 'Millennial Movement active' },
-      nonStacking: 'millennial-movement-atk',
-      confidence: 'sourced',
-    },
-  ],
-  SongOfBrokenPines: [
-    {
-      id: 'song-of-broken-pines-atk',
-      label: 'Song of Broken Pines: Millennial Movement ATK%',
-      target: 'team',
-      stage: 'premod',
-      stat: 'atkPct',
-      value: ({ giver }) => byRefinement(20, 5)(giver),
-      toggle: { kind: 'switch', label: 'Millennial Movement active' },
-      nonStacking: 'millennial-movement-atk',
-      confidence: 'sourced',
-    },
-  ],
-  ElegyForTheEnd: [
-    {
-      id: 'elegy-em',
-      label: 'Elegy for the End: Millennial Movement Elemental Mastery',
-      target: 'team',
-      stage: 'premod',
-      stat: 'elementalMastery',
-      value: ({ giver }) => byRefinement(100, 25)(giver),
-      toggle: { kind: 'switch', label: 'Millennial Movement active' },
-      nonStacking: 'millennial-movement-em',
-      confidence: 'sourced',
-    },
-    {
-      id: 'elegy-atk',
-      label: 'Elegy for the End: Millennial Movement ATK%',
-      target: 'team',
-      stage: 'premod',
-      stat: 'atkPct',
-      value: ({ giver }) => byRefinement(20, 5)(giver),
-      toggle: { kind: 'switch', label: 'Millennial Movement active' },
-      nonStacking: 'millennial-movement-atk',
-      confidence: 'sourced',
-    },
-  ],
-}
-
 // By GOOD set key, for a wearer with 4 pieces
 const ownElementDmg = ({ receiver }: BuffContext) => (receiver.element ? ELEMENT_DMG_STAT[receiver.element] : undefined)
 const needsHexerei = ({ giver }: BuffContext) => (HEXEREI.has(giver.id) ? undefined : 'Needs a Hexerei wearer')
+
+// The different Gleaming Moon effects teammates give. The receiver's own set adds its share itself (combatEffects.ts)
+const GLEAMING_MOON: BuffToggle = {
+  kind: 'stacks',
+  label: 'Gleaming Moon effects',
+  max: () => 2,
+  step: 1,
+  startWith: ({ moonsign, gleamingMoon = [] }) => (moonsign > 0 ? gleamingMoon.length : 0),
+}
 
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
   // The wearer's element +20% for the party; with 2 Hexerei members +40%, for the element on the field too
@@ -1860,7 +1851,7 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       stage: 'premod',
       stat: 'elementalMastery',
       value: ({ setting }) => (typeof setting === 'number' ? 60 * setting : 0),
-      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: () => 2, step: 1 },
+      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: () => 2, step: 1, startWith: ({ moonsign }) => Math.min(2, moonsign) },
       nonStacking: 'gleaming-moon-devotion',
       confidence: 'sourced',
     },
@@ -1871,7 +1862,7 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       stage: 'premod',
       stat: 'lunarBonus',
       value: ({ setting }) => (typeof setting === 'number' ? 10 * setting : 0),
-      toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: () => 2, step: 1 },
+      toggle: GLEAMING_MOON,
       nonStacking: 'gleaming-moon-lunar',
       confidence: 'sourced',
     },
@@ -1883,8 +1874,19 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
     stage: 'premod',
     stat: 'lunarBonus',
     value: ({ setting }) => (typeof setting === 'number' ? 10 * setting : 0),
-    toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: () => 2, step: 1 },
+    toggle: GLEAMING_MOON,
     nonStacking: 'gleaming-moon-lunar',
+    confidence: 'sourced',
+  }],
+  DeepwoodMemories: [{
+    id: 'deepwood-4pc-team',
+    label: 'Deepwood Memories 4-piece: the enemy\'s Dendro RES -30% after the wearer\'s Skill or Burst hits, off the field too',
+    target: 'team',
+    stage: 'premod',
+    stat: 'resShred:Dendro',
+    value: () => 30,
+    toggle: { kind: 'switch', label: 'Enemy hit by the wearer\'s Skill or Burst' },
+    nonStacking: 'deepwood',
     confidence: 'sourced',
   }],
   ViridescentVenerer: [
@@ -2047,7 +2049,17 @@ export const RESONANCE_BUFFS: Partial<Record<Element, TeamBuff[]>> = {
       stage: 'premod',
       stat: 'allDmg',
       value: () => 15,
-      toggle: { kind: 'switch', label: 'Protected by a shield' },
+      toggle: { kind: 'switch', label: 'Protected by a shield, or Moondrifts nearby' },
+      confidence: 'sourced',
+    },
+    {
+      id: 'resonance-geo-shred',
+      label: 'Enduring Rock: the enemy\'s Geo RES -20% for 15s after a shielded (or near Moondrifts) member\'s hits',
+      target: 'team',
+      stage: 'premod',
+      stat: 'resShred:Geo',
+      value: () => 20,
+      toggle: { kind: 'switch', label: 'Protected by a shield, or Moondrifts nearby' },
       confidence: 'sourced',
     },
   ],

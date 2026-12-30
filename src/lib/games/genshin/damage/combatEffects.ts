@@ -21,7 +21,10 @@ import {
   songHealing,
 } from 'lib/games/genshin/team/buffHelpers'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
-import { ownShares } from 'lib/games/genshin/team/ownShare'
+import {
+  ownShares,
+  ownWeaponShares,
+} from 'lib/games/genshin/team/ownShare'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -46,10 +49,10 @@ import {
 type Stats = Partial<Record<GenshinStatKey, number>>
 
 export type EffectToggle =
-  // offByDefault: starts off (the default rotation doesn't use it)
-  | { kind: 'switch', label: string, offByDefault?: boolean }
-  // start: where it begins, when that isn't the most
-  | { kind: 'stacks', label: string, max: number, start?: (character: GenshinCharacter) => number }
+  // offByDefault: starts off (the default rotation doesn't use it). onWith: whether it starts on, from the party
+  | { kind: 'switch', label: string, offByDefault?: boolean, onWith?: (party: CombatParty, character: GenshinCharacter) => boolean }
+  // start: where it begins, when that isn't the most (how many Geo members the party has, when it is known)
+  | { kind: 'stacks', label: string, max: number, start?: (character: GenshinCharacter, party?: CombatParty) => number | undefined }
 
 export type ReactionBonusKey =
   | 'vaporize'
@@ -84,7 +87,21 @@ export type CombatContext = {
 }
 
 // The party, the character included: its elements, Moonsign level and the Lunar and Stellar kinds it can trigger
-export type CombatParty = { elements: Element[], moonsign: number, reactions: SpecialKind[] }
+// members: everyone in it. gleamingMoon: the Gleaming Moon effects teammates' sets give (Silken Moon's Serenade, and Night
+// of the Sky's Unveiling on a wearer on the field)
+export type CombatParty = {
+  elements: Element[],
+  moonsign: number,
+  reactions: SpecialKind[],
+  members?: GenshinCharacter[],
+  gleamingMoon?: ('intent' | 'devotion')[],
+}
+
+// Toggles that count party members start at the party's own count
+const countStart = (count: (party: CombatParty) => number) => (_: GenshinCharacter, party?: CombatParty) => party && count(party)
+const elementCount = (party: CombatParty, elements: Element[]) => party.elements.filter((element) => elements.includes(element)).length
+const moonsignStart = countStart((party) => Math.min(2, party.moonsign))
+const gleamStart = (own: 'intent' | 'devotion') => countStart((party) => (party.moonsign > 0 ? new Set([own, ...(party.gleamingMoon ?? [])]).size : 0))
 
 export type CombatEffect = {
   id: string,
@@ -142,7 +159,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'night-sky-crit',
       label: 'Gleaming Moon: Intent: CRIT Rate +15% (Nascent Gleam) or +30% (Ascendant Gleam) on the field after a Lunar Reaction',
-      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2 },
+      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2, start: moonsignStart },
       premod: ({ setting }) => ({ critRate: 15 * stacks(setting) }),
       confidence: 'sourced',
     },
@@ -160,7 +177,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
       id: 'silken-moon-em',
       shared: () => 'gleaming-moon-devotion',
       label: 'Gleaming Moon: Devotion: Elemental Mastery +60 (Nascent Gleam) or +120 (Ascendant Gleam) after dealing Elemental DMG',
-      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2 },
+      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2, start: moonsignStart },
       premod: ({ setting }) => ({ elementalMastery: 60 * stacks(setting) }),
       confidence: 'sourced',
     },
@@ -176,7 +193,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   AubadeOfMorningstarAndMoon: [{
     id: 'aubade-lunar',
     label: 'Lunar Reaction DMG +20% while off-field, +40% more at Ascendant Gleam (gone 3s after taking the field)',
-    toggle: { kind: 'stacks', label: '1 off-field, 2 + Ascendant', max: 2 },
+    toggle: { kind: 'stacks', label: '1 off-field, 2 + Ascendant', max: 2, start: countStart((party) => (party.moonsign >= 2 ? 2 : 1)) },
     reactions: ({ setting }) => lunar([0, 20, 60][stacks(setting)] ?? 0),
     confidence: 'sourced',
   }],
@@ -511,8 +528,9 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   DeepwoodMemories: [{
     id: 'deepwood-4pc',
-    label: 'Enemy Dendro RES -30% after the wearer\'s Dendro hits',
-    toggle: { kind: 'switch', label: 'Enemy hit by Dendro' },
+    shared: () => 'deepwood',
+    label: 'Enemy Dendro RES -30% after the wearer\'s Skill or Burst hits',
+    toggle: { kind: 'switch', label: 'Enemy hit by the Skill or Burst' },
     debuffs: () => ({ resShred: { Dendro: 30 } }),
     confidence: 'sourced',
   }],
@@ -781,7 +799,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'flins-a1',
       label: 'A1: Lunar-Charged DMG +20% at Moonsign: Ascendant Gleam',
-      toggle: { kind: 'switch', label: 'Ascendant Gleam' },
+      toggle: { kind: 'switch', label: 'Ascendant Gleam', onWith: ({ moonsign }) => moonsign >= 2 },
       reactions: ({ character }) => (ascended(character, 1) ? { lunarcharged: 20 } : {}),
       confidence: 'sourced',
     },
@@ -892,14 +910,14 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'vesna-a4-atk',
       label: 'A4: with Stellar Swirl Radiance, ATK +6% per Anemo or Cryo member (x3 at C4)',
-      toggle: { kind: 'stacks', label: 'Anemo and Cryo members', max: 4 },
+      toggle: { kind: 'stacks', label: 'Anemo and Cryo members', max: 4, start: countStart((party) => elementCount(party, ['Anemo', 'Cryo'])) },
       premod: ({ character, setting }) => (ascended(character, 4) ? { atkPct: 6 * stacks(setting) * (character.constellation >= 4 ? 3 : 1) } : {}),
       confidence: 'sourced',
     },
     {
       id: 'vesna-a4-em',
       label: 'A4: with Stellar Swirl Radiance, Elemental Mastery +25 per member of another element (x3 at C4)',
-      toggle: { kind: 'stacks', label: 'Other members', max: 3 },
+      toggle: { kind: 'stacks', label: 'Other members', max: 3, start: countStart((party) => party.elements.length - elementCount(party, ['Anemo', 'Cryo'])) },
       premod: ({ character, setting }) => ascended(character, 4) ? { elementalMastery: 25 * stacks(setting) * (character.constellation >= 4 ? 3 : 1) } : {},
       confidence: 'sourced',
     },
@@ -928,14 +946,14 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'zibai-a4-geo',
       label: 'A4: DEF +15% per other Geo member',
-      toggle: { kind: 'stacks', label: 'Other Geo members', max: 3 },
+      toggle: { kind: 'stacks', label: 'Other Geo members', max: 3, start: countStart((party) => elementCount(party, ['Geo']) - 1) },
       premod: ({ character, setting }) => (ascended(character, 4) ? { defPct: 15 * stacks(setting) } : {}),
       confidence: 'sourced',
     },
     {
       id: 'zibai-a4-hydro',
       label: 'A4: Elemental Mastery +60 per Hydro member',
-      toggle: { kind: 'stacks', label: 'Hydro members', max: 3 },
+      toggle: { kind: 'stacks', label: 'Hydro members', max: 3, start: countStart((party) => elementCount(party, ['Hydro'])) },
       premod: ({ character, setting }) => (ascended(character, 4) ? { elementalMastery: 60 * stacks(setting) } : {}),
       confidence: 'sourced',
     },
@@ -1724,7 +1742,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Yelan: [{
     id: 'yelan-a1',
     label: 'Turn Control: Max HP +6/12/18/30% with 1/2/3/4 elements in the party',
-    toggle: { kind: 'stacks', label: 'Elements in the party', max: 4 },
+    toggle: { kind: 'stacks', label: 'Elements in the party', max: 4, start: countStart((party) => new Set(party.elements).size) },
     premod: ({ character, setting }) => (ascended(character, 1) ? { hpPct: [0, 6, 12, 18, 30][stacks(setting)] ?? 0 } : {}),
     confidence: 'sourced',
   }],
@@ -1739,7 +1757,12 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'navia-a4',
       label: 'Mutual Assistance Network: ATK +20% per Pyro, Electro, Cryo or Hydro teammate (up to 2)',
-      toggle: { kind: 'stacks', label: 'Such teammates', max: 2 },
+      toggle: {
+        kind: 'stacks',
+        label: 'Such teammates',
+        max: 2,
+        start: countStart((party) => Math.min(2, elementCount(party, ['Pyro', 'Electro', 'Cryo', 'Hydro']))),
+      },
       premod: ({ character, setting }) => (ascended(character, 4) ? { atkPct: 20 * stacks(setting) } : {}),
       confidence: 'sourced',
     },
@@ -1917,6 +1940,14 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
 const refined = (r1: number, refinement: number) => r1 * (1 + 0.25 * (refinement - 1))
 const ownElementDmg = (character: GenshinCharacter, value: number): Stats => (character.element ? { [ELEMENT_DMG_STAT[character.element]]: value } : {})
 
+// Every 10s for 12s: ATK from the wearer's Elemental Mastery
+const evenstarOwn = (id: string): CombatEffect[] => [{
+  id,
+  label: 'ATK +24% of Elemental Mastery',
+  final: (s, { refinement }) => ({ atk: (s.elementalMastery ?? 0) * refined(24, refinement) / 100 }),
+  confidence: 'sourced',
+}]
+
 // By GOOD weapon key: combat effects that don't show on the stat screen (the always-on ones are in the stat data)
 export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   Silverdawn: [{
@@ -2070,6 +2101,47 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     final: (s, { setting, refinement }) => ({ elementalMastery: (s.hp ?? 0) * stacks(setting) * refined(0.12, refinement) / 100 }),
     confidence: 'sourced',
   }],
+  GoldenFrostboundOath: [{
+    id: 'golden-frostbound-own',
+    label: 'Frost Fae\'s Favor: Geo DMG +40% and Lunar-Crystallize DMG +40% after the Skill or Lunar-Crystallize hits',
+    toggle: { kind: 'switch', label: 'After hitting' },
+    premod: ({ refinement }) => ({ geoDmg: refined(40, refinement) }),
+    reactions: ({ refinement }) => ({ lunarcrystallize: refined(40, refinement) }),
+    confidence: 'sourced',
+  }],
+  PeakPatrolSong: [{
+    id: 'peak-patrol-own',
+    label: 'Ode to Flowers: DEF +8% and elemental DMG +10% per stack after Normal or Plunging hits',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+    premod: ({ character, setting, refinement }) => ({
+      defPct: stacks(setting) * refined(8, refinement),
+      ...ownElementDmg(character, stacks(setting) * refined(10, refinement)),
+    }),
+    confidence: 'sourced',
+  }],
+  AthameArtis: [{
+    id: 'athame-artis-own',
+    label: 'Blade of the Daylight Hours: Burst CRIT DMG +16%, and ATK +20% after the Burst hits (x1.75 with 2 Hexerei members)',
+    toggle: { kind: 'switch', label: 'Burst hitting' },
+    premod: ({ refinement, hexerei }) => ({ atkPct: refined(20, refinement) * (hexerei >= 2 ? 1.75 : 1) }),
+    hits: ({ refinement }) => [{ categories: ['burst'], critDmg: refined(16, refinement) }],
+    confidence: 'sourced',
+  }],
+  HymnOfTheMaelstrom: [{
+    id: 'hymn-of-the-maelstrom-own',
+    label: 'Vatsamonga\'s Vatic Vintage: Max HP +4% per stack after healing',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+    premod: ({ character, setting, refinement }): Stats => (healing(character) ? { hpPct: stacks(setting) * (4 + (refinement - 1)) } : {}),
+    confidence: 'sourced',
+  }],
+  XiphosMoonlight: [{
+    id: 'xiphos-moonlight-own',
+    label: 'Jinni\'s Whisper: Energy Recharge +0.036% per Elemental Mastery',
+    final: (s, { refinement }) => ({ energyRecharge: (s.elementalMastery ?? 0) * refined(0.036, refinement) }),
+    confidence: 'sourced',
+  }],
+  MakhairaAquamarine: evenstarOwn('makhaira-aquamarine-own'),
+  WanderingEvenstar: evenstarOwn('wandering-evenstar-own'),
   FreedomSworn: [{
     id: 'freedom-sworn-self',
     label: 'Revolutionary Chorale: DMG +10%',
@@ -2114,8 +2186,9 @@ export type ResolvedCombat = {
   reactionsFromStat: ReactionFromStat[],
 }
 
-export function defaultEffectSetting(effect: CombatEffect, character: GenshinCharacter): BuffSetting {
-  if (effect.toggle?.kind === 'stacks') return effect.toggle.start?.(character) ?? effect.toggle.max
+export function defaultEffectSetting(effect: CombatEffect, character: GenshinCharacter, party?: CombatParty): BuffSetting {
+  if (effect.toggle?.kind === 'stacks') return effect.toggle.start?.(character, party) ?? effect.toggle.max
+  if (party && effect.toggle?.onWith) return effect.toggle.onWith(party, character)
   return !effect.toggle?.offByDefault
 }
 
@@ -2129,7 +2202,10 @@ export function kitEffectsOf(id: string): CombatEffect[] {
 export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, setCounts: Map<string, number>): ResolvedCombat {
   const candidates: { effect: CombatEffect, sourceName: string }[] = [
     ...kitEffectsOf(character.id).map((effect) => ({ effect, sourceName: character.name })),
-    ...(WEAPON_EFFECTS[character.weapon?.id ?? ''] ?? []).map((effect) => ({ effect, sourceName: character.weapon?.name ?? 'Weapon' })),
+    ...[...(WEAPON_EFFECTS[character.weapon?.id ?? ''] ?? []), ...ownWeaponShares(character.weapon?.id ?? '')].map((effect) => ({
+      effect,
+      sourceName: character.weapon?.name ?? 'Weapon',
+    })),
     ...combat.sets.filter((id) => (setCounts.get(id) ?? 0) >= 4).flatMap((id) =>
       (SET_4PC_EFFECTS[id] ?? []).map((effect) => ({ effect, sourceName: '4-piece set' }))
     ),
@@ -2154,7 +2230,7 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     reactionsFromStat: [],
   }
   for (const { effect, sourceName } of candidates) {
-    const setting = combat.settings[effect.id] ?? defaultEffectSetting(effect, character)
+    const setting = combat.settings[effect.id] ?? defaultEffectSetting(effect, character, combat.party)
     const counted = on(setting) && !(effect.toggle?.kind === 'stacks' && stacks(setting) === 0)
     resolved.applied.push({ effect, sourceName, setting, counted })
     if (!counted) continue
@@ -2174,7 +2250,14 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
       resolved.premod[stat] = (resolved.premod[stat] ?? 0) + beyondTeam(stat, value)
     }
     const final = effect.final
-    if (final) resolved.finals.push((stats) => final(stats, context))
+    if (final) {
+      resolved.finals.push((stats) => {
+        const added = final(stats, context)
+        return effect.shared
+          ? Object.fromEntries(Object.entries(added).map(([stat, value]) => [stat, beyondTeam(stat, value)]))
+          : added
+      })
+    }
     for (const [reaction, value] of Object.entries(effect.reactions?.(context) ?? {}) as [ReactionBonusKey, number][]) {
       resolved.reactions[reaction] = (resolved.reactions[reaction] ?? 0) + beyondTeam(reaction, value)
     }
@@ -2207,7 +2290,7 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     resolved.debuffs.defIgnore += debuffs?.defIgnore ?? 0
     for (const [talent, levels] of Object.entries(effect.talentBoost?.(context) ?? {}) as [keyof TalentLevels, number][]) resolved.talentBoost[talent] += levels
     for (const [element, value] of Object.entries(debuffs?.resShred ?? {}) as [Element | 'Physical' | 'all', number][]) {
-      resolved.debuffs.resShred[element] = (resolved.debuffs.resShred[element] ?? 0) + value
+      resolved.debuffs.resShred[element] = (resolved.debuffs.resShred[element] ?? 0) + beyondTeam(element, value)
     }
   }
   return resolved

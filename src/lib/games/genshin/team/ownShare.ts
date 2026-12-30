@@ -2,13 +2,17 @@ import type {
   CombatContext,
   CombatEffect,
 } from 'lib/games/genshin/damage/combatEffects'
-import type { SpecialKind } from 'lib/games/genshin/damage/damage'
+import type {
+  SpecialKind,
+  TalentLevels,
+} from 'lib/games/genshin/damage/damage'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
 import type {
   BuffContext,
   TeamBuff,
 } from 'lib/games/genshin/team/buffs'
 import { MORE_BUFFS } from 'lib/games/genshin/team/moreBuffs'
+import { WEAPON_BUFFS } from 'lib/games/genshin/team/weaponBuffs'
 import type {
   Element,
   GenshinCharacter,
@@ -41,7 +45,9 @@ export function ownShare(buff: TeamBuff): CombatEffect {
       reactions: party.reactions,
     }
     const stat = typeof buff.stat === 'function' ? buff.stat(buffContext) : buff.stat
-    return { stat: stat ?? '', value: stat ? buff.value(buffContext) : 0 }
+    // A buff for whoever is on the field reaches the giver only there
+    const reached = stat && (buff.target !== 'active' || context.onField)
+    return { stat: stat ?? '', value: reached ? buff.value(buffContext) : 0 }
   }
   // The part of the effect behind a stat prefix ('resShred:Pyro' -> { Pyro: value })
   const after = <K extends string>(context: CombatContext, prefix: string): Partial<Record<K, number>> => {
@@ -52,12 +58,29 @@ export function ownShare(buff: TeamBuff): CombatEffect {
     const { stat, value } = resolve(context)
     return stat === name && value > 0 ? Object.fromEntries((buff.reactionKeys ?? []).map((key) => [key, value])) : {}
   }
+  const startWith = toggle?.kind === 'stacks' ? toggle.startWith : undefined
+  const group = buff.nonStacking
   const effect: CombatEffect = {
     id: `${buff.id}-own`,
+    // Counts once with a teammate's copy of it
+    ...(group
+      ? { shared: (key: string) => (typeof buff.stat !== 'string' || GROUPED_BY_KEYS.has(buff.stat) || buff.stat.endsWith(key) ? group : undefined) }
+      : {}),
     label: buff.label,
     confidence: buff.confidence,
     ...(toggle?.kind === 'switch' ? { toggle } : {}),
-    ...(toggle?.kind === 'stacks' ? { toggle: { kind: 'stacks', label: toggle.label, max: toggle.max(MAXED) } } : {}),
+    ...(toggle?.kind === 'stacks'
+      ? {
+        toggle: {
+          kind: 'stacks',
+          label: toggle.label,
+          max: toggle.max(MAXED),
+          ...(startWith
+            ? { start: (character, party) => party && startWith(party, character) }
+            : {}),
+        },
+      }
+      : {}),
     ...(!toggle && buff.target === 'active' ? { toggle: { kind: 'switch', label: 'On the field' } } : {}),
   }
   // Grows with the giver's stats, so it is worked out per build
@@ -79,6 +102,7 @@ export function ownShare(buff: TeamBuff): CombatEffect {
     reactions: (context) => ({ ...after<SpecialKind>(context, 'special:'), ...keyed(context, 'reactionBonus') }),
     reactionCrit: (context) => keyed(context, 'reactionCrit'),
     elevation: (context) => after<SpecialKind>(context, 'specialElevation:'),
+    talentBoost: (context) => after<keyof TalentLevels>(context, 'talentLevel:'),
     specialCrit: (context) => ({
       ...Object.fromEntries(Object.entries(after(context, 'specialCritRate:')).map(([kind, rate]) => [kind, { rate }])),
       ...Object.fromEntries(Object.entries(after(context, 'specialCritDmg:')).map(([kind, dmg]) => [kind, { dmg }])),
@@ -95,6 +119,8 @@ export function ownShare(buff: TeamBuff): CombatEffect {
     },
   }
 }
+
+const GROUPED_BY_KEYS = new Set<string>(['reactionBonus'])
 
 const NOT_A_STAT = new Set([
   'defShred',
@@ -119,6 +145,8 @@ function together(effects: CombatEffect[]): CombatEffect {
   const merged = <T extends object>(read: (effect: CombatEffect) => T | undefined): T => Object.assign({}, ...effects.map((effect) => read(effect) ?? {})) as T
   return {
     ...first,
+    shared: (key) => effects.map((effect) => effect.shared?.(key)).find((group) => group !== undefined),
+    talentBoost: (context) => merged((effect) => effect.talentBoost?.(context)),
     ...(first.final ? { final: (stats, context) => merged((effect) => effect.final?.(stats, context)) } : {}),
     premod: (context) => merged((effect) => effect.premod?.(context)),
     reactions: (context) => merged((effect) => effect.reactions?.(context)),
@@ -133,16 +161,19 @@ function together(effects: CombatEffect[]): CombatEffect {
   }
 }
 
+function sharesOf(buffs: TeamBuff[]): CombatEffect[] {
+  const byLabel = new Map<string, CombatEffect[]>()
+  for (const buff of buffs.filter((candidate) => candidate.own)) byLabel.set(buff.label, [...(byLabel.get(buff.label) ?? []), ownShare(buff)])
+  return [...byLabel.values()].map(together)
+}
+
 const cache = new Map<string, CombatEffect[]>()
-export function ownShares(characterId: string): CombatEffect[] {
-  let own = cache.get(characterId)
-  if (!own) {
-    const byLabel = new Map<string, CombatEffect[]>()
-    for (const buff of (MORE_BUFFS[characterId] ?? []).filter((candidate) => candidate.own)) {
-      byLabel.set(buff.label, [...(byLabel.get(buff.label) ?? []), ownShare(buff)])
-    }
-    own = [...byLabel.values()].map(together)
-    cache.set(characterId, own)
-  }
+// The wearer's share of what their weapon gives the party
+export const ownWeaponShares = (weaponId: string) => cached(`weapon:${weaponId}`, () => WEAPON_BUFFS[weaponId])
+export const ownShares = (characterId: string) => cached(characterId, () => MORE_BUFFS[characterId])
+
+function cached(key: string, buffs: () => TeamBuff[] | undefined): CombatEffect[] {
+  const own = cache.get(key) ?? sharesOf(buffs() ?? [])
+  cache.set(key, own)
   return own
 }

@@ -80,7 +80,10 @@ export type TalentHit = {
 // Flat DMG added to each hit of some elements, for at most a number of hits in the rotation
 // categories: only hits of these kinds, by their DMG Bonus stat (Yun Jin's Normal Attacks); no elements then means any
 // group: only the largest of a group counts (Song of Days Past on the wearer and a teammate)
-export type HitFlat = { flat: number, triggers: number, elements: DamageElement[], categories?: GenshinStatKey[], group?: string }
+export type HitFlat = { flat: number, triggers: number, elements: DamageElement[], categories?: GenshinStatKey[], group?: string, sharesWith?: SpecialKind }
+
+// sharesWith: its hit count runs out on that kind's direct hits too, and the kind's own hit-limited flat DMG on these hits
+// (Illuga's Nightingale's Song), so each gets its share of the count
 
 // Damage of a set amount that no stat, CRIT or DEF changes, only the enemy's RES to its element (Ocean-Hued Clam's foams)
 export type FixedHit = { key: string, label: string, damage: number, element: DamageElement }
@@ -1291,7 +1294,10 @@ export type PreparedDamage = {
   baseBonus: Partial<Record<SpecialKind, number>>,
   elevation: Partial<Record<SpecialKind, number>>,
   // hits: how many of the rotation's hits it can reach
-  hitFlats: (HitFlat & { hits: number })[],
+  // hits: how many use up its count, ownHits: the ones it lands on
+  hitFlats: (HitFlat & { hits: number, ownHits: number })[],
+  // Direct hits of each Lunar or Stellar kind in the whole rotation
+  specialHits: Partial<Record<SpecialKind, number>>,
   // Damage no stat changes, RES included (DamageSetup.fixedHits)
   fixed: number,
   ownBenediction?: Benediction,
@@ -1496,6 +1502,11 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       return sum + (flatReaches({ elements, categories }, hitElement, typeStat) ? count * hit.times : 0)
     }, 0)
   )
+  const kindTotals: Partial<Record<SpecialKind, number>> = {}
+  for (const hit of characterHits(setup.characterId)) {
+    const count = allCounts[hit.key] ?? 0
+    if (hit.special && count > 0) kindTotals[hit.special] = (kindTotals[hit.special] ?? 0) + count * hit.times
+  }
   const fixed = (setup.fixedHits ?? []).reduce((sum, hit) => {
     if (rotation.only !== undefined && rotation.only !== hit.key) return sum
     const shred = (debuffs.resShred[hit.element] ?? 0) + (debuffs.resShred.all ?? 0)
@@ -1569,7 +1580,12 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     special: specialGroups,
     baseBonus: setup.baseBonus ?? {},
     elevation: setup.elevation ?? {},
-    hitFlats: (setup.hitFlats ?? []).map((flat, i) => ({ ...flat, hits: flatHits[i] })),
+    hitFlats: (setup.hitFlats ?? []).map((flat, i) => ({
+      ...flat,
+      ownHits: flatHits[i],
+      hits: flatHits[i] + (flat.sharesWith ? kindTotals[flat.sharesWith] ?? 0 : 0),
+    })),
+    specialHits: kindTotals,
     fixed,
     ownBenediction: BENEDICTIONS[setup.characterId],
     specialFlat: setup.specialFlat ?? {},
@@ -1665,7 +1681,9 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
     // Flat DMG per hit, spread over the kind's hits when only some of them get it
     const kindHits = (kind: SpecialKind) =>
       prepared.transformative.reduce((sum, r) => sum + (r.special && r.kind === kind ? r.count : 0), 0)
-      + prepared.special.reduce((sum, g) => sum + (g.kind === kind ? g.hits : 0), 0)
+      + Math.max(prepared.specialHits[kind] ?? 0, prepared.special.reduce((sum, g) => sum + (g.kind === kind ? g.hits : 0), 0))
+    // Hits of other damage that use up the same count
+    const sharedHits = (kind: SpecialKind) => prepared.hitFlats.reduce((most, flat) => (flat.sharesWith === kind ? Math.max(most, flat.ownHits) : most), 0)
     const flatFor = (kind: SpecialKind | undefined) => {
       if (!kind) return 0
       const flat = prepared.specialFlat[kind] ?? 0
@@ -1674,7 +1692,8 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
       if (!fromAtk && (!flat || cap === undefined)) return flat
       const hits = kindHits(kind)
       if (hits <= 0) return 0
-      return flat * Math.min(1, (cap ?? Infinity) / hits) + (fromAtk ? fromAtk.perAtk / 100 * get(fromAtk.stat ?? 'atk') * Math.min(1, fromAtk.hits / hits) : 0)
+      return flat * Math.min(1, (cap ?? Infinity) / (hits + sharedHits(kind)))
+        + (fromAtk ? fromAtk.perAtk / 100 * get(fromAtk.stat ?? 'atk') * Math.min(1, fromAtk.hits / hits) : 0)
     }
     const elevated = (kind: SpecialKind | undefined) => (kind ? 1 + (prepared.elevation[kind] ?? 0) / 100 : 1)
     for (const reaction of prepared.transformative) {

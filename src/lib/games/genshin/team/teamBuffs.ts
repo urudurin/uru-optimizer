@@ -1,4 +1,7 @@
-import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
+import type {
+  CombatParty,
+  ReactionBonusKey,
+} from 'lib/games/genshin/damage/combatEffects'
 import {
   BENEDICTIONS,
   benedictionValue,
@@ -9,6 +12,7 @@ import {
   MOONSIGN,
   moonsignLevel,
   type SpecialKind,
+  type TalentLevels,
   type TeamHit,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
@@ -27,11 +31,12 @@ import {
   CHARACTER_BUFFS,
   isDebuff,
   isSpecialStat,
+  isTalentLevel,
   RESONANCE_BUFFS,
   SET_4PC_BUFFS,
   type TeamBuff,
-  WEAPON_BUFFS,
 } from 'lib/games/genshin/team/buffs'
+import { WEAPON_BUFFS } from 'lib/games/genshin/team/weaponBuffs'
 import {
   type Artifact,
   ARTIFACT_SLOTS,
@@ -125,6 +130,10 @@ export type TeamBuffResult = TeamBuffTotals & {
   // Elevation per Lunar or Stellar kind, and triggered Stellar Swirls' base multiplier bonus, in percent
   specialElevation: Partial<Record<SpecialKind, number>>,
   stellarSwirlBase: number,
+  // Talent levels teammates add (Tartaglia, Skirk)
+  talentBoost: TalentLevels,
+  // The party as toggles read it, for the character's own effects too
+  party: CombatParty,
   // Each teammate's level, element and own stats (for Stellar Swirl contribution ranking)
   members: { id: string, level: number, element?: Element, stats: Partial<Record<GenshinStatKey, number>> }[],
   applied: AppliedBuff[],
@@ -138,10 +147,15 @@ export function settingKey(buff: TeamBuff, giverId?: string): string {
   return giverId ? `${giverId}:${buff.id}` : buff.id
 }
 
-export function defaultSetting(buff: TeamBuff, giver: GenshinCharacter | undefined, receiver: GenshinCharacter): BuffSetting {
+// party: left out by the support score, which looks for the most a buff can give
+export function defaultSetting(buff: TeamBuff, giver: GenshinCharacter | undefined, receiver: GenshinCharacter, party?: CombatParty): BuffSetting {
   const toggle = buff.toggle
-  if (!toggle || toggle.kind === 'switch') return !toggle?.offByDefault
-  if (toggle.kind === 'stacks') return giver ? toggle.start?.(giver) ?? toggle.max(giver) : 0
+  if (!toggle) return true
+  if (toggle.kind === 'switch') return party && toggle.onWith ? toggle.onWith(party, giver ?? receiver) : !toggle.offByDefault
+  if (toggle.kind === 'stacks') {
+    if (!giver) return 0
+    return (party && toggle.startWith?.(party, giver)) ?? toggle.start?.(giver) ?? toggle.max(giver)
+  }
   return receiver.element && toggle.options.includes(receiver.element) ? receiver.element : toggle.options[0]
 }
 
@@ -194,8 +208,9 @@ export function teamBuffsFor(
     return {
       character,
       worn,
+      sets: teammateFourPieces(fourPieceSets(worn), setup.overrides?.[character.id]),
       stats: computeGenshinStats(character, worn).stats,
-      baseAtk: prepareCharacter(character)?.baseAtk ?? 0,
+      base: prepareCharacter(character),
     }
   })
   const teamMaxElementalMastery = Math.max(0, ...givers.map((g) => g.stats.elementalMastery ?? 0))
@@ -204,6 +219,18 @@ export function teamBuffsFor(
   const moonsign = moonsignLevel([receiver.id, ...teammates.map((c) => c.id)])
   const hexerei = hexereiCount([receiver.id, ...teammates.map((c) => c.id)])
   const reactions = teamReactions([receiver.id, ...teammates.map((c) => c.id)])
+  const teamSets = givers.flatMap((giver) => giver.sets)
+  const party: CombatParty = {
+    elements: [receiver, ...teammates].flatMap((c) => c.element ?? []),
+    moonsign,
+    reactions,
+    members: [receiver, ...teammates],
+    gleamingMoon: [
+      ...(teamSets.includes('SilkenMoonsSerenade') ? ['devotion' as const] : []),
+      // Only its wearer on the field gains Intent
+      ...(!setup.onField && teamSets.includes('NightOfTheSkysUnveiling') ? ['intent' as const] : []),
+    ],
+  }
   const candidates: { buff: TeamBuff, sourceName: string, giver?: (typeof givers)[number] }[] = []
   for (const giver of givers) {
     const { character } = giver
@@ -212,7 +239,7 @@ export function teamBuffsFor(
     for (const buff of WEAPON_BUFFS[character.weapon?.id ?? ''] ?? []) {
       candidates.push({ buff, sourceName: `${character.name}'s ${character.weapon?.name}`, giver })
     }
-    for (const setId of teammateFourPieces(fourPieceSets(giver.worn), setup.overrides?.[character.id])) {
+    for (const setId of giver.sets) {
       for (const buff of SET_4PC_BUFFS[setId] ?? []) candidates.push({ buff, sourceName: `${character.name}'s 4-piece set`, giver })
     }
   }
@@ -223,7 +250,7 @@ export function teamBuffsFor(
 
   const applied: AppliedBuff[] = candidates.map(({ buff, sourceName, giver }) => {
     const key = settingKey(buff, giver?.character.id)
-    const setting = setup.settings[key] ?? defaultSetting(buff, giver?.character, receiver)
+    const setting = setup.settings[key] ?? defaultSetting(buff, giver?.character, receiver, party)
     const base = { buff, key, sourceName, giver: giver?.character, setting }
 
     // Who it reaches: the receiver is never the giver here, so 'team' and 'others' both include them
@@ -235,10 +262,12 @@ export function teamBuffsFor(
     const context: BuffContext = {
       giver: giver?.character ?? receiver,
       giverStats: giver?.stats ?? {},
-      giverBaseAtk: giver?.baseAtk ?? 0,
+      giverBaseAtk: giver?.base?.baseAtk ?? 0,
+      giverBaseHp: giver?.base?.baseHp ?? 0,
+      giverBaseDef: giver?.base?.baseDef ?? 0,
       receiver,
       setting,
-      elements: [receiver, ...teammates].flatMap((c) => c.element ?? []),
+      elements: party.elements,
       teamMaxElementalMastery,
       hexerei,
       moonsign,
@@ -272,6 +301,7 @@ export function teamBuffsFor(
   let bloomBonus = 0
   let vaporizeBonus = 0
   let stellarSwirlBase = 0
+  const talentBoost: TalentLevels = { auto: 0, skill: 0, burst: 0 }
   const hitFlats: HitFlat[] = []
   const teamHits: TeamHit[] = []
   const reactionBonus: TeamBuffResult['reactionBonus'] = {}
@@ -328,7 +358,8 @@ export function teamBuffsFor(
       continue
     }
     if (entry.stat === 'hitFlat') {
-      const triggers = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : Infinity)
+      const counter = entry.buff.flatTriggersOf ? applied.find((other) => other.giver === entry.giver && other.buff.id === entry.buff.flatTriggersOf) : entry
+      const triggers = entry.buff.flatTriggers ?? (typeof counter?.setting === 'number' ? counter.setting : Infinity)
       if (entry.value > 0 && triggers > 0) {
         hitFlats.push({
           flat: entry.value,
@@ -336,8 +367,13 @@ export function teamBuffsFor(
           elements: entry.buff.flatElements ?? [],
           categories: entry.buff.flatCategories,
           group: entry.buff.nonStacking,
+          sharesWith: entry.buff.sharesHitsWith,
         })
       }
+      continue
+    }
+    if (isTalentLevel(entry.stat)) {
+      talentBoost[entry.stat.slice('talentLevel:'.length) as keyof TalentLevels] += entry.value
       continue
     }
     if (isSpecialStat(entry.stat)) {
@@ -396,6 +432,8 @@ export function teamBuffsFor(
     specialCrit,
     specialElevation,
     stellarSwirlBase,
+    talentBoost,
+    party,
     members,
     applied,
     resonance,

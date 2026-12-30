@@ -144,10 +144,13 @@ describe('team buffs', () => {
     const night = wearing4('Bennett', 'NightOfTheSkysUnveiling')
     const dressed = (c: GenshinCharacter, pieces: Artifact[]) => ({ ...c, artifactIds: Object.fromEntries(pieces.map((a) => [a.slot, a.id])) })
     const team = [flins, dressed(furina, silken), dressed(bennett, night)]
-    const result = teamBuffsFor(flins, setup(['Furina', 'Bennett']), { characters: team, artifacts: [...silken, ...night] })
-    expect(result.premod.elementalMastery).toBe(120)
-    // Both sets give +10% per Gleaming Moon effect; it doesn't stack, so 20% once
-    expect(result.lunarBonus).toBe(20)
+    const data = { characters: team, artifacts: [...silken, ...night] }
+    const result = teamBuffsFor(flins, setup(['Furina', 'Bennett']), data)
+    // One Lunar character is Nascent Gleam: +60. Night of the Sky's Intent needs its wearer on the field, so +10% once
+    expect(result.premod.elementalMastery).toBe(60)
+    expect(result.lunarBonus).toBe(10)
+    // Off the field Bennett can hold Intent: two different effects, still counted once
+    expect(teamBuffsFor(flins, setup(['Furina', 'Bennett'], { onField: false }), data).lunarBonus).toBe(20)
   })
 
   it('works out Moonsign from the Lunar characters in the party, and gives Ascendant Gleam from non-Moonsign teammates, at most 36%, once', () => {
@@ -273,12 +276,17 @@ describe('team buffs', () => {
     })
     expect(c1.hitFlats).toEqual([{ flat: expect.any(Number), triggers: 13, elements: expect.arrayContaining(['Pyro', 'Physical']) }])
   })
-  it('gives Illuga\'s Nightingale\'s Song to Geo hits (36 stacks, A4 for the 21 Burst stacks), and caps Lunar-Crystallize at the Song stacks, not the A4 member count', () => {
+  it('gives Illuga\'s Nightingale\'s Song to Geo hits (21 stacks, 36 with someone who makes Geo Constructs), A4 on the same stacks, and only to the active member', () => {
     const illuga = character('Illuga', { element: 'Geo' })
     const navia = character('Navia', { element: 'Geo' })
     const result = teamBuffsFor(navia, setup(['Illuga']), { characters: [navia, illuga], artifacts: [] })
-    expect(result.hitFlats.map((h) => [h.triggers, h.elements])).toEqual([[36, ['Geo']], [21, ['Geo']]])
-    expect(result.specialFlatHits.lunarcrystallize).toBe(36)
+    expect(result.hitFlats.map((h) => [h.triggers, h.elements])).toEqual([[21, ['Geo']], [21, ['Geo']]])
+    expect(result.specialFlatHits.lunarcrystallize).toBe(21)
+    const zhongli = character('Zhongli', { element: 'Geo' })
+    const constructs = teamBuffsFor(navia, setup(['Illuga', 'Zhongli']), { characters: [navia, illuga, zhongli], artifacts: [] })
+    expect(constructs.hitFlats.map((h) => h.triggers)).toEqual([36, 36])
+    expect(constructs.specialFlatHits.lunarcrystallize).toBe(36)
+    expect(teamBuffsFor(navia, setup(['Illuga'], { onField: false }), { characters: [navia, illuga], artifacts: [] }).hitFlats).toEqual([])
   })
   it('needs 2 Hexerei characters in the party for Hexerei effects (Fischl alone no, Fischl with Sucrose yes)', () => {
     const fischl = character('Fischl', { element: 'Electro' })

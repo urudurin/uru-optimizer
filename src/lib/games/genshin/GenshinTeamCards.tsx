@@ -12,6 +12,8 @@ import {
   debuffLabel,
   isDebuff,
   isSpecialStat,
+  isTalentLevel,
+  type TalentLevelKey,
 } from 'lib/games/genshin/team/buffs'
 import type {
   AppliedBuff,
@@ -38,6 +40,8 @@ const REACTION_NAMES: Record<string, string> = {
   stellarswirl: 'Stellar Swirl',
 }
 
+const TALENT_NAMES: Record<TalentLevelKey, string> = { 'talentLevel:auto': 'Normal Attack', 'talentLevel:skill': 'Skill', 'talentLevel:burst': 'Burst' }
+
 function describeStat(stat: BuffStat, value: number): string {
   if (isDebuff(stat)) return `${value}% ${debuffLabel(stat)}`
   if (stat === 'lunarBonus') return `+${value.toFixed(1)}% Lunar Reaction DMG`
@@ -49,6 +53,7 @@ function describeStat(stat: BuffStat, value: number): string {
   if (stat === 'reactionCrit') return `+${value.toFixed(1)}% reaction CRIT Rate`
   if (stat === 'reactionFlat') return `+${Math.round(value)} reaction DMG per trigger`
   if (stat === 'hitBuff') return `+${value.toFixed(1)}% on some hits`
+  if (isTalentLevel(stat)) return `+${value} ${TALENT_NAMES[stat]} level`
   if (stat === 'hitFlat') return `+${Math.round(value)} DMG per hit`
   if (isSpecialStat(stat)) {
     const [field, kind] = stat.split(':')

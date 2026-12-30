@@ -139,19 +139,15 @@ export function genshinDamageSetup(
     fromTeam: Object.fromEntries(
       teamResult.applied.flatMap(({ buff, counted, value }) => (counted && buff.nonStacking ? [[buff.nonStacking, value]] : [])),
     ),
-    party: {
-      elements: [...(character.element ? [character.element] : []), ...teamElements],
-      moonsign: teamResult.moonsign,
-      reactions: reactionsInTeam,
-    },
+    party: teamResult.party,
   }
   const resolvedCombat = resolveCombat(character, combat, setCountsOf(fourPieceSet ? Array(4).fill(fourPieceSet) : []))
   const levels = rotationTalents(character, rotation)
-  const boost = rotation.talents ? { auto: 0, skill: 0, burst: 0 } : resolvedCombat.talentBoost
+  const boost = rotation.talents ? { auto: 0, skill: 0, burst: 0 } : addByKey(resolvedCombat.talentBoost, teamResult.talentBoost)
   const talents = {
-    auto: Math.min(15, levels.auto + boost.auto),
-    skill: Math.min(15, levels.skill + boost.skill),
-    burst: Math.min(15, levels.burst + boost.burst),
+    auto: Math.min(15, levels.auto + (boost.auto ?? 0)),
+    skill: Math.min(15, levels.skill + (boost.skill ?? 0)),
+    burst: Math.min(15, levels.burst + (boost.burst ?? 0)),
   }
   // The damage setup for the team's buffs
   const damageSetupFor = (teamResult: TeamBuffResult) => {

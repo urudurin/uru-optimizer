@@ -42,6 +42,8 @@ type Spec =
     gleam?: boolean,
     kind?: SpecialKind,
     els?: Element[],
+    // Why the giver, receiver or party can't have it
+    needs?: (context: BuffContext) => string | undefined,
     // A switch that starts on (sw) or off (off), or stacks that multiply v (per) or that v reads itself (count)
     sw?: string,
     off?: string,
@@ -57,13 +59,13 @@ function missing(spec: Spec, context: BuffContext): string | undefined {
   if (spec.gleam && context.moonsign < 2) return 'Needs Moonsign: Ascendant Gleam'
   if (spec.kind && !context.reactions.includes(spec.kind)) return 'The party can\'t trigger this reaction'
   if (spec.els && !receiverElement(context, spec.els)) return `Only for ${spec.els.join(', ')} members`
-  return undefined
+  return spec.needs?.(context)
 }
 
 export const stackCount = (context: { setting: BuffContext['setting'] }) => (typeof context.setting === 'number' ? context.setting : 0)
 
-function buff(spec: Spec): TeamBuff {
-  const { v, a, c, hex, gleam, kind, els, sw, off, per, count, ...rest } = spec
+export function buff(spec: Spec): TeamBuff {
+  const { v, a, c, hex, gleam, kind, els, needs: _, sw, off, per, count, ...rest } = spec
   const stacked = per ?? count
   const max = stacked?.[1] ?? 0
   return {
@@ -107,6 +109,38 @@ export const COLUMBINA_ELEVATION = [0, 1.5, 8.5, 10, 11.5, 13, 20]
 const plungeCrit = (critRate: number): HitBuff => ({ categories: ['plunging'], critRate })
 
 export const MORE_BUFFS: Record<string, TeamBuff[]> = {
+  Tartaglia: [
+    buff({
+      id: 'tartaglia-normal-level',
+      label: 'Master of Weaponry: the party\'s Normal Attack level +1',
+      stat: 'talentLevel:auto',
+      v: 1,
+      own: true,
+    }),
+  ],
+  Skirk: [
+    buff({
+      id: 'skirk-skill-level',
+      label: 'Mutual Weapons Mentorship: the party\'s Skill level +1 when everyone is Hydro or Cryo, with one of each',
+      stat: 'talentLevel:skill',
+      v: 1,
+      needs: ({ elements }) =>
+        elements.every((element) => element === 'Hydro' || element === 'Cryo') && elements.includes('Hydro') && elements.includes('Cryo')
+          ? undefined
+          : 'Needs a party of only Hydro and Cryo, one of each at least',
+      own: true,
+    }),
+  ],
+  Razor: [
+    buff({
+      id: 'razor-c4-team',
+      label: 'C4: the enemy\'s DEF -15% after his Skill (Press) hits',
+      stat: 'defShred',
+      v: 15,
+      c: 4,
+      sw: 'Hit by his Skill (Press)',
+    }),
+  ],
   Jean: [
     buff({
       id: 'jean-c4',
@@ -1134,7 +1168,9 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 60,
       c: 1,
       els: ['Cryo'],
-      sw: 'All Hydro or Cryo members',
+      needs: ({ elements }) =>
+        elements.length >= 4 && elements.every((element) => element === 'Hydro' || element === 'Cryo') ? undefined : 'Needs 4 Hydro or Cryo members',
+      sw: 'After her Skill or Burst',
       own: true,
     }),
     buff({

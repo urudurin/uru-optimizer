@@ -42,6 +42,15 @@ const sucrose: SimulationTeammate = { id: 'Sucrose', fourPiece: 'ViridescentVene
 const kazuha: SimulationTeammate = { id: 'KaedeharaKazuha', fourPiece: 'ViridescentVenerer' }
 const geoCore: SimulationTeammate[] = [{ id: 'Gorou' }, { id: 'Albedo' }, { id: 'Zhongli' }]
 
+// The user's own words (Dec 30 2026): "An example of a strong team is Zibai, Linnea, Columbina, and Illuga (assuming he
+// is at Constellation 6)". Don't replace it with something our model ranks higher. The sets are our own picks: Illuga
+// wears Instructor, since Linnea's Silken Moon's Serenade counts once
+const zibaiTeam: SimulationTeammate[] = [
+  { id: 'Linnea', fourPiece: 'SilkenMoonsSerenade' },
+  { id: 'Columbina', fourPiece: 'AubadeOfMorningstarAndMoon' },
+  { id: 'Illuga', rank: 6, fourPiece: 'Instructor' },
+]
+
 const FIRST: Record<string, GenshinRecommendation> = {
   // Pyro
   Xiangling: {
@@ -523,15 +532,10 @@ const REST: Record<string, GenshinRecommendation> = {
     },
     unlessInTeam: ['ScrollOfTheHeroOfCinderCity', 'ArchaicPetra'],
   },
-  Zibai: build(
-    ['defPct'],
-    ['defPct', 'geoDmg'],
-    CRIT,
-    [['NightOfTheSkysUnveiling'], ['HuskOfOpulentDreams']],
-    member('Linnea', 'SilkenMoonsSerenade'),
-    member('Columbina', 'AubadeOfMorningstarAndMoon'),
-    member('Illuga'),
-  ),
+  Zibai: {
+    ...build(['defPct'], ['defPct', 'geoDmg'], CRIT, [['NightOfTheSkysUnveiling'], ['HuskOfOpulentDreams']], ...zibaiTeam),
+    reviewed: '2026-12-30',
+  },
   Illuga: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', ...CRIT], [['SilkenMoonsSerenade'], ['Instructor']]),
   Linnea: build(['defPct', 'energyRecharge'], ['defPct', 'geoDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['HuskOfOpulentDreams']]),
 }

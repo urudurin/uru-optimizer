@@ -24,9 +24,9 @@ import {
   type BuffContext,
   CHARACTER_BUFFS,
   type TeamBuff,
-  WEAPON_BUFFS,
 } from 'lib/games/genshin/team/buffs'
 import { defaultSetting } from 'lib/games/genshin/team/teamBuffs'
+import { WEAPON_BUFFS } from 'lib/games/genshin/team/weaponBuffs'
 import {
   type Artifact,
   type Element,
@@ -54,10 +54,12 @@ const LUNAR_AND_STELLAR = ['lunarcharged', 'lunarbloom', 'lunarcrystallize', 'st
 
 // The buff on whoever it helps most, in a team that meets its conditions (Nilou only helps Hydro and Dendro teams)
 function buffPart(buff: TeamBuff, giver: GenshinCharacter, ownStats: Stats): SupportPart<Stats> {
-  const giverBaseAtk = prepareCharacter(giver)?.baseAtk ?? 0
+  const base = prepareCharacter(giver)
   const contextFor = (receiver: GenshinCharacter, moonsign: number): Omit<BuffContext, 'giverStats'> => ({
     giver,
-    giverBaseAtk,
+    giverBaseAtk: base?.baseAtk ?? 0,
+    giverBaseHp: base?.baseHp ?? 0,
+    giverBaseDef: base?.baseDef ?? 0,
     receiver,
     // On, whatever the team: some start off since they need certain teammates
     setting: buff.toggle?.kind === 'switch' ? true : defaultSetting(buff, giver, receiver),
