@@ -141,6 +141,7 @@ import {
   needsReview,
   REVIEW_INTERVAL_DAYS,
   type SetChoice,
+  withCaesarMains,
   withKitMains,
   withPenSlot5,
   withStunKitMains,
@@ -330,6 +331,7 @@ function migrateSaves() {
   // Main stat lists of agents whose kit grows with another stat than their specialty's
   migrateOptimizerSettings(SETTINGS_KEY, 'kit-main-stats', withKitMains)
   migrateOptimizerSettings(SETTINGS_KEY, 'stun-kit-main-stats', withStunKitMains)
+  migrateOptimizerSettings(SETTINGS_KEY, 'caesar-main-stats', withCaesarMains)
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)

@@ -71,6 +71,15 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     expect(stun('1391')).toMatchObject({ [ZzzStats.ATK_P]: 1, [ZzzStats.CRIT_RATE]: 0.75 })
   })
 
+  it('ZZZ Support and Defense agents: anomaly stats for Nicole and Yuzuha, no DEF for Caesar', () => {
+    const weights = (id: string, specialty: Specialty) => substatWeights({ id, specialty })
+    for (const id of ['1031', '1411']) expect(weights(id, 'Support')[ZzzStats.ANOMALY_PROFICIENCY], id).toBe(1)
+    expect(weights('1131', 'Support')[ZzzStats.ANOMALY_PROFICIENCY]).toBe(0.6)
+    expect(weights('1071', 'Defense')).toMatchObject({ [ZzzStats.CRIT_RATE]: 1, [ZzzStats.ATK_P]: 1, [ZzzStats.CRIT_DMG]: 0.5 })
+    expect(weights('1071', 'Defense')[ZzzStats.DEF_P]).toBeUndefined()
+    expect(weights('1121', 'Defense')).toMatchObject({ [ZzzStats.DEF_P]: 1, [ZzzStats.CRIT_RATE]: 0.6, [ZzzStats.CRIT_DMG]: 0.6 })
+  })
+
   it('Sandrone is compared with Disenchantment, not Epochal Advent (the user)', () => {
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets[0]).toEqual(['DisenchantmentInDeepShadow'])
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets.flat()).not.toContain('EpochalAdvent')

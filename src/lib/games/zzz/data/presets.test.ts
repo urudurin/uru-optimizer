@@ -7,6 +7,7 @@ import {
   PEN_SLOT5,
   PRESETS,
   REVIEW_INTERVAL_DAYS,
+  withCaesarMains,
   withKitMains,
   withPenSlot5,
   withStunKitMains,
@@ -110,6 +111,9 @@ describe('presets', () => {
     const picked = { mainStats: { ...stun, 6: ['ATK%'] } }
     expect(withStunKitMains('1511', picked)).toBe(picked)
     expect(withStunKitMains('1341', { mainStats: old })).toEqual({ mainStats: old })
+    // And Caesar, later still
+    expect(withStunKitMains('1071', { mainStats: old })).toEqual({ mainStats: old })
+    expect(withCaesarMains('1071', { mainStats: old })).toEqual({ mainStats: { 4: ['CRIT Rate', 'CRIT DMG'], 5: ['Element DMG%', 'ATK%'], 6: ['Impact'] } })
   })
 
   it('adds PEN Ratio to a saved slot 5 filter on the old default only', () => {

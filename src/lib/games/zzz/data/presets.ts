@@ -562,8 +562,16 @@ const KIT_DEFAULTS: Record<'HP' | 'ATK', SpecialtyDefault> = {
 }
 const KIT_STAT: Record<string, 'HP' | 'ATK'> = { '1271': 'ATK', '1341': 'HP', '1421': 'ATK', '1451': 'HP' }
 
-// Stun agents whose kit wants other stats than the usual Stun agent's (Dec 31 2026, our own, unverified)
-const STUN_KITS: Record<string, SpecialtyDefault> = {
+// Agents whose kit wants other stats than their specialty's usual ones (Dec 31 2026, our own, unverified)
+const OWN_KITS: Record<string, SpecialtyDefault> = {
+  // Caesar: her shield grows with Impact, nothing with DEF
+  '1071': {
+    ...SPECIALTY_DEFAULTS.Defense,
+    mainStats: { 4: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG], 5: [ZzzStats.ELEMENT_DMG, ZzzStats.ATK_P], 6: [ZzzStats.IMPACT] },
+    substatPriority: [ZzzStats.ATK_P, ...CRIT_SUBS],
+    rankBy: 'impact',
+    thenBy: ['critRate', 'atk'],
+  },
   // Ju Fufu: the squad's CRIT DMG grows with her ATK from 2,800 to 3,400
   '1391': {
     ...SPECIALTY_DEFAULTS.Stun,
@@ -585,7 +593,7 @@ const STUN_KITS: Record<string, SpecialtyDefault> = {
 }
 
 // Agents with other defaults than their specialty's
-const kitDefaults = (agentId: string): SpecialtyDefault | undefined => STUN_KITS[agentId] ?? (KIT_STAT[agentId] && KIT_DEFAULTS[KIT_STAT[agentId]])
+const kitDefaults = (agentId: string): SpecialtyDefault | undefined => OWN_KITS[agentId] ?? (KIT_STAT[agentId] && KIT_DEFAULTS[KIT_STAT[agentId]])
 
 // Her DMG and Anomaly Mastery grow with Energy Regen: 8-26% ahead of Anomaly Mastery in slot 6 with anomaly buildup and Energy
 // estimated, and within about 1% of ATK% without
@@ -670,6 +678,7 @@ const OLD_KIT_MAINS: Record<string, SpecialtyDefault['mainStats']> = {
   '1341': SPECIALTY_DEFAULTS.Defense.mainStats,
   '1421': SPECIALTY_DEFAULTS.Defense.mainStats,
   '1451': SPECIALTY_DEFAULTS.Support.mainStats,
+  '1071': SPECIALTY_DEFAULTS.Defense.mainStats,
   '1391': SPECIALTY_DEFAULTS.Stun.mainStats,
   // PEN Ratio: withPenSlot5 has added it by then
   '1511': { ...SPECIALTY_DEFAULTS.Stun.mainStats, 5: [ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO, ZzzStats.ATK_P] },
@@ -687,10 +696,11 @@ export function withKitMains(agentId: string, saved: Record<string, unknown>): R
   return untouched ? { ...saved, mainStats: { ...now, ...kitDefaults(agentId)?.mainStats } } : saved
 }
 
-// The same for the Stun agents that got their own later (withKitMains had already run by then)
-export function withStunKitMains(agentId: string, saved: Record<string, unknown>): Record<string, unknown> {
-  return STUN_KITS[agentId] ? withKitMains(agentId, saved) : saved
-}
+// The same for agents that got their own later (withKitMains had already run by then): Ju Fufu and Nangong Yu, then Caesar
+const kitMainsFor = (ids: string[]) => (agentId: string, saved: Record<string, unknown>): Record<string, unknown> =>
+  ids.includes(agentId) ? withKitMains(agentId, saved) : saved
+export const withStunKitMains = kitMainsFor(['1391', '1511'])
+export const withCaesarMains = kitMainsFor(['1071'])
 
 const GENERIC_SOURCE = 'Generic default for the specialty'
 
@@ -709,7 +719,7 @@ export function getPreset(agent: AgentData): BuildPreset {
       }${
         KIT_STAT[agent.id]
           ? `The main stats follow the kit: what it gives the squad grows with ${KIT_STAT[agent.id]}`
-          : STUN_KITS[agent.id]
+          : OWN_KITS[agent.id]
           ? 'The main stats follow the kit'
           : `The main stats are a generic ${agent.specialty} starting point`
       }`

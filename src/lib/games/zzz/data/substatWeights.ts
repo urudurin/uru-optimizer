@@ -38,7 +38,12 @@ const BY_AGENT: Record<string, Weights> = {
   // Miyabi
   '1091': { ...CRIT_ATK, [ANOMALY_PROFICIENCY]: 0.3 },
   // Caesar: her shield grows with Impact, which no substat gives, so what her own hits use
-  '1071': CRIT_ATK,
+  '1071': { ...CRIT_ATK, [CRIT_DMG]: 0.5, [ATK_P]: 1 },
+  // Ben: both CRIT stats are worth about the same to his hits
+  '1121': { [DEF_P]: 1, [CRIT_RATE]: 0.6, [CRIT_DMG]: 0.6 },
+  // Nicole: her squad buffs are fixed. Yuzuha: she triggers the most anomalies of the Supports
+  '1031': { [ATK_P]: 1, [ANOMALY_PROFICIENCY]: 1, [PEN]: 0.25 },
+  '1411': { [ATK_P]: 1, [ANOMALY_PROFICIENCY]: 1, [PEN]: 0.25 },
   // Trigger, Dialyn, Roxy: their W-Engines and kits bring CRIT Rate, so CRIT DMG is worth more to them
   '1361': { ...CRIT_ATK, [CRIT_DMG]: 0.75 },
   '1481': { ...CRIT_ATK, [CRIT_DMG]: 0.75 },
