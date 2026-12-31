@@ -77,6 +77,13 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
       toggle: { kind: 'switch', label: 'After Freeze' },
       anomalies: () => ({ anomaly: { buff: 16 }, disorder: { buff: 16 } }),
       confidence: 'sourced',
+    }, {
+      id: 'notes-from-the-chained-abloom',
+      label: 'Notes From the Chained 4pc: Anomaly Proficiency +48 after Abloom',
+      needsAbloom: true,
+      toggle: { kind: 'switch', label: 'After Abloom' },
+      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 48 }],
+      confidence: 'sourced',
     }],
   }],
   'polar-metal': [{
@@ -140,6 +147,36 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     label: `Gilded Blossom: EX Special Attack DMG +${at([15, 17.2, 19.5, 21.8, 24], r)}%`,
     specialty: 'Attack',
     kinds: () => ({ exSpecial: at([15, 17.2, 19.5, 21.8, 24], r) }),
+    confidence: 'sourced',
+  }],
+  // Radiowave Journey: starts at 2, a Chain Attack and an Ultimate within 12s
+  '13014': (r) => [{
+    id: 'radiowave-journey',
+    label: `Radiowave Journey: Sheer Force +${at([80, 92, 104, 116, 128], r)} per Chain Attack or Ultimate`,
+    specialty: 'Rupture',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 3, start: 2 },
+    stats: ({ setting }) => [{ stat: ZzzStats.SHEER_FORCE_FLAT, value: at([80, 92, 104, 116, 128], r) * Number(setting) }],
+    confidence: 'sourced',
+  }],
+  // Bloodmarrow Coffer
+  '13021': (r) => [{
+    id: 'bloodmarrow-coffer',
+    label: `Bloodmarrow Coffer: DMG +${at([0.48, 0.56, 0.64, 0.72, 0.8], r)}% per 1% CRIT Rate above 100% (up to ${at([24, 28, 32, 36, 40], r)}%)`,
+    specialty: 'Armorer',
+    stats: () => [{
+      stat: ZzzStats.ELEMENT_DMG,
+      value: 0,
+      fromStat: { stat: 'critRate', above: 100, per: at([0.48, 0.56, 0.64, 0.72, 0.8], r), max: at([24, 28, 32, 36, 40], r) },
+    }],
+    confidence: 'sourced',
+  }],
+  // Candlelit Scheme
+  '13022': (r) => [{
+    id: 'candlelit-scheme-low-hp',
+    label: `Candlelit Scheme: DMG +${at([15, 17.3, 19.5, 21.8, 24], r)}% on an enemy below 50% HP`,
+    specialty: 'Armorer',
+    toggle: { kind: 'switch', label: 'Enemy below 50% HP' },
+    stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: at([15, 17.3, 19.5, 21.8, 24], r) }],
     confidence: 'sourced',
   }],
   // The Restrained
@@ -371,8 +408,30 @@ function sheerEffect(id: string, name: string, element: string, perStack: number
   }
 }
 
-// A W-Engine whose passive we have nothing for, by name (some A and B-rank ones): the page says so
+// W-Engines whose passive adds no damage: Energy, Decibels, Daze or DMG reduction, none of which damage counts
+export const NO_DAMAGE_W_ENGINES: Record<string, string> = {
+  '12003': 'Energy', // [Lunar] Noviluna
+  '12007': 'Daze', // [Vortex] Revolver
+  '12008': 'Daze', // [Vortex] Arrow
+  '12012': 'Energy', // [Magnetic Storm] Charlie
+  '12014': 'DMG reduction', // [Identity] Inflection
+  '13002': 'Decibels and Energy', // Slice of Time
+  '13006': 'Daze', // Precious Fossilized Core
+  '13011': 'DMG reduction and Energy', // Spring Embrace
+  '13016': 'DMG reduction', // Reel Projector
+  '13127': 'Energy and Anomaly Buildup', // Peacekeeper - Specialized
+  '14003': 'Daze', // Six Shooter
+}
+
+// Passives with damage we can't count, in words
+const W_ENGINES_LEFT_OUT: Record<string, string> = {
+  '13112': 'Big Cylinder\'s extra hit of 600-960% DEF after being attacked',
+}
+
+// A W-Engine whose passive we have nothing for: the page says so
 export function wEngineLeftOut(engine: WEngineData | undefined): string[] {
-  if (!engine || engine.passive(1).length > 0 || W_ENGINE_EFFECTS[engine.id] || W_ENGINE_TEAM_BUFFS[engine.id]) return []
+  if (!engine || engine.id in NO_DAMAGE_W_ENGINES) return []
+  if (W_ENGINES_LEFT_OUT[engine.id]) return [W_ENGINES_LEFT_OUT[engine.id]]
+  if (engine.passive(1).length > 0 || W_ENGINE_EFFECTS[engine.id] || W_ENGINE_TEAM_BUFFS[engine.id]) return []
   return [`${engine.name}'s passive`]
 }

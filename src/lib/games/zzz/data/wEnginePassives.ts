@@ -98,6 +98,7 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   }]),
   '12006': passive('[Reverb] Mark III', 'Support', [{ stat: ZzzStats.ATK_P, values: [8, 9, 10, 11, 12], note: 'squad ATK after a Chain or Ultimate' }]),
   '12009': passive('[Vortex] Hatchet', 'Stun', [{ stat: ZzzStats.IMPACT, values: [9, 10, 11, 12, 13], note: 'entering combat' }]),
+  '12010': passive('[Magnetic Storm] Alpha', 'Anomaly', [{ stat: ZzzStats.ANOMALY_MASTERY_FLAT, values: [25, 28, 32, 36, 40], note: 'Anomaly buildup' }]),
   '12011': passive('[Magnetic Storm] Bravo', 'Anomaly', [{ stat: ZzzStats.ANOMALY_PROFICIENCY, values: [25, 28, 32, 36, 40], note: 'Anomaly buildup' }]),
   '12013': passive('[Identity] Base', 'Defense', [{ stat: ZzzStats.DEF_P, values: [20, 23, 26, 29, 32], note: 'when attacked' }]),
   '12015': passive('[Cinder] Cobalt', 'Rupture', [{ stat: ZzzStats.ATK_P, values: [7.2, 8.2, 9.3, 10.4, 11.5], note: 'entering combat or switching in' }]),
@@ -136,6 +137,13 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     { stat: ZzzStats.CRIT_RATE, values: [6.5, 7.5, 8.5, 9.4, 10.4], note: '3 stacks' },
   ]),
   '13020': passive('The Simmering Pot', 'Stun', [{ stat: ZzzStats.ELEMENT_DMG, values: [7.2, 8.2, 9.2, 10.2, 11.5], note: 'after an Assist Follow-Up' }]),
+  // The DMG Bonus on an enemy below half HP is in damage/gearEffects.ts
+  '13022': passive('Candlelit Scheme', 'Armorer', [{ stat: ZzzStats.CRIT_RATE, values: [8, 9.2, 10.4, 11.6, 12.8], note: 'after an EX Special' }]),
+  // One of these (or 25% Anomaly Buildup) at random per EX Special hit, for 5s; counted with both active
+  '13128': passive('Roaring Ride', 'Anomaly', [
+    { stat: ZzzStats.ATK_P, values: [8, 9.2, 10.4, 11.6, 12.8], note: 'EX Special hits' },
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [40, 46, 52, 58, 64], note: 'EX Special hits' },
+  ]),
   '13101': passive('Demara Battery Mark II', 'Stun', [{
     stat: ZzzStats.ELEMENT_DMG,
     values: [15, 17.5, 20, 22, 24],

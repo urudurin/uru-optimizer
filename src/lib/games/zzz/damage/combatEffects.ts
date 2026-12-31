@@ -1,6 +1,7 @@
 import {
   addAnomalyBonuses,
   type AnomalyBonuses,
+  anomalyHits,
   type BonusFromStat,
   type DefIgnoreFromStat,
   type HitScoped,
@@ -118,6 +119,8 @@ export type ZzzCombatEffect = {
   // Gear effects for agents of one specialty or attribute only
   specialty?: string,
   element?: string,
+  // Only for agents who trigger Abloom
+  needsAbloom?: boolean,
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
@@ -2653,6 +2656,10 @@ export function resolveZzzCombat(
     }
     if (effect.element && gear && effect.element !== gear.element) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Only for ${effect.element} agents` })
+      continue
+    }
+    if (effect.needsAbloom && gear && !anomalyHits(agentId, gear.element).some((hit) => hit.kind === 'abloom')) {
+      resolved.applied.push({ effect, setting, counted: false, reason: 'Only for agents who trigger Abloom' })
       continue
     }
     const counted = setting !== false && setting !== 0

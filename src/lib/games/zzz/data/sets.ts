@@ -138,7 +138,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'notes-from-the-chained',
     name: 'Notes From the Chained',
     twoPiece: twoPiece('Notes From the Chained', ZzzStats.ELEMENT_DMG, 10, 'Ice'),
-    // Anomaly and Disorder DMG, damage/gearEffects.ts; the Abloom part needs Lumiflux
+    // Anomaly and Disorder DMG after a Freeze and Anomaly Proficiency after an Abloom: damage/gearEffects.ts
     fourPiece: [],
     fourPieceModeled: true,
   },
