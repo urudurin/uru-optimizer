@@ -6,6 +6,16 @@ import {
   AFTERSHOCK_HITS,
   type AnomalyBonuses,
 } from 'lib/games/zzz/damage/damage'
+import {
+  KOLEDA_CRIT_DMG,
+  KOLEDA_FURNACE_DMG,
+  KOLEDA_LACERATION_DMG,
+  RINA_ATK,
+  RINA_DEF,
+  RINA_PEN_RATIO,
+  VIVIAN_DISORDER_DMG,
+  VIVIAN_TEAM_DMG,
+} from 'lib/games/zzz/damage/potentialEffects'
 import type { Faction } from 'lib/games/zzz/data/factions'
 import type { SkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
@@ -41,6 +51,8 @@ export type SquadMember = {
   faction?: Faction,
   mindscape: number,
   levels: SkillLevels,
+  // Awakened Potential level (0-6), 0 when missing
+  potential?: number,
 }
 
 export type ZzzBuffContext = {
@@ -140,6 +152,10 @@ const needsSquad = (element: string, faction: Faction | undefined, label: string
 
 const needsMindscape = (level: number) => (context: ZzzBuffContext) =>
   context.giver.mindscape < level ? `Needs ${context.giver.name} at Mindscape ${level}` : undefined
+
+const potentialOf = (context: ZzzBuffContext) => context.giver.potential ?? 0
+const needsPotential = (level: number) => (context: ZzzBuffContext) =>
+  potentialOf(context) < level ? `Needs ${context.giver.name} at Awakened Potential ${level}` : undefined
 
 const switchOn = (context: ZzzBuffContext) => context.setting !== false
 
@@ -316,7 +332,7 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
         // Mindscape 1: 30% more within 10m
         const boost = c.giver.mindscape >= 1 ? 1.3 : 1
         const core = [0.06, 0.075, 0.09, 0.102, 0.108, 0.114, 0.12][c.giver.levels.core] * 100
-        return Math.min(30 * boost, (c.giverStats.penRatio * 0.25 + core) * boost)
+        return Math.min(30 * boost, ((c.giverStats.penRatio + (potentialOf(c) >= 2 ? RINA_PEN_RATIO : 0)) * 0.25 + core) * boost)
       },
       confidence: 'sourced',
     },
@@ -1422,10 +1438,77 @@ const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
   }],
 }
 
+// Rina's flat ATK or DEF from her PEN Ratio
+const rinaFlat = (id: string, stat: 'ATK' | 'DEF', { perPen, max }: { perPen: number[], max: number }): ZzzTeamBuff => ({
+  id,
+  label: `Awakened Potential: ${stat} per 1% of her PEN Ratio (up to ${max})`,
+  stat: ZzzStats[stat],
+  toggle: { kind: 'switch', label: 'Bangboo on the field' },
+  value: (c) => (switchOn(c) ? Math.min(max, perPen[potentialOf(c)] * (c.giverStats.penRatio + RINA_PEN_RATIO)) : 0),
+  blockedBy: needsPotential(2),
+  confidence: 'sourced',
+})
+
+// What Awakened Potential gives the squad (damage/potentialEffects.ts has the sources, and the agents' own part)
+const POTENTIAL_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '1101': [
+    {
+      id: 'koleda-potential-dmg',
+      label: `Awakened Potential: DMG +${KOLEDA_FURNACE_DMG}% after she spends Furnace Fire`,
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'Furnace Fire spent' },
+      value: (c) => (switchOn(c) && potentialOf(c) >= 1 ? KOLEDA_FURNACE_DMG : 0),
+      blockedBy: needsPotential(1),
+      confidence: 'sourced',
+    },
+    {
+      id: 'koleda-potential-crit-dmg',
+      label: 'Awakened Potential: CRIT DMG for everyone but Armorers',
+      stat: ZzzStats.CRIT_DMG,
+      toggle: { kind: 'switch', label: 'Counted' },
+      value: (c) => (switchOn(c) && c.receiver.specialty !== 'Armorer' ? KOLEDA_CRIT_DMG[potentialOf(c)] : 0),
+      blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? 'Armorer agents get Laceration DMG instead' : needsPotential(2)(c)),
+      confidence: 'sourced',
+    },
+    {
+      id: 'koleda-potential-laceration',
+      label: 'Awakened Potential: Laceration DMG for Armorers',
+      stat: 'lacerationDmg',
+      toggle: { kind: 'switch', label: 'Counted' },
+      value: (c) => (switchOn(c) && c.receiver.specialty === 'Armorer' ? KOLEDA_LACERATION_DMG[potentialOf(c)] : 0),
+      blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? needsPotential(2)(c) : 'Only for Armorer agents'),
+      confidence: 'sourced',
+    },
+  ],
+  '1211': [rinaFlat('rina-potential-atk', 'ATK', RINA_ATK), rinaFlat('rina-potential-def', 'DEF', RINA_DEF)],
+  '1331': [
+    {
+      id: 'vivian-potential-dmg',
+      label: `Awakened Potential: DMG +${VIVIAN_TEAM_DMG}% per Featherbloom (up to 3)`,
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'stacks', label: 'Featherblooms (max 3)', max: () => 3 },
+      value: (c) => (potentialOf(c) >= 2 ? VIVIAN_TEAM_DMG * Number(c.setting) : 0),
+      blockedBy: needsPotential(2),
+      confidence: 'sourced',
+    },
+    {
+      id: 'vivian-potential-disorder',
+      label: `Awakened Potential: Disorder DMG +${VIVIAN_DISORDER_DMG}% (a multiplier of its own)`,
+      stat: 'anomalies',
+      valueLabel: 'Disorder DMG',
+      toggle: { kind: 'switch', label: 'Counted' },
+      value: (c) => (switchOn(c) && potentialOf(c) >= 2 && c.receiver.specialty === 'Anomaly' ? VIVIAN_DISORDER_DMG : 0),
+      blockedBy: (c) => onlyAnomaly(c) ?? needsPotential(2)(c),
+      anomalies: (buff) => ({ disorder: { buff } }),
+      confidence: 'sourced',
+    },
+  ],
+}
+
 export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = Object.fromEntries(
-  [...new Set([...Object.keys(CORE_AGENT_BUFFS), ...Object.keys(MINDSCAPE_BUFFS)])].map((
+  [...new Set([CORE_AGENT_BUFFS, MINDSCAPE_BUFFS, POTENTIAL_BUFFS].flatMap(Object.keys))].map((
     id,
-  ) => [id, [...(CORE_AGENT_BUFFS[id] ?? []), ...(MINDSCAPE_BUFFS[id] ?? [])]]),
+  ) => [id, [...(CORE_AGENT_BUFFS[id] ?? []), ...(MINDSCAPE_BUFFS[id] ?? []), ...(POTENTIAL_BUFFS[id] ?? [])]]),
 )
 
 export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {

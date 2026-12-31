@@ -67,6 +67,20 @@ describe('ZOD import', () => {
     expect(warnings).toEqual([])
   })
 
+  it('reads Awakened Potential, and a 0 keeps the level set by hand', () => {
+    const read = (key: string, potential: number, saved = empty as Parameters<typeof parseZod>[1]) =>
+      parseZod(file([], { characters: [{ key, level: 60, potential }] }), saved).builds[0]
+    // The agents' data loads in the app; tests only have a few
+    AGENTS['1021'] = { ...AGENTS['1091'], id: '1021', name: 'Nekomata' }
+    const nekomata = read('Nekomata', 3)
+    expect(nekomata.potential).toBe(3)
+    expect(read('Nekomata', 0).potential).toBeUndefined()
+    expect(read('Nekomata', 0, { discs: [], builds: [nekomata] }).potential).toBe(3)
+    // Miyabi has none
+    expect(read('Miyabi', 3).potential).toBeUndefined()
+    delete AGENTS['1021']
+  })
+
   it('takes the W-Engine from the list when the agent has none, and scales A-rank main stats', () => {
     const input = file([disc(1, '5', 'atk_', { rarity: 'A', level: 12, substats: [] })], {
       characters: [{ key: 'Miyabi', level: 60, core: 6 }],

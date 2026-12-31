@@ -23,6 +23,10 @@ import {
   teamHitGroups,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
+import {
+  countedPotential,
+  POTENTIAL_SETTING,
+} from 'lib/games/zzz/data/awakenedPotential'
 import type {
   ActiveConditions,
   AgentData,
@@ -146,6 +150,7 @@ export function zzzDamageSetup(
     teammates.flatMap((id) => AGENTS[id]?.element ?? []),
     levels,
     teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
+    countedPotential(agent.id, build?.potential, combatSettings[POTENTIAL_SETTING]),
   )
   // The squad's attributes: Vortex lines, Windswept and Frostbite need a Wind or Ice agent
   const teamElements = [agent.element, ...teammates.map((id) => AGENTS[id]?.element ?? '')]

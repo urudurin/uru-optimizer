@@ -14,6 +14,7 @@ import {
   W_ENGINE_EFFECTS,
 } from 'lib/games/zzz/damage/gearEffects'
 import { MINDSCAPE_EFFECTS } from 'lib/games/zzz/damage/mindscapes'
+import { POTENTIAL_EFFECTS } from 'lib/games/zzz/damage/potentialEffects'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import {
   type SkillLevels,
@@ -48,6 +49,8 @@ export type ExtraHits = { key: string, count: number, needs: string[] }
 
 export type ZzzCombatContext = {
   mindscape: number,
+  // Awakened Potential level (0-6)
+  potential: number,
   // true/false for a switch, the stack count for stacks
   setting: boolean | number,
   // The Enemy card's Stunned switch, for effects that only work on a stunned enemy
@@ -69,6 +72,8 @@ export type ZzzCombatEffect = {
   startWith?: (specialties: string[]) => number,
   // Mindscape it needs
   minMindscape?: number,
+  // Awakened Potential level it needs (damage/potentialEffects.ts)
+  minPotential?: number,
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
   kinds?: (context: ZzzCombatContext) => KindBonus,
   skills?: (context: ZzzCombatContext) => Record<string, number>,
@@ -2509,15 +2514,17 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
 
 export type ZzzAppliedEffect = { effect: ZzzCombatEffect, setting: boolean | number, counted: boolean, reason?: string }
 
-// Each agent's kit with the Mindscapes in damage/mindscapes.ts
+// Each agent's kit with the Mindscapes in damage/mindscapes.ts and Awakened Potential in damage/potentialEffects.ts
 export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = Object.fromEntries(
-  [...new Set([...Object.keys(CORE_KIT_EFFECTS), ...Object.keys(MINDSCAPE_EFFECTS)])].map((id) => [
+  [...new Set([CORE_KIT_EFFECTS, MINDSCAPE_EFFECTS, POTENTIAL_EFFECTS].flatMap(Object.keys))].map((id) => [
     id,
-    [...(CORE_KIT_EFFECTS[id] ?? []), ...(MINDSCAPE_EFFECTS[id] ?? [])],
+    [...(CORE_KIT_EFFECTS[id] ?? []), ...(MINDSCAPE_EFFECTS[id] ?? []), ...(POTENTIAL_EFFECTS[id] ?? [])],
   ]),
 )
 
 export type ZzzResolvedCombat = {
+  // The Awakened Potential level that counted
+  potential: number,
   applied: ZzzAppliedEffect[],
   // Stat bonuses as effects for computeStats (ComputeInput.teamEffects)
   statEffects: StatEffect[],
@@ -2609,8 +2616,11 @@ export function resolveZzzCombat(
   levels: SkillLevels = TOP_SKILL_LEVELS,
   // Their specialties
   squadSpecialties: string[] = [],
+  // Awakened Potential level (data/awakenedPotential.ts countedPotential)
+  potential = 0,
 ): ZzzResolvedCombat {
   const resolved: ZzzResolvedCombat = {
+    potential,
     applied: [],
     statEffects: [],
     kindBonus: {},
@@ -2650,6 +2660,10 @@ export function resolveZzzCombat(
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Mindscape ${effect.minMindscape}` })
       continue
     }
+    if ((effect.minPotential ?? 0) > potential) {
+      resolved.applied.push({ effect, setting, counted: false, reason: `Needs Awakened Potential ${effect.minPotential}` })
+      continue
+    }
     if (effect.specialty && gear && effect.specialty !== gear.specialty) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Only for ${effect.specialty} agents` })
       continue
@@ -2665,7 +2679,7 @@ export function resolveZzzCombat(
     const counted = setting !== false && setting !== 0
     resolved.applied.push({ effect, setting, counted, reason: counted ? undefined : 'Turned off' })
     if (!counted) continue
-    const context = { mindscape, setting, enemyStunned, levels, core: levels.core }
+    const context = { mindscape, potential, setting, enemyStunned, levels, core: levels.core }
     for (const { stat, value, fromStat } of effect.stats?.(context) ?? []) {
       resolved.statEffects.push({ stat, value, ...(fromStat ? { fromStat } : {}), source: `${source}: ${effect.label}`, confidence: effect.confidence })
     }

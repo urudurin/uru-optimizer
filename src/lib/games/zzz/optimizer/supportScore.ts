@@ -5,6 +5,7 @@ import {
   supportScore,
   type SupportScoreInput,
 } from 'lib/games/shared/supportScore'
+import { clampPotential } from 'lib/games/zzz/data/awakenedPotential'
 import { FACTIONS } from 'lib/games/zzz/data/factions'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import {
@@ -89,7 +90,7 @@ export function zzzSupportScore(build: ImportedBuild, worn: Disc[]): SupportScor
 // What the score is worked out from, undefined for anyone but a support with full gear
 export function zzzSupportInput(build: ImportedBuild, worn: Disc[]): SupportScoreInput<Disc, FinalStats> | undefined {
   const resolved = resolveBuild(build, worn)
-  const giver = squadMember(build.agentId, build.mindscapeLevel, buildSkillLevels(build))
+  const giver = squadMember(build.agentId, build.mindscapeLevel, buildSkillLevels(build), clampPotential(build.agentId, build.potential))
   if (!resolved.ok || !giver || worn.length < 6 || !isSupportAgent(resolved.build.agent)) return undefined
   const { agent } = resolved.build
   const refinement = build.wEngineRefinement ?? 1

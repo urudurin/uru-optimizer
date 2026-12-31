@@ -13,6 +13,11 @@ import {
   MAX_AGENT_LEVEL,
   MAX_CORE_SKILL,
 } from 'lib/games/zzz/data/agentLevels'
+import {
+  AWAKENED_AGENTS,
+  clampPotential,
+  MAX_POTENTIAL,
+} from 'lib/games/zzz/data/awakenedPotential'
 import type { ZzzImages } from 'lib/games/zzz/data/images'
 import {
   MAX_OWN_SKILL_LEVEL,
@@ -71,6 +76,16 @@ export function AgentForm({ initial, images, submitLabel, onSubmit, onCancel }: 
         onChange={(value) => update({ mindscapeLevel: Number(value ?? 0) })}
         data={range(0, 6).map((value) => ({ value, label: `M${value}` }))}
       />
+      {AWAKENED_AGENTS.has(build.agentId) && (
+        <Select
+          size='xs'
+          label='Awakened Potential'
+          allowDeselect={false}
+          value={String(clampPotential(build.agentId, build.potential))}
+          onChange={(value) => update({ potential: Number(value ?? 0) })}
+          data={range(0, MAX_POTENTIAL).map((value) => ({ value, label: value === '0' ? 'Not awakened' : `Level ${value}` }))}
+        />
+      )}
       <Stack gap={2}>
         <SimpleGrid cols={3} spacing={8} verticalSpacing={4}>
           {SKILL_CATEGORIES.map((category) => (

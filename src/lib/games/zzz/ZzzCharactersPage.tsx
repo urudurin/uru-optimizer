@@ -329,7 +329,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                 <Group gap={6} mt={4}>
                   <Badge size='sm' variant='light' color={elementColor(agent.element)}>{agent.element}</Badge>
                   <Badge size='sm' variant='light' color='gray'>{agent.specialty}</Badge>
-                  <Text size='xs' c='dimmed'>{`Lv ${agent.level} · M${build.mindscapeLevel}`}</Text>
+                  <Text size='xs' c='dimmed'>{`Lv ${agent.level} · M${build.mindscapeLevel}${build.potential ? ` · Potential ${build.potential}` : ''}`}</Text>
                 </Group>
               </div>
               {form}

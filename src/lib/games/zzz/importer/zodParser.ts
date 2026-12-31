@@ -5,6 +5,7 @@ import {
   nameKey,
 } from 'lib/games/shared/scanImport'
 import { AGENTS } from 'lib/games/zzz/data/agents'
+import { clampPotential } from 'lib/games/zzz/data/awakenedPotential'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { SKILL_CATEGORIES } from 'lib/games/zzz/data/skillLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
@@ -196,9 +197,12 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
       const skill = whole(raw[category])
       return skill ? [[category, skill]] : []
     }))
+    const savedBuild = saved.builds.find((b) => b.agentId === agentId)
+    // A 0 leaves a level set by hand alone: we haven't seen an export with any other number yet
+    const potential = clampPotential(agentId, whole(raw.potential) || savedBuild?.potential)
     builds.push({
       // Refresh the agent's saved build instead of adding a second one
-      id: saved.builds.find((b) => b.agentId === agentId)?.id ?? `zod-${agentId}`,
+      id: savedBuild?.id ?? `zod-${agentId}`,
       agentId,
       name: agent.name,
       element: agent.element,
@@ -208,6 +212,7 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
       ...(Object.keys(skillLevels).length > 0 ? { skillLevels } : {}),
       ...(promotion !== undefined ? { promotion } : {}),
       mindscapeLevel: whole(raw.mindscape) ?? 0,
+      ...(potential > 0 ? { potential } : {}),
       ...(wEngineId ? { wEngineId } : {}),
       wEngineRefinement: whole(raw.wenginePhase) ?? whole(listed?.phase) ?? 1,
       ...(wEngineLevel !== undefined ? { wEngineLevel } : {}),

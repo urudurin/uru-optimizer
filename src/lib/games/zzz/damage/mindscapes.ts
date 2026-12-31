@@ -194,15 +194,14 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
 
 // Mindscape effects that change damage and are still left out, by agent and Mindscape, with why. 'none' = nothing that changes damage
 // here (Energy, Daze, Anomaly Buildup, Decibels, shields, healing)
-const POTENTIAL = 'Awakened Potential isn\'t in the saves we read'
 export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm6' | 'potential' | 'kit', string>>> = {
-  '1021': { m2: 'none', potential: POTENTIAL },
+  '1021': { m2: 'none' },
   '1031': { m1: 'her EX Special\'s DMG +16%', m2: 'none', m4: 'none' },
-  '1041': { m1: 'none', m4: 'none', potential: POTENTIAL },
+  '1041': { m1: 'none', m4: 'none' },
   '1061': { m4: 'none' },
   '1071': { m2: 'none', m4: 'none' },
   '1081': { m1: 'none' },
-  '1101': { m1: 'none', m2: 'none', m6: 'the extra 360% hits need a count', potential: POTENTIAL },
+  '1101': { m1: 'none', m2: 'none', m6: 'the extra 360% hits need a count' },
   '1111': { m1: 'none', m2: 'none' },
   '1121': { m1: 'none', m2: 'the 300% counter needs a count', m6: 'none' },
   '1011': { m1: 'none', m4: 'none' },
@@ -218,23 +217,21 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
   '1481': { m6: 'the 480% hits need a count' },
   '1541': { m4: 'none' },
   '1551': { m2: 'none', m4: 'none', m6: 'its text is still hidden in the game data' },
-  '1141': { m1: 'none', m2: 'none', m4: 'none', potential: POTENTIAL },
+  '1141': { m1: 'none', m2: 'none', m4: 'none' },
   '1161': { m4: 'none', m6: 'the extra 250% hits need a count' },
-  '1171': { potential: POTENTIAL },
-  '1181': { m1: 'none', m4: 'none', potential: POTENTIAL },
-  '1191': { m4: 'none', potential: POTENTIAL },
-  '1201': { m1: 'none', m4: 'none', potential: POTENTIAL },
-  '1211': { m1: 'none', m4: 'none', potential: POTENTIAL },
+  '1181': { m1: 'none', m4: 'none' },
+  '1191': { m4: 'none' },
+  '1201': { m1: 'none', m4: 'none' },
+  '1211': { m1: 'none', m4: 'none' },
   '1221': { m2: 'Polarity Disorder at 20% and up to 50% needs the number of extra thrusts' },
   '1241': { m1: 'none', m6: 'the extra 220% shots need a count' },
-  '1261': { potential: POTENTIAL, kit: 'Gnawed\'s 5 more seconds of Flinch in Disorder' },
+  '1261': { kit: 'Gnawed\'s 5 more seconds of Flinch in Disorder' },
   '1301': { m6: 'the lasers\' extra 250% hits need a count' },
-  '1331': { m6: 'the special Abloom from 5 Guard Feathers', potential: POTENTIAL },
+  '1331': { m6: 'the special Abloom from 5 Guard Feathers', potential: 'the two new EX Special moves of Awakened Potential 1' },
   '1351': { m4: 'none' },
   '1321': { m6: 'the extra 375% Chain Attack hits (up to 16) need a count' },
   '1371': { m2: 'Endless Talisman Suppression - Break (1,200% Sheer Force) needs a count' },
-  '1381': { m1: 'the extra White Thunder hits need a count', m6: 'the 1,000% vortex needs a count', potential: POTENTIAL },
-  '1391': { potential: POTENTIAL },
+  '1381': { m1: 'the extra White Thunder hits need a count', m6: 'the 1,000% vortex needs a count' },
   '1401': { m6: 'the extra hits from Anomaly Proficiency' },
   '1361': { m4: 'the extra 200% hits need a count', m6: 'the 1,200% Armor Break Rounds need a count' },
   '1431': { m6: 'Lantern Wish\'s extra Ultimate' },
@@ -254,10 +251,11 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
 }
 
 // What the page says is left out of an agent's damage at this Mindscape
-export function leftOut(agentId: string, mindscape: number): string[] {
+export function leftOut(agentId: string, mindscape: number, potential = 0): string[] {
   return Object.entries(NOT_MODELLED[agentId] ?? {}).flatMap(([part, reason]) => {
     if (reason === 'none') return []
-    if (part === 'kit' || part === 'potential') return [reason]
+    if (part === 'kit') return [reason]
+    if (part === 'potential') return potential >= 1 ? [reason] : []
     return mindscape >= Number(part.slice(1)) ? [`Mindscape ${part.slice(1)}: ${reason}`] : []
   })
 }

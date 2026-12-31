@@ -110,7 +110,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             notice={setup.teamResult.missing.length > 0 ? `No stat screen for ${setup.teamResult.missing.join(', ')}: save a build for them first` : undefined}
             description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
             emptyText='Pick teammates to see what they give.'
-            footnote='Skill levels and Core Skill come from their saved build (12 and F when it has none).'
+            footnote='Skill levels and Core Skill come from their saved build (12 and F when it has none), and so does Awakened Potential: set its level when you edit them.'
             onTeammates={(ids) => edit({ teammates: ids })}
             onSetting={(key, value) => edit({ teamSettings: { ...custom.teamSettings, [key]: value } })}
           />
@@ -131,11 +131,15 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             levels={setup.levels}
             rotation={custom.rotation}
             damage={score.damage}
+            enemy={custom.enemy}
+            onEnemy={(enemy) => edit({ enemy })}
             onChange={(rotation) => edit({ rotation })}
           />
           <KitEffectsCard
             name={agent.name}
+            agentId={agent.id}
             core={setup.levels.core}
+            potential={setup.kit.potential}
             applied={setup.kit.applied}
             onSetting={(id, value) => edit({ combatSettings: { ...custom.combatSettings, [id]: value } })}
           />

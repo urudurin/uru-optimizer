@@ -230,9 +230,10 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
       const skillLevel = isRecord(skill) ? asNumber(skill.Level) : undefined
       if (category && skillLevel) skillLevels[category] = skillLevel
     }
+    const savedBuild = existing.builds.find((b) => b.agentId === agentId)
     builds.push({
       // Refresh the agent's existing build instead of adding a second one
-      id: existing.builds.find((b) => b.agentId === agentId)?.id ?? `enka-${agentId}`,
+      id: savedBuild?.id ?? `enka-${agentId}`,
       agentId,
       name,
       element: elementOf(agentId, info?.ElementTypes),
@@ -243,6 +244,8 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
       // Enka counts promotions from 1
       ...(promotion !== undefined ? { promotion: promotion - 1 } : {}),
       mindscapeLevel: asNumber(raw.TalentLevel) ?? 0,
+      // Enka doesn't list Awakened Potential, so a level set by hand stays
+      ...(savedBuild?.potential ? { potential: savedBuild.potential } : {}),
       wEngineId: weapon?.Id !== undefined ? String(weapon.Id) : undefined,
       wEngineRefinement: asNumber(weapon?.UpgradeLevel) ?? 1,
       ...(wEngineLevel !== undefined ? { wEngineLevel } : {}),

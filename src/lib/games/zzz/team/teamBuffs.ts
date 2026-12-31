@@ -13,6 +13,7 @@ import {
   type TeamHit,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
+import { clampPotential } from 'lib/games/zzz/data/awakenedPotential'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import { FACTIONS } from 'lib/games/zzz/data/factions'
 import {
@@ -111,10 +112,10 @@ export function defaultSetting(buff: ZzzTeamBuff, giver: SquadMember): ZzzBuffSe
   return true
 }
 
-export function squadMember(agentId: string, mindscape: number, levels: SkillLevels = TOP_SKILL_LEVELS): SquadMember | undefined {
+export function squadMember(agentId: string, mindscape: number, levels: SkillLevels = TOP_SKILL_LEVELS, potential = 0): SquadMember | undefined {
   const agent = AGENTS[agentId]
   if (!agent) return undefined
-  return { agentId, name: agent.name, element: agent.element, specialty: agent.specialty, faction: FACTIONS[agentId], mindscape, levels }
+  return { agentId, name: agent.name, element: agent.element, specialty: agent.specialty, faction: FACTIONS[agentId], mindscape, levels, potential }
 }
 
 export function isDebuff(stat: string): stat is EnemyDebuffKey {
@@ -165,7 +166,7 @@ export function zzzTeamBuffsFor(
     const saved = data.builds.find((b) => b.agentId === id)
     const override = setup.overrides?.[id]
     const build = saved && withOverride(saved, override)
-    const member = squadMember(id, build?.mindscapeLevel ?? 0, buildSkillLevels(build))
+    const member = squadMember(id, build?.mindscapeLevel ?? 0, buildSkillLevels(build), clampPotential(id, build?.potential))
     const resolved = build ? resolveBuild(build, data.discs) : undefined
     if (!member || !resolved?.ok) {
       missing.push(member?.name ?? AGENTS[id]?.name ?? id)

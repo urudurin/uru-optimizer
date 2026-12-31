@@ -1040,11 +1040,15 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               levels={levels}
               rotation={rotation}
               damage={currentDamage}
+              enemy={enemy}
+              onEnemy={(next) => setEnemy(next)}
               onChange={(next) => setRotation(next)}
             />
             <KitEffectsCard
               name={agent.name}
+              agentId={agent.id}
               core={levels.core}
+              potential={kit.potential}
               applied={kit.applied}
               onSetting={(id, value) => setCombatSettings((current) => ({ ...current, [id]: value }))}
             />
@@ -1069,7 +1073,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
           name={agent.name}
           effects={KIT_EFFECTS[agent.id]}
           byDamage={byDamage}
-          leftOut={[...leftOut(agent.id, builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0), ...wEngineLeftOut(wEngine)]}
+          leftOut={[...leftOut(agent.id, builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0, kit.potential), ...wEngineLeftOut(wEngine)]}
         />
       </>
     ),

@@ -48,6 +48,8 @@ export type ImportedBuild = {
   // Promotions done (0-5), when the source says; from the level otherwise (data/agentLevels.ts)
   promotion?: number,
   mindscapeLevel: number,
+  // Awakened Potential level (0-6), for agents who have one. Missing counts as 0 (data/awakenedPotential.ts)
+  potential?: number,
   wEngineId?: string,
   wEngineRefinement: number,
   // Missing counts as level 60, fully modified (data/wEngineLevels.ts)
