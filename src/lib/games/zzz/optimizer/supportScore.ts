@@ -11,6 +11,7 @@ import {
   buildSkillLevels,
   TOP_SKILL_LEVELS,
 } from 'lib/games/zzz/data/skillLevels'
+import { SUPPORT_AMOUNTS } from 'lib/games/zzz/data/supportAmounts'
 import {
   getSubstatValue,
   SUBSTAT_STATS,
@@ -45,7 +46,7 @@ import type {
 } from 'lib/games/zzz/types'
 
 // A ZZZ support's score (shared/supportScore.ts): the kit's and W-Engine's squad buffs that grow with their stat screen,
-// from the discs they wear. Heals and shields aren't in it: no data for them yet
+// and their squad heal or shield (data/supportAmounts.ts), from the discs they wear
 
 const ELEMENTS = ['Fire', 'Ice', 'Electric', 'Ether', 'Physical', 'Wind']
 const SPECIALTIES = ['Attack', 'Anomaly', 'Stun', 'Support', 'Defense', 'Rupture', 'Armorer']
@@ -96,8 +97,18 @@ export function zzzSupportInput(build: ImportedBuild, worn: Disc[]): SupportScor
     computeStats({ ...resolved.build, discs, conditions: statScreenConditions(), extraStats }).stats
   const own = statsWith(worn, {})
   const buffs = [...(AGENT_BUFFS[agent.id] ?? []), ...(W_ENGINE_TEAM_BUFFS[build.wEngineId ?? ''] ?? [])]
+  const amount = SUPPORT_AMOUNTS[agent.id]
   return {
-    parts: buffs.map((buff) => buffPart(buff, giver, refinement, own)),
+    parts: [
+      ...buffs.map((buff) => buffPart(buff, giver, refinement, own)),
+      ...(amount
+        ? [{
+          kind: amount.kind,
+          label: amount.kind === 'heal' ? 'Healing' : 'Shield',
+          value: (stats: FinalStats) => amount.value(stats, giver.levels, giver.mindscape),
+        }]
+        : []),
+    ],
     pieces: worn,
     variants: zzzBenchmarkVariants(worn, zzzMetadata(agent), false),
     params: ZZZ_SCORE_PARAMS,

@@ -32,8 +32,11 @@ import {
   AGENTS,
   MIYABI,
 } from 'lib/games/zzz/data/agents'
+import { TOP_SKILL_LEVELS } from 'lib/games/zzz/data/skillLevels'
+import { SUPPORT_AMOUNTS as ZZZ_AMOUNTS } from 'lib/games/zzz/data/supportAmounts'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
+import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import {
   type Disc,
   ZzzStats,
@@ -178,28 +181,60 @@ describe('Genshin support scores', () => {
 })
 
 describe('ZZZ support scores', () => {
-  // Astra Yao's buffs on another agent's base stats: agents load with the game data
+  // The supports' kits on another agent's base stats: agents load with the game data
   const ASTRA = '1311'
+  const SETH = '1271'
+  const ZHAO = '1341'
   afterEach(() => {
-    delete AGENTS[ASTRA]
+    for (const id of [ASTRA, SETH, ZHAO]) delete AGENTS[id]
+  })
+
+  const discs = (main: ZzzStatsValues, sub: ZzzStatsValues): Disc[] =>
+    [ZzzStats.HP, ZzzStats.ATK, ZzzStats.DEF, main, main, main].map((stat, i) =>
+      ({
+        id: `d${i}`,
+        slot: i + 1,
+        setId: 'swing-jazz',
+        setName: 'Swing Jazz',
+        rarity: 'S',
+        level: 15,
+        main: { stat, value: sMainValue(stat, 15) },
+        substats: [{ stat: sub, rolls: 4 }],
+      }) as Disc
+    )
+  const support = (agentId: string, specialty: 'Support' | 'Defense') => {
+    AGENTS[agentId] = { ...MIYABI, id: agentId, specialty }
+    return { id: 'b', agentId, name: agentId, mindscapeLevel: 0, level: 60, discIds: {} } as unknown as ImportedBuild
+  }
+
+  it('rates a shielder by the ATK his shield grows with, and a healer by her HP', () => {
+    const seth = support(SETH, 'Defense')
+    expect(zzzSupportScore(seth, discs(ZzzStats.ATK_P, ZzzStats.ATK))).toMatchObject({ measures: 'shields' })
+    expect(zzzSupportScore(seth, discs(ZzzStats.ATK_P, ZzzStats.ATK))!.percent)
+      .toBeGreaterThan(zzzSupportScore(seth, discs(ZzzStats.DEF_P, ZzzStats.DEF))!.percent)
+    const zhao = support(ZHAO, 'Defense')
+    expect(zzzSupportScore(zhao, discs(ZzzStats.HP_P, ZzzStats.HP))!.measures).toContain('healing')
+    expect(zzzSupportScore(zhao, discs(ZzzStats.HP_P, ZzzStats.HP))!.percent)
+      .toBeGreaterThan(zzzSupportScore(zhao, discs(ZzzStats.ATK_P, ZzzStats.ATK))!.percent)
+  })
+
+  it('gives the in-game amounts at the agent\'s own levels', () => {
+    const at = (id: string, stats: Partial<FinalStats>, levels = {}, mindscape = 0) =>
+      ZZZ_AMOUNTS[id].value(stats as FinalStats, { ...TOP_SKILL_LEVELS, ...levels }, mindscape)
+    expect(at('1121', { def: 1000 })).toBeCloseTo(850)
+    expect(at('1121', { def: 1000 }, { core: 0 })).toBeCloseTo(250)
+    expect(at(SETH, { atk: 2000 })).toBeCloseTo(1600)
+    // The cap, 30% higher at Mindscape 1
+    expect(at(SETH, { atk: 5000 })).toBeCloseTo(3000)
+    expect(at(SETH, { atk: 5000 }, {}, 1)).toBeCloseTo(3900)
+    // 1.72% and 1.6% of Max HP per second at skill level 12
+    expect(at(ZHAO, { hp: 20000 })).toBeCloseTo(344 * 5)
+    expect(at('1451', { hp: 20000 })).toBeCloseTo(320 * 8)
+    expect(at('1661', { hp: 20000 })).toBeCloseTo(1600)
   })
 
   it('rates a buffer by the ATK her buff grows with', () => {
-    AGENTS[ASTRA] = { ...MIYABI, id: ASTRA, specialty: 'Support' }
-    const build = { id: 'b', agentId: ASTRA, name: 'Astra Yao', mindscapeLevel: 0, level: 60, discIds: {} } as unknown as ImportedBuild
-    const discs = (main: ZzzStatsValues, sub: ZzzStatsValues): Disc[] =>
-      [ZzzStats.HP, ZzzStats.ATK, ZzzStats.DEF, main, main, main].map((stat, i) =>
-        ({
-          id: `d${i}`,
-          slot: i + 1,
-          setId: 'swing-jazz',
-          setName: 'Swing Jazz',
-          rarity: 'S',
-          level: 15,
-          main: { stat, value: sMainValue(stat, 15) },
-          substats: [{ stat: sub, rolls: 4 }],
-        }) as Disc
-      )
+    const build = support(ASTRA, 'Support')
     const atk = zzzSupportScore(build, discs(ZzzStats.ATK_P, ZzzStats.ATK))
     const def = zzzSupportScore(build, discs(ZzzStats.DEF_P, ZzzStats.DEF))
     expect(atk).toMatchObject({ measures: 'buffs' })
