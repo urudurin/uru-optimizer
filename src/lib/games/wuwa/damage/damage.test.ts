@@ -162,7 +162,7 @@ describe('WuWa damage', () => {
     expect(resolveWuwaCombat('galbrena', 0, {}).lineBuffs).toContainEqual({ section: 'forte', amplify: 20 })
     expect(resolveWuwaCombat('lupa', 0, {}).resShred).toBe(15)
     expect(resolveWuwaCombat('lupa', 0, { 'lupa-glory': 1 }).resShred).toBe(6)
-    expect(resolveWuwaCombat('lingyang', 0, {}).lineScale).toEqual([{ section: 'intro', scale: 0.5 }])
+    expect(resolveWuwaCombat('lingyang', 0, {}).lineScale).toEqual([{ section: 'intro', scale: 0.5 }, { labelStart: 'Mountain Roamer', scale: 1.5 }])
     expect(resolveWuwaCombat('xiangli-yao', 0, {}).bonus).toEqual({ electroDmg: 20 })
   })
 

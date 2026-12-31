@@ -59,10 +59,10 @@ describe('every ZZZ agent with stats of their own', () => {
     expect({ version: SCORE_VERSION, ...scores }).toMatchInlineSnapshot(`
       {
         "1091": 91.2,
-        "1371": 26.1,
+        "1371": 25.9,
         "1381": 53.5,
         "1431": 30.4,
-        "version": 37,
+        "version": 38,
       }
     `)
   })

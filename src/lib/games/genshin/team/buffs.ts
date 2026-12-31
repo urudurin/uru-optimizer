@@ -83,13 +83,14 @@ export type BuffSetting = boolean | number | string
 export type EnemyDebuffKey = 'defShred' | 'defIgnore' | `resShred:${DamageElement | 'all'}`
 // lunarBonus: Lunar Reaction DMG Bonus for every Lunar kind (Moonsign: Ascendant Gleam), for the rotation damage. For
 // one Lunar or Stellar kind: its DMG Bonus, flat DMG added to each of its hits (genshin-optimizer's <kind>_dmgInc), and
-// CRIT Rate and CRIT DMG for it only, and elevation (its own multiplier)
+// CRIT Rate and CRIT DMG for it only, elevation (its own multiplier), and more hits of the triggered reaction on average
 export type SpecialStat =
   | `special:${SpecialKind}`
   | `specialFlat:${SpecialKind}`
   | `specialCritRate:${SpecialKind}`
   | `specialCritDmg:${SpecialKind}`
   | `specialElevation:${SpecialKind}`
+  | `specialExtra:${SpecialKind}`
 // bloomBonus: Bloom DMG Bonus for the receiver's Bloom reactions (Nilou's Bountiful Cores count as Bloom DMG)
 // hitFlat: flat DMG added to each of the receiver's hits of flatElements, for as many hits as a stacks toggle says (no
 // stacks: every hit) (Shenhe's Icy Quill, Vodyanitsa's Lead Vocal)

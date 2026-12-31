@@ -61,6 +61,14 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     ChainAttackGoGoGo: 1,
     UltimateGoGoGoGoGo: 1,
   },
+  // Lucy: her guard boars keep attacking off the field, Spinning Swing with her own attacks. How often is our guess
+  '1151': {
+    GuardBoarsToArms: 5,
+    GuardBoarsSpinningSwing: 3,
+    EXSpecialAttackHomeRun: 1,
+    ChainAttackGrandSlam: 1,
+    UltimateWalkOffHomeRun: 1,
+  },
   // Burnice: Afterburn from squadmates' hits, 10 of the 12 that 100 Heat pays for
   '1171': {
     'BasicAttackMixedFlameBlend': 1,

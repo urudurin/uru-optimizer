@@ -337,7 +337,8 @@ const CRYO: Record<string, Entry> = {
     }
   },
   // The Burst drops three blades, four at C6
-  Chongyun: ({ constellation }) => ({ skill: { 'Skill DMG': 1 }, burst: { 'Skill DMG': constellation >= 6 ? 4 : 3 } }),
+  // A4's blade falls when the 10s Skill field ends
+  Chongyun: ({ constellation }) => ({ skill: { 'Skill DMG': 1, 'A4: spirit blade DMG': 1 }, burst: { 'Skill DMG': constellation >= 6 ? 4 : 3 } }),
   // Five paws held; the field every 2s for 12s
   Diona: { skill: { 'Icy Paw DMG': 5 }, burst: { 'Skill DMG': 1, 'Continuous Field DMG': 6 } },
   Rosaria: { skill: { 'Skill DMG (1)': 2, 'Skill DMG (2)': 2 }, burst: { 'Skill DMG (1)': 1, 'Skill DMG (2)': 1, 'Ice Lance DoT': 4 } },

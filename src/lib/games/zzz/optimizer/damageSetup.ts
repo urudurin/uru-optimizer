@@ -10,6 +10,7 @@ import {
 } from 'lib/games/zzz/damage/combatEffects'
 import {
   addAnomalyBonuses,
+  atkShareGroup,
   type DamageSetup,
   DEFAULT_ENEMY,
   defaultRotation,
@@ -216,7 +217,11 @@ export function zzzDamageSetup(
           critScale: kit.critScale,
         },
       )
-      const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(extraLines, lines)]
+      const hitGroups = [
+        ...(skills.hitGroups ?? []),
+        ...teamHitGroups(extraLines, lines),
+        ...(kit.atkShareTwice ? [atkShareGroup(agent.id, lines, kindBonus, kit.skillBonus, kit.atkShareTwice)] : []),
+      ]
       return {
         ...skills,
         ...(hitGroups.length > 0 ? { hitGroups } : {}),

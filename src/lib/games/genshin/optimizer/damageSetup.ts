@@ -203,6 +203,7 @@ export function genshinDamageSetup(
       teamReactions: reactionsInTeam,
       baseBonus: teamResult.baseBonus,
       elevation: addByKind(resolvedCombat.elevation, teamResult.specialElevation, (a = 0, b = 0) => a + b),
+      reactionExtra: addByKind(resolvedCombat.reactionExtra, teamResult.specialExtra, (a = 0, b = 0) => a + b),
       hitFlats: joinHitFlats(resolvedCombat.hitFlats, teamResult.hitFlats),
       fixedHits: resolvedCombat.fixedHits,
       reactionBonusPerEm: resolvedCombat.reactionsPerEm,

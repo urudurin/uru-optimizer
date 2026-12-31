@@ -225,7 +225,6 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
   '1211': { m1: 'none', m4: 'none' },
   '1221': { m2: 'Polarity Disorder at 20% and up to 50% needs the number of extra thrusts' },
   '1241': { m1: 'none', m6: 'the extra 220% shots need a count' },
-  '1261': { kit: 'Gnawed\'s 5 more seconds of Flinch in Disorder' },
   '1301': { m6: 'the lasers\' extra 250% hits need a count' },
   '1331': { m6: 'the special Abloom from 5 Guard Feathers', potential: 'the two new EX Special moves of Awakened Potential 1' },
   '1351': { m4: 'none' },

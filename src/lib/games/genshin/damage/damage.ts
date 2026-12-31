@@ -320,6 +320,8 @@ export type DamageSetup = {
   baseBonus?: Partial<Record<SpecialKind, number>>,
   // Elevation per Lunar or Stellar kind, in percent: its own multiplier after CRIT (genshin-optimizer <kind>_specialDmg_)
   elevation?: Partial<Record<SpecialKind, number>>,
+  // More hits of a triggered Lunar reaction on average, in percent (Columbina's A4); direct Lunar hits don't get it
+  reactionExtra?: Partial<Record<SpecialKind, number>>,
   // Flat DMG teammates add to hits of some elements, up to a number of hits (Shenhe's Icy Quill, Vodyanitsa's Lead Vocal)
   hitFlats?: HitFlat[],
   // Reaction DMG Bonus per point of the character's Elemental Mastery, in percent (Mizuki's Dreamdrifter Swirl bonus)
@@ -1338,6 +1340,7 @@ export type PreparedDamage = {
   // The Base DMG increase per Lunar or Stellar kind: from teammates, and the character's own passive
   baseBonus: Partial<Record<SpecialKind, number>>,
   elevation: Partial<Record<SpecialKind, number>>,
+  reactionExtra: Partial<Record<SpecialKind, number>>,
   // hits: how many of the rotation's hits it can reach
   // hits: how many use up its count, ownHits: the ones it lands on
   hitFlats: (HitFlat & { hits: number, ownHits: number })[],
@@ -1637,6 +1640,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     special: specialGroups,
     baseBonus: setup.baseBonus ?? {},
     elevation: setup.elevation ?? {},
+    reactionExtra: setup.reactionExtra ?? {},
     hitFlats: (setup.hitFlats ?? []).map((flat, i) => ({
       ...flat,
       ownHits: flatHits[i],
@@ -1763,7 +1767,7 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
       }
       const multiplier = 1 + specialFromEm + reaction.bonus + bonusFor(reaction.key) + reaction.perEm * em
       let value = (reaction.base * baseFactor(reaction.kind) + flatFor(reaction.kind) * reaction.count * reaction.res + reaction.flatEm * em) * multiplier
-        * critFor(reaction.kind) * elevated(reaction.kind)
+        * critFor(reaction.kind) * elevated(reaction.kind) * (1 + (reaction.kind ? prepared.reactionExtra[reaction.kind] ?? 0 : 0) / 100)
       if (reaction.contributors.length > 0) {
         // The character's share at their rank among the teammates who also contribute
         // (the party's Lunar Base DMG increase is everyone's, so it doesn't move anyone up)

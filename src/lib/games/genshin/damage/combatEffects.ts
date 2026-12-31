@@ -124,6 +124,8 @@ export type CombatEffect = {
   fixedHits?: (context: CombatContext) => FixedHit[],
   // Elevation of Lunar or Stellar kinds, in percent (damage/damage.ts DamageSetup.elevation)
   elevation?: (context: CombatContext) => Partial<Record<SpecialKind, number>>,
+  // More hits of a triggered Lunar reaction, in percent (DamageSetup.reactionExtra)
+  reactionExtra?: (context: CombatContext) => Partial<Record<SpecialKind, number>>,
   // CRIT Rate and CRIT DMG for Lunar or Stellar kinds only, in percent (Silverdawn)
   specialCrit?: (context: CombatContext) => Partial<Record<SpecialKind, { rate?: number, dmg?: number }>>,
   // Flat DMG on Lunar or Stellar hits from the character's own ATK (damage/damage.ts DamageSetup.specialFlatPerAtk)
@@ -2224,6 +2226,7 @@ export type ResolvedCombat = {
   hitFlats: HitFlat[],
   fixedHits: FixedHit[],
   elevation: Partial<Record<SpecialKind, number>>,
+  reactionExtra: Partial<Record<SpecialKind, number>>,
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
   specialFlatPerAtk: Partial<Record<SpecialKind, OwnSpecialFlat>>,
   stellarSwirlBase: number,
@@ -2268,6 +2271,7 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     hitFlats: [],
     fixedHits: [],
     elevation: {},
+    reactionExtra: {},
     specialCrit: {},
     specialFlatPerAtk: {},
     stellarSwirlBase: 0,
@@ -2324,6 +2328,9 @@ export function resolveCombat(character: GenshinCharacter, combat: CombatSetup, 
     resolved.reactionsFromStat.push(...(effect.reactionsFromStat?.(context) ?? []))
     for (const [kind, value] of Object.entries(effect.elevation?.(context) ?? {}) as [SpecialKind, number][]) {
       resolved.elevation[kind] = (resolved.elevation[kind] ?? 0) + value
+    }
+    for (const [kind, value] of Object.entries(effect.reactionExtra?.(context) ?? {}) as [SpecialKind, number][]) {
+      resolved.reactionExtra[kind] = (resolved.reactionExtra[kind] ?? 0) + value
     }
     for (const [kind, crit] of Object.entries(effect.specialCrit?.(context) ?? {}) as [SpecialKind, { rate?: number, dmg?: number }][]) {
       const total = resolved.specialCrit[kind] ??= { rate: 0, dmg: 0 }

@@ -1,5 +1,7 @@
 import {
   BURNICE_BURN_TICKS,
+  JANE_FLINCH_TICKS,
+  lucyCheerOn,
   RINA_SHOCK_TICKS,
 } from 'lib/games/zzz/damage/combatEffects'
 import {
@@ -263,7 +265,10 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'EX Special: ATK from her initial ATK (Cheer On!)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Cheer On!' },
-      value: (c) => (switchOn(c) ? Math.min(600, (0.13 + 0.008 * c.giver.levels.special) * c.giverStats.atk + 40 + 4 * c.giver.levels.special) : 0),
+      value: (c) => {
+        const { share, flat, max } = lucyCheerOn(c.giver.levels.special)
+        return switchOn(c) ? Math.min(max, share * c.giverStats.atk + flat) : 0
+      },
       confidence: 'sourced',
     },
     {
@@ -1136,6 +1141,18 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     value: (c) => (others(c).some((m) => m.specialty === 'Anomaly' || m.faction === 'SonsOfCalydon') ? BURNICE_BURN_TICKS : 0),
     blockedBy: () => 'Needs another Anomaly agent or Sons of Calydon member',
     anomalies: (add) => ({ burn: { add } }),
+    confidence: 'sourced',
+  }],
+  // Jane
+  '1261': [{
+    id: 'jane-flinch',
+    label: 'Core Skill: Flinch lasts 5s longer on enemies Jane has Gnawed (5 more ticks of 7.5% in Physical Disorder)',
+    stat: 'anomalies',
+    element: 'Physical',
+    valueLabel: 'of ATK per Disorder',
+    value: (c) => (c.receiver.specialty === 'Anomaly' ? JANE_FLINCH_TICKS : 0),
+    blockedBy: onlyAnomaly,
+    anomalies: (add) => ({ disorder: { add } }),
     confidence: 'sourced',
   }],
   // Alice

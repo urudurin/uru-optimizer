@@ -526,6 +526,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     label: 'Lion\'s Pride: Intro Skill Lion Awakens DMG +50%',
     lineScale: () => [{ section: 'intro', scale: 0.5 }],
     confidence: 'sourced',
+  }, {
+    // "will deal an additional Glacio DMG, equal to 150% of Mountain Roamer DMG, considered as Resonance Skill DMG", as
+    // Mountain Roamer itself is
+    id: 'lingyang-diligent-practice',
+    label: 'Diligent Practice: Mountain Roamer deals 150% of its DMG again within 3s after a Basic Attack in Striding Lion',
+    toggle: { kind: 'switch', label: 'After each Basic Attack' },
+    lineScale: () => [{ labelStart: 'Mountain Roamer', scale: 1.5 }],
+    confidence: 'sourced',
   }],
   'qiuyuan': [{
     id: 'qiuyuan-sundering-strike',
@@ -704,6 +712,15 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'danjin': [
+    // The default rotation goes into Crimson Erosion from her Basic Attacks
+    {
+      id: 'danjin-crimson-light',
+      label: 'Crimson Light: Crimson Erosion DMG +20% after Dodge Counter: Ruby Shades',
+      toggle: { kind: 'switch', label: 'From a Dodge Counter' },
+      offByDefault: true,
+      lineScale: () => [{ labelStart: 'Crimson Erosion', scale: 0.2 }],
+      confidence: 'sourced',
+    },
     {
       id: 'danjin-incinerating-will',
       label: 'Incinerating Will: her DMG to targets marked with Incinerating Will +20%',

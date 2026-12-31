@@ -116,6 +116,9 @@ export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
   ],
   Razor: [
     line('C6: lightning strike DMG', 'auto', 'other', { atk: 100 }, 6),
+    // Only when a Sigil comes in with 3 already held, during the Burst, which clears them when cast. His Skill comes back
+    // about every 5s, so a 15s Burst barely fills them: 0 by default
+    line('Hexerei: lightning strike DMG (Electro Sigil past 3, needs 2 Hexerei)', 'burst', 'other', { atk: 150 }),
     // The Wolf Within copies each Normal Attack at a share that grows with the Burst's level
     ...[1, 2, 3, 4].map((n): ExtraHit => ({
       ...line(`Soul Companion ${n}-Hit DMG`, 'burst', 'burst', { atk: S.razorCompanion }),
@@ -145,7 +148,7 @@ export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
   KaedeharaKazuha: [line('A1: Midare Ranzan absorbed DMG', 'auto', 'plunging', { atk: 200 })],
   Xiangling: [line('C2: Implode DMG', 'auto', 'other', { atk: 75 }, 2)],
   Beidou: [line('C4: Stunning Revenge DMG', 'auto', 'other', { atk: 20 }, 4)],
-  Chongyun: [line('C1: ice blade DMG ×3', 'auto', 'other', { atk: 50 }, 1)],
+  Chongyun: [copy('Chongyun', ['skill', 'Skill DMG'], 1, 'A4: spirit blade DMG', 'skill'), line('C1: ice blade DMG ×3', 'auto', 'other', { atk: 50 }, 1)],
   Albedo: [line('C2: Silver Isotoma Burst DMG (Hexerei)', 'burst', 'burst', { def: 300 }, 2)],
   Mona: [copy('Mona', ['skill', 'Explosion DMG'], 0.5, 'A1: Phantom DMG', 'skill')],
   SangonomiyaKokomi: [line('C1: swimming fish DMG', 'auto', 'other', { hp: 30 }, 1)],

@@ -1,9 +1,12 @@
 import {
   addAnomalyBonuses,
+  agentHits,
   type AnomalyBonuses,
   anomalyHits,
+  type AtkShare,
   type BonusFromStat,
   type DefIgnoreFromStat,
+  hitKey,
   type HitScoped,
   type KindBonus,
   type OwnHit,
@@ -116,6 +119,8 @@ export type ZzzCombatEffect = {
   extraHits?: (context: ZzzCombatContext) => ExtraHits,
   // Additional DMG that goes by another stat than the agent's skills
   ownHits?: (context: ZzzCombatContext) => OwnHit,
+  // Skills whose hits get the agent's own ATK share a second time (Lucy's guard boars); one per agent
+  atkShareTwice?: (context: ZzzCombatContext) => AtkShare & { skills: string[] },
   // DEF ignore that grows with a stat (DamageSetup.defIgnoreFromStat); one per agent
   defIgnoreFromStat?: (context: ZzzCombatContext) => DefIgnoreFromStat,
   // The enemy takes more DMG, in percent (added to the team's)
@@ -180,6 +185,14 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
 // Burnice's and Rina's 3 more seconds of Burn (two 50% ticks a second) and Shock (one 125% tick), in percent of ATK
 export const BURNICE_BURN_TICKS = 6 * 50
 export const RINA_SHOCK_TICKS = 3 * 125
+// Jane's 5 more seconds of Flinch, which only Disorder counts (one 7.5% tick a second)
+export const JANE_FLINCH_TICKS = 5 * 7.5
+
+// Lucy's Cheer On!: percent of her initial ATK plus a flat part, by EX Special level (her squad's is in team/buffs.ts)
+export const lucyCheerOn = (special: number): AtkShare => ({ share: 0.13 + 0.008 * special, flat: 40 + 4 * special, max: 600 })
+
+const YIXUAN_LIGHTNING = 'PerfectAssistLightning:0'
+const YIXUAN_OWN_HITS = agentHits('1371').map(hitKey).filter((key) => key !== YIXUAN_LIGHTNING)
 
 const corrodeBones = (count: boolean | number): ExtraHits => ({ key: 'CorrodeBone:0', count: Number(count), needs: ['CorrodeBone:0'] })
 
@@ -283,11 +296,42 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       skills: ({ enemyStunned }): Record<string, number> => enemyStunned ? { EXSpecialAttackCloudShaper: 30, EXSpecialAttackAshenInkBecomesShadows: 30 } : {},
       confidence: 'sourced',
     },
+    // The default rotation has her Ultimate and EX Specials; one Perfect Assist in it is our estimate
+    {
+      id: 'yixuan-ability-lightning',
+      label:
+        'Additional Ability: a lightning strike of 225% Sheer Force when a Perfect Assist switches her out, with a Stun, Support or Defense agent in the squad',
+      toggle: { kind: 'stacks', label: 'Perfect Assists in the rotation', max: 5, start: 1 },
+      extraHits: ({ setting }) => ({ key: YIXUAN_LIGHTNING, count: Number(setting), needs: YIXUAN_OWN_HITS }),
+      confidence: 'sourced',
+    },
     {
       id: 'yixuan-m1',
       label: 'Mindscape 1: CRIT Rate +10%',
       minMindscape: 1,
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 10 }],
+      confidence: 'sourced',
+    },
+  ],
+  // Lucy: what her squad gets from Cheer On! is in team/buffs.ts
+  '1151': [
+    {
+      id: 'lucy-cheer-on',
+      label: 'EX Special: Cheer On!, ATK from her initial ATK (up to 600), twice that for her guard boars (Core Skill)',
+      toggle: { kind: 'switch', label: 'Cheer On!' },
+      stats: ({ levels }) => {
+        const { share, flat, max } = lucyCheerOn(levels.special)
+        return [{ stat: ZzzStats.ATK, value: flat, fromStat: { stat: 'atk', above: 0, per: share, max } }]
+      },
+      atkShareTwice: ({ levels }) => ({ ...lucyCheerOn(levels.special), skills: ['GuardBoarsToArms', 'GuardBoarsSpinningSwing'] }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'lucy-m4',
+      label: 'Mindscape 4: CRIT DMG +10% with Cheer On!',
+      minMindscape: 4,
+      toggle: { kind: 'switch', label: 'Cheer On!' },
+      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 10 }],
       confidence: 'sourced',
     },
   ],
@@ -397,6 +441,14 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       anomalies: ({ core }) => ({
         assault: { critRate: [20, 25, 28, 31, 34, 37, 40][core], critRatePerAp: [0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16][core], critDmg: 50 },
       }),
+      confidence: 'sourced',
+    },
+    // Alice's 18% per second left doesn't count these 5
+    {
+      id: 'jane-core-flinch',
+      label: 'Core Skill: Flinch lasts 5s longer on Gnawed enemies (5 more ticks of 7.5% in Disorder)',
+      toggle: { kind: 'switch', label: 'Gnawed' },
+      anomalies: () => ({ disorder: { add: JANE_FLINCH_TICKS } }),
       confidence: 'sourced',
     },
     {
@@ -2575,6 +2627,7 @@ export type ZzzResolvedCombat = {
   hitAdd: HitScoped,
   extraHits: ExtraHits[],
   ownHits: OwnHit[],
+  atkShareTwice?: AtkShare & { skills: string[] },
   defIgnoreFromStat?: DefIgnoreFromStat,
   dmgTaken: number,
   veilVulnerabilityCap: number,
@@ -2733,6 +2786,7 @@ export function resolveZzzCombat(
     const extra = effect.extraHits?.(context)
     if (extra && extra.count > 0) resolved.extraHits.push(extra)
     if (effect.ownHits) resolved.ownHits.push(effect.ownHits(context))
+    if (effect.atkShareTwice) resolved.atkShareTwice = effect.atkShareTwice(context)
     resolved.defIgnoreFromStat = effect.defIgnoreFromStat?.(context) ?? resolved.defIgnoreFromStat
     resolved.dmgTaken += effect.dmgTaken?.(context) ?? 0
     resolved.veilVulnerabilityCap = Math.max(resolved.veilVulnerabilityCap, effect.veilVulnerabilityCap?.(context) ?? 0)

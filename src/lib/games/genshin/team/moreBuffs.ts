@@ -1377,6 +1377,22 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
     }),
   ],
   Columbina: [
+    // Her A4 "Lunar-Bloom" part, a special Moonridge Dew (up to 3 per 18s), means more casts that spend Dew: change those
+    // counts by hand
+    ...(['lunarcharged', 'lunarcrystallize'] as const).map((kind) =>
+      buff({
+        id: `columbina-a4-${kind}`,
+        label: kind === 'lunarcharged'
+          ? 'A4: in her Burst domain, each Lunar-Charged lightning strike has a 33% chance of another'
+          : 'A4: in her Burst domain, each Moondrift has a 33% chance of another Lunar-Crystallize attack',
+        stat: `specialExtra:${kind}`,
+        v: 33,
+        a: 4,
+        kind,
+        sw: 'In her Burst domain',
+        own: true,
+      })
+    ),
     ...LUNAR.map((kind) =>
       buff({
         id: `columbina-elevation-${kind}`,

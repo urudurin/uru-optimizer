@@ -61,6 +61,7 @@ function describeStat(stat: BuffStat, value: number): string {
     if (field === 'specialFlat') return `+${Math.round(value)} ${name} DMG per hit`
     if (field === 'specialCritRate') return `+${value.toFixed(1)}% ${name} CRIT Rate`
     if (field === 'specialElevation') return `${name} DMG elevated by ${value.toFixed(1)}%`
+    if (field === 'specialExtra') return `+${value.toFixed(0)}% ${name} reaction hits`
     if (field === 'specialCritDmg') return `+${value.toFixed(1)}% ${name} CRIT DMG`
     return `+${value.toFixed(1)}% ${name} DMG`
   }

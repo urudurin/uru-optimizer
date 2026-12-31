@@ -173,9 +173,9 @@ export type DamageSetup = {
     bonusFromStat?: BonusFromStat,
     // Percent on the multiplier once CRIT Rate reaches critScaleAt (Evelyn: 25 at 80%)
     critScale?: number,
-    // What multiplier is a percent of instead of the agent's scaling stat: their DEF (Big Cylinder), or damage worked out already
-    // (Dialyn's, from a squadmate's stats)
-    base?: 'def' | number,
+    // What multiplier is a percent of instead of the agent's scaling stat: their DEF (Big Cylinder), damage worked out already
+    // (Dialyn's, from a squadmate's stats), or more ATK that only these hits get (AtkShare)
+    base?: 'def' | number | AtkShare,
   }[],
   critScaleAt?: number,
   // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
@@ -291,6 +291,34 @@ export function anomalyLevelMultiplier(level: number): number {
 
 type Factors = ReturnType<typeof damageFactors>
 
+// ATK an agent gives herself from her initial ATK: share x initial ATK + flat, at most max
+export type AtkShare = { share: number, flat: number, max: number }
+
+// stats.atk already has it once, so the initial ATK is what's left without it
+function sharedAtk(stats: FinalStats, { share, flat, max }: AtkShare): number {
+  return Math.min(max, share * Math.max(0, stats.atk - flat) / (1 + share) + flat)
+}
+
+// Hits that get the agent's ATK share a second time (Lucy's guard boars): the ATK they have more of, as a hit group
+export function atkShareGroup(
+  agentId: string,
+  rotation: Rotation,
+  kindBonus: KindBonus,
+  skillBonus: Record<string, number>,
+  { skills, ...base }: AtkShare & { skills: string[] },
+): NonNullable<DamageSetup['hitGroups']>[number] {
+  const only: HitFilter = (hit) => skills.includes(hit.skill)
+  return {
+    multiplier: rotationMultiplier(agentId, rotation, only, {}, {}),
+    bonusMultiplier: rotationBonusMultiplier(agentId, rotation, kindBonus, skillBonus, only, {}, {}),
+    defIgnore: 0,
+    critDmg: 0,
+    critRate: 0,
+    resIgnore: 0,
+    base,
+  }
+}
+
 // Skill hits of a summed multiplier: ATK, Sheer Force or DEF (Sharp) x DMG Bonus x CRIT (or Laceration) x DEF, with
 // CRIT DMG and DEF ignore that only these hits get
 function skillDamage(
@@ -307,14 +335,14 @@ function skillDamage(
   // PEN Ratio and Sheer DMG Bonus for these hits only, in percent
   penRatio = 0,
   sheerDmg = 0,
-  base?: 'def' | number,
+  base?: 'def' | number | AtkShare,
 ): number {
   if (multiplier === 0 && bonusMultiplier === 0) return 0
   const hits = (multiplier * f.dmgBonus + bonusMultiplier) / 100
   const rate = critRate ? Math.min(100, Math.max(0, stats.critRate + critRate)) / 100 : f.critRate
   const crit = 1 + rate * (f.critDmg + (critDmgFromCritDmg * stats.critDmg + critDmg) / 100)
   const def = defIgnore || penRatio ? defMultiplier(stats, setup, defIgnore, penRatio) : f.def
-  if (base !== undefined) return (base === 'def' ? stats.def : base) * def * hits * crit
+  if (base !== undefined) return (base === 'def' ? stats.def : typeof base === 'number' ? base : sharedAtk(stats, base)) * def * hits * crit
   // Rupture agents' skill hits are Sheer damage: Sheer Force instead of ATK, and no DEF multiplier
   if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + ((setup.sheerDmg ?? 0) + sheerDmg) / 100)
   if (setup.scaling === 'sharp') {
@@ -929,6 +957,14 @@ const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skil
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // Core Skill hits (Dec 30 2026, in-game text and genshin-optimizer's sheets, at Core Skill F, sourced)
   // Nekomata: at most one a second for 40s after Fluffy Piercing Claw
+  // Yixuan's Additional Ability: "a lightning strike attack, dealing DMG equal to 225% of her Sheer Force". Her kit effect
+  // says how many (ZzzCombatEffect.extraHits)
+  '1371': [{
+    key: 'PerfectAssistLightning',
+    category: 'core',
+    hits: [[225, 0]],
+    label: 'Additional Ability: lightning strike (switched out by a Perfect Assist)',
+  }],
   '1021': [{ key: 'SuperMeanPawprint', category: 'core', hits: [[30, 0]], label: 'Core Skill: Super Mean Pawprint' }],
   // Miyabi: with each Frostbite on an enemy with Icefire. Not a direct hit in genshin-optimizer either, it can CRIT
   '1091': [{

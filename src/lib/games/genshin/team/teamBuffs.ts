@@ -129,6 +129,8 @@ export type TeamBuffResult = TeamBuffTotals & {
   specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>>,
   // Elevation per Lunar or Stellar kind, and triggered Stellar Swirls' base multiplier bonus, in percent
   specialElevation: Partial<Record<SpecialKind, number>>,
+  // More hits of a triggered Lunar reaction on average, in percent (Columbina's A4)
+  specialExtra: Partial<Record<SpecialKind, number>>,
   stellarSwirlBase: number,
   // Talent levels teammates add (Tartaglia, Skirk)
   talentBoost: TalentLevels,
@@ -313,6 +315,7 @@ export function teamBuffsFor(
   const specialFlatHits: Partial<Record<SpecialKind, number>> = {}
   const specialCrit: Partial<Record<SpecialKind, { rate: number, dmg: number }>> = {}
   const specialElevation: Partial<Record<SpecialKind, number>> = {}
+  const specialExtra: Partial<Record<SpecialKind, number>> = {}
   for (const entry of applied) {
     if (!entry.counted || !entry.stat) continue
     if (entry.stat === 'lunarBonus') {
@@ -380,6 +383,7 @@ export function teamBuffsFor(
       const [field, kind] = entry.stat.split(':') as [string, SpecialKind]
       if (field === 'special') specialBonus[kind] = (specialBonus[kind] ?? 0) + entry.value
       else if (field === 'specialElevation') specialElevation[kind] = (specialElevation[kind] ?? 0) + entry.value
+      else if (field === 'specialExtra') specialExtra[kind] = (specialExtra[kind] ?? 0) + entry.value
       else if (field === 'specialFlat') {
         specialFlat[kind] = (specialFlat[kind] ?? 0) + entry.value
         const cap = entry.buff.flatTriggers ?? (typeof entry.setting === 'number' ? entry.setting : undefined)
@@ -431,6 +435,7 @@ export function teamBuffsFor(
     specialFlatHits,
     specialCrit,
     specialElevation,
+    specialExtra,
     stellarSwirlBase,
     talentBoost,
     party,

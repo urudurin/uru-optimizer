@@ -104,6 +104,7 @@ export function ownShare(buff: TeamBuff): CombatEffect {
     reactions: (context) => ({ ...after<SpecialKind>(context, 'special:'), ...keyed(context, 'reactionBonus') }),
     reactionCrit: (context) => keyed(context, 'reactionCrit'),
     elevation: (context) => after<SpecialKind>(context, 'specialElevation:'),
+    reactionExtra: (context) => after<SpecialKind>(context, 'specialExtra:'),
     talentBoost: (context) => after<keyof TalentLevels>(context, 'talentLevel:'),
     specialCrit: (context) => ({
       ...Object.fromEntries(Object.entries(after(context, 'specialCritRate:')).map(([kind, rate]) => [kind, { rate }])),
