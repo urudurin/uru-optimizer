@@ -177,8 +177,8 @@ export type DamageSetup = {
     // Percent on the multiplier once CRIT Rate reaches critScaleAt (Evelyn: 25 at 80%)
     critScale?: number,
     // What multiplier is a percent of instead of the agent's scaling stat: their DEF (Big Cylinder), damage worked out already
-    // (Dialyn's, from a squadmate's stats), or more ATK that only these hits get (AtkShare)
-    base?: 'def' | number | AtkShare,
+    // (Dialyn's, from a squadmate's stats), more ATK that only these hits get (AtkShare), or the others in HitBase
+    base?: HitBase,
   }[],
   critScaleAt?: number,
   // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
@@ -300,6 +300,19 @@ type Factors = ReturnType<typeof damageFactors>
 // ATK an agent gives herself from her initial ATK: share x initial ATK + flat, at most max
 export type AtkShare = { share: number, flat: number, max: number }
 
+// ATK times a percentage that grows with Impact (Lighter's Blazing Impact): percent + per x (Impact - above), the growth at most max
+export type AtkByImpact = { percent: number, per: number, above: number, max: number }
+
+// What a hit group is a percent of, when it isn't the agent's scaling stat
+export type HitBase = 'def' | 'anomalyProficiency' | number | AtkShare | AtkByImpact
+
+function hitBase(stats: FinalStats, base: HitBase): number {
+  if (typeof base === 'number') return base
+  if (typeof base === 'string') return stats[base]
+  if ('share' in base) return sharedAtk(stats, base)
+  return stats.atk * (base.percent + Math.min(base.max, base.per * Math.max(0, stats.impact - base.above))) / 100
+}
+
 // stats.atk already has it once, so the initial ATK is what's left without it
 function sharedAtk(stats: FinalStats, { share, flat, max }: AtkShare): number {
   return Math.min(max, share * Math.max(0, stats.atk - flat) / (1 + share) + flat)
@@ -341,14 +354,14 @@ function skillDamage(
   // PEN Ratio and Sheer DMG Bonus for these hits only, in percent
   penRatio = 0,
   sheerDmg = 0,
-  base?: 'def' | number | AtkShare,
+  base?: HitBase,
 ): number {
   if (multiplier === 0 && bonusMultiplier === 0) return 0
   const hits = (multiplier * f.dmgBonus + bonusMultiplier) / 100
   const rate = critRate ? Math.min(100, Math.max(0, stats.critRate + critRate)) / 100 : f.critRate
   const crit = 1 + rate * (f.critDmg + (critDmgFromCritDmg * stats.critDmg + critDmg) / 100)
   const def = defIgnore || penRatio ? defMultiplier(stats, setup, defIgnore, penRatio) : f.def
-  if (base !== undefined) return (base === 'def' ? stats.def : typeof base === 'number' ? base : sharedAtk(stats, base)) * def * hits * crit
+  if (base !== undefined) return hitBase(stats, base) * def * hits * crit
   // Rupture agents' skill hits are Sheer damage: Sheer Force instead of ATK, and no DEF multiplier
   if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + ((setup.sheerDmg ?? 0) + sheerDmg) / 100)
   if (setup.scaling === 'sharp') {
@@ -495,6 +508,7 @@ const YANAGI_ID = '1221'
 const ARIA_ID = '1501'
 const VELINA_ID = '1561'
 const PHOENIX_ID = '1641'
+const BURNICE_ID = '1171'
 const PROMEIA_ID = '1541'
 const KAFKA_ID = '1651'
 export const REMIELLE_ID = '1581'
@@ -643,10 +657,16 @@ const VELINA_ABLOOM: AnomalyHit[] = [
 const NANGONG_ABLOOM: AnomalyHit[] = (
   [['Physical', 0.63], ['Fire', 9], ['Ice', 0.9], ['Electric', 3.6], ['Ether', 7.2], ['Wind', 0.36]] as const
 ).map(([attribute, share]) => ({ key: `anomaly:abloom:vibrato:${attribute}`, kind: 'abloom', label: `Abloom (Vibrato, ${attribute})`, attribute, share }))
+// Her Mindscape 6's, when the enemy gets stunned: 500% of ATK for every attribute
+const NANGONG_MODIFIED: AnomalyHit = { key: 'anomaly:abloom:modified', kind: 'abloom', label: 'Abloom (Vibrato: Modified, Mindscape 6)', fixed: 500 }
 
 // Phoenix's Abloom (genshin-optimizer's Phoenix sheet: anom_mv_mult_ on Abloom, 225% + 20% per Basic Attack level and
 // 300% + 27% per Chain level): a share of a Burn's single hit
+// Burnice's Mindscape 6: 1,800% of a Burn's single hit (50% of ATK)
+const BURNICE_BURN: AnomalyHit = { key: 'anomaly:burn:blast', kind: 'burn', label: 'Burn (Mindscape 6, 1,800% of a tick, once per 20s)', fixed: 900 }
+
 const PHOENIX_ABLOOM: AnomalyHit[] = [
+  { key: 'anomaly:abloom:phoenix-m4', kind: 'abloom', label: 'Abloom (Mindscape 4, 600%)', fixed: 600 },
   { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack)', attribute: 'Fire', share: 4.45, byLevel: 0.2, category: 'basic' },
   { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate)', attribute: 'Fire', share: 5.97, byLevel: 0.27, category: 'chain' },
 ]
@@ -702,7 +722,8 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
     { key: `anomaly:${kind}`, kind, label: ANOMALY_HIT[kind].label },
     { key: 'anomaly:disorder', kind: 'disorder', label: agentId === MIYABI_ID ? 'Disorder (Frostbite)' : 'Disorder' },
     ...(POLARITY[agentId] ? [{ key: 'anomaly:polarity', kind: 'polarity', label: 'Polarity Disorder' } satisfies AnomalyHit] : []),
-    ...(agentId === NANGONG_YU_ID ? NANGONG_ABLOOM : []),
+    ...(agentId === BURNICE_ID ? [BURNICE_BURN] : []),
+    ...(agentId === NANGONG_YU_ID ? [...NANGONG_ABLOOM, NANGONG_MODIFIED] : []),
     ...vortex.map((attribute): AnomalyHit => ({ key: `anomaly:vortex:${attribute}`, kind: 'vortex', label: `Vortex (${attribute})`, attribute })),
     ...(agentId === VELINA_ID ? VELINA_ABLOOM : []),
     ...(agentId === PHOENIX_ID ? PHOENIX_ABLOOM : []),
@@ -745,6 +766,8 @@ export type AnomalyBonus = {
   stun?: number,
   add?: number,
   addPerSecondLeft?: number,
+  // Points on a Polarity Disorder's share of Disorder, as a fraction (Yanagi's Mindscape 2)
+  share?: number,
   secondsLonger?: number,
   critRate?: number,
   critRatePerAp?: number,
@@ -850,13 +873,14 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
       perAp.flat += flat
       perAp.flatBonus += flat * (bonus.dmg ?? 0) / 100
     }
-    const share = hit.kind === 'polarity' ? polarityShareOf(agentId, hit) : 1
+    const share = hit.kind === 'polarity' ? polarityShareOf(agentId, hit) + (bonus.share ?? 0) : 1
     const base = hit.kind === 'polarity'
       ? share * anomalyMultiplier(agentId, element, 'disorder', rotation.disorderAfter)
       : hit.share || hit.fixed
       ? abloomShareMultiplier(hit)
       : anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute)
-    const unbuffed = count * (base + share * add)
+    // Burnice's longer Burn doesn't lengthen her Mindscape 6's single hit
+    const unbuffed = count * (base + (hit.kind === 'burn' && hit.fixed ? 0 : share * add))
     const total = unbuffed * buff
     if (bonus.buffPerAm) {
       perAm.atk += unbuffed * bonus.buffPerAm / 100
@@ -943,13 +967,15 @@ export const AFTERSHOCK_HITS: Record<string, string[]> = {
     'EXSpecialAttackFieryEruption:0',
     'ChainAttackOverheatedBarrel:0',
     'UltimateDanceWithFire:0',
+    'EXSpecialAttackLaserExtraHit:0',
   ],
   // Pulchra
   '1351': ['SpecialAttackRendingClawNightmareShadow:0'],
   // Trigger
   '1361': ['BasicAttackHarmonizingShot:0', 'BasicAttackHarmonizingShotTartarus:1'],
   // Soldier 0 - Anby
-  '1381': ['ChainAttackLeapingThunderstrike:0', 'UltimateVoidstrike:0'],
+  // White Thunder's extra hit is one by its text (genshin-optimizer doesn't mark it)
+  '1381': ['ChainAttackLeapingThunderstrike:0', 'UltimateVoidstrike:0', 'SpecialAttackAzureFlash:0', 'ElectromagneticVortex:0'],
   // Ju Fufu
   '1391': ['ChainAttackSuppressingTigerCauldron:0'],
   // Yuzuha
@@ -967,17 +993,41 @@ const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skil
 
 // Additional DMG that isn't in genshin-optimizer's skill data, from the in-game text at Core Skill level 7 (the user's
 // screenshots); these grow with the Core Skill (byCore) or not at all, and are only in the default rotation where defaultRotations.ts counts them
+function mindscapeHit(key: string, mindscape: number, label: string, percent: number, kind?: HitKind): SkillEntry {
+  return { key, category: 'core', hits: [[percent, 0]], label: `Mindscape ${mindscape}: ${label}`, ...(kind ? { kind } : {}) }
+}
+
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // Core Skill hits (Dec 30 2026, in-game text and genshin-optimizer's sheets, at Core Skill F, sourced)
   // Nekomata: at most one a second for 40s after Fluffy Piercing Claw
   // Yixuan's Additional Ability: "a lightning strike attack, dealing DMG equal to 225% of her Sheer Force". Her kit effect
   // says how many (ZzzCombatEffect.extraHits)
-  '1371': [{
-    key: 'PerfectAssistLightning',
-    category: 'core',
-    hits: [[225, 0]],
-    label: 'Additional Ability: lightning strike (switched out by a Perfect Assist)',
-  }],
+  '1371': [
+    {
+      key: 'PerfectAssistLightning',
+      category: 'core',
+      hits: [[225, 0]],
+      label: 'Additional Ability: lightning strike (switched out by a Perfect Assist)',
+    },
+    mindscapeHit('EXSpecialAttackEndlessTalismanSuppressionBreak', 2, 'Endless Talisman Suppression - Break', 1200, 'exSpecial'),
+  ],
+  // Hits only a Mindscape adds (in-game text; its kit effect in mindscapes.ts says how many). 'other' where the text names no kind
+  '1101': [mindscapeHit('ExtraExplosion', 6, 'extra explosion DMG', 360)],
+  '1151': [mindscapeHit('GuardBoarsExplosion', 6, 'guard boar explosion', 300)],
+  '1271': [mindscapeHit('ElectrifiedExtraHit', 6, 'extra hit of Electrified\'s Finishing Move', 500)],
+  '1411': [mindscapeHit('PowerfulShell', 6, 'powerful shell', 300)],
+  '1241': [mindscapeHit('EtherBuckshot', 6, 'extra Ether Buckshot bullet', 220)],
+  '1301': [mindscapeHit('EXSpecialAttackLaserExtraHit', 6, 'laser extra hit', 250, 'exSpecial')],
+  '1321': [mindscapeHit('LunaluxGarroteFollowUp', 6, 'Lunalux Garrote follow-up', 375, 'chain')],
+  '1381': [mindscapeHit('ElectromagneticVortex', 6, 'electromagnetic vortex', 1000)],
+  '1361': [
+    mindscapeHit('Disconnect', 4, 'Disconnect', 200),
+    mindscapeHit('ArmorBreakRound', 6, 'Armor Break Round', 1200),
+  ],
+  '1571': [mindscapeHit('MissileBombardment', 6, 'missile', 200, 'ult')],
+  '1201': [mindscapeHit('ElectromagneticExplosion', 6, 'electromagnetic explosion', 1500)],
+  '1461': [mindscapeHit('SlaughterLaser', 6, 'laser beam', 165)],
+  '1391': [mindscapeHit('Popcorn', 6, 'popcorn', 160, 'chain')],
   '1021': [{ key: 'SuperMeanPawprint', category: 'core', hits: [[30, 0]], label: 'Core Skill: Super Mean Pawprint' }],
   // Miyabi: with each Frostbite on an enemy with Icefire. Not a direct hit in genshin-optimizer either, it can CRIT
   '1091': [{
@@ -988,14 +1038,17 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
     label: 'Core Skill: Frostburn - Break',
   }],
   // Burnice: when a squadmate hits a Scorched enemy, at most one per 1.5s, 8 Heat each
-  '1171': [{
-    key: 'Afterburn',
-    category: 'core',
-    hits: [[350, 0]],
-    byCore: [175, 205, 235, 262, 290, 320, 350],
-    label: 'Core Skill: Afterburn',
-    kind: 'assist',
-  }],
+  '1171': [
+    {
+      key: 'Afterburn',
+      category: 'core',
+      hits: [[350, 0]],
+      byCore: [175, 205, 235, 262, 290, 320, 350],
+      label: 'Core Skill: Afterburn',
+      kind: 'assist',
+    },
+    mindscapeHit('SpecialAfterburn', 6, 'special Afterburn', 60, 'assist'),
+  ],
   // Vivian: every 0.55s while the enemy has an anomaly. Awakened Potential 1's two EX Specials (20 Energy each, after a Violet
   // Requiem) aren't in genshin-optimizer's data yet: numbers from ZztIsolation/zzz_calculator (MIT), whose data matches Nanoka's
   // 3.4 and the official wiki; the English names are ours
@@ -1509,7 +1562,7 @@ export type TeamHit = {
   critRate: number,
   critDmg: number,
   dmgBonus?: number,
-  base?: 'def' | number,
+  base?: HitBase,
   // The share of it on a stunned enemy (Rotation.stunned), 0 to 1. The squad's hits count as landing on one that isn't
   stunnedShare?: number,
   // Where it's from in the damage breakdown, the squad when it doesn't say
@@ -1523,8 +1576,9 @@ export type OwnHit = {
   group: string,
   // How often it lands: a number, or once for each of these hits in the rotation
   count: number | string[],
-  // Percent of the agent's DEF, or of a squadmate's ATK (Attack agents) or Sheer Force (Rupture agents)
-  percent: { def: number } | { attack: number, rupture: number },
+  // Percent of the agent's DEF or Anomaly Proficiency, of their ATK by Impact, or of a squadmate's ATK (Attack agents) or Sheer Force
+  // (Rupture agents)
+  percent: { def: number } | { anomalyProficiency: number } | { byImpact: AtkByImpact } | { attack: number, rupture: number },
   // The kind of attack it counts as, for DMG Bonuses; none when it doesn't say
   kind?: HitKind,
   critRate?: number,

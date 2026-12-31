@@ -23,6 +23,8 @@ const DAZE = (dazeData as unknown as { agents: Record<string, Record<string, num
 const EXTRA_DAZE: Record<string, number[][]> = {
   EXSpecialAttackFlutteringFrockPlunge: [[425.2, 19.4]],
   EXSpecialAttackNoblewomanTwirl: [[0, 19.4]],
+  // Trigger's Mindscape 4 (in-game text)
+  Disconnect: [[120, 0]],
 }
 
 // One boss' value (zzz.gachabase.net, Notorious Hunt boss 30034); others differ, so it's only a starting point

@@ -465,6 +465,7 @@ describe('ZZZ damage', () => {
     const PHOENIX = '1641'
     const abloom = anomalyHits(PHOENIX, 'Fire').filter((hit) => hit.kind === 'abloom')
     expect(abloom.map((hit) => [hit.key, abloomShareMultiplier(hit)])).toEqual([
+      ['anomaly:abloom:phoenix-m4', 600],
       ['anomaly:abloom:phoenix-basic', 4.45 * 50],
       ['anomaly:abloom:phoenix-ult', 5.97 * 50],
     ])
@@ -522,8 +523,8 @@ describe('ZZZ damage', () => {
   it('Nangong Yu: Vibrato Abloom, 25% Polarity Disorder and Misstep on the stun multiplier', () => {
     const NANGONG = '1511'
     const vibrato = anomalyHits(NANGONG, 'Ether').filter((hit) => hit.kind === 'abloom')
-    // Every attribute's share comes to 450% of ATK (of its single-hit anomaly multiplier)
-    expect(vibrato.map((hit) => Math.round(abloomShareMultiplier(hit)))).toEqual([449, 450, 450, 450, 450, 450])
+    // Every attribute's share comes to 450% of ATK (of its single-hit anomaly multiplier); Mindscape 6's is 500%
+    expect(vibrato.map((hit) => Math.round(abloomShareMultiplier(hit)))).toEqual([449, 450, 450, 450, 450, 450, 500])
     const kit = resolveZzzCombat(NANGONG, 0, {})
     const rotation: Rotation = { counts: { 'anomaly:abloom:vibrato:Ether': 1, 'anomaly:polarity': 2 }, skillLevel: 12 }
     const anomaly = rotationAnomaly(NANGONG, 'Ether', rotation, [], kit.anomalyBonus)

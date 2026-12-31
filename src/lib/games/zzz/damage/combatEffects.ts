@@ -56,8 +56,8 @@ import {
 export type ZzzEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number, start?: number }
 
 // Hits a Mindscape adds to the rotation, by hit key, while the rotation has the hit that sets them off
-// (noDaze: they don't build up any)
-export type ExtraHits = { key: string, count: number, needs: string[], noDaze?: boolean }
+// each: count for every one of those hits in the rotation, not for all of them together. noDaze: they don't build up any
+export type ExtraHits = { key: string, count: number, needs: string[], each?: boolean, noDaze?: boolean }
 
 export type ZzzCombatContext = {
   mindscape: number,
@@ -124,7 +124,7 @@ export type ZzzCombatEffect = {
   kindSheerDmg?: (context: ZzzCombatContext) => HitScoped,
   hitAdd?: (context: ZzzCombatContext) => HitScoped,
   // Hits it adds to the rotation (withExtraHits)
-  extraHits?: (context: ZzzCombatContext) => ExtraHits,
+  extraHits?: (context: ZzzCombatContext) => ExtraHits | ExtraHits[],
   // Additional DMG that goes by another stat than the agent's skills
   ownHits?: (context: ZzzCombatContext) => OwnHit,
   // Skills whose hits get the agent's own ATK share a second time (Lucy's guard boars); one per agent
@@ -336,7 +336,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
         const { share, flat, max } = lucyCheerOn(levels.special)
         return [{ stat: ZzzStats.ATK, value: flat, fromStat: { stat: 'atk', above: 0, per: share, max } }]
       },
-      atkShareTwice: ({ levels }) => ({ ...lucyCheerOn(levels.special), skills: ['GuardBoarsToArms', 'GuardBoarsSpinningSwing'] }),
+      atkShareTwice: ({ levels }) => ({ ...lucyCheerOn(levels.special), skills: ['GuardBoarsToArms', 'GuardBoarsSpinningSwing', 'GuardBoarsExplosion'] }),
       confidence: 'sourced',
     },
     {
@@ -2097,10 +2097,10 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'roxy-m6',
-      label: 'Mindscape 6: Wind RES ignore 15%; her Special Attacks deal x2.5',
+      label: 'Mindscape 6: Wind RES ignore 15%; her Giant Windstorm deals x2.5',
       minMindscape: 6,
       resIgnore: () => 15,
-      hitScale: () => ({ special: 2.5 }),
+      hitScale: () => ({ 'EyeOfTheStorm:2': 2.5 }),
       confidence: 'sourced',
     },
   ],
@@ -2660,10 +2660,12 @@ export function withExtraHits(rotation: Rotation, extraHits: ExtraHits[]): Rotat
   const counts = { ...rotation.counts }
   const stunned = { ...rotation.stunned }
   const total = (keys: string[], of: (key: string) => number) => keys.reduce((sum, key) => sum + of(key), 0)
-  for (const { key, count, needs } of added) {
+  for (const { key, count: times, needs, each } of added) {
+    const count = each ? times * total(needs, (hit) => rotation.counts[hit] ?? 0) : times
     const from = counts[key] > 0 ? [key] : needs
     const share = total(from, (hit) => stunnedCount({ counts, stunned }, hit)) / (total(from, (hit) => counts[hit] ?? 0) || 1)
-    counts[key] = (counts[key] ?? 0) + count
+    // Ye Shunguang's Mindscape 6 trades one skill for another, so a count can go down
+    counts[key] = Math.max(0, (counts[key] ?? 0) + count)
     if (share > 0) stunned[key] = share * counts[key]
   }
   return { ...rotation, counts, ...(rotation.stunned ? { stunned } : {}) }
@@ -2830,8 +2832,7 @@ export function resolveZzzCombat(
     addScoped(resolved.kindPenRatio, effect.kindPenRatio?.(context))
     addScoped(resolved.kindSheerDmg, effect.kindSheerDmg?.(context))
     addScoped(resolved.hitAdd, effect.hitAdd?.(context))
-    const extra = effect.extraHits?.(context)
-    if (extra && extra.count > 0) resolved.extraHits.push(extra)
+    resolved.extraHits.push(...[effect.extraHits?.(context) ?? []].flat().filter(({ count }) => count !== 0))
     if (effect.ownHits) resolved.ownHits.push(effect.ownHits(context))
     if (effect.atkShareTwice) resolved.atkShareTwice = effect.atkShareTwice(context)
     resolved.defIgnoreFromStat = effect.defIgnoreFromStat?.(context) ?? resolved.defIgnoreFromStat

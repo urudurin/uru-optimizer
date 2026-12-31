@@ -4,8 +4,7 @@ import type { ZzzCombatEffect } from 'lib/games/zzz/damage/combatEffects'
 // resolveZzzCombat adds these after an agent's damage effects, so the Own effects card shows them with their toggles. What squadmates
 // give is in team/buffs.ts (stats 'daze' and 'dazeImpact'). Agents' text and Core Skill values from genshin-optimizer's ZZZ locale
 // files, stat data and sheets, W-Engines' R1-R5 values from its stats (MIT), checked against ZztIsolation/zzz_calculator (MIT).
-// Not counted: parries (Seth's Mindscape 4, Sunbringer's Core Skill), Hugo's Daze after Totalize (a share of the enemy's limit),
-// Trigger's Mindscape 4 hit
+// Not counted: parries (Seth's Mindscape 4, Sunbringer's Core Skill), Hugo's Daze after Totalize (a share of the enemy's limit)
 
 type Effect = Omit<ZzzCombatEffect, 'id' | 'label' | 'confidence' | 'daze'> & Required<Pick<ZzzCombatEffect, 'daze'>>
 

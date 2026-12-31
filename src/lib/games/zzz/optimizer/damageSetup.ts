@@ -194,9 +194,14 @@ export function zzzDamageSetup(
     ? kit.ownHits.flatMap(({ key, label, group, count, percent, kind, critRate = 0 }): (TeamHit & { kind?: HitKind })[] => {
       const times = typeof count === 'number' ? count : count.reduce((sum, hit) => sum + (fullRotation.counts[hit] ?? 0), 0)
       if (times === 0) return []
-      const onStunned = stunnedKit && typeof count !== 'number' ? count.reduce((sum, hit) => sum + stunnedCount(fullRotation, hit), 0) : 0
+      // As often on a stunned enemy as the hits that set it off, or as the whole rotation's hits when no one skill does
+      const from = typeof count === 'number' ? Object.keys(fullRotation.counts) : count
+      const total = from.reduce((sum, hit) => sum + (fullRotation.counts[hit] ?? 0), 0)
+      const onStunned = stunnedKit && total > 0 ? times * from.reduce((sum, hit) => sum + stunnedCount(fullRotation, hit), 0) / total : 0
       const line = { key, label, group, count: times, kind, critRate, critDmg: 0, ...(onStunned > 0 ? { stunnedShare: onStunned / times } : {}) }
       if ('def' in percent) return [{ ...line, multiplier: times * percent.def, base: 'def' }]
+      if ('anomalyProficiency' in percent) return [{ ...line, multiplier: times * percent.anomalyProficiency, base: 'anomalyProficiency' }]
+      if ('byImpact' in percent) return [{ ...line, multiplier: times * 100, base: percent.byImpact }]
       const damage = mateHitDamage(percent, agent.id, settings, gear, { builds, discs })
       return damage > 0 ? [{ ...line, multiplier: times * 100, base: damage }] : []
     })
