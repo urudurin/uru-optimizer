@@ -28,7 +28,9 @@ import {
 import { presetImportStore } from 'lib/games/shared/presetImports'
 import {
   COMBAT_CONDITIONS_MIGRATION,
+  ENEMY_DEF_MIGRATION,
   withoutIdleConditions,
+  withoutOldEnemyDef,
 } from 'lib/games/shared/scoringOverrides'
 import {
   rollsFromTotals,
@@ -137,6 +139,7 @@ import {
   needsReview,
   REVIEW_INTERVAL_DAYS,
   type SetChoice,
+  withPenSlot5,
 } from 'lib/games/zzz/data/presets'
 import { zzzSampleData } from 'lib/games/zzz/data/sampleData'
 import { SETS } from 'lib/games/zzz/data/sets'
@@ -313,6 +316,8 @@ function migrateSaves() {
   migrateOptimizerSettings(SETTINGS_KEY, 'core-skill-from-build', (_id, saved) => (saved.coreSkill === '6' ? { ...saved, coreSkill: '' } : saved))
   // Everything off was the default until Dec 30 2026, which left 4-pieces and W-Engine passives out of the damage
   migrateOptimizerSettings(SETTINGS_KEY, COMBAT_CONDITIONS_MIGRATION, (_id, saved) => withoutIdleConditions(saved))
+  // The default enemy's DEF, and slot 5 lists still on the default from before it had PEN Ratio
+  migrateOptimizerSettings(SETTINGS_KEY, ENEMY_DEF_MIGRATION, (id, saved) => withPenSlot5(id, withoutOldEnemyDef(saved)))
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)

@@ -49,7 +49,7 @@ const stats: FinalStats = {
   sheerForce: 1500,
 }
 const base = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
-const def = (ignore = 0) => 794 / (794 + 635 * (1 - ignore))
+const def = (ignore = 0) => 794 / (794 + 953 * (1 - ignore))
 const one = (key: string): Rotation => ({ counts: { [key]: 1 }, skillLevel: 12 })
 
 function skillDamageOf(agentId: string, element: string, mindscape: number, key: string, settings = {}, sheer = false) {

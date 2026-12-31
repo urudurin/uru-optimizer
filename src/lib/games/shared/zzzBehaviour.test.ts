@@ -58,11 +58,11 @@ describe('every ZZZ agent with stats of their own', () => {
     const scores = Object.fromEntries(Object.keys(AGENTS).map((id) => [id, Number(score(id, (sets) => sets).percent.toFixed(1))]))
     expect({ version: SCORE_VERSION, ...scores }).toMatchInlineSnapshot(`
       {
-        "1091": 90.8,
+        "1091": 91.2,
         "1371": 26.1,
-        "1381": 49.1,
-        "1431": 24.9,
-        "version": 32,
+        "1381": 53.5,
+        "1431": 30.4,
+        "version": 33,
       }
     `)
   })

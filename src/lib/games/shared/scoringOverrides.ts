@@ -89,6 +89,22 @@ function migrateIdleConditions(game: string) {
   writeStorage(overridesKey(game), JSON.stringify({ ...saved, byCharacter, migrations: [...(saved.migrations ?? []), COMBAT_CONDITIONS_MIGRATION] }))
 }
 
+// ZZZ setups saved with the old default enemy DEF (635 until Dec 31 2026) take today's; any other DEF stays
+export const ENEMY_DEF_MIGRATION = 'enemy-def-953'
+
+export function withoutOldEnemyDef(settings: Record<string, unknown>): Record<string, unknown> {
+  const { enemy } = settings
+  const old = enemy !== null && typeof enemy === 'object' && (enemy as { def?: unknown }).def === 635
+  return old ? { ...settings, enemy: { ...enemy, def: 953 } } : settings
+}
+
+function migrateEnemyDef(game: string) {
+  const saved = readScoringOverrides(game)
+  if (game !== 'zzz' || saved.migrations?.includes(ENEMY_DEF_MIGRATION)) return
+  const byCharacter = Object.fromEntries(Object.entries(saved.byCharacter).map(([id, settings]) => [id, withoutOldEnemyDef(settings)]))
+  writeStorage(overridesKey(game), JSON.stringify({ ...saved, byCharacter, migrations: [...(saved.migrations ?? []), ENEMY_DEF_MIGRATION] }))
+}
+
 type ScoringStore = {
   overrides: SavedScoringOverrides,
   modes: Record<string, ScoringMode>,
@@ -107,6 +123,7 @@ export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>
   if (!store) {
     migrateScoringOverrides(game)
     migrateIdleConditions(game)
+    migrateEnemyDef(game)
     store = create<ScoringStore>()((set, get) => ({
       overrides: readScoringOverrides(game),
       modes: readScoringModes(game),

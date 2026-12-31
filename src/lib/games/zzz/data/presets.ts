@@ -259,7 +259,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     sets: [{ fourPiece: 'shadow-harmony', twoPiece: 'woodpecker-electro' }],
     mainStats: {
       4: [ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG],
-      5: [ZzzStats.ELEMENT_DMG, ZzzStats.ATK_P, ZzzStats.PEN_RATIO],
+      5: [ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO, ZzzStats.ATK_P],
       6: [ZzzStats.ATK_P],
     },
     substatPriority: [...CRIT_SUBS, ZzzStats.ATK_P, ZzzStats.PEN, ZzzStats.ATK],
@@ -275,7 +275,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     sets: [{ fourPiece: 'white-water-ballad', twoPiece: 'branch-blade-song' }],
     mainStats: {
       4: [ZzzStats.ATK_P, ZzzStats.CRIT_RATE, ZzzStats.CRIT_DMG],
-      5: [ZzzStats.ATK_P, ZzzStats.ELEMENT_DMG],
+      5: [ZzzStats.ATK_P, ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO],
       6: [ZzzStats.ATK_P],
     },
     substatPriority: [...CRIT_SUBS, ZzzStats.ATK_P, ZzzStats.ATK],
@@ -365,7 +365,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     sets: [{ fourPiece: 'polar-metal', twoPiece: 'notes-from-the-chained' }, { fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }],
     mainStats: {
       4: [ZzzStats.CRIT_DMG, ZzzStats.ATK_P, ZzzStats.CRIT_RATE],
-      5: [ZzzStats.ELEMENT_DMG],
+      5: [ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO],
       6: [ZzzStats.ATK_P],
     },
     substatPriority: [ZzzStats.CRIT_DMG, ZzzStats.ATK_P, ZzzStats.CRIT_RATE],
@@ -482,6 +482,60 @@ const SPECIALTY_DEFAULTS: Record<Specialty, SpecialtyDefault> = {
   },
 }
 
+// Agents without their own preset whose rotation damage is highest with PEN Ratio in slot 5 against DEF 953, on their Default squad and
+// first set (Dec 31 2026). It leads Element DMG by 0.1-5%, so both are listed and Element DMG stays first
+export const PEN_SLOT5: ReadonlySet<string> = new Set([
+  '1041',
+  '1111',
+  '1161',
+  '1171',
+  '1181',
+  '1191',
+  '1201',
+  '1221',
+  '1261',
+  '1291',
+  '1321',
+  '1331',
+  '1461',
+  '1501',
+  '1511',
+  '1551',
+  '1561',
+  '1571',
+  '1611',
+  '1621',
+  '1631',
+  '1641',
+])
+
+function genericPreset(agent: AgentData): SpecialtyDefault {
+  // Specialties newer than this list (Armorer) start from the Attack one
+  const preset = SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack
+  if (!PEN_SLOT5.has(agent.id)) return preset
+  const [first, ...others] = preset.mainStats[5].filter((stat) => stat !== ZzzStats.PEN_RATIO)
+  return { ...preset, mainStats: { ...preset.mainStats, 5: [first, ZzzStats.PEN_RATIO, ...others] } }
+}
+
+// Slot 5 defaults from before they listed PEN Ratio (Anomaly agents' and Soldier 0 - Anby's already did): Element DMG and one more
+const OLD_SLOT5: Record<string, ZzzStatsValues[]> = {
+  ...Object.fromEntries(
+    ['1041', '1111', '1161', '1191', '1201', '1291', '1321', '1431', '1461', '1511', '1551', '1571', '1621', '1631']
+      .map((id) => [id, [ZzzStats.ELEMENT_DMG, ZzzStats.ATK_P]]),
+  ),
+  '1591': [ZzzStats.ELEMENT_DMG],
+  '1611': [ZzzStats.ELEMENT_DMG, ZzzStats.DEF_P],
+}
+
+// Adds PEN Ratio to a saved optimizer's slot 5 filter that is still the old default; a changed one stays
+export function withPenSlot5(agentId: string, saved: Record<string, unknown>): Record<string, unknown> {
+  const before = OLD_SLOT5[agentId]
+  const mainStats = saved.mainStats as Record<string, unknown> | null | undefined
+  const now = mainStats && typeof mainStats === 'object' ? mainStats[5] : undefined
+  if (!before || !Array.isArray(now) || now.length !== before.length || !before.every((stat) => now.includes(stat))) return saved
+  return { ...saved, mainStats: { ...mainStats, 5: [...now, ZzzStats.PEN_RATIO] } }
+}
+
 const GENERIC_SOURCE = 'Generic default for the specialty'
 
 // The agent's own preset, or a generic one for its specialty
@@ -491,8 +545,7 @@ export function getPreset(agent: AgentData): BuildPreset {
   const squadSets = SQUAD_SETS[agent.id]
   const damageSets = DAMAGE_SETS[agent.id]
   return {
-    // Specialties newer than this list (Armorer) start from the Attack one
-    ...(SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack),
+    ...genericPreset(agent),
     sets: squadSets ?? damageSets ?? [],
     notes: squadSets
       ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. ${

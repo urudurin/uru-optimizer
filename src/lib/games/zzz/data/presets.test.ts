@@ -4,8 +4,10 @@ import {
   type BuildPreset,
   getPreset,
   needsReview,
+  PEN_SLOT5,
   PRESETS,
   REVIEW_INTERVAL_DAYS,
+  withPenSlot5,
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
@@ -63,6 +65,25 @@ describe('presets', () => {
     expect(preset.rankBy).toBe('anomalyProficiency')
     expect(preset.mainStats[4]).toEqual(['Anomaly Proficiency'])
     expect(preset.notes).toBe('No preset for Someone New yet, this is a generic Anomaly starting point')
+  })
+
+  it('lists PEN Ratio in slot 5 where it wins, after Element DMG', () => {
+    const agent = (id: string, specialty: 'Attack' | 'Armorer' | 'Anomaly') => ({ ...AGENTS['1381'], id, specialty })
+    expect(getPreset(agent('1191', 'Attack')).mainStats[5]).toEqual(['Element DMG%', 'PEN Ratio', 'ATK%'])
+    expect(getPreset(agent('1611', 'Armorer')).mainStats[5]).toEqual(['Element DMG%', 'PEN Ratio', 'DEF%'])
+    expect(getPreset(agent('1171', 'Anomaly')).mainStats[5]).toEqual(['Element DMG%', 'PEN Ratio', 'ATK%'])
+    expect(getPreset(agent('1241', 'Attack')).mainStats[5]).toEqual(['Element DMG%', 'ATK%'])
+    for (const id of PEN_SLOT5) expect(PRESETS[id], `${id} has its own list`).toBeUndefined()
+  })
+
+  it('adds PEN Ratio to a saved slot 5 filter on the old default only', () => {
+    const saved = (five: string[]) => ({ mainStats: { 4: ['CRIT DMG'], 5: five } })
+    expect(withPenSlot5('1191', saved(['Element DMG%', 'ATK%']))).toEqual(saved(['Element DMG%', 'ATK%', 'PEN Ratio']))
+    expect(withPenSlot5('1191', saved(['Element DMG%']))).toEqual(saved(['Element DMG%']))
+    expect(withPenSlot5('1191', saved([]))).toEqual(saved([]))
+    // Burnice's default had it already, so without it the list was changed by hand
+    expect(withPenSlot5('1171', saved(['Element DMG%', 'ATK%']))).toEqual(saved(['Element DMG%', 'ATK%']))
+    expect(withPenSlot5('1191', {})).toEqual({})
   })
 
   it(`asks for a review after ${REVIEW_INTERVAL_DAYS} days`, () => {

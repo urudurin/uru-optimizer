@@ -58,7 +58,7 @@ describe('ZZZ damage', () => {
   it('multiplies every factor like genshin-optimizer\'s formula', () => {
     const setup = { multiplier: 100, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
     const crit = 1 + (Math.min(100, stats.critRate) / 100) * (stats.critDmg / 100)
-    const def = 794 / (794 + Math.max(0, 635 * (1 - stats.penRatio / 100) - stats.pen))
+    const def = 794 / (794 + Math.max(0, 953 * (1 - stats.penRatio / 100) - stats.pen))
     expect(levelFactor(60)).toBe(794)
     expect(rotationDamage(stats, setup)).toBeCloseTo(stats.atk * (1 + stats.elementDmg / 100) * crit * def, 6)
 
@@ -93,7 +93,7 @@ describe('ZZZ damage', () => {
     expect(rotationAnomalyMultiplier(MIYABI.id, 'Ice', { counts: { 'anomaly:shatter': 2, 'anomaly:disorder': 1 }, skillLevel: 12 })).toBe(2 * 500 + 2100)
 
     const setup = { multiplier: 0, anomalyMultiplier: 500, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
-    const def = 794 / (794 + Math.max(0, 635 * (1 - stats.penRatio / 100) - stats.pen))
+    const def = 794 / (794 + Math.max(0, 953 * (1 - stats.penRatio / 100) - stats.pen))
     const expected = stats.atk * 5 * (1 + stats.elementDmg / 100) * def * (stats.anomalyProficiency / 100) * 2
     expect(rotationDamage(stats, setup)).toBeCloseTo(expected, 6)
     // Standard hits and anomalies add up; CRIT only touches the standard part
@@ -134,7 +134,7 @@ describe('ZZZ damage', () => {
 
   it('works out Armorer agents\' Sharp damage from DEF, with Laceration instead of CRIT DMG', () => {
     const setup = { multiplier: 100, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS, scaling: 'sharp' as const }
-    const def = 794 / (794 + Math.max(0, 635 * (1 - stats.penRatio / 100) - stats.pen))
+    const def = 794 / (794 + Math.max(0, 953 * (1 - stats.penRatio / 100) - stats.pen))
     const bonus = 1 + stats.elementDmg / 100
     // 60% CRIT Rate, 150% Laceration: 1 + 0.6 x 1.5
     const at60 = { ...stats, def: 2000, critRate: 60 }
@@ -179,7 +179,7 @@ describe('ZZZ damage', () => {
     expect(split.aftershock?.multiplier).toBeCloseTo(shot, 6)
     const base = { agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
     const crit = 1 + (Math.min(100, stats.critRate) / 100) * (stats.critDmg / 100) * 1.35
-    const def = 794 / (794 + Math.max(0, 635 * 0.75 * (1 - stats.penRatio / 100) - stats.pen))
+    const def = 794 / (794 + Math.max(0, 953 * 0.75 * (1 - stats.penRatio / 100) - stats.pen))
     const onlyShot = { ...base, multiplier: 0, aftershock: { multiplier: 100, bonusMultiplier: 0, critDmgFromCritDmg: 0.35, defIgnore: 25 } }
     expect(rotationDamage(stats, onlyShot)).toBeCloseTo(stats.atk * (1 + stats.elementDmg / 100) * crit * def, 6)
     // Without them, everything stays in one group
@@ -392,7 +392,7 @@ describe('ZZZ damage', () => {
     expect(plain.anomalyPerAp).toBeUndefined()
 
     const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS, ...plain }
-    const def = 794 / (794 + Math.max(0, 635 * (1 - stats.penRatio / 100) - stats.pen))
+    const def = 794 / (794 + Math.max(0, 953 * (1 - stats.penRatio / 100) - stats.pen))
     const expected = stats.atk * 2 * ariaAbloomPerAm('Ether') * stats.anomalyMastery / 100 * (1 + stats.elementDmg / 100) * def
       * (stats.anomalyProficiency / 100) * 2
     expect(rotationDamage(stats, setup)).toBeCloseTo(expected, 4)
@@ -581,7 +581,7 @@ describe('ZZZ damage', () => {
     const total = rotationDamage(stats, { ...base, ...skills })
     const unignored = rotationDamage(stats, { ...base, ...rotationSkills(YE, rotation, {}, {}) })
     expect(total).toBeGreaterThan(unignored)
-    const def = (ignore: number) => 794 / (794 + Math.max(0, 635 * (1 - ignore) * (1 - stats.penRatio / 100) - stats.pen))
+    const def = (ignore: number) => 794 / (794 + Math.max(0, 953 * (1 - ignore) * (1 - stats.penRatio / 100) - stats.pen))
     const oneHit = stats.atk * (1 + stats.elementDmg / 100) * (1 + (Math.min(100, stats.critRate) / 100) * (stats.critDmg / 100)) / 100
     expect(total).toBeCloseTo(oneHit * (skills.multiplier * def(0) + skills.hitGroups![0].multiplier * def(0.4)), 4)
   })

@@ -127,8 +127,8 @@ export type EnemySettings = {
   frostbite?: boolean,
 }
 
-// genshin-optimizer's test enemy: DEF 635, no RES, 150% when stunned. Set your own enemy's numbers
-export const DEFAULT_ENEMY: EnemySettings = { def: 635, res: 0, stunned: false, stunMultiplier: 150 }
+// DEF 953 is what most endgame bosses have (952.8; a few 476.4), no RES, 150% when stunned. Set your own enemy's numbers
+export const DEFAULT_ENEMY: EnemySettings = { def: 953, res: 0, stunned: false, stunMultiplier: 150 }
 
 // What the team does to the enemy (team/teamBuffs.ts), in percent
 // stunBonus: points on the enemy's stun multiplier (Nangong Yu's Misstep: 150% -> 180%). stunAlways: the same, but on an enemy that isn't

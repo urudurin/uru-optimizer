@@ -3,6 +3,7 @@ import {
   restoreBackupSettings,
 } from 'lib/games/shared/backup'
 import {
+  ENEMY_DEF_MIGRATION,
   FROM_OPTIMIZER_MIGRATION,
   migrateScoringOverrides,
   readScoringModes,
@@ -92,6 +93,14 @@ describe('scoring overrides (after HSR scoringMetadataOverrides)', () => {
     expect(JSON.parse(storage.get('store-optimizer-settings') ?? '{}').byCharacter.Xiangling).toEqual({ teammates: ['Bennett'] })
     store.getState().setOverride('Xiangling', undefined)
     expect(store.getState().overrides.byCharacter.Xiangling).toBeUndefined()
+  })
+
+  it('moves ZZZ setups off the old default enemy DEF, not off one typed in', () => {
+    const enemy = (def: number) => ({ enemy: { def, res: 20, stunned: true, stunMultiplier: 150 } })
+    storage.set('zzz-scoring-overrides', JSON.stringify({ byCharacter: { 1091: enemy(635), 1191: enemy(800), 1041: {} } }))
+    const { byCharacter, migrations } = scoringStore('zzz').getState().overrides
+    expect(byCharacter).toEqual({ 1091: enemy(953), 1191: enemy(800), 1041: {} })
+    expect(migrations).toContain(ENEMY_DEF_MIGRATION)
   })
 
   it('rides along in backups and comes back on restore', () => {
