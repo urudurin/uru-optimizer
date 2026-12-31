@@ -8,6 +8,10 @@ import {
 import { FACTIONS } from 'lib/games/zzz/data/factions'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import {
+  buildSkillLevels,
+  TOP_SKILL_LEVELS,
+} from 'lib/games/zzz/data/skillLevels'
+import {
   getSubstatValue,
   SUBSTAT_STATS,
 } from 'lib/games/zzz/discStats'
@@ -57,6 +61,7 @@ function buffPart(buff: ZzzTeamBuff, giver: SquadMember, refinement: number, own
       specialty,
       faction: FACTIONS[giver.agentId],
       mindscape: 0,
+      levels: TOP_SKILL_LEVELS,
     }))
   )
   let best: { receiver: SquadMember, squad: SquadMember[], value: number } | undefined
@@ -83,7 +88,7 @@ export function zzzSupportScore(build: ImportedBuild, worn: Disc[]): SupportScor
 // What the score is worked out from, undefined for anyone but a support with full gear
 export function zzzSupportInput(build: ImportedBuild, worn: Disc[]): SupportScoreInput<Disc, FinalStats> | undefined {
   const resolved = resolveBuild(build, worn)
-  const giver = squadMember(build.agentId, build.mindscapeLevel)
+  const giver = squadMember(build.agentId, build.mindscapeLevel, buildSkillLevels(build))
   if (!resolved.ok || !giver || worn.length < 6 || !isSupportAgent(resolved.build.agent)) return undefined
   const { agent } = resolved.build
   const refinement = build.wEngineRefinement ?? 1

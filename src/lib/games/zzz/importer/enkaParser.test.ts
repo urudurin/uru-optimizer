@@ -38,6 +38,7 @@ const miyabi = {
   Level: 60,
   TalentLevel: 2,
   CoreSkillEnhancement: 4,
+  SkillLevelList: [[0, 9], [1, 11], [2, 4], [3, 10], [5, 5], [6, 8]].map(([Index, Level]) => ({ Index, Level })),
   PromotionLevel: 6,
   Weapon: { Id: 14109, UpgradeLevel: 1, Level: 50, BreakLevel: 4 },
   EquippedList: [
@@ -66,6 +67,7 @@ describe('parseEnkaZzz', () => {
       specialty: 'Anomaly',
       level: 60,
       coreSkillLevel: 4,
+      skillLevels: { basic: 9, special: 11, dodge: 4, chain: 10, assist: 8 },
       // Enka counts from 1
       promotion: 5,
       mindscapeLevel: 2,

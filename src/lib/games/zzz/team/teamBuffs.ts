@@ -15,6 +15,11 @@ import {
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import { FACTIONS } from 'lib/games/zzz/data/factions'
+import {
+  buildSkillLevels,
+  type SkillLevels,
+  TOP_SKILL_LEVELS,
+} from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   computeStats,
@@ -106,10 +111,10 @@ export function defaultSetting(buff: ZzzTeamBuff, giver: SquadMember): ZzzBuffSe
   return true
 }
 
-export function squadMember(agentId: string, mindscape: number): SquadMember | undefined {
+export function squadMember(agentId: string, mindscape: number, levels: SkillLevels = TOP_SKILL_LEVELS): SquadMember | undefined {
   const agent = AGENTS[agentId]
   if (!agent) return undefined
-  return { agentId, name: agent.name, element: agent.element, specialty: agent.specialty, faction: FACTIONS[agentId], mindscape }
+  return { agentId, name: agent.name, element: agent.element, specialty: agent.specialty, faction: FACTIONS[agentId], mindscape, levels }
 }
 
 export function isDebuff(stat: string): stat is EnemyDebuffKey {
@@ -151,7 +156,7 @@ export function zzzTeamBuffsFor(
   ownFourPiece?: string,
 ): ZzzTeamResult {
   const receiverBuild = data.builds.find((b) => b.agentId === receiverId)
-  const receiver = squadMember(receiverId, receiverBuild?.mindscapeLevel ?? 0)
+  const receiver = squadMember(receiverId, receiverBuild?.mindscapeLevel ?? 0, buildSkillLevels(receiverBuild))
   if (!receiver) return NO_TEAM
 
   const missing: string[] = []
@@ -160,7 +165,7 @@ export function zzzTeamBuffsFor(
     const saved = data.builds.find((b) => b.agentId === id)
     const override = setup.overrides?.[id]
     const build = saved && withOverride(saved, override)
-    const member = squadMember(id, build?.mindscapeLevel ?? 0)
+    const member = squadMember(id, build?.mindscapeLevel ?? 0, buildSkillLevels(build))
     const resolved = build ? resolveBuild(build, data.discs) : undefined
     if (!member || !resolved?.ok) {
       missing.push(member?.name ?? AGENTS[id]?.name ?? id)
@@ -238,7 +243,7 @@ export function zzzTeamBuffsFor(
   const total = (stat: HitBonusKey) => applied.filter((a) => a.counted && a.buff.stat === stat).reduce((sum, a) => sum + a.value, 0)
   const [anomalyBuff, disorderBuff, disorderStun] = [total('anomalyBuff'), total('disorderBuff'), total('disorderStun')]
   const [abloomBuff, abloomDefIgnore] = [total('abloomBuff'), total('abloomDefIgnore')]
-  // An Anomaly agent's Cat's Gaze always CRITs, with 150% more CRIT DMG
+  // An Anomaly agent's Cat's Gaze always CRITs, with 150% more CRIT DMG at Core Skill F
   const gaze = applied.find((a) => a.counted && a.buff.id === 'sunna-gaze')
   const sureCrit = receiver.specialty === 'Anomaly'
   const teamHits: TeamHit[] = gaze
@@ -248,7 +253,7 @@ export function zzzTeamBuffsFor(
       count: Number(gaze.setting),
       multiplier: total('catsGaze'),
       critRate: sureCrit ? 100 : 0,
-      critDmg: sureCrit ? 150 : 0,
+      critDmg: sureCrit ? [80, 90, 100, 120, 130, 140, 150][gaze.giver.levels.core] : 0,
     }]
     : []
   const anomalyBonus: AnomalyBonuses = {

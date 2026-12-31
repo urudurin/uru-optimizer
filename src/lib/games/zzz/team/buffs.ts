@@ -7,6 +7,7 @@ import {
   type AnomalyBonuses,
 } from 'lib/games/zzz/damage/damage'
 import type { Faction } from 'lib/games/zzz/data/factions'
+import type { SkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import {
   ZzzStats,
@@ -23,8 +24,8 @@ import {
 // multiplier in ZZZ. Teammates' W-Engines (W_ENGINE_TEAM_BUFFS) count at the refinement in their saved build, and
 // Aftershock DMG goes to rotation damage only. Not yet: Daze, Anomaly buildup,
 // buffs a character gives only themselves, and agents whose genshin-optimizer sheets are still templates
-// (Velina). Saved builds don't record skill or Core Skill levels, so every giver is taken at
-// skill level 12 and Core Skill F; Mindscape comes from their saved build.
+// (Velina). Mindscape, skill levels and Core Skill come from the giver's saved build (data/skillLevels.ts); Core Skill values
+// are lists by its level, not enhanced to F, and labels say what F gives.
 
 export type ZzzBuffToggle =
   | { kind: 'switch', label: string }
@@ -39,6 +40,7 @@ export type SquadMember = {
   specialty: string,
   faction?: Faction,
   mindscape: number,
+  levels: SkillLevels,
 }
 
 export type ZzzBuffContext = {
@@ -125,10 +127,6 @@ export type ZzzTeamBuff = {
   confidence: 'confirmed' | 'sourced' | 'unverified',
 }
 
-// What genshin-optimizer assumes when the levels aren't known
-export const ASSUMED_SKILL_LEVEL = 12
-export const ASSUMED_CORE = 6
-
 // Additional Abilities count squad members of an element plus those of a faction (an agent who is both counts twice)
 function abilityCount(squad: SquadMember[], element: string, faction?: Faction, specialties: string[] = []): number {
   return squad.filter((m) => m.element === element).length
@@ -163,7 +161,11 @@ const sunnaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty 
 // Cat's Gaze's percent of ATK per trigger, by who triggers it
 const catsGaze = (c: ZzzBuffContext) => {
   const m2 = c.giver.mindscape >= 2
-  return c.receiver.specialty === 'Attack' ? 300 + (m2 ? 200 : 0) : c.receiver.specialty === 'Anomaly' ? 480 + (m2 ? 300 : 0) : 0
+  return c.receiver.specialty === 'Attack'
+    ? [150, 175, 200, 225, 250, 275, 300][c.giver.levels.core] + (m2 ? 200 : 0)
+    : c.receiver.specialty === 'Anomaly'
+    ? [240, 280, 320, 360, 400, 440, 480][c.giver.levels.core] + (m2 ? 300 : 0)
+    : 0
 }
 const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
 const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
@@ -180,8 +182,9 @@ const WELLSPRING: ZzzTeamBuff = {
 }
 
 // By agent id
-// Robin's Guardian Aria at skill level 12: (44 + 3 x level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
-const guardianAriaDef = (hp: number) => Math.min(800, 80 * Math.max(0, hp - 16000) / 1000)
+// Robin's Guardian Aria: (44 + 3 x Special Attack level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
+const guardianAriaDef = ({ giver, giverStats }: ZzzBuffContext) =>
+  Math.min(440 + 30 * giver.levels.special, (44 + 3 * giver.levels.special) * Math.max(0, giverStats.hp - 16000) / 1000)
 
 export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Astra Yao: Idyllic Cadenza after her EX Special or Chain Attack
@@ -195,7 +198,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
         if (!switchOn(c)) return 0
         const m2 = c.giver.mindscape >= 2
         const cap = 1200 + (m2 ? 400 : 0)
-        const atkShare = [0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.35][ASSUMED_CORE] * (1 + (m2 ? 0.19 : 0))
+        const atkShare = [0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.35][c.giver.levels.core] * (1 + (m2 ? 0.19 : 0))
         return Math.min(cap, c.giverStats.atk * atkShare)
       },
       confidence: 'sourced',
@@ -205,7 +208,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'EX Special: CRIT DMG (Idyllic Cadenza)',
       stat: ZzzStats.CRIT_DMG,
       toggle: { kind: 'switch', label: 'Idyllic Cadenza' },
-      value: (c) => (switchOn(c) ? 7 + 1.5 * ASSUMED_SKILL_LEVEL : 0),
+      value: (c) => (switchOn(c) ? 7 + 1.5 * c.giver.levels.special : 0),
       confidence: 'sourced',
     },
     {
@@ -213,7 +216,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'EX Special: DMG Bonus (Idyllic Cadenza)',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'Idyllic Cadenza' },
-      value: (c) => (switchOn(c) ? 8 + ASSUMED_SKILL_LEVEL : 0),
+      value: (c) => (switchOn(c) ? 8 + c.giver.levels.special : 0),
       confidence: 'sourced',
     },
     {
@@ -233,7 +236,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'EX Special: ATK from her initial ATK (Cheer On!)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Cheer On!' },
-      value: (c) => (switchOn(c) ? Math.min(600, (0.13 + 0.008 * ASSUMED_SKILL_LEVEL) * c.giverStats.atk + 40 + 4 * ASSUMED_SKILL_LEVEL) : 0),
+      value: (c) => (switchOn(c) ? Math.min(600, (0.13 + 0.008 * c.giver.levels.special) * c.giverStats.atk + 40 + 4 * c.giver.levels.special) : 0),
       confidence: 'sourced',
     },
     {
@@ -255,7 +258,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'stacks', label: 'Vortex consumed (0 or 1)', max: () => 1 },
       value: (c) => {
         const doubled = c.setting === 1
-        const share = [0.1, 0.125, 0.15, 0.17, 0.18, 0.19, 0.2][ASSUMED_CORE] * (doubled ? 2 : 1)
+        const share = [0.1, 0.125, 0.15, 0.17, 0.18, 0.19, 0.2][c.giver.levels.core] * (doubled ? 2 : 1)
         return Math.min(doubled ? 1000 : 500, c.giverStats.atk * share)
       },
       confidence: 'sourced',
@@ -278,7 +281,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: ATK while shielded (Radiant Aegis)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Shielded by Caesar' },
-      value: (c) => (switchOn(c) ? [40, 135, 240, 400, 650, 900, 1000][ASSUMED_CORE] * (c.giver.mindscape >= 2 ? 1.5 : 1) : 0),
+      value: (c) => (switchOn(c) ? [40, 135, 240, 400, 650, 900, 1000][c.giver.levels.core] * (c.giver.mindscape >= 2 ? 1.5 : 1) : 0),
       confidence: 'sourced',
     },
     {
@@ -301,7 +304,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
         if (!switchOn(c)) return 0
         // Mindscape 1: 30% more within 10m
         const boost = c.giver.mindscape >= 1 ? 1.3 : 1
-        const core = [0.06, 0.075, 0.09, 0.102, 0.108, 0.114, 0.12][ASSUMED_CORE] * 100
+        const core = [0.06, 0.075, 0.09, 0.102, 0.108, 0.114, 0.12][c.giver.levels.core] * 100
         return Math.min(30 * boost, (c.giverStats.penRatio * 0.25 + core) * boost)
       },
       confidence: 'sourced',
@@ -335,7 +338,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: enemy DEF shred after her EX Special or field hits',
       stat: 'defShred',
       toggle: { kind: 'switch', label: 'Enemy hit by her field' },
-      value: (c) => (switchOn(c) ? [20, 25, 30, 34, 36, 38, 40][ASSUMED_CORE] : 0),
+      value: (c) => (switchOn(c) ? [20, 25, 30, 34, 36, 38, 40][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -365,7 +368,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: the stunned enemy\'s stun multiplier +35% after her Aftershocks hit (genshin-optimizer)',
       stat: 'stunBonus',
       toggle: { kind: 'switch', label: 'Aftershock hit' },
-      value: (c) => (switchOn(c) ? 35 : 0),
+      value: (c) => (switchOn(c) ? [20, 22.5, 25, 27.5, 30, 32.5, 35][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -396,7 +399,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: squad DMG +25% for 30s after her Basic Attack: Adorable Explosive Impact or EX Special hits',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'After her Basic or EX Special' },
-      value: (c) => (switchOn(c) ? 25 : 0),
+      value: (c) => (switchOn(c) ? [13, 15, 17, 19, 21, 23, 25][c.giver.levels.core] : 0),
       confidence: 'confirmed',
     },
     {
@@ -498,7 +501,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Malicious Complaint, the enemy\'s stun multiplier +30% (+50% at Mindscape 2)',
       stat: 'stunBonus',
       toggle: { kind: 'switch', label: 'Malicious Complaint' },
-      value: (c) => (switchOn(c) ? (c.giver.mindscape >= 2 ? 50 : 30) : 0),
+      value: (c) => (switchOn(c) ? [15, 17.5, 20, 22.5, 25, 27.5, 30][c.giver.levels.core] + (c.giver.mindscape >= 2 ? 20 : 0) : 0),
       confidence: 'sourced',
     },
     {
@@ -527,7 +530,11 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Tiger\'s Roar, CRIT DMG +20%, +0.05% per point of her ATK above 2,800 (up to 30% more; +22% at Mindscape 2)',
       stat: ZzzStats.CRIT_DMG,
       toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
-      value: (c) => switchOn(c) ? 20 + Math.min(30, Math.max(0, c.giverStats.atk - 2800) * 0.05) + (c.giver.mindscape >= 2 ? 22 : 0) : 0,
+      value: (c) =>
+        switchOn(c)
+          ? [10, 11.7, 13.3, 15, 16.7, 18.3, 20][c.giver.levels.core] + Math.min(30, Math.max(0, c.giverStats.atk - 2800) * 0.05)
+            + (c.giver.mindscape >= 2 ? 22 : 0)
+          : 0,
       confidence: 'sourced',
     },
     {
@@ -535,7 +542,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Tiger\'s Roar, Chain Attack DMG +20%',
       stat: 'chainDmg',
       toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
-      value: (c) => (switchOn(c) ? 20 : 0),
+      value: (c) => (switchOn(c) ? [10, 11.7, 13.3, 15, 16.7, 18.3, 20][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -543,7 +550,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Tiger\'s Roar, Ultimate DMG +40%',
       stat: 'ultDmg',
       toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
-      value: (c) => (switchOn(c) ? 40 : 0),
+      value: (c) => (switchOn(c) ? [20, 23.3, 26.7, 30, 33.3, 36.7, 40][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -614,7 +621,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'EX Special: Darkbreaker, Sheer Force +12 + 3.7% of her HP (skill level 12, up to 900)',
       stat: ZzzStats.SHEER_FORCE_FLAT,
       toggle: { kind: 'switch', label: 'Darkbreaker' },
-      value: (c) => switchOn(c) ? Math.min(612 + 24 * ASSUMED_SKILL_LEVEL, 12 + c.giverStats.hp * 0.005 * (5 + 0.2 * ASSUMED_SKILL_LEVEL)) : 0,
+      value: (c) => switchOn(c) ? Math.min(612 + 24 * c.giver.levels.special, 12 + c.giverStats.hp * 0.005 * (5 + 0.2 * c.giver.levels.special)) : 0,
       confidence: 'sourced',
     },
     WELLSPRING,
@@ -623,7 +630,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Dreamer\'s Nursery Rhyme, DMG +20%',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'Dreamer\'s Nursery Rhyme' },
-      value: (c) => (switchOn(c) ? 20 : 0),
+      value: (c) => (switchOn(c) ? [10, 11.7, 13.3, 15, 16.7, 18.3, 20][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -694,7 +701,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     value: (c) => {
       if (!switchOn(c)) return 0
       const m6 = c.giver.mindscape >= 6
-      return Math.min(m6 ? 720 : 540, c.giverStats.atk * (m6 ? 0.24 : 0.18))
+      return Math.min(m6 ? 720 : 540, c.giverStats.atk * ([0.09, 0.105, 0.12, 0.135, 0.15, 0.165, 0.18][c.giver.levels.core] + (m6 ? 0.06 : 0)))
     },
     confidence: 'sourced',
   }, {
@@ -723,7 +730,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Subjugation, the enemy\'s stun multiplier +4% per stack (up to 20; x1.35 at Mindscape 2)',
       stat: 'stunBonus',
       toggle: { kind: 'stacks', label: 'Subjugation (max 20)', max: () => 20 },
-      value: (c) => (typeof c.setting === 'number' ? 4 * c.setting * (c.giver.mindscape >= 2 ? 1.35 : 1) : 0),
+      value: (c) => (typeof c.setting === 'number' ? [2, 2.4, 2.7, 3, 3.4, 3.7, 4][c.giver.levels.core] * c.setting * (c.giver.mindscape >= 2 ? 1.35 : 1) : 0),
       confidence: 'sourced',
     },
     {
@@ -765,7 +772,9 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Contamination, CRIT DMG +0.4% per 1% of her CRIT Rate (up to 40%; Armorer agents get Laceration DMG instead, not counted)',
       stat: ZzzStats.CRIT_DMG,
       toggle: { kind: 'switch', label: 'Contamination' },
-      value: (c) => (switchOn(c) && c.receiver.specialty !== 'Armorer' ? Math.min(40, 0.4 * c.giverStats.critRate) : 0),
+      value: (
+        c,
+      ) => (switchOn(c) && c.receiver.specialty !== 'Armorer' ? Math.min([22, 25, 28, 31, 34, 37, 40][c.giver.levels.core], 0.4 * c.giverStats.critRate) : 0),
       blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? 'Armorer agents get Laceration DMG instead' : undefined),
       confidence: 'sourced',
     },
@@ -774,7 +783,11 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Contamination, Armorer agents\' Laceration DMG +0.2% per 1% of her CRIT Rate (up to 20%)',
       stat: 'lacerationDmg',
       toggle: { kind: 'switch', label: 'Contamination' },
-      value: (c) => (switchOn(c) && c.receiver.specialty === 'Armorer' ? Math.min(20, 0.2 * c.giverStats.critRate) : 0),
+      value: (
+        c,
+      ) => (switchOn(c) && c.receiver.specialty === 'Armorer'
+        ? Math.min([10, 11.5, 13, 14.5, 16, 17.5, 20][c.giver.levels.core], 0.2 * c.giverStats.critRate)
+        : 0),
       blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? undefined : 'Only for Armorer agents'),
       confidence: 'sourced',
     },
@@ -813,7 +826,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       id: 'kafka-disorder-stun',
       label: 'Core Skill: Disorder DMG gets a +35% stun multiplier on an enemy that isn\'t stunned, and at least 135% on one that is',
       stat: 'disorderStun',
-      value: (c) => 35,
+      value: (c) => [18, 20, 23, 26, 29, 32, 35][c.giver.levels.core],
       confidence: 'sourced',
     },
     {
@@ -833,7 +846,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Angelic Chord-ination, ATK +30% of her initial ATK (up to 1,050)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Angelic Chord-ination' },
-      value: (c) => (switchOn(c) ? Math.min(1050, 0.3 * c.giverStats.atk) : 0),
+      value: (c) => (switchOn(c) ? Math.min([525, 615, 705, 795, 885, 975, 1050][c.giver.levels.core], 0.3 * c.giverStats.atk) : 0),
       confidence: 'sourced',
     },
     {
@@ -909,7 +922,11 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       element: 'Electric',
       toggle: { kind: 'switch', label: 'Venom' },
       value: (c) => (switchOn(c)
-        ? Math.min(25, 6 + Math.max(0, c.giverStats.energyRegen - 1.4) / 0.12) * (c.giver.mindscape >= 1 ? 1.4 : 1)
+        ? Math.min(
+          [12.88, 14.9, 16.92, 18.94, 20.96, 22.98, 25][c.giver.levels.core],
+          [3, 3.5, 4, 4.5, 5, 5.5, 6][c.giver.levels.core]
+            + Math.max(0, c.giverStats.energyRegen - 1.4) * [0.52, 0.6, 0.68, 0.76, 0.84, 0.92, 1][c.giver.levels.core] / 0.12,
+        ) * (c.giver.mindscape >= 1 ? 1.4 : 1)
         : 0),
       confidence: 'sourced',
     },
@@ -967,7 +984,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Rousing Aria, DMG +20% for 20s after gaining Harmonic Shield',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'Harmonic Shield gained' },
-      value: (c) => (switchOn(c) ? 20 : 0),
+      value: (c) => (switchOn(c) ? [10, 11.7, 13.3, 15, 16.7, 18.3, 20][c.giver.levels.core] : 0),
       confidence: 'confirmed',
     },
     {
@@ -983,7 +1000,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Special: Guardian Aria, DEF +80 per 1,000 of her HP above 16,000 (800 at 26,000)',
       stat: ZzzStats.DEF,
       toggle: { kind: 'switch', label: 'Backstage Concerto' },
-      value: (c) => (switchOn(c) ? guardianAriaDef(c.giverStats.hp) : 0),
+      value: (c) => (switchOn(c) ? guardianAriaDef(c) : 0),
       blockedBy: (c) => (c.giverStats.hp <= 16000 ? 'She needs more than 16,000 HP' : undefined),
       confidence: 'sourced',
     },
@@ -992,7 +1009,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Accent Beat, 25% more DEF from Guardian Aria',
       stat: ZzzStats.DEF,
       toggle: { kind: 'switch', label: 'Accent Beat spent' },
-      value: (c) => (switchOn(c) ? 0.25 * guardianAriaDef(c.giverStats.hp) : 0),
+      value: (c) => (switchOn(c) ? 0.25 * guardianAriaDef(c) : 0),
       blockedBy: (c) => (c.giverStats.hp <= 16000 ? 'She needs more than 16,000 HP' : undefined),
       confidence: 'sourced',
     },
@@ -1031,7 +1048,14 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Zeroed In, ATK +280, +20 per 0.1 of their Energy Regen above 1.6 (up to 700)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Zeroed In' },
-      value: (c) => (switchOn(c) ? Math.min(700, 280 + 200 * Math.max(0, c.giverStats.energyRegen - 1.6)) : 0),
+      value: (
+        c,
+      ) => (switchOn(c)
+        ? Math.min(
+          [340, 400, 460, 520, 580, 640, 700][c.giver.levels.core],
+          [130, 155, 180, 205, 230, 255, 280][c.giver.levels.core] + 200 * Math.max(0, c.giverStats.energyRegen - 1.6),
+        )
+        : 0),
       confidence: 'sourced',
     },
     {
@@ -1061,7 +1085,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     stat: 'anomalies',
     valueLabel: 'Disorder multiplier',
     toggle: { kind: 'switch', label: 'After her EX Special' },
-    value: (c) => (switchOn(c) && c.receiver.specialty === 'Anomaly' ? 250 : 0),
+    value: (c) => (switchOn(c) && c.receiver.specialty === 'Anomaly' ? [125, 145, 166, 188, 208, 230, 250][c.giver.levels.core] : 0),
     blockedBy: onlyAnomaly,
     anomalies: (add) => ({ disorder: { add } }),
     confidence: 'sourced',
@@ -1126,7 +1150,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     blockedBy: onlyAnomaly,
     anomalies: (critRate, giver, squad) => {
       const qualifies = abilityCount(squad, '', 'KrampusComplianceAuthority', ['Anomaly']) >= 3
-      const crit = { critRate, critDmg: 25 + (qualifies ? 15 : 0) + (giver.mindscape >= 1 ? 25 : 0) }
+      const crit = { critRate, critDmg: [12.5, 14.6, 16.7, 18.8, 20.8, 22.9, 25][giver.levels.core] + (qualifies ? 15 : 0) + (giver.mindscape >= 1 ? 25 : 0) }
       return { anomaly: crit, disorder: { ...crit } }
     },
     confidence: 'sourced',
@@ -1138,7 +1162,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Direct Strike, her partner\'s ATK +1,000',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Direct Strike partner' },
-      value: (c) => (switchOn(c) ? 1000 : 0),
+      value: (c) => (switchOn(c) ? [100, 225, 350, 475, 600, 725, 1000][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -1146,7 +1170,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Direct Strike, her partner\'s CRIT DMG +30%',
       stat: ZzzStats.CRIT_DMG,
       toggle: { kind: 'switch', label: 'Direct Strike partner' },
-      value: (c) => (switchOn(c) ? 30 : 0),
+      value: (c) => (switchOn(c) ? [15, 17.5, 20, 22.5, 25, 27.5, 30][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     {
@@ -1166,7 +1190,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Tanuki Wish, ATK +40% of her initial ATK (up to 1,200)',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Tanuki Wish' },
-      value: (c) => (switchOn(c) ? Math.min(1200, 0.4 * c.giverStats.atk) : 0),
+      value: (c) => (switchOn(c) ? Math.min([600, 700, 800, 900, 1000, 1100, 1200][c.giver.levels.core], 0.4 * c.giverStats.atk) : 0),
       confidence: 'sourced',
     },
     {
@@ -1203,7 +1227,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Ether Veil Wellspring, ATK +1,000',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Ether Veil Wellspring' },
-      value: (c) => (switchOn(c) ? 1000 : 0),
+      value: (c) => (switchOn(c) ? [100, 250, 400, 550, 700, 850, 1000][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
     WELLSPRING,
@@ -1241,7 +1265,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Anomaly Proficiency while shielded (Shield of Resolve)',
       stat: ZzzStats.ANOMALY_PROFICIENCY,
       toggle: { kind: 'switch', label: 'Shielded by Seth' },
-      value: (c) => (switchOn(c) ? [50, 62, 75, 85, 90, 95, 100][ASSUMED_CORE] : 0),
+      value: (c) => (switchOn(c) ? [50, 62, 75, 85, 90, 95, 100][c.giver.levels.core] : 0),
       confidence: 'sourced',
     },
   ],

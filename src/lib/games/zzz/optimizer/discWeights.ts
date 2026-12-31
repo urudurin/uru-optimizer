@@ -79,7 +79,13 @@ export function defaultBuildDiscWeights(build: ImportedBuild, worn: Disc[], rost
   if (!usesDamage(agent, build.wEngineId, worn, table)) return table
   const settings = currentScoringSettings('zzz', agent.id, zzzScoringDefaults(agent.id))
   const refinement = build.wEngineRefinement ?? 1
-  const setup = zzzDamageSetup(agent, settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(worn) }, true, roster)
+  const setup = zzzDamageSetup(
+    agent,
+    settings,
+    { wEngineId: build.wEngineId ?? '', coreSkill: buildCoreSkill(build), refinement, ...wornSets(worn) },
+    true,
+    roster,
+  )
   const inputs = zzzScoreInputs({
     agent,
     wEngine: wEngineAtBuild(build),

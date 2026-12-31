@@ -61,10 +61,10 @@ describe('ZOD import', () => {
     })])
   })
 
-  it('keeps the agent\'s level, promotion and Core Skill', () => {
-    const { builds, warnings } = parseZod(file([], { characters: [{ key: 'Miyabi', level: 50, promotion: 4, core: 2 }] }), empty)
-    expect(builds[0]).toMatchObject({ level: 50, promotion: 4, coreSkillLevel: 2 })
-    expect(warnings.map((w) => w.message).join()).toContain('Below Core Skill F')
+  it('keeps the agent\'s level, promotion, Core Skill and skill levels', () => {
+    const { builds, warnings } = parseZod(file([], { characters: [{ key: 'Miyabi', level: 50, promotion: 4, core: 2, basic: 3, special: 7 }] }), empty)
+    expect(builds[0]).toMatchObject({ level: 50, promotion: 4, coreSkillLevel: 2, skillLevels: { basic: 3, special: 7 } })
+    expect(warnings).toEqual([])
   })
 
   it('takes the W-Engine from the list when the agent has none, and scales A-rank main stats', () => {

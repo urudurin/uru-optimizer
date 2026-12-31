@@ -1,6 +1,12 @@
 import type { DamageLine } from 'lib/games/shared/damageBreakdown'
 import { DEFAULT_ROTATIONS } from 'lib/games/zzz/damage/defaultRotations'
 import skillData from 'lib/games/zzz/data/generated/skills.json'
+import {
+  SKILL_CATEGORIES,
+  type SkillCategory,
+  type SkillLevels,
+  TOP_SKILL_LEVELS,
+} from 'lib/games/zzz/data/skillLevels'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 
 // ZZZ damage, after genshin-optimizer's ZZZ formula (libs/zzz/formula/src/data/common/dmg.ts, MIT, Copyright (c) 2020
@@ -411,27 +417,28 @@ const PROMEIA_ID = '1541'
 const KAFKA_ID = '1651'
 
 // Vivian's Abloom (GO's Vivian sheet and util.ts abloomDmgInst): an anomaly's single-hit multiplier (GO's
-// anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, at Core Skill F. Its
+// anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, by Core Skill level. Its
 // multiplier grows with Anomaly Proficiency, so the rotation keeps it per point of AP (DamageSetup.anomalyPerAp)
-const ABLOOM: Record<string, { perHit: number, per10Ap: number }> = {
-  Physical: { perHit: 713, per10Ap: 0.0075 },
-  Fire: { perHit: 50, per10Ap: 0.08 },
-  Ice: { perHit: 500, per10Ap: 0.0108 },
-  Electric: { perHit: 125, per10Ap: 0.032 },
-  Ether: { perHit: 62.5, per10Ap: 0.0615 },
-  Wind: { perHit: 1250, per10Ap: 0.0032 },
+const ABLOOM: Record<string, { perHit: number, per10Ap: number[] }> = {
+  Physical: { perHit: 713, per10Ap: [0.0037, 0.0044, 0.0051, 0.0058, 0.0065, 0.007, 0.0075] },
+  Fire: { perHit: 50, per10Ap: [0.04, 0.0466, 0.0532, 0.0598, 0.0664, 0.073, 0.08] },
+  Ice: { perHit: 500, per10Ap: [0.0054, 0.0063, 0.0072, 0.0081, 0.009, 0.0099, 0.0108] },
+  Electric: { perHit: 125, per10Ap: [0.016, 0.0186, 0.0212, 0.0238, 0.0264, 0.029, 0.032] },
+  Ether: { perHit: 62.5, per10Ap: [0.0307, 0.0359, 0.0411, 0.0463, 0.0515, 0.0565, 0.0615] },
+  Wind: { perHit: 1250, per10Ap: [0.0016, 0.0018, 0.0021, 0.0024, 0.0026, 0.0029, 0.0032] },
 }
 
-// Aria's Abloom (her Core Skill, in-game text at Core Skill level 7, the user's screenshot): the same single-hit
+// Aria's Abloom (her Core Skill, in-game text at Core Skill level 7, the user's screenshot; the levels below from
+// genshin-optimizer's stat data): the same single-hit
 // multipliers times a per-attribute rate per 10 points of Anomaly Mastery; +50% (a multiplier of its own) on a stunned
 // enemy, which her kit effect adds from the Enemy card
-const ARIA_ABLOOM_PER_10_AM: Record<string, number> = {
-  Physical: 0.025,
-  Fire: 0.357,
-  Ice: 0.036,
-  Electric: 0.143,
-  Ether: 0.275,
-  Wind: 0.014,
+const ARIA_ABLOOM_PER_10_AM: Record<string, number[]> = {
+  Physical: [0.0125, 0.0146, 0.0167, 0.0188, 0.0208, 0.0229, 0.025],
+  Fire: [0.179, 0.208, 0.238, 0.268, 0.298, 0.327, 0.357],
+  Ice: [0.018, 0.021, 0.024, 0.027, 0.03, 0.033, 0.036],
+  Electric: [0.072, 0.083, 0.095, 0.107, 0.119, 0.131, 0.143],
+  Ether: [0.138, 0.16, 0.183, 0.206, 0.229, 0.252, 0.275],
+  Wind: [0.007, 0.008, 0.009, 0.011, 0.012, 0.013, 0.014],
 }
 
 // Whether an agent's Abloom grows with Anomaly Mastery (Aria) rather than Anomaly Proficiency (Vivian)
@@ -440,16 +447,16 @@ export function abloomScalesWithMastery(agentId: string): boolean {
 }
 
 // Aria's Abloom multiplier in percent of ATK per point of Anomaly Mastery
-export function ariaAbloomPerAm(attribute: string): number {
-  const rate = ARIA_ABLOOM_PER_10_AM[attribute]
+export function ariaAbloomPerAm(attribute: string, core = TOP_SKILL_LEVELS.core): number {
+  const rate = ARIA_ABLOOM_PER_10_AM[attribute]?.[core]
   const abloom = ABLOOM[attribute]
   return rate && abloom ? abloom.perHit * rate / 10 : 0
 }
 
 // Abloom multiplier in percent of ATK per point of Anomaly Proficiency
-export function abloomPerAp(attribute: string): number {
+export function abloomPerAp(attribute: string, core = TOP_SKILL_LEVELS.core): number {
   const abloom = ABLOOM[attribute]
-  return abloom ? abloom.perHit * abloom.per10Ap / 10 : 0
+  return abloom ? abloom.perHit * abloom.per10Ap[core] / 10 : 0
 }
 
 // Polarity Disorder, a share of the agent's own Disorder. Yanagi's (GO's Yanagi sheet): 15% (anom_base_ -85%) plus (500% +
@@ -478,16 +485,37 @@ export function polarityFlatPerAp(skillLevel: number): number {
 // share: an Abloom worth a fixed share of the attribute's anomaly (Velina's), or a Polarity Disorder's share of Disorder (Kafka's)
 // fixed: an Abloom with a multiplier of its own, in percent of ATK, whatever the anomaly (Promeia's)
 // flat: a Polarity Disorder's flat damage per point of Anomaly Proficiency, [at skill level 0, growth per level]
-export type AnomalyHit = { key: string, kind: AnomalyKind, label: string, attribute?: string, share?: number, fixed?: number, flat?: [number, number] }
+// category: the skill whose level flat and byLevel go by (Special Attack when left out)
+// byCore: what share, fixed or flat's first number is at each Core Skill level (what's written is at F); byLevel: what a
+// skill level adds to share (written at 12)
+export type AnomalyHit = {
+  key: string,
+  kind: AnomalyKind,
+  label: string,
+  attribute?: string,
+  share?: number,
+  fixed?: number,
+  flat?: [number, number],
+  byCore?: number[],
+  byLevel?: number,
+  category?: SkillCategory,
+}
 
 // Kafka's special Disorders (in-game text at Core Skill level 7): shares of her Shock's Disorder plus Anomaly Proficiency, the
 // same shape as Yanagi's. Lightning Surge counts as Disorder DMG; its bounces to other enemies aren't counted
 const KAFKA_DISORDER: AnomalyHit[] = [
-  { key: 'anomaly:polarity:echo', kind: 'polarity', label: 'Polarity Disorder (Discordant Echo, 25%)', share: 0.25, flat: [14.2, 1.15] },
-  { key: 'anomaly:polarity:ultimate', kind: 'polarity', label: 'Polarity Disorder (Ultimate, 25%)', share: 0.25, flat: [14.2, 1.15] },
+  { key: 'anomaly:polarity:echo', kind: 'polarity', label: 'Polarity Disorder (Discordant Echo, 25%)', share: 0.25, flat: [14.2, 1.15], category: 'basic' },
+  { key: 'anomaly:polarity:ultimate', kind: 'polarity', label: 'Polarity Disorder (Ultimate, 25%)', share: 0.25, flat: [14.2, 1.15], category: 'chain' },
   { key: 'anomaly:surge:recitative', kind: 'polarity', label: 'Lightning Surge (Recitative, 15%)', share: 0.15, flat: [10.4, 0.8] },
-  { key: 'anomaly:surge:torture', kind: 'polarity', label: 'Lightning Surge (Torture 4th hit, 1%)', share: 0.01, flat: [1.1, 0.1] },
-  { key: 'anomaly:surge:core', kind: 'polarity', label: 'Lightning Surge (Core Skill, 3%, once per 10s)', share: 0.03, flat: [4.6, 0] },
+  { key: 'anomaly:surge:torture', kind: 'polarity', label: 'Lightning Surge (Torture 4th hit, 1%)', share: 0.01, flat: [1.1, 0.1], category: 'basic' },
+  {
+    key: 'anomaly:surge:core',
+    kind: 'polarity',
+    label: 'Lightning Surge (Core Skill, 3%, once per 10s)',
+    share: 0.03,
+    flat: [4.6, 0],
+    byCore: [2.32, 2.7, 3.08, 3.46, 3.84, 4.22, 4.6],
+  },
   { key: 'anomaly:surge:chain', kind: 'polarity', label: 'Lightning Surge (Mindscape 4, 60%, once per Stun)', share: 0.6, flat: [0, 0] },
 ]
 
@@ -495,7 +523,7 @@ const KAFKA_DISORDER: AnomalyHit[] = [
 // every attribute's anomaly, a teammate's too (zzz_calculator's fixedAnomalyMultiplier and zenless-optimizer-0delay, both MIT).
 // Taken with her own stats, Ice DMG and the enemy's RES to her attribute whichever anomaly is on the enemy
 const PROMEIA_ABLOOM: AnomalyHit[] = [
-  { key: 'anomaly:abloom:trial', kind: 'abloom', label: 'Abloom (Merciless Judgment, 635%)', fixed: 635 },
+  { key: 'anomaly:abloom:trial', kind: 'abloom', label: 'Abloom (Merciless Judgment)', fixed: 635, byCore: [330, 385, 435, 485, 535, 585, 635] },
   { key: 'anomaly:abloom:chain', kind: 'abloom', label: 'Abloom (Chain Attack, 100%)', fixed: 100 },
   { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate, 250%)', fixed: 250 },
   { key: 'anomaly:abloom:special', kind: 'abloom', label: 'Abloom (Mindscape 6, 200%, once per 15s)', fixed: 200 },
@@ -507,8 +535,22 @@ const PROMEIA_ABLOOM: AnomalyHit[] = [
 // with the Windbite Vortex (every third) and with EX Special Attack: Wind Shear - Eye of the Storm (fuelled by Windbloom), so
 // count the lines to match the rotation. Chromatic Tint turns a Sweeping Cyclone into another attribute's; not modelled
 const VELINA_ABLOOM: AnomalyHit[] = [
-  { key: 'anomaly:abloom:condensed', kind: 'abloom', label: 'Abloom (Condensed Cyclone, 145%)', attribute: 'Wind', share: 1.45 },
-  { key: 'anomaly:abloom:sweeping', kind: 'abloom', label: 'Abloom (Sweeping Cyclone, 255%)', attribute: 'Wind', share: 2.55 },
+  {
+    key: 'anomaly:abloom:condensed',
+    kind: 'abloom',
+    label: 'Abloom (Condensed Cyclone)',
+    attribute: 'Wind',
+    share: 1.45,
+    byCore: [0.85, 0.95, 1.05, 1.15, 1.25, 1.35, 1.45],
+  },
+  {
+    key: 'anomaly:abloom:sweeping',
+    kind: 'abloom',
+    label: 'Abloom (Sweeping Cyclone)',
+    attribute: 'Wind',
+    share: 2.55,
+    byCore: [1.35, 1.55, 1.75, 1.95, 2.15, 2.35, 2.55],
+  },
   { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate heavy attack, 680%)', attribute: 'Wind', share: 6.8 },
 ]
 
@@ -520,11 +562,21 @@ const NANGONG_ABLOOM: AnomalyHit[] = (
 ).map(([attribute, share]) => ({ key: `anomaly:abloom:vibrato:${attribute}`, kind: 'abloom', label: `Abloom (Vibrato, ${attribute})`, attribute, share }))
 
 // Phoenix's Abloom (genshin-optimizer's Phoenix sheet: anom_mv_mult_ on Abloom, 225% + 20% per Basic Attack level and
-// 300% + 27% per Chain level): a share of a Burn's single hit, taken at skill level 12
+// 300% + 27% per Chain level): a share of a Burn's single hit
 const PHOENIX_ABLOOM: AnomalyHit[] = [
-  { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack, x4.45)', attribute: 'Fire', share: 4.45 },
-  { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate, x5.97)', attribute: 'Fire', share: 5.97 },
+  { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack)', attribute: 'Fire', share: 4.45, byLevel: 0.2, category: 'basic' },
+  { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate)', attribute: 'Fire', share: 5.97, byLevel: 0.27, category: 'chain' },
 ]
+
+// An anomaly line at the rotation's skill levels: its share, fixed multiplier and flat damage as they count then
+export function anomalyHitAt(hit: AnomalyHit, rotation: Pick<Rotation, 'skillLevel' | 'levels'>): AnomalyHit {
+  const atCore = hit.byCore?.[coreOf(rotation)]
+  if (atCore !== undefined) {
+    return hit.flat ? { ...hit, flat: [atCore, hit.flat[1]] } : hit.fixed !== undefined ? { ...hit, fixed: atCore } : { ...hit, share: atCore }
+  }
+  if (!hit.byLevel || hit.share === undefined) return hit
+  return { ...hit, share: hit.share + hit.byLevel * (skillLevelOf(rotation, hit.category ?? 'special') - TOP_SKILL_LEVELS.special) }
+}
 
 // A fixed Abloom's multiplier in percent of ATK: its own, or the share times that attribute's single-hit anomaly multiplier
 export function abloomShareMultiplier(hit: AnomalyHit): number {
@@ -629,8 +681,9 @@ export function rotationAnomaly(
   bonuses: AnomalyBonuses = {},
 ): AnomalyPart & Pick<DamageSetup, 'anomalyGroups'> {
   const groups = new Map<string, { bonus: AnomalyBonus, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[] }>([['0|0|0', { bonus: {}, hits: [] }]])
-  for (const hit of anomalyHits(agentId, element, teamElements)) {
-    if (!rotation.counts[hit.key]) continue
+  for (const line of anomalyHits(agentId, element, teamElements)) {
+    if (!rotation.counts[line.key]) continue
+    const hit = anomalyHitAt(line, rotation)
     const bonus = bonusFor(hit, bonuses)
     const key = `${bonus.defIgnore ?? 0}|${bonus.resIgnore ?? 0}|${bonus.stun ?? 0}`
     const group = groups.get(key)
@@ -676,18 +729,18 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
     const buff = 1 + (bonus.buff ?? 0) / 100
     const add = (bonus.add ?? 0) + (hit.kind === 'disorder' || hit.kind === 'polarity' ? (bonus.addPerSecondLeft ?? 0) * secondsLeft : 0)
     if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share && !hit.fixed) {
-      const perPoint = count * ariaAbloomPerAm(hit.attribute ?? element) * buff
+      const perPoint = count * ariaAbloomPerAm(hit.attribute ?? element, coreOf(rotation)) * buff
       perAm.atk += perPoint
       perAm.atkBonus += perPoint * (bonus.dmg ?? 0) / 100
       continue
     }
     if (hit.kind === 'abloom' && !hit.share && !hit.fixed) {
-      perAp.atk += count * abloomPerAp(hit.attribute ?? element) * buff
-      perAp.atkBonus += count * abloomPerAp(hit.attribute ?? element) * buff * (bonus.dmg ?? 0) / 100
+      perAp.atk += count * abloomPerAp(hit.attribute ?? element, coreOf(rotation)) * buff
+      perAp.atkBonus += count * abloomPerAp(hit.attribute ?? element, coreOf(rotation)) * buff * (bonus.dmg ?? 0) / 100
       continue
     }
     if (hit.kind === 'polarity') {
-      const flat = count * polarityFlat(agentId, hit, rotation.skillLevel) * buff
+      const flat = count * polarityFlat(agentId, hit, skillLevelOf(rotation, hit.category ?? 'special')) * buff
       perAp.flat += flat
       perAp.flatBonus += flat * (bonus.dmg ?? 0) / 100
     }
@@ -767,6 +820,8 @@ export type SkillHit = {
   label: string,
   base: number,
   growth: number,
+  // A Core Skill hit's multiplier at each Core Skill level, instead
+  byCore?: number[],
 }
 
 // Aftershock hits by agent id, as hit keys: genshin-optimizer's sheets mark them damageType2 'aftershock'. Soldier 0 -
@@ -800,35 +855,66 @@ export const AFTERSHOCK_HITS: Record<string, string[]> = {
 }
 
 // kind: what the hit counts as, when neither the name nor the category says
-type SkillEntry = { key: string, category: string, hits: number[][], label?: string, kind?: HitKind }
+type SkillEntry = { key: string, category: string, hits: number[][], label?: string, kind?: HitKind, byCore?: number[] }
 // hits: [multiplier at level 1, growth per level]
 const AGENT_SKILLS = (skillData as { agents: Record<string, { name: string, skills: SkillEntry[] }> }).agents
 
 // Additional DMG that isn't in genshin-optimizer's skill data, from the in-game text at Core Skill level 7 (the user's
-// screenshots); these don't grow with the skill level and are only in the default rotation where defaultRotations.ts counts them
+// screenshots); these grow with the Core Skill (byCore) or not at all, and are only in the default rotation where defaultRotations.ts counts them
 const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // Core Skill hits (Dec 30 2026, in-game text and genshin-optimizer's sheets, at Core Skill F, sourced)
   // Nekomata: at most one a second for 40s after Fluffy Piercing Claw
   '1021': [{ key: 'SuperMeanPawprint', category: 'core', hits: [[30, 0]], label: 'Core Skill: Super Mean Pawprint' }],
   // Miyabi: with each Frostbite on an enemy with Icefire. Not a direct hit in genshin-optimizer either, it can CRIT
-  '1091': [{ key: 'FrostburnBreak', category: 'core', hits: [[1500, 0]], label: 'Core Skill: Frostburn - Break' }],
+  '1091': [{
+    key: 'FrostburnBreak',
+    category: 'core',
+    hits: [[1500, 0]],
+    byCore: [750, 875, 1000, 1125, 1250, 1375, 1500],
+    label: 'Core Skill: Frostburn - Break',
+  }],
   // Burnice: when a squadmate hits a Scorched enemy, at most one per 1.5s, 8 Heat each
-  '1171': [{ key: 'Afterburn', category: 'core', hits: [[350, 0]], label: 'Core Skill: Afterburn', kind: 'assist' }],
+  '1171': [{
+    key: 'Afterburn',
+    category: 'core',
+    hits: [[350, 0]],
+    byCore: [175, 205, 235, 262, 290, 320, 350],
+    label: 'Core Skill: Afterburn',
+    kind: 'assist',
+  }],
   // Vivian: every 0.55s while the enemy has an anomaly
   '1331': [{ key: 'ViviansProphecy', category: 'core', hits: [[55, 0]], label: 'Core Skill: Vivian\'s Prophecy' }],
   // Sunna's Cat's Gaze when she triggers it herself (Mindscape 6); what other agents trigger is in team/buffs.ts
-  '1491': [{ key: 'CatsGaze', category: 'special', hits: [[300, 0]], label: 'Cat\'s Gaze (triggered by Sunna, Mindscape 6)' }],
+  '1491': [{
+    key: 'CatsGaze',
+    category: 'special',
+    hits: [[300, 0]],
+    byCore: [150, 175, 200, 225, 250, 275, 300],
+    label: 'Cat\'s Gaze (triggered by Sunna, Mindscape 6)',
+  }],
   // Sigrid's Mindscape 1; its kit effect says how many (ZzzCombatEffect.extraHits)
   '1591': [{ key: 'ConvergingSpearExtra', category: 'basic', hits: [[100, 0]], label: 'Converging Spear extra hit (Mindscape 1)' }],
   // Pyrois' Core Skill: Unbound Swordstorm's heavy attack on a Contaminated enemy, Eternal Imprisonment's Totalize on a
   // Stunned one
   '1551': [
-    { key: 'UltimateUnboundSwordstormContaminated', category: 'chain', hits: [[900, 0]], label: 'Unbound Swordstorm: on a Contaminated enemy' },
-    { key: 'UltimateEternalImprisonmentTotalize', category: 'chain', hits: [[2250, 0]], label: 'Eternal Imprisonment: Totalize' },
+    {
+      key: 'UltimateUnboundSwordstormContaminated',
+      category: 'chain',
+      hits: [[900, 0]],
+      byCore: [450, 525, 600, 675, 750, 825, 900],
+      label: 'Unbound Swordstorm: on a Contaminated enemy',
+    },
+    {
+      key: 'UltimateEternalImprisonmentTotalize',
+      category: 'chain',
+      hits: [[2250, 0]],
+      byCore: [1125, 1312, 1499, 1686, 1873, 2060, 2250],
+      label: 'Eternal Imprisonment: Totalize',
+    },
   ],
   // Phoenix's Core Skill: Sear's additional DMG, 50% of ATK as EX Special Attack DMG (genshin-optimizer's Phoenix sheet,
   // core_dmg at Core Skill F)
-  '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], label: 'Core Skill: Sear', kind: 'exSpecial' }],
+  '1641': [{ key: 'CoreSkillSear', category: 'special', hits: [[50, 0]], byCore: [25, 29, 33, 38, 42, 46, 50], label: 'Core Skill: Sear', kind: 'exSpecial' }],
 }
 // Agents missing from data/generated/skills.json. Unlike EXTRA_SKILLS these count as the agent's own skills
 const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
@@ -869,52 +955,62 @@ const SCREENSHOT_SKILLS: Record<string, SkillEntry[]> = {
     { key: 'CounterAssistNeverendingHarmony', category: 'assist', hits: [[1211.7, 110.2]], label: 'Counter Assist: Neverending Harmony' },
     { key: 'AssistFollowUpPerfectRhythm', category: 'assist', hits: [[159, 14.5]], label: 'Assist Follow-Up: Perfect Rhythm' },
   ],
-  // Sunbringer (Dec 12 2026): the in-game Stats pages at skill level 12 (the user's screenshots), so they don't change with
-  // the rotation's skill level. DEFAULT_COUNTS gives the default rotation. Maim: per Gash stack a heavy attack consumes (up to 3); its kind is Basic Attack
+  // Sunbringer (Dec 12 2026): the in-game Stats pages at skill level 12 (the user's screenshots); the growth per
+  // level from genshin-optimizer's 3.4 update (pull request 3366, MIT), which gives the same numbers at 12. DEFAULT_COUNTS gives the default rotation. Maim: per Gash stack a heavy attack consumes (up to 3); its kind is Basic Attack
   '1601': [
-    { key: 'BasicAttackThornbreak', category: 'basic', hits: [[166.7, 0], [190.7, 0], [340.7, 0], [621.9, 0]], label: 'Basic Attack: Thornbreak' },
-    { key: 'BasicAttackFlagbearer', category: 'basic', hits: [[107.4, 0], [194.9, 0], [250.1, 0], [325.1, 0]], label: 'Basic Attack: Flagbearer' },
-    { key: 'BasicAttackFlagbearerGatheringBlades', category: 'basic', hits: [[1961.8, 0]], label: 'Basic Attack: Flagbearer - Gathering Blades' },
-    { key: 'BasicAttackHurledLight', category: 'basic', hits: [[165, 0]], label: 'Basic Attack: Hurled Light' },
-    { key: 'Maim', category: 'basic', hits: [[161.9, 0]], label: 'Maim (per Gash stack)' },
-    { key: 'DashAttackVoidCleave', category: 'dodge', hits: [[69.7, 0]], label: 'Dash Attack: Void Cleave' },
-    { key: 'DashAttackRealityReversal', category: 'dodge', hits: [[73.9, 0]], label: 'Dash Attack: Reality Reversal' },
-    { key: 'DashAttackExpeditionShadowrealmAssault', category: 'dodge', hits: [[261.2, 0]], label: 'Dash Attack: Expedition - Shadowrealm Assault' },
-    { key: 'DodgeCounterRisingEmbers', category: 'dodge', hits: [[743.5, 0]], label: 'Dodge Counter: Rising Embers' },
-    { key: 'DodgeCounterFrostflameEdge', category: 'dodge', hits: [[679.2, 0]], label: 'Dodge Counter: Frostflame Edge' },
-    { key: 'SpecialAttackNightburn', category: 'special', hits: [[109.7, 0]], label: 'Special Attack: Nightburn' },
-    { key: 'EXSpecialAttackNightburnDawnrise', category: 'special', hits: [[1404.8, 0]], label: 'EX Special Attack: Nightburn - Dawnrise' },
-    { key: 'EXSpecialAttackNightburnDawnriseModified', category: 'special', hits: [[1524.6, 0]], label: 'EX Special Attack: Nightburn - Dawnrise (Modified)' },
+    { key: 'BasicAttackThornbreak', category: 'basic', hits: [[83.1, 7.6], [95, 8.7], [170.2, 15.5], [310.6, 28.3]], label: 'Basic Attack: Thornbreak' },
+    { key: 'BasicAttackFlagbearer', category: 'basic', hits: [[53.5, 4.9], [97, 8.9], [124.7, 11.4], [162.3, 14.8]], label: 'Basic Attack: Flagbearer' },
+    { key: 'BasicAttackFlagbearerGatheringBlades', category: 'basic', hits: [[980.6, 89.2]], label: 'Basic Attack: Flagbearer - Gathering Blades' },
+    { key: 'BasicAttackHurledLight', category: 'basic', hits: [[82.5, 7.5]], label: 'Basic Attack: Hurled Light' },
+    { key: 'Maim', category: 'basic', hits: [[80.5, 7.4]], label: 'Maim (per Gash stack)' },
+    { key: 'DashAttackVoidCleave', category: 'dodge', hits: [[34.5, 3.2]], label: 'Dash Attack: Void Cleave' },
+    { key: 'DashAttackRealityReversal', category: 'dodge', hits: [[36.5, 3.4]], label: 'Dash Attack: Reality Reversal' },
+    { key: 'DashAttackExpeditionShadowrealmAssault', category: 'dodge', hits: [[130.3, 11.9]], label: 'Dash Attack: Expedition - Shadowrealm Assault' },
+    { key: 'DodgeCounterRisingEmbers', category: 'dodge', hits: [[371.7, 33.8]], label: 'Dodge Counter: Rising Embers' },
+    { key: 'DodgeCounterFrostflameEdge', category: 'dodge', hits: [[339.3, 30.9]], label: 'Dodge Counter: Frostflame Edge' },
+    { key: 'SpecialAttackNightburn', category: 'special', hits: [[54.7, 5]], label: 'Special Attack: Nightburn' },
+    { key: 'EXSpecialAttackNightburnDawnrise', category: 'special', hits: [[701.9, 63.9]], label: 'EX Special Attack: Nightburn - Dawnrise' },
+    {
+      key: 'EXSpecialAttackNightburnDawnriseModified',
+      category: 'special',
+      hits: [[762.3, 69.3]],
+      label: 'EX Special Attack: Nightburn - Dawnrise (Modified)',
+    },
     {
       key: 'EXSpecialAttackNightburnEternalDarknessDemise',
       category: 'special',
-      hits: [[1924, 0]],
+      hits: [[961.5, 87.5]],
       label: 'EX Special Attack: Nightburn - Eternal Darkness\'s Demise',
     },
-    { key: 'SpecialAttackKindledLight', category: 'special', hits: [[111.7, 0]], label: 'Special Attack: Kindled Light' },
-    { key: 'EXSpecialAttackKindledLightFadingDarkness', category: 'special', hits: [[1383, 0]], label: 'EX Special Attack: Kindled Light - Fading Darkness' },
+    { key: 'SpecialAttackKindledLight', category: 'special', hits: [[55.6, 5.1]], label: 'Special Attack: Kindled Light' },
+    {
+      key: 'EXSpecialAttackKindledLightFadingDarkness',
+      category: 'special',
+      hits: [[691.1, 62.9]],
+      label: 'EX Special Attack: Kindled Light - Fading Darkness',
+    },
     {
       key: 'EXSpecialAttackKindledLightFadingDarknessModified',
       category: 'special',
-      hits: [[1423.3, 0]],
+      hits: [[711.6, 64.7]],
       label: 'EX Special Attack: Kindled Light - Fading Darkness (Modified)',
     },
     {
       key: 'EXSpecialAttackKindledLightTorchOfEternalDay',
       category: 'special',
-      hits: [[1683, 0]],
+      hits: [[841.5, 76.5]],
       label: 'EX Special Attack: Kindled Light - Torch of Eternal Day',
     },
-    { key: 'ChainAttackADreamForAll', category: 'chain', hits: [[1792, 0]], label: 'Chain Attack: "A Dream for All"' },
-    { key: 'ChainAttackInTheNameOfSunbringer', category: 'chain', hits: [[1792, 0]], label: 'Chain Attack: "In the Name of Sunbringer"' },
-    { key: 'UltimateFaceTheRoadAheadTogether', category: 'chain', hits: [[2835.3, 0]], label: 'Ultimate: "Face the Road Ahead, Together"' },
-    { key: 'UltimateThisWishShallReshapeTheWorld', category: 'chain', hits: [[2307.6, 0]], label: 'Ultimate: "This Wish, Shall Reshape the World"' },
-    { key: 'QuickAssistFearlessAid', category: 'assist', hits: [[197.8, 0]], label: 'Quick Assist: Fearless Aid' },
-    { key: 'QuickAssistBladesPath', category: 'assist', hits: [[173.2, 0]], label: 'Quick Assist: Blade\'s Path' },
-    { key: 'AssistFollowUpUnfalteringZeal', category: 'assist', hits: [[1055.6, 0]], label: 'Assist Follow-Up: Unfaltering Zeal' },
-    { key: 'AssistFollowUpUnwaveringDevotion', category: 'assist', hits: [[964.9, 0]], label: 'Assist Follow-Up: Unwavering Devotion' },
-    { key: 'CounterAssistBastionOfHope', category: 'assist', hits: [[1684.7, 0]], label: 'Counter Assist: Bastion of Hope' },
-    { key: 'AssistFollowUpLighthouseInTheSky', category: 'assist', hits: [[338.4, 0]], label: 'Assist Follow-Up: Lighthouse in the Sky' },
+    { key: 'ChainAttackADreamForAll', category: 'chain', hits: [[895.5, 81.5]], label: 'Chain Attack: "A Dream for All"' },
+    { key: 'ChainAttackInTheNameOfSunbringer', category: 'chain', hits: [[895.5, 81.5]], label: 'Chain Attack: "In the Name of Sunbringer"' },
+    { key: 'UltimateFaceTheRoadAheadTogether', category: 'chain', hits: [[1417.4, 128.9]], label: 'Ultimate: "Face the Road Ahead, Together"' },
+    { key: 'UltimateThisWishShallReshapeTheWorld', category: 'chain', hits: [[1153.7, 104.9]], label: 'Ultimate: "This Wish, Shall Reshape the World"' },
+    { key: 'QuickAssistFearlessAid', category: 'assist', hits: [[98.8, 9]], label: 'Quick Assist: Fearless Aid' },
+    { key: 'QuickAssistBladesPath', category: 'assist', hits: [[86.3, 7.9]], label: 'Quick Assist: Blade\'s Path' },
+    { key: 'AssistFollowUpUnfalteringZeal', category: 'assist', hits: [[527.6, 48]], label: 'Assist Follow-Up: Unfaltering Zeal' },
+    { key: 'AssistFollowUpUnwaveringDevotion', category: 'assist', hits: [[482, 43.9]], label: 'Assist Follow-Up: Unwavering Devotion' },
+    { key: 'CounterAssistBastionOfHope', category: 'assist', hits: [[842.1, 76.6]], label: 'Counter Assist: Bastion of Hope' },
+    { key: 'AssistFollowUpLighthouseInTheSky', category: 'assist', hits: [[169, 15.4]], label: 'Assist Follow-Up: Lighthouse in the Sky' },
   ],
 }
 export const SCREENSHOT_SKILL_KEYS: Record<string, string[]> = Object.fromEntries(
@@ -1022,6 +1118,7 @@ export function agentHits(agentId: string): SkillHit[] {
       label: skill.label ?? (skill.hits.length > 1 ? `${readable(skill.key)} ${index + 1}` : readable(skill.key)),
       base,
       growth,
+      ...(skill.byCore ? { byCore: skill.byCore } : {}),
     }))
   )
 }
@@ -1031,14 +1128,22 @@ export function hitKey(hit: { skill: string, index: number }): string {
 }
 
 // A skill's multiplier at a skill level (1-16; 12 is the most without Mindscape 3 or 5)
-export function hitMultiplier(hit: SkillHit, skillLevel: number): number {
-  return hit.base + hit.growth * (skillLevel - 1)
+export function hitMultiplier(hit: SkillHit, skillLevel: number, core = TOP_SKILL_LEVELS.core): number {
+  return hit.byCore ? hit.byCore[core] : hit.base + hit.growth * (skillLevel - 1)
+}
+
+// The same at the rotation's levels
+export function hitMultiplierIn(hit: SkillHit, rotation: Pick<Rotation, 'skillLevel' | 'levels'>): number {
+  return hitMultiplier(hit, skillLevelOf(rotation, hit.category), coreOf(rotation))
 }
 
 export type Rotation = {
   // How many times each hit lands, by hitKey, and each anomaly by its AnomalyHit key
   counts: Record<string, number>,
+  // One level for every skill, from before each had its own: anything but 12 was picked by hand and still counts
   skillLevel: number,
+  // Levels picked by hand, by skill. The rest are the agent's own: optimizer/damageSetup.ts fills them in (rotationAtLevels)
+  levels?: Partial<SkillLevels>,
   // Seconds of the anomaly that had passed when Disorder ends it (0: right away, the most damage)
   disorderAfter?: number,
   // Only this line, for the damage breakdown (singleLineRotation): keeps the squad's hits (TeamHit) out of the other lines
@@ -1046,6 +1151,22 @@ export type Rotation = {
 }
 
 export const DEFAULT_SKILL_LEVEL = 12
+
+export function skillLevelOf(rotation: Pick<Rotation, 'skillLevel' | 'levels'>, category: string): number {
+  return rotation.levels?.[category as SkillCategory] ?? rotation.skillLevel
+}
+
+export function coreOf(rotation: Pick<Rotation, 'levels'>): number {
+  return rotation.levels?.core ?? TOP_SKILL_LEVELS.core
+}
+
+// The rotation with every level filled in: those picked by hand, the agent's own (data/skillLevels.ts) otherwise
+export function rotationAtLevels(rotation: Rotation, own: SkillLevels): Rotation {
+  const picked = rotation.skillLevel === DEFAULT_SKILL_LEVEL
+    ? {}
+    : Object.fromEntries(SKILL_CATEGORIES.map((category) => [category, rotation.skillLevel]))
+  return { ...rotation, levels: { ...own, ...picked, ...rotation.levels } }
+}
 
 // A starting point: the agent's own, else every hit of the Ultimate, Chain Attack and EX Special once
 // With a Wind squadmate the agent's Disorders are Vortexes of their own attribute instead (Phoenix with Velina)
@@ -1089,8 +1210,8 @@ export function scopedValue(values: HitScoped, hit: SkillHit): number {
 
 // A hit's multiplier times its scale (GO mv_mult_: Hugo's Totalize, Ellen's Mindscape 6), 1 when it has none
 // add: points on its multiplier (Cissia's Corrode Bone, Sigrid's Mindscape 6), scaled too
-function scaledMultiplier(hit: SkillHit, skillLevel: number, scale: HitScoped, add: HitScoped): number {
-  return (hitMultiplier(hit, skillLevel) + scopedValue(add, hit)) * (scopedValue(scale, hit) || 1)
+function scaledMultiplier(hit: SkillHit, rotation: Rotation, scale: HitScoped, add: HitScoped): number {
+  return (hitMultiplierIn(hit, rotation) + scopedValue(add, hit)) * (scopedValue(scale, hit) || 1)
 }
 
 // Sum of count x percent of HP over the rotation, for DamageSetup.flatHp
@@ -1113,13 +1234,13 @@ export function rotationBonusMultiplier(
   return agentHits(agentId).filter(only).reduce((sum, hit) => {
     const bonus = (kindBonus[hit.kind] ?? 0) + (hit.aftershock ? kindBonus.aftershock ?? 0 : 0) + (skillBonus[hit.skill] ?? 0)
       + (skillBonus[hitKey(hit)] ?? 0)
-    return sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale, add) * bonus / 100
+    return sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation, scale, add) * bonus / 100
   }, 0)
 }
 
 export function rotationMultiplier(agentId: string, rotation: Rotation, only: HitFilter = () => true, scale: HitScoped = {}, add: HitScoped = {}): number {
   return agentHits(agentId).filter(only).reduce(
-    (sum, hit) => sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation.skillLevel, scale, add),
+    (sum, hit) => sum + (rotation.counts[hitKey(hit)] ?? 0) * scaledMultiplier(hit, rotation, scale, add),
     0,
   )
 }

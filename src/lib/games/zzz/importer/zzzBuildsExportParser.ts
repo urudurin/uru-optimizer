@@ -1,3 +1,4 @@
+import type { OwnSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import {
   FIXED_MAIN_STAT_BY_SLOT,
   getSubstatValue,
@@ -42,6 +43,8 @@ export type ImportedBuild = {
   level: number,
   // 0 = not enhanced, 1-6 = A-F. Missing counts as F (saves from before it was read, exports without it)
   coreSkillLevel?: number,
+  // 1-12 each, without the Mindscapes' extra levels. Missing counts as 12 (data/skillLevels.ts)
+  skillLevels?: Partial<OwnSkillLevels>,
   // Promotions done (0-5), when the source says; from the level otherwise (data/agentLevels.ts)
   promotion?: number,
   mindscapeLevel: number,

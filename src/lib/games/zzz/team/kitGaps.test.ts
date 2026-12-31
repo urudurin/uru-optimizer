@@ -10,6 +10,7 @@ import {
   NO_DEBUFFS,
 } from 'lib/games/zzz/damage/damage'
 import { MIYABI } from 'lib/games/zzz/data/agents'
+import { TOP_SKILL_LEVELS } from 'lib/games/zzz/data/skillLevels'
 import {
   computeStats,
   type FinalStats,
@@ -33,6 +34,7 @@ const member = (agentId: string, element: string, specialty: string, more: Parti
   element,
   specialty,
   mindscape: 0,
+  levels: TOP_SKILL_LEVELS,
   ...more,
 })
 const DIALYN = member('1481', 'Physical', 'Stun')

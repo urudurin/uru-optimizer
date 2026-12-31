@@ -72,7 +72,13 @@ export function zzzPageScore({ agent, wEngine, build }: ScoredAgent, worn: Disc[
 }
 
 const zzzPageSetup = ({ agent, build }: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster) =>
-  zzzDamageSetup(agent, settings, { wEngineId: build.wEngineId ?? '', refinement: build.wEngineRefinement ?? 1, ...wornSets(worn) }, true, roster)
+  zzzDamageSetup(
+    agent,
+    settings,
+    { wEngineId: build.wEngineId ?? '', coreSkill: buildCoreSkill(build), refinement: build.wEngineRefinement ?? 1, ...wornSets(worn) },
+    true,
+    roster,
+  )
 
 // Why an agent's score is what it is (shared/scoreAnalysis.ts): the support score's for supports who have one
 export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysis | undefined {

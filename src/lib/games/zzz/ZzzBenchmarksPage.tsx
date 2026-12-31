@@ -124,7 +124,10 @@ export function ZzzBenchmarksPage() {
     const engine = build.wEngineId ? `the saved W-Engine at level ${buildWEngineLevel(build)}` : 'no W-Engine'
     const level = `agent level ${agent.level}, Core Skill ${CORE_SKILL_NAMES[buildCoreSkill(build)]}`
     const setupFor = (list: Disc[]) =>
-      zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', refinement, ...wornSets(list) }, true, { builds: roster, discs })
+      zzzDamageSetup(agent, scoring.settings, { wEngineId: build.wEngineId ?? '', coreSkill: buildCoreSkill(build), refinement, ...wornSets(list) }, true, {
+        builds: roster,
+        discs,
+      })
     const setup = setupFor(pieces)
     const input = {
       agent,

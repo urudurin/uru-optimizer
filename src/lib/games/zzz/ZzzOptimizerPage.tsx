@@ -465,10 +465,16 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The agent's own kit effects, counted only when ranking by rotation damage
   const byDamage = sortBy === 'damage'
   // What the squad gives this agent and the damage setup, the same for every build (optimizer/damageSetup.ts)
-  const { fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
+  const { levels, fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
     agent,
     settings,
-    { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), fourPieceSet: fourPieceSet ?? undefined, twoPieceSet: twoPieceSet ?? undefined },
+    {
+      wEngineId: loadout.wEngineId,
+      refinement: Number(loadout.refinement),
+      fourPieceSet: fourPieceSet ?? undefined,
+      twoPieceSet: twoPieceSet ?? undefined,
+      coreSkill: coreSkillLevel,
+    },
     byDamage,
     { builds, discs },
   )
@@ -627,7 +633,13 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const currentDamage = currentStats && rotationDamage(currentStats, damageSetup)
   // DPS scores when ranking by damage (shared/damageScore.ts): the current discs' is kept for the Agents page
   const setupForSets = (list: Disc[]) =>
-    zzzDamageSetup(agent, settings, { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), ...wornSets(list) }, true, { builds, discs })
+    zzzDamageSetup(
+      agent,
+      settings,
+      { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), coreSkill: coreSkillLevel, ...wornSets(list) },
+      true,
+      { builds, discs },
+    )
   const currentDpsScore = byDamage && computeInput
     ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent)), setupForSets)
     : undefined
@@ -960,7 +972,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               notice={teamResult.missing.length > 0 ? `No stat screen for ${teamResult.missing.join(', ')}: save a build for them first` : undefined}
               description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
               emptyText='Pick teammates to see what they give. Covers the squad buffs of 33 agents (Astra Yao, Caesar, Ju Fufu, Lighter, Lucia, Yuzuha, Zhao and more), squad 4-pieces (Swing Jazz, Astral Voice, Moonlight Lullaby, King of the Summit, Bunny in Wonderland) and 20 squad-buffing W-Engines.'
-              footnote="Givers' stats use their own level and Core Skill, but their buffs are taken at skill level 12 and Core Skill F. W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage; Daze isn't counted."
+              footnote="Givers use their own level, skill levels and Core Skill (12 and F when their saved build has none). W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage; Daze isn't counted."
               onTeammates={(ids) => setTeammates(ids)}
               onSetting={(key, value) => setTeamSettings((prev) => ({ ...prev, [key]: value }))}
             />
@@ -987,12 +999,14 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               element={agent.element}
               teamElements={teamElements}
               scaling={agent.specialty === 'Rupture' ? 'Sheer Force' : agent.specialty === 'Armorer' ? 'DEF' : 'ATK'}
+              levels={levels}
               rotation={rotation}
               damage={currentDamage}
               onChange={(next) => setRotation(next)}
             />
             <KitEffectsCard
               name={agent.name}
+              core={levels.core}
               applied={kit.applied}
               onSetting={(id, value) => setCombatSettings((current) => ({ ...current, [id]: value }))}
             />

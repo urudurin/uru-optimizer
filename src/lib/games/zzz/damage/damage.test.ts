@@ -433,11 +433,12 @@ describe('ZZZ damage', () => {
   it('Sunbringer: screenshot skills at level 12, her own default rotation, Emberburst and her kit', () => {
     const SUNBRINGER = '1601'
     const hits = agentHits(SUNBRINGER)
-    expect(hits.find((hit) => hit.skill === 'BasicAttackFlagbearerGatheringBlades')).toMatchObject({ base: 1961.8, growth: 0, kind: 'basic' })
+    expect(hits.find((hit) => hit.skill === 'BasicAttackFlagbearerGatheringBlades')).toMatchObject({ base: 980.6, growth: 89.2, kind: 'basic' })
     expect(hits.find((hit) => hit.skill === 'EXSpecialAttackKindledLightTorchOfEternalDay')?.kind).toBe('exSpecial')
-    // The same multiplier at any skill level
+    // The user's screenshots, at level 12
     const torch = hits.find((hit) => hit.skill === 'UltimateThisWishShallReshapeTheWorld')!
-    expect(hitMultiplier(torch, 1)).toBe(hitMultiplier(torch, 12))
+    expect(hitMultiplier(torch, 1)).toBeCloseTo(1153.7, 6)
+    expect(hitMultiplier(torch, 12)).toBeCloseTo(2307.6, 6)
     const rotation = defaultRotation(SUNBRINGER)
     expect(rotation.counts['Maim:0']).toBe(3)
     expect(Object.keys(rotation.counts).every((key) => hits.some((hit) => hitKey(hit) === key))).toBe(true)

@@ -110,7 +110,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             notice={setup.teamResult.missing.length > 0 ? `No stat screen for ${setup.teamResult.missing.join(', ')}: save a build for them first` : undefined}
             description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
             emptyText='Pick teammates to see what they give.'
-            footnote='Givers are taken at skill level 12 and Core Skill F.'
+            footnote='Skill levels and Core Skill come from their saved build (12 and F when it has none).'
             onTeammates={(ids) => edit({ teammates: ids })}
             onSetting={(key, value) => edit({ teamSettings: { ...custom.teamSettings, [key]: value } })}
           />
@@ -128,12 +128,14 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             element={agent.element}
             teamElements={setup.teamElements}
             scaling={agent.specialty === 'Rupture' ? 'Sheer Force' : agent.specialty === 'Armorer' ? 'DEF' : 'ATK'}
+            levels={setup.levels}
             rotation={custom.rotation}
             damage={score.damage}
             onChange={(rotation) => edit({ rotation })}
           />
           <KitEffectsCard
             name={agent.name}
+            core={setup.levels.core}
             applied={setup.kit.applied}
             onSetting={(id, value) => edit({ combatSettings: { ...custom.combatSettings, [id]: value } })}
           />

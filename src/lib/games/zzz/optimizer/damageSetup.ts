@@ -16,6 +16,7 @@ import {
   type EnemySettings,
   type Rotation,
   rotationAnomaly,
+  rotationAtLevels,
   rotationFlatHp,
   rotationSkills,
   teamHitGroups,
@@ -26,6 +27,7 @@ import type {
   AgentData,
 } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { statScreenConditions } from 'lib/games/zzz/stats/computeStats'
 import type { ZzzBuffSetting } from 'lib/games/zzz/team/buffs'
@@ -92,7 +94,8 @@ export function zzzScoringDefaults(agentId: string): ZzzDamageSettings {
   )
 }
 
-export type ZzzSetupGear = { wEngineId: string, refinement: number, fourPieceSet?: string, twoPieceSet?: string }
+// coreSkill: another Core Skill level than the build's (the optimizer's setting)
+export type ZzzSetupGear = { wEngineId: string, refinement: number, fourPieceSet?: string, twoPieceSet?: string, coreSkill?: number }
 
 // The squad buffs, kit effects and damage setup for an agent with these settings. byDamage: the kit's stat effects
 // count (ranking by rotation damage)
@@ -127,13 +130,16 @@ export function zzzDamageSetup(
     specialty: agent.specialty,
     element: agent.element,
   }
+  const build = builds.find((b) => b.agentId === agent.id)
+  const levels = { ...buildSkillLevels(build), ...(gear.coreSkill !== undefined ? { core: gear.coreSkill } : {}) }
   const kit = resolveZzzCombat(
     agent.id,
-    builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0,
+    build?.mindscapeLevel ?? 0,
     combatSettings,
     combatGear,
     enemy.stunned,
     teammates.flatMap((id) => AGENTS[id]?.element ?? []),
+    levels,
   )
   // The squad's attributes: Vortex lines, Windswept and Frostbite need a Wind or Ice agent
   const teamElements = [agent.element, ...teammates.map((id) => AGENTS[id]?.element ?? '')]
@@ -204,8 +210,8 @@ export function zzzDamageSetup(
     return { combatEffects, setupFor }
   }
   const { combatEffects, setupFor } = teamPartsFor(teamResult)
-  // With the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
-  const fullRotation = withExtraHits(rotation, kit.extraHits)
+  // At the agent's skill levels, with the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
+  const fullRotation = withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits)
   const damageSetup = setupFor(fullRotation)
-  return { fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
+  return { levels, fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
 }

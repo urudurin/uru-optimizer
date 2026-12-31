@@ -18,38 +18,55 @@ import {
   abloomShareMultiplier,
   agentHits,
   type AnomalyHit,
+  anomalyHitAt,
   anomalyHits,
   anomalyMultiplier,
   ariaAbloomPerAm,
+  coreOf,
+  DEFAULT_SKILL_LEVEL,
   defaultRotation,
   type EnemyDebuffs,
   type EnemySettings,
   HIT_CATEGORY_LABELS,
   hitKey,
-  hitMultiplier,
+  hitMultiplierIn,
   polarityFlat,
   polarityShareOf,
   type Rotation,
   rotationAnomalyMultiplier,
+  rotationAtLevels,
   rotationMultiplier,
+  skillLevelOf,
 } from 'lib/games/zzz/damage/damage'
+import {
+  CORE_SKILL_NAMES,
+  MAX_CORE_SKILL,
+} from 'lib/games/zzz/data/agentLevels'
+import {
+  MAX_SKILL_LEVEL,
+  SKILL_CATEGORIES,
+  SKILL_CATEGORY_LABELS,
+  type SkillCategory,
+  type SkillLevels,
+} from 'lib/games/zzz/data/skillLevels'
 
 // The Damage row of the ZZZ optimizer, after HSR's enemy settings and combo drawer: who the enemy is, and how many times
 // each skill hit lands in a rotation. The optimizer can then rank builds by the rotation's damage (damage/damage.ts).
 
 // An anomaly line's multiplier as the card shows it; Abloom's grows with Anomaly Proficiency (Anomaly Mastery for Aria),
 // Polarity Disorder's with Anomaly Proficiency
-function anomalyText(agentId: string, element: string, hit: AnomalyHit, rotation: Rotation): string {
+function anomalyText(agentId: string, element: string, line: AnomalyHit, rotation: Rotation): string {
+  const hit = anomalyHitAt(line, rotation)
   if (hit.kind === 'polarity') {
     const share = polarityShareOf(agentId, hit) * anomalyMultiplier(agentId, element, 'disorder', rotation.disorderAfter)
-    const flat = polarityFlat(agentId, hit, rotation.skillLevel)
+    const flat = polarityFlat(agentId, hit, skillLevelOf(rotation, hit.category ?? 'special'))
     return flat ? `${share.toFixed(1)}% + ${Number(flat.toFixed(2))} x AP` : `${share.toFixed(1)}%`
   }
   if (hit.share || hit.fixed) return `${abloomShareMultiplier(hit).toFixed(1)}%`
   if (hit.kind === 'abloom') {
     return abloomScalesWithMastery(agentId)
-      ? `${(ariaAbloomPerAm(hit.attribute ?? element) * 10).toFixed(2)}% / 10 AM`
-      : `${(abloomPerAp(hit.attribute ?? element) * 10).toFixed(2)}% / 10 AP`
+      ? `${(ariaAbloomPerAm(hit.attribute ?? element, coreOf(rotation)) * 10).toFixed(2)}% / 10 AM`
+      : `${(abloomPerAp(hit.attribute ?? element, coreOf(rotation)) * 10).toFixed(2)}% / 10 AP`
   }
   return `${anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute).toFixed(1)}%`
 }
@@ -106,7 +123,7 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
   )
 }
 
-export function RotationCard({ agentId, element, teamElements = [], scaling = 'ATK', rotation, damage, onChange }: {
+export function RotationCard({ agentId, element, teamElements = [], scaling = 'ATK', levels, rotation: picked, damage, onChange }: {
   agentId: string,
   // The agent's attribute, for the anomaly it triggers
   element: string,
@@ -114,18 +131,27 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
   teamElements?: string[],
   // What skill hits scale on: ATK, or Sheer Force for Rupture agents
   scaling?: string,
+  // The agent's own skill levels, which count unless others are picked here
+  levels: SkillLevels,
   rotation: Rotation,
   // The current build's rotation damage, when known
   damage?: number,
   onChange: (rotation: Rotation) => void,
 }) {
   const hits = agentHits(agentId)
+  const rotation = rotationAtLevels(picked, levels)
   const categories = [...new Set(hits.map((hit) => hit.category))]
   const setCount = (key: string, count: number) => {
-    const counts = { ...rotation.counts }
+    const counts = { ...picked.counts }
     if (count > 0) counts[key] = count
     else delete counts[key]
-    onChange({ ...rotation, counts })
+    onChange({ ...picked, counts })
+  }
+  // The agent's own level isn't saved, so it follows the agent
+  const setLevel = (category: SkillCategory, level: number) => {
+    const { [category]: _, ...others } = picked.levels ?? {}
+    const follows = level === levels[category] && picked.skillLevel === DEFAULT_SKILL_LEVEL
+    onChange({ ...picked, levels: follows ? others : { ...others, [category]: level } })
   }
   const total = rotationMultiplier(agentId, rotation)
   const anomalies = anomalyHits(agentId, element, teamElements)
@@ -144,21 +170,25 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
     <FormCard
       title='Rotation'
       size='wide'
-      description='How many times each hit lands. Damage is the average of the whole rotation, crits counted at their rate.'
+      description='How many times each hit lands. The skill levels follow the agent, Mindscape levels included, until you pick others here. Damage is the average of the whole rotation, crits counted at their rate.'
     >
       <Group gap='xs' align='flex-end'>
-        <Select
-          size='xs'
-          w={120}
-          label='Skill level'
-          allowDeselect={false}
-          value={String(rotation.skillLevel)}
-          onChange={(value) => onChange({ ...rotation, skillLevel: Number(value ?? 12) })}
-          data={Array.from({ length: 16 }, (_, i) => String(i + 1))}
-        />
+        {SKILL_CATEGORIES.map((category) => (
+          <Select
+            key={category}
+            size='xs'
+            w={104}
+            label={SKILL_CATEGORY_LABELS[category]}
+            aria-label={`${SKILL_CATEGORY_LABELS[category]} level`}
+            allowDeselect={false}
+            value={String(skillLevelOf(rotation, category))}
+            onChange={(value) => setLevel(category, Number(value ?? levels[category]))}
+            data={Array.from({ length: MAX_SKILL_LEVEL }, (_, i) => ({ value: String(i + 1), label: `Lv ${i + 1}` }))}
+          />
+        ))}
         <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(agentId, element, teamElements))}>Default</Button>
-        <Button size='xs' variant='subtle' onClick={() => onChange({ ...rotation, counts: {} })}>Clear</Button>
-        <SavedRotations game='zzz' characterId={agentId} rotation={rotation} onLoad={onChange} />
+        <Button size='xs' variant='subtle' onClick={() => onChange({ ...picked, counts: {} })}>Clear</Button>
+        <SavedRotations game='zzz' characterId={agentId} rotation={picked} onLoad={onChange} />
         <Text size='xs' ml='auto'>
           {`${formatNumber(Math.round(total))}% of ${scaling}${anomalyTotal ? ` + ${formatNumber(Math.round(anomalyTotal))}% anomaly` : ''} in total${
             damage !== undefined ? ` · ${formatNumber(Math.round(damage))} damage now` : ''
@@ -172,7 +202,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
             {hits.filter((hit) => hit.category === category).map((hit) => (
               <div key={hitKey(hit)} className={classes.hitRow}>
                 <Text size='xs' className={classes.hitLabel} title={hit.label}>{hit.aftershock ? `${hit.label} (Aftershock)` : hit.label}</Text>
-                <Text size='xs' c='dimmed' ta='right'>{`${hitMultiplier(hit, rotation.skillLevel).toFixed(1)}%`}</Text>
+                <Text size='xs' c='dimmed' ta='right'>{`${hitMultiplierIn(hit, rotation).toFixed(1)}%`}</Text>
                 <CommittedNumberInput
                   size='xs'
                   min={0}
@@ -215,7 +245,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
               max={hasVortex ? 30 : 20}
               step={0.5}
               value={rotation.disorderAfter ?? 0}
-              onChange={(value) => onChange({ ...rotation, disorderAfter: Math.max(0, Number(value) || 0) })}
+              onChange={(value) => onChange({ ...picked, disorderAfter: Math.max(0, Number(value) || 0) })}
             />
             <Text size='xs' c='dimmed'>No CRIT unless a kit says so; scales with Anomaly Proficiency and agent level.</Text>
           </Stack>
@@ -226,8 +256,10 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
 }
 
 // The agent's own kit effects (damage/combatEffects.ts), with toggles; they count only in rotation damage
-export function KitEffectsCard({ name, applied, onSetting }: {
+export function KitEffectsCard({ name, core, applied, onSetting }: {
   name: string,
+  // The agent's Core Skill level (0-6)
+  core: number,
   applied: ZzzAppliedEffect[],
   onSetting: (id: string, value: boolean | number) => void,
 }) {
@@ -235,7 +267,9 @@ export function KitEffectsCard({ name, applied, onSetting }: {
     <FormCard
       title='Own effects'
       size='wide'
-      description={`What ${name}'s kit, W-Engine and the set filter's sets do in combat, counted only when ranking by rotation damage.`}
+      description={`What ${name}'s kit, W-Engine and the set filter's sets do in combat, counted only when ranking by rotation damage.${
+        core < MAX_CORE_SKILL ? ` The text gives Core Skill F's numbers; the damage uses ${name}'s own (Core Skill ${CORE_SKILL_NAMES[core]}).` : ''
+      }`}
     >
       {applied.length === 0
         ? <Text size='xs' c='dimmed'>No kit or gear effects for this agent yet.</Text>

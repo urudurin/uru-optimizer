@@ -9,6 +9,7 @@ import {
   MIYABI,
   YIXUAN,
 } from 'lib/games/zzz/data/agents'
+import { TOP_SKILL_LEVELS } from 'lib/games/zzz/data/skillLevels'
 import {
   HAILSTORM_SHRINE,
   W_ENGINES,
@@ -329,7 +330,7 @@ describe('zzzTeamBuffsFor', () => {
     const beat = AGENT_BUFFS['1661'].find((buff) => buff.id === 'robin-accent-beat')!
     const sharp = AGENT_BUFFS['1661'].find((buff) => buff.id === 'robin-m6')!
     const starsong = W_ENGINE_TEAM_BUFFS['14166']
-    const robin = { agentId: '1661', name: 'Robin', element: 'Ether', specialty: 'Defense', mindscape: 6 }
+    const robin = { agentId: '1661', name: 'Robin', element: 'Ether', specialty: 'Defense', mindscape: 6, levels: TOP_SKILL_LEVELS }
     const context = (hp: number, specialty: string) => ({
       giver: robin,
       giverStats: { hp } as FinalStats,

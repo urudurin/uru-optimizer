@@ -14,6 +14,10 @@ import {
 } from 'lib/games/zzz/damage/gearEffects'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import {
+  type SkillLevels,
+  TOP_SKILL_LEVELS,
+} from 'lib/games/zzz/data/skillLevels'
+import {
   ZzzStats,
   type ZzzStatsValues,
 } from 'lib/games/zzz/types'
@@ -21,7 +25,8 @@ import {
 // What an agent's own kit does in combat, on top of the stat screen and the Core Skill stats in data/agents.ts: the
 // buffs that make the rotation damage line up with the game, after genshin-optimizer's ZZZ character sheets
 // (https://github.com/frzyc/genshin-optimizer, libs/zzz/formula/src/data/char/sheets and libs/zzz/stats, MIT).
-// Values are at Core Skill F; Mindscape effects need the build's Mindscape. Each effect gives
+// Core Skill values are lists by its level, not enhanced to F (the sheets' stat data, coreParams), and labels say what F
+// gives; Mindscape effects need the build's Mindscape. Each effect gives
 //   - stats: stat bonuses for the stat calculator (ATK, CRIT Rate, Element DMG...)
 //   - kinds: DMG Bonus for one kind of hit (Ultimate DMG, EX Special Attack DMG...)
 //   - skills: DMG Bonus for one skill's hits only, by skill key (Miyabi's Shimotsuki)
@@ -45,6 +50,9 @@ export type ZzzCombatContext = {
   setting: boolean | number,
   // The Enemy card's Stunned switch, for effects that only work on a stunned enemy
   enemyStunned: boolean,
+  // The agent's skill levels, and the Core Skill's again on its own (0-6), which most effects go by
+  levels: SkillLevels,
+  core: number,
 }
 
 export type ZzzCombatEffect = {
@@ -64,7 +72,7 @@ export type ZzzCombatEffect = {
   laceration?: (context: ZzzCombatContext) => number,
   critRateFromCritDmg?: number,
   // Aftershock hits only: CRIT DMG as a fraction of the agent's CRIT DMG, and DEF ignore in percent
-  aftershockCritDmg?: number,
+  aftershockCritDmg?: (context: ZzzCombatContext) => number,
   aftershockDefIgnore?: number,
   // Bonuses to some anomalies only (damage.ts AnomalyBonuses)
   anomalies?: (context: ZzzCombatContext) => AnomalyBonuses,
@@ -208,7 +216,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'ye-core-dmg',
       label: 'Core Skill: DMG +25%',
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [10, 12.5, 15, 17.5, 20, 22.5, 25][core] }],
       confidence: 'sourced',
     },
     {
@@ -239,8 +247,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'yixuan-core',
       label: 'Core Skill: Auric Array, Qingming Eruption, EX Special Attack, Assist Follow-Up, Chain Attack and Ultimate DMG +60%',
-      kinds: () => ({ exSpecial: 60, assistFollowUp: 60, chain: 60, ult: 60 }),
-      skills: () => ({ BasicAttackAuricArray: 60, BasicAttackQingmingEruption: 60 }),
+      kinds: ({ core }) => ({
+        exSpecial: [30, 35, 40, 45, 50, 55, 60][core],
+        assistFollowUp: [30, 35, 40, 45, 50, 55, 60][core],
+        chain: [30, 35, 40, 45, 50, 55, 60][core],
+        ult: [30, 35, 40, 45, 50, 55, 60][core],
+      }),
+      skills: ({ core }) => ({ BasicAttackAuricArray: [30, 35, 40, 45, 50, 55, 60][core], BasicAttackQingmingEruption: [30, 35, 40, 45, 50, 55, 60][core] }),
       confidence: 'sourced',
     },
     {
@@ -264,7 +277,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'anby0-core',
       label: 'Core Skill: DMG +25% against enemies Marked with Silver Star',
       toggle: { kind: 'switch', label: 'Marked with Silver Star' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [12.5, 14.5, 16.5, 18.8, 20.8, 23, 25][core] }],
       confidence: 'sourced',
     },
     {
@@ -279,7 +292,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'anby0-core-aftershock-crit',
       label: 'Core Skill: Aftershock CRIT DMG +35% of her CRIT DMG against marked enemies',
       toggle: { kind: 'switch', label: 'Marked with Silver Star' },
-      aftershockCritDmg: 0.35,
+      aftershockCritDmg: ({ core }) => [0.15, 0.175, 0.2, 0.225, 0.25, 0.275, 0.3][core] + 0.05,
       confidence: 'sourced',
     },
     {
@@ -302,20 +315,26 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'orphie-core-crit',
       label: 'Core Skill: CRIT Rate +25%',
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: [12.5, 14.6, 16.7, 18.8, 20.8, 22.9, 25][core] }],
       confidence: 'sourced',
     },
     {
       id: 'orphie-zeroed-in',
       label: 'Core Skill: Zeroed In: ATK +280 for the squad, +20 per 0.1 Energy Regen above 1.6, at most 700',
       toggle: { kind: 'switch', label: 'Zeroed In' },
-      stats: () => [{ stat: ZzzStats.ATK, value: 280, fromStat: { stat: 'energyRegen', above: 1.6, per: 200, max: 700 } }],
+      stats: (
+        { core },
+      ) => [{
+        stat: ZzzStats.ATK,
+        value: [130, 155, 180, 205, 230, 255, 280][core],
+        fromStat: { stat: 'energyRegen', above: 1.6, per: 200, max: [340, 400, 460, 520, 580, 640, 700][core] },
+      }],
       confidence: 'sourced',
     },
     {
       id: 'orphie-core-aftershock',
       label: 'Core Skill: Aftershock DMG +85%',
-      kinds: () => ({ aftershock: 85 }),
+      kinds: ({ core }) => ({ aftershock: [42.5, 49.6, 56.7, 63.7, 70.8, 77.9, 85][core] }),
       confidence: 'sourced',
     },
     {
@@ -355,7 +374,9 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'jane-core-assault-crit',
       label: 'Core Skill: Assault can CRIT against Gnawed enemies: CRIT Rate 40% + 0.16% per Anomaly Proficiency, CRIT DMG 50%',
       toggle: { kind: 'switch', label: 'Gnawed' },
-      anomalies: () => ({ assault: { critRate: 40, critRatePerAp: 0.16, critDmg: 50 } }),
+      anomalies: ({ core }) => ({
+        assault: { critRate: [20, 25, 28, 31, 34, 37, 40][core], critRatePerAp: [0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16][core], critDmg: 50 },
+      }),
       confidence: 'sourced',
     },
     {
@@ -439,14 +460,14 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'yanagi-core-disorder',
       label: 'Core Skill: Disorder multiplier +250% after an EX Special Attack',
       toggle: { kind: 'switch', label: 'After an EX Special' },
-      anomalies: () => ({ disorder: { add: 250 } }),
+      anomalies: ({ core }) => ({ disorder: { add: [125, 145, 166, 188, 208, 230, 250][core] } }),
       confidence: 'sourced',
     },
     {
       id: 'yanagi-core-electric',
       label: 'Core Skill: Electric DMG +20% after an EX Special Attack',
       toggle: { kind: 'switch', label: 'After an EX Special' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [10, 11.6, 13.3, 15, 16.6, 18.3, 20][core] }],
       confidence: 'sourced',
     },
   ],
@@ -456,7 +477,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'aria-core-ap',
       label: 'Core Skill: Anomaly Proficiency +90',
-      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 90 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [45, 52, 60, 67, 75, 82, 90][core] }],
       confidence: 'confirmed',
     },
     {
@@ -490,7 +511,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label:
         'Core Skill: every third Vortex spends 2 Windbite for +150% Vortex multiplier (counted as +50% on each Vortex), and summons a Sweeping Cyclone instead of a Condensed one',
       toggle: { kind: 'switch', label: 'Windbite' },
-      anomalies: () => ({ vortex: { add: 50 } }),
+      anomalies: ({ core }) => ({ vortex: { add: [90, 100, 110, 120, 130, 140, 150][core] / 3 } }),
       confidence: 'confirmed',
     },
     {
@@ -507,14 +528,14 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'nangong-core-ap',
       label: 'Core Skill: Anomaly Proficiency +120',
-      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 120 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [60, 70, 80, 90, 100, 110, 120][core] }],
       confidence: 'confirmed',
     },
     {
       id: 'nangong-core-squad-dmg',
       label: 'Core Skill: squad DMG +25% for 30s after her Basic Attack: Adorable Explosive Impact or EX Special hits',
       toggle: { kind: 'switch', label: 'After her Basic or EX Special' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [13, 15, 17, 19, 21, 23, 25][core] }],
       confidence: 'confirmed',
     },
     {
@@ -538,7 +559,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'norma-core-crit-dmg',
       label: 'Core Skill: CRIT DMG +1.7% per 1% CRIT Rate above 50% (up to 85%)',
-      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'critRate', above: 50, per: 1.7, max: 85 } }],
+      stats: (
+        { core },
+      ) => [{
+        stat: ZzzStats.CRIT_DMG,
+        value: 0,
+        fromStat: { stat: 'critRate', above: 50, per: [0.86, 1, 1.14, 1.28, 1.42, 1.56, 1.7][core], max: [43, 50, 57, 64, 71, 78, 85][core] },
+      }],
       confidence: 'confirmed',
     },
     {
@@ -572,7 +599,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'pyrois-core-sunflare',
       label: 'Core Skill: Sunflare (after Triumphant Return), DMG +40%',
       toggle: { kind: 'switch', label: 'Sunflare' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 40 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [20, 23.4, 26.8, 30.2, 33.6, 37, 40][core] }],
       confidence: 'confirmed',
     },
     {
@@ -612,13 +639,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'kafka-core-ap',
       label: 'Core Skill: Anomaly Proficiency +90',
-      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 90 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [45, 53, 60, 68, 75, 83, 90][core] }],
       confidence: 'sourced',
     },
     {
       id: 'kafka-core-stun',
       label: 'Core Skill: squad Disorder DMG gets a +35% stun multiplier on an enemy that isn\'t stunned, and at least 135% on one that is',
-      anomalies: () => ({ disorder: { stun: 35 } }),
+      anomalies: ({ core }) => ({ disorder: { stun: [18, 20, 23, 26, 29, 32, 35][core] } }),
       confidence: 'sourced',
     },
     {
@@ -671,7 +698,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'sunna-core-atk',
       label: 'Core Skill: Angelic Chord-ination, squad ATK +30% of her initial ATK (up to 1,050 at 3,500 ATK)',
       toggle: { kind: 'switch', label: 'Angelic Chord-ination' },
-      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.3, max: 1050 } }],
+      stats: ({ core }) => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.3, max: [525, 615, 705, 795, 885, 975, 1050][core] } }],
       confidence: 'sourced',
     },
     {
@@ -745,7 +772,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'sigrid-core-crit',
       label: 'Core Skill: CRIT Rate +66% in Aerial Patrol Spear',
       toggle: { kind: 'switch', label: 'Aerial Patrol Spear' },
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 66 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: [33, 39, 44, 50, 55, 61, 66][core] }],
       confidence: 'sourced',
     },
     {
@@ -823,13 +850,20 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'cissia-core-def',
       label: 'Core Skill: with Venom, squad Electric DMG ignores 6% DEF, +1% per 0.12 Energy Regen above 1.4 (up to 25%; x1.4 at Mindscape 1)',
       toggle: { kind: 'switch', label: 'Venom' },
-      defIgnoreFromStat: ({ mindscape }) => ({ stat: 'energyRegen', base: 6, above: 1.4, per: 1 / 0.12, max: 25, scale: mindscape >= 1 ? 1.4 : 1 }),
+      defIgnoreFromStat: ({ mindscape, core }) => ({
+        stat: 'energyRegen',
+        base: [3, 3.5, 4, 4.5, 5, 5.5, 6][core],
+        above: 1.4,
+        per: [0.52, 0.6, 0.68, 0.76, 0.84, 0.92, 1][core] / 0.12,
+        max: [12.88, 14.9, 16.92, 18.94, 20.96, 22.98, 25][core],
+        scale: mindscape >= 1 ? 1.4 : 1,
+      }),
       confidence: 'sourced',
     },
     {
       id: 'cissia-core-corrode',
       label: 'Core Skill: Corrode Bone adds 335% of ATK',
-      hitAdd: () => ({ CorrodeBone: 335 }),
+      hitAdd: ({ core }) => ({ CorrodeBone: [227, 245, 263, 281, 299, 317, 335][core] }),
       confidence: 'sourced',
     },
     {
@@ -948,7 +982,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'starlight-billy-core-crit-dmg',
       label: 'Core Skill: CRIT DMG +90% after Drive Suppression',
       toggle: { kind: 'switch', label: 'After Drive Suppression' },
-      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 90 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_DMG, value: [45, 53, 60, 68, 75, 83, 90][core] }],
       confidence: 'sourced',
     },
     {
@@ -1032,7 +1066,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'anton-core-piledriver',
       label: 'Core Skill: Piledriver hits DMG +24%',
-      skills: () =>
+      skills: ({ core }) =>
         Object.fromEntries(
           [
             'BasicAttackEnthusiasticDrills:3',
@@ -1042,21 +1076,21 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
             'SpecialAttackExplosiveDrillBurstMode:0',
             'ChainAttackGoGoGo:0',
             'UltimateGoGoGoGoGo:0',
-          ].map((key) => [key, 24]),
+          ].map((key) => [key, [12, 14, 16, 18, 20, 22, 24][core]]),
         ),
       confidence: 'sourced',
     },
     {
       id: 'anton-core-drill',
       label: 'Core Skill: Drill hits DMG +40%',
-      skills: () =>
+      skills: ({ core }) =>
         Object.fromEntries(
           [
             'BasicAttackEnthusiasticDrillsBurstMode:1',
             'DodgeCounterOverloadDrillBurstMode:0',
             'QuickAssistProtectiveDrillBurstMode:0',
             'AssistFollowUpLimitBurst:0',
-          ].map((key) => [key, 40]),
+          ].map((key) => [key, [20, 23.3, 26.6, 30, 33.3, 36.6, 40][core]]),
         ),
       confidence: 'sourced',
     },
@@ -1098,10 +1132,10 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     id: 'astra-idyllic-cadenza',
     label: 'Idyllic Cadenza: DMG +20%, CRIT DMG +25% (skill level 12) and ATK +35% of her initial ATK (up to 1,200)',
     toggle: { kind: 'switch', label: 'Idyllic Cadenza' },
-    stats: () => [
-      { stat: ZzzStats.ELEMENT_DMG, value: 20 },
-      { stat: ZzzStats.CRIT_DMG, value: 25 },
-      { stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.35, max: 1200 } },
+    stats: ({ core, levels }) => [
+      { stat: ZzzStats.ELEMENT_DMG, value: 8 + levels.special },
+      { stat: ZzzStats.CRIT_DMG, value: 7 + 1.5 * levels.special },
+      { stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: [0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.35][core], max: 1200 } },
     ],
     confidence: 'sourced',
   }, {
@@ -1119,10 +1153,10 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'banyue-core',
       label: 'Core Skill: Sheer Force +300, Fire DMG +36% and CRIT DMG +36% after her EX Special follow-up',
       toggle: { kind: 'switch', label: 'After the EX Special follow-up' },
-      stats: () => [
-        { stat: ZzzStats.SHEER_FORCE_FLAT, value: 300 },
-        { stat: ZzzStats.ELEMENT_DMG, value: 36 },
-        { stat: ZzzStats.CRIT_DMG, value: 36 },
+      stats: ({ core }) => [
+        { stat: ZzzStats.SHEER_FORCE_FLAT, value: [150, 175, 200, 225, 250, 275, 300][core] },
+        { stat: ZzzStats.ELEMENT_DMG, value: [18, 21, 24, 27, 30, 33, 36][core] },
+        { stat: ZzzStats.CRIT_DMG, value: [18, 21, 24, 27, 30, 33, 36][core] },
       ],
       confidence: 'sourced',
     },
@@ -1162,7 +1196,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'ben-core-atk',
       label: 'Core Skill: ATK +80% of his DEF',
-      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'def', above: 0, per: 0.8, max: Number.POSITIVE_INFINITY } }],
+      stats: (
+        { core },
+      ) => [{
+        stat: ZzzStats.ATK,
+        value: 0,
+        fromStat: { stat: 'def', above: 0, per: [0.4, 0.46, 0.52, 0.6, 0.66, 0.72, 0.8][core], max: Number.POSITIVE_INFINITY },
+      }],
       confidence: 'sourced',
     },
     {
@@ -1186,7 +1226,10 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'billy-core',
       label: 'Core Skill: Full Firepower\'s last two hits DMG +50%',
-      skills: () => ({ 'BasicAttackFullFirepower:2': 50, 'BasicAttackFullFirepower:3': 50 }),
+      skills: ({ core }) => ({
+        'BasicAttackFullFirepower:2': [25, 29.1, 33.3, 37.5, 41.6, 45.8, 50][core],
+        'BasicAttackFullFirepower:3': [25, 29.1, 33.3, 37.5, 41.6, 45.8, 50][core],
+      }),
       confidence: 'sourced',
     },
     {
@@ -1243,7 +1286,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'caesar-core-atk',
       label: 'Core Skill: Radiant Aegis, ATK +1,000 (+1,500 at Mindscape 2)',
       toggle: { kind: 'switch', label: 'Radiant Aegis' },
-      stats: ({ mindscape }) => [{ stat: ZzzStats.ATK, value: mindscape >= 2 ? 1500 : 1000 }],
+      stats: ({ mindscape, core }) => [{ stat: ZzzStats.ATK, value: [40, 135, 240, 400, 650, 900, 1000][core] * (mindscape >= 2 ? 1.5 : 1) }],
       confidence: 'sourced',
     },
     {
@@ -1276,7 +1319,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'corin-core',
       label: 'Core Skill: extended hits DMG +37.5%',
-      skills: () =>
+      skills: ({ core }) =>
         Object.fromEntries(
           [
             'BasicAttackWipeout:2',
@@ -1289,7 +1332,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
             'UltimateVeryVerySorry:0',
             'QuickAssistEmergencyMeasures:1',
             'AssistFollowUpQuickSweep:0',
-          ].map((key) => [key, 37.5]),
+          ].map((key) => [key, [18.7, 21.8, 25, 28.1, 31.2, 34.3, 37.5][core]]),
         ),
       confidence: 'sourced',
     },
@@ -1315,7 +1358,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'dialyn-core-stun',
       label: 'Core Skill: Malicious Complaint, the enemy\'s stun multiplier +30% (+50% at Mindscape 2)',
       toggle: { kind: 'switch', label: 'Malicious Complaint' },
-      stunBonus: ({ mindscape }) => (mindscape >= 2 ? 50 : 30),
+      stunBonus: ({ mindscape, core }) => [15, 17.5, 20, 22.5, 25, 27.5, 30][core] + (mindscape >= 2 ? 20 : 0),
       confidence: 'sourced',
     },
     {
@@ -1355,13 +1398,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'ellen-core',
       label: 'Core Skill: CRIT DMG +100% for her Flash Freeze Basic Attacks, Arctic Ambush, Chain Attack and Ultimate',
-      kindCritDmg: () => ({
-        BasicAttackFlashFreezeTrimming: 100,
-        BasicAttackGlacialBladeWave: 100,
-        BasicAttackIcyBlade: 100,
-        DashAttackArcticAmbush: 100,
-        chain: 100,
-        ult: 100,
+      kindCritDmg: ({ core }) => ({
+        BasicAttackFlashFreezeTrimming: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
+        BasicAttackGlacialBladeWave: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
+        BasicAttackIcyBlade: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
+        DashAttackArcticAmbush: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
+        chain: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
+        ult: [50, 58.3, 66.6, 75, 83.3, 91.6, 100][core],
       }),
       confidence: 'sourced',
     },
@@ -1411,7 +1454,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'evelyn-core',
       label: 'Core Skill: CRIT Rate +25% with Binding Seal',
       toggle: { kind: 'switch', label: 'Binding Seal' },
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: [12.5, 14.6, 16.7, 18.8, 20.8, 23, 25][core] }],
       confidence: 'sourced',
     },
     {
@@ -1457,14 +1500,20 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'harumasa-core-crit',
       label: 'Core Skill: Hiten no Tsuru Slash and Ultimate CRIT Rate +25%',
-      kindCritRate: () => ({ DashAttackHitenNoTsuruSlash: 25, ult: 25 }),
+      kindCritRate: ({ core }) => ({
+        DashAttackHitenNoTsuruSlash: [10.6, 13, 15.4, 17.8, 20.2, 22.6, 25][core],
+        ult: [10.6, 13, 15.4, 17.8, 20.2, 22.6, 25][core],
+      }),
       confidence: 'sourced',
     },
     {
       id: 'harumasa-core-crit-dmg',
       label: 'Core Skill: Hiten no Tsuru Slash and Ultimate CRIT DMG +12% per Gleaming Edge (up to 6)',
       toggle: { kind: 'stacks', label: 'Gleaming Edge', max: 6 },
-      kindCritDmg: ({ setting }) => ({ DashAttackHitenNoTsuruSlash: 12 * Number(setting), ult: 12 * Number(setting) }),
+      kindCritDmg: ({ setting, core }) => ({
+        DashAttackHitenNoTsuruSlash: [6, 7, 8, 9, 10, 11, 12][core] * Number(setting),
+        ult: [6, 7, 8, 9, 10, 11, 12][core] * Number(setting),
+      }),
       confidence: 'sourced',
     },
     {
@@ -1505,10 +1554,11 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label:
         'Core Skill: Totalize, on a stunned enemy his EX Special and Ultimate deal x(10 + 2.8 per second of stun left up to 5, + 1 per second after that up to 15)',
       toggle: { kind: 'stacks', label: 'Seconds of stun left', max: 15 },
-      hitScale: ({ setting, enemyStunned }): HitScoped => {
+      hitScale: ({ setting, enemyStunned, core }): HitScoped => {
         if (!enemyStunned) return {}
         const left = Number(setting)
-        const scale = 10 + 2.8 * Math.min(left, 5) + Math.max(0, Math.min(left, 15) - 5)
+        const scale = [5, 5.83, 6.67, 7.5, 8.33, 9.17, 10][core] + [1.4, 1.63, 1.87, 2.1, 2.33, 2.57, 2.8][core] * Math.min(left, 5)
+          + [0.5, 0.58, 0.67, 0.75, 0.83, 0.92, 1][core] * Math.max(0, Math.min(left, 15) - 5)
         return { exSpecial: scale, ult: scale }
       },
       confidence: 'sourced',
@@ -1517,7 +1567,9 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'hugo-core-atk',
       label: 'Core Skill: ATK +300 with one Stun agent in the squad, +900 with two',
       toggle: { kind: 'stacks', label: 'Stun agents in the squad', max: 2 },
-      stats: ({ setting }) => [{ stat: ZzzStats.ATK, value: [0, 300, 900][Number(setting)] ?? 900 }],
+      stats: (
+        { setting, core },
+      ) => [{ stat: ZzzStats.ATK, value: [0, [25, 50, 80, 120, 180, 270, 300][core], [75, 150, 240, 360, 540, 810, 900][core]][Math.min(2, Number(setting))] }],
       confidence: 'sourced',
     },
     {
@@ -1572,11 +1624,11 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'jufufu-core',
       label: 'Core Skill: Tiger\'s Roar, CRIT DMG +20% (+0.05% per ATK above 2,800, up to 30% more), Chain Attack DMG +20%, Ultimate DMG +40%',
       toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
-      stats: () => [
-        { stat: ZzzStats.CRIT_DMG, value: 20 },
+      stats: ({ core }) => [
+        { stat: ZzzStats.CRIT_DMG, value: [10, 11.7, 13.3, 15, 16.7, 18.3, 20][core] },
         { stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'atk', above: 2800, per: 0.05, max: 30 } },
       ],
-      kinds: () => ({ chain: 20, ult: 40 }),
+      kinds: ({ core }) => ({ chain: [10, 11.7, 13.3, 15, 16.7, 18.3, 20][core], ult: [20, 23.3, 26.7, 30, 33.3, 36.7, 40][core] }),
       confidence: 'sourced',
     },
     {
@@ -1671,7 +1723,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'lucia-harmony',
       label: 'EX Special: her Harmony hits add 70% of her HP as DMG (skill level 12)',
-      flatHp: () => Object.fromEntries(LUCIA_HARMONY_HITS.map((key) => [key, 34 + 3 * 12])),
+      flatHp: ({ levels }) => Object.fromEntries(LUCIA_HARMONY_HITS.map((key) => [key, 34 + 3 * levels.special])),
       confidence: 'sourced',
     },
     {
@@ -1695,7 +1747,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'lucia-core',
       label: 'Core Skill: Dreamer\'s Nursery Rhyme, DMG +20%',
       toggle: { kind: 'switch', label: 'Dreamer\'s Nursery Rhyme' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [10, 11.7, 13.3, 15, 16.7, 18.3, 20][core] }],
       confidence: 'sourced',
     },
     {
@@ -1745,14 +1797,17 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'manato-core-strikes',
       label: 'Core Skill: Blazing Wind Misty Slash and Assist Follow-Up CRIT DMG +50% while spending HP',
       toggle: { kind: 'switch', label: 'Spending HP' },
-      kindCritDmg: () => ({ BasicAttackBlazingWindMistySlash: 50, assistFollowUp: 50 }),
+      kindCritDmg: ({ core }) => ({
+        BasicAttackBlazingWindMistySlash: [25, 29.2, 33.3, 37.5, 41.7, 45.8, 50][core],
+        assistFollowUp: [25, 29.2, 33.3, 37.5, 41.7, 45.8, 50][core],
+      }),
       confidence: 'sourced',
     },
     {
       id: 'manato-core-molten-edge',
       label: 'Core Skill: Molten Edge, CRIT Rate +10% and Fire DMG +20%',
       toggle: { kind: 'switch', label: 'Molten Edge' },
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 10 }, { stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: 10 }, { stat: ZzzStats.ELEMENT_DMG, value: [10, 11.7, 13.3, 15, 16.7, 18.3, 20][core] }],
       confidence: 'sourced',
     },
     {
@@ -1777,7 +1832,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'nekomata-core',
       label: 'Core Skill: DMG +60% after a Dodge Counter or Quick Assist hits',
       toggle: { kind: 'switch', label: 'After a Dodge Counter or Quick Assist' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 60 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [30, 35, 40, 45, 50, 55, 60][core] }],
       confidence: 'sourced',
     },
     {
@@ -1843,7 +1898,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'qingyi-core',
       label: 'Core Skill: Subjugation, the enemy\'s stun multiplier +4% per stack (up to 20; x1.35 at Mindscape 2); her Chain Attack DMG +3% per stack',
       toggle: { kind: 'stacks', label: 'Subjugation', max: 20 },
-      stunBonus: ({ setting, mindscape }) => 4 * Number(setting) * (mindscape >= 2 ? 1.35 : 1),
+      stunBonus: ({ setting, mindscape, core }) => [2, 2.4, 2.7, 3, 3.4, 3.7, 4][core] * Number(setting) * (mindscape >= 2 ? 1.35 : 1),
       skills: ({ setting }) => ({ 'ChainAttackTranquilSerenade:0': 3 * Number(setting) }),
       confidence: 'sourced',
     },
@@ -1878,14 +1933,16 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'roxy-core-atk',
       label: 'Core Skill: ATK +5 per 0.01 Energy Regen above 1.2 (up to 960)',
-      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'energyRegen', above: 1.2, per: 500, max: 960 } }],
+      stats: (
+        { core },
+      ) => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'energyRegen', above: 1.2, per: 500, max: [480, 560, 640, 720, 800, 880, 960][core] } }],
       confidence: 'sourced',
     },
     {
       id: 'roxy-core-contamination',
       label: 'Core Skill: Contamination, the squad\'s CRIT DMG +0.4% per 1% of her CRIT Rate (up to 40%)',
       toggle: { kind: 'switch', label: 'Contamination' },
-      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'critRate', above: 0, per: 0.4, max: 40 } }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'critRate', above: 0, per: 0.4, max: [22, 25, 28, 31, 34, 37, 40][core] } }],
       confidence: 'sourced',
     },
     {
@@ -1947,8 +2004,8 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'sunbringer-eternal-day',
       label: 'Core Skill: Eternal Day, CRIT Rate +40% and DEF ignore 20% (from entering combat, renewed by EX Specials and Gathering Blades)',
       toggle: { kind: 'switch', label: 'Eternal Day' },
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 40 }],
-      defIgnore: () => 20,
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: [22, 25, 28, 31, 34, 37, 40][core] }],
+      defIgnore: ({ core }) => [11, 12.5, 14, 15.5, 17, 18.5, 20][core],
       confidence: 'sourced',
     },
     {
@@ -1986,13 +2043,13 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'robin-rousing-aria',
       label: 'Core Skill: Rousing Aria, DMG +20% for 20s after gaining Harmonic Shield',
       toggle: { kind: 'switch', label: 'Harmonic Shield gained' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [10, 11.7, 13.3, 15, 16.7, 18.3, 20][core] }],
       confidence: 'confirmed',
     },
     {
       id: 'robin-seismic-chorus-hp',
       label: 'EX Special: Seismic Chorus adds 140% of her HP as DMG (skill level 12; doubled at Mindscape 6)',
-      flatHp: ({ mindscape }) => ({ EXSpecialAttackSeismicChorus: (44 + 8 * 12) * (mindscape >= 6 ? 2 : 1) }),
+      flatHp: ({ mindscape, levels }) => ({ EXSpecialAttackSeismicChorus: (44 + 8 * levels.special) * (mindscape >= 6 ? 2 : 1) }),
       confidence: 'sourced',
     },
     {
@@ -2031,7 +2088,12 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'severian-core',
       label: 'Core Skill: CRIT DMG +60% and DMG +25%',
-      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 60 }, { stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      stats: (
+        { core },
+      ) => [{ stat: ZzzStats.CRIT_DMG, value: [30, 35, 40, 45, 50, 55, 60][core] }, {
+        stat: ZzzStats.ELEMENT_DMG,
+        value: [12.5, 14.6, 16.7, 18.8, 20.8, 22.9, 25][core],
+      }],
       confidence: 'sourced',
     },
     {
@@ -2039,7 +2101,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Core Skill: DMG +30% more with another Wind agent in the squad',
       toggle: { kind: 'switch', label: 'Another Wind agent' },
       onWithElement: 'Wind',
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 30 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [15, 17.5, 20, 22.5, 25, 27.5, 30][core] }],
       confidence: 'sourced',
     },
     {
@@ -2088,15 +2150,15 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'phoenix-core-ap',
       label: 'Core Skill: Anomaly Proficiency +85',
-      stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 85 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [43, 50, 57, 64, 71, 78, 85][core] }],
       confidence: 'sourced',
     },
     {
       id: 'phoenix-sear',
       label: 'Core Skill: Sear, anomalies can CRIT: CRIT Rate 30% + 0.7% per point of Anomaly Mastery above 155 (up to 100%), CRIT DMG 25%',
       toggle: { kind: 'switch', label: 'Sear' },
-      anomalies: () => {
-        const crit = { critRate: 30, critRatePerAm: 0.7, critRateAmAbove: 155, critDmg: 25 }
+      anomalies: ({ core }) => {
+        const crit = { critRate: 30, critRatePerAm: 0.7, critRateAmAbove: 155, critDmg: [12.5, 14.6, 16.7, 18.8, 20.8, 22.9, 25][core] }
         return { anomaly: crit, disorder: crit }
       },
       confidence: 'sourced',
@@ -2143,14 +2205,19 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'seed-core-onslaught',
       label: 'Core Skill: Onslaught, ATK +1,000 and CRIT DMG +30%',
       toggle: { kind: 'switch', label: 'Onslaught' },
-      stats: () => [{ stat: ZzzStats.ATK, value: 1000 }, { stat: ZzzStats.CRIT_DMG, value: 30 }],
+      stats: (
+        { core },
+      ) => [{ stat: ZzzStats.ATK, value: [100, 225, 350, 475, 600, 725, 1000][core] }, {
+        stat: ZzzStats.CRIT_DMG,
+        value: [15, 17.5, 20, 22.5, 25, 27.5, 30][core],
+      }],
       confidence: 'sourced',
     },
     {
       id: 'seed-core-besiege',
       label: 'Core Skill: Besiege, DMG +25%',
       toggle: { kind: 'switch', label: 'Besiege' },
-      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [12.5, 14.5, 16.5, 18.5, 20.5, 22.5, 25][core] }],
       confidence: 'sourced',
     },
     {
@@ -2207,7 +2274,10 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'soldier11-core',
       label: 'Core Skill: Fire Suppression Basic and Dash Attack DMG +70%',
-      skills: () => ({ BasicAttackFireSuppression: 70, DashAttackFireSuppression: 70 }),
+      skills: ({ core }) => ({
+        BasicAttackFireSuppression: [35, 40.8, 46.6, 52.5, 58.3, 64.1, 70][core],
+        DashAttackFireSuppression: [35, 40.8, 46.6, 52.5, 58.3, 64.1, 70][core],
+      }),
       confidence: 'sourced',
     },
     {
@@ -2240,7 +2310,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'trigger-core-stun',
       label: 'Core Skill: the stunned enemy\'s stun multiplier +35% after her Aftershocks hit',
       toggle: { kind: 'switch', label: 'Aftershock hit' },
-      stunBonus: () => 35,
+      stunBonus: ({ core }) => [20, 22.5, 25, 27.5, 30, 32.5, 35][core],
       confidence: 'sourced',
     },
     {
@@ -2258,7 +2328,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'yidhari-core',
       label: 'Core Skill: DMG +2% per 1% of HP missing (up to 50%)',
       toggle: { kind: 'stacks', label: 'HP missing (%)', max: 50 },
-      stats: ({ setting }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 2 * Number(setting) }],
+      stats: ({ setting, core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [50, 58, 66, 74, 82, 90, 100][core] / 50 * Number(setting) }],
       confidence: 'sourced',
     },
     {
@@ -2339,15 +2409,21 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     id: 'zhao-charge',
     label: 'Basic Attack: her Basic Attacks, Chain Attack and Assist Follow-Up add 24% of her HP as DMG per second charged (up to 5; x1.4 at Mindscape 6)',
     toggle: { kind: 'stacks', label: 'Seconds charged', max: 5 },
-    flatHp: ({ setting, mindscape }) => {
-      const share = 24 * Number(setting) * (mindscape >= 6 ? 1.4 : 1)
+    flatHp: ({ setting, mindscape, levels }) => {
+      const share = (12 + levels.basic) * Number(setting) * (mindscape >= 6 ? 1.4 : 1)
       return { basic: share, chain: share, assistFollowUp: share }
     },
     confidence: 'sourced',
   }, {
     id: 'zhao-core-crit',
     label: 'Core Skill: CRIT Rate +1.4% per 1,000 of her HP (x1.25 at Mindscape 6)',
-    stats: ({ mindscape }) => [{ stat: ZzzStats.CRIT_RATE, value: 0, fromStat: { stat: 'hp', above: 0, per: 0.0014 * (mindscape >= 6 ? 1.25 : 1), max: 100 } }],
+    stats: (
+      { mindscape, core },
+    ) => [{
+      stat: ZzzStats.CRIT_RATE,
+      value: 0,
+      fromStat: { stat: 'hp', above: 0, per: [0.0008, 0.0009, 0.001, 0.0011, 0.0012, 0.0013, 0.0014][core] * (mindscape >= 6 ? 1.25 : 1), max: 100 },
+    }],
     confidence: 'sourced',
   }],
   // Claret
@@ -2369,7 +2445,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'claret-core-crit',
       label: 'Core Skill: CRIT Rate +30% with Crimson Inscription',
       toggle: { kind: 'switch', label: 'Crimson Inscription' },
-      stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 30 }],
+      stats: ({ core }) => [{ stat: ZzzStats.CRIT_RATE, value: [15, 17.5, 20, 22.5, 25, 27.5, 30][core] }],
       confidence: 'sourced',
     },
     {
@@ -2479,6 +2555,7 @@ export function resolveZzzCombat(
   enemyStunned = false,
   // The squadmates' attributes
   squadElements: string[] = [],
+  levels: SkillLevels = TOP_SKILL_LEVELS,
 ): ZzzResolvedCombat {
   const resolved: ZzzResolvedCombat = {
     applied: [],
@@ -2528,7 +2605,7 @@ export function resolveZzzCombat(
     const counted = setting !== false && setting !== 0
     resolved.applied.push({ effect, setting, counted, reason: counted ? undefined : 'Turned off' })
     if (!counted) continue
-    const context = { mindscape, setting, enemyStunned }
+    const context = { mindscape, setting, enemyStunned, levels, core: levels.core }
     for (const { stat, value, fromStat } of effect.stats?.(context) ?? []) {
       resolved.statEffects.push({ stat, value, ...(fromStat ? { fromStat } : {}), source: `${source}: ${effect.label}`, confidence: effect.confidence })
     }
@@ -2537,7 +2614,7 @@ export function resolveZzzCombat(
     }
     resolved.lacerationBonus += effect.laceration?.(context) ?? 0
     resolved.critRateFromCritDmg += effect.critRateFromCritDmg ?? 0
-    resolved.aftershockCritDmg += effect.aftershockCritDmg ?? 0
+    resolved.aftershockCritDmg += effect.aftershockCritDmg?.(context) ?? 0
     resolved.aftershockDefIgnore += effect.aftershockDefIgnore ?? 0
     addAnomalyBonuses(resolved.anomalyBonus, effect.anomalies?.(context) ?? {})
     resolved.resIgnore += effect.resIgnore?.(context) ?? 0

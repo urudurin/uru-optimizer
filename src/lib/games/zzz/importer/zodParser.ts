@@ -4,9 +4,9 @@ import {
   nameIndex,
   nameKey,
 } from 'lib/games/shared/scanImport'
-import { MAX_CORE_SKILL } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { SETS } from 'lib/games/zzz/data/sets'
+import { SKILL_CATEGORIES } from 'lib/games/zzz/data/skillLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import {
   FIXED_MAIN_STAT_BY_SLOT,
@@ -174,7 +174,6 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
 
   const wEngines = records(input.wengines)
   const builds: ImportedBuild[] = []
-  const below: string[] = []
   for (const raw of records(input.characters)) {
     const key = text(raw.key)
     const agentId = agentOf(key)
@@ -192,7 +191,11 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
     const level = whole(raw.level) ?? agent.level
     const core = whole(raw.core)
     const promotion = whole(raw.promotion)
-    if (core !== undefined && core < MAX_CORE_SKILL) below.push(agent.name)
+    // The levels an agent has without Mindscape 3 and 5 (the user's file never goes over 12)
+    const skillLevels = Object.fromEntries(SKILL_CATEGORIES.flatMap((category) => {
+      const skill = whole(raw[category])
+      return skill ? [[category, skill]] : []
+    }))
     builds.push({
       // Refresh the agent's saved build instead of adding a second one
       id: saved.builds.find((b) => b.agentId === agentId)?.id ?? `zod-${agentId}`,
@@ -202,6 +205,7 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
       specialty: agent.specialty,
       level,
       ...(core !== undefined ? { coreSkillLevel: core } : {}),
+      ...(Object.keys(skillLevels).length > 0 ? { skillLevels } : {}),
       ...(promotion !== undefined ? { promotion } : {}),
       mindscapeLevel: whole(raw.mindscape) ?? 0,
       ...(wEngineId ? { wEngineId } : {}),
@@ -218,9 +222,6 @@ export function parseZod(input: unknown, saved: { discs: Disc[], builds: Importe
   if (unknown.sets.size > 0) warn('MALFORMED_DISC', `Disc sets this app doesn't know yet, their discs are skipped: ${listNames(unknown.sets)}`)
   if (unknown.agents.size > 0) warn('MALFORMED_BUILD', `Agents this app doesn't know yet, skipped: ${listNames(unknown.agents)}`)
   if (unknown.engines.size > 0) warn('MALFORMED_BUILD', `W-Engines this app doesn't know yet, left empty: ${listNames(unknown.engines)}`)
-  if (below.length > 0) {
-    warn('MALFORMED_BUILD', `Below Core Skill F: their stats are right, but the buffs and damage bonuses in their kit are counted at F: ${listNames(below)}`)
-  }
   const lowRank = discs.filter((disc) => disc.rarity !== 'S' && disc.substats.length > 0).length
   if (lowRank > 0) warn('INVALID_SUBSTAT', `${lowRank} A and B-rank discs: their substats aren't counted, the roll values aren't known yet`)
 

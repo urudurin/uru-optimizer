@@ -1,4 +1,8 @@
 import { AGENTS } from 'lib/games/zzz/data/agents'
+import type {
+  OwnSkillLevels,
+  SkillCategory,
+} from 'lib/games/zzz/data/skillLevels'
 import {
   type ImportedBuild,
   type ParsedZzzExport,
@@ -34,6 +38,9 @@ export type ParsedEnkaZzz = ParsedZzzExport & {
   // Seconds until Enka refreshes this profile
   ttl?: number,
 }
+
+// SkillLevelList indexes (Enka's API docs). 5 is the Core Skill, read from CoreSkillEnhancement
+const SKILL_INDEX: Record<number, SkillCategory> = { 0: 'basic', 1: 'special', 2: 'dodge', 3: 'chain', 6: 'assist' }
 
 // Enka property ids for the stats discs can have
 const PROPERTY_STATS: Record<number, ZzzStatsValues> = {
@@ -215,6 +222,12 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
     const wEngineModification = asNumber(weapon?.BreakLevel)
     const core = asNumber(raw.CoreSkillEnhancement)
     const promotion = asNumber(raw.PromotionLevel)
+    const skillLevels: Partial<OwnSkillLevels> = {}
+    for (const skill of Array.isArray(raw.SkillLevelList) ? raw.SkillLevelList : []) {
+      const category = isRecord(skill) ? SKILL_INDEX[asNumber(skill.Index) ?? -1] : undefined
+      const skillLevel = isRecord(skill) ? asNumber(skill.Level) : undefined
+      if (category && skillLevel) skillLevels[category] = skillLevel
+    }
     builds.push({
       // Refresh the agent's existing build instead of adding a second one
       id: existing.builds.find((b) => b.agentId === agentId)?.id ?? `enka-${agentId}`,
@@ -224,6 +237,7 @@ export function parseEnkaZzz(input: unknown, store: EnkaZzzStore, existing: { di
       specialty: AGENTS[agentId]?.specialty ?? info?.ProfessionType ?? 'Unknown',
       level: asNumber(raw.Level) ?? 60,
       ...(core !== undefined ? { coreSkillLevel: core } : {}),
+      ...(Object.keys(skillLevels).length > 0 ? { skillLevels } : {}),
       // Enka counts promotions from 1
       ...(promotion !== undefined ? { promotion: promotion - 1 } : {}),
       mindscapeLevel: asNumber(raw.TalentLevel) ?? 0,

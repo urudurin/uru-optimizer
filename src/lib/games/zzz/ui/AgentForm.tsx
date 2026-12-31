@@ -3,7 +3,9 @@ import {
   Group,
   NumberInput,
   Select,
+  SimpleGrid,
   Stack,
+  Text,
 } from '@mantine/core'
 import {
   buildCoreSkill,
@@ -12,6 +14,12 @@ import {
   MAX_CORE_SKILL,
 } from 'lib/games/zzz/data/agentLevels'
 import type { ZzzImages } from 'lib/games/zzz/data/images'
+import {
+  MAX_OWN_SKILL_LEVEL,
+  ownSkillLevel,
+  SKILL_CATEGORIES,
+  SKILL_CATEGORY_LABELS,
+} from 'lib/games/zzz/data/skillLevels'
 import {
   buildWEngineLevel,
   MAX_W_ENGINE_LEVEL,
@@ -63,6 +71,22 @@ export function AgentForm({ initial, images, submitLabel, onSubmit, onCancel }: 
         onChange={(value) => update({ mindscapeLevel: Number(value ?? 0) })}
         data={range(0, 6).map((value) => ({ value, label: `M${value}` }))}
       />
+      <Stack gap={2}>
+        <SimpleGrid cols={3} spacing={8} verticalSpacing={4}>
+          {SKILL_CATEGORIES.map((category) => (
+            <Select
+              key={category}
+              size='xs'
+              label={SKILL_CATEGORY_LABELS[category].replace(' Attack', '')}
+              allowDeselect={false}
+              value={String(ownSkillLevel(build, category))}
+              onChange={(value) => update({ skillLevels: { ...build.skillLevels, [category]: Number(value ?? MAX_OWN_SKILL_LEVEL) } })}
+              data={range(1, MAX_OWN_SKILL_LEVEL)}
+            />
+          ))}
+        </SimpleGrid>
+        <Text size='xs' c='dimmed'>Skill levels without Mindscape 3 and 5: the 2 levels each of those gives are added for you.</Text>
+      </Stack>
       <ZzzWEngineSelect
         size='xs'
         images={images}
