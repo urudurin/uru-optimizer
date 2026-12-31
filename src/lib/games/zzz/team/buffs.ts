@@ -206,10 +206,10 @@ const yuzuhaAnomaly = (c: ZzzBuffContext) =>
 const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
 const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
 
-// Lucia's and Zhao's Ether Veil: the same one, so it counts once
+// Lucia's, Zhao's and Yidhari's Ether Veil: the same one, so it counts once
 const WELLSPRING: ZzzTeamBuff = {
   id: 'wellspring-hp',
-  label: 'Core Skill: Ether Veil: Wellspring, Max HP +5%',
+  label: 'Ether Veil: Wellspring, Max HP +5%',
   stat: ZzzStats.HP_P,
   toggle: { kind: 'switch', label: 'Ether Veil: Wellspring' },
   value: (c) => (switchOn(c) ? 5 : 0),
@@ -223,6 +223,8 @@ const guardianAriaDef = ({ giver, giverStats }: ZzzBuffContext) =>
   Math.min(440 + 30 * giver.levels.special, (44 + 3 * giver.levels.special) * Math.max(0, giverStats.hp - 16000) / 1000)
 
 const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  // Yidhari, when she spends Decibels on her Ether Veil
+  '1051': [WELLSPRING],
   // Astra Yao: Idyllic Cadenza after her EX Special or Chain Attack
   '1311': [
     {
@@ -1664,6 +1666,13 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: after('After EX Special or Chain'),
       values: [10, 12, 13, 15, 16],
     },
+    {
+      id: 'am',
+      label: 'Anomaly Mastery after an EX Special or Chain Attack',
+      stat: ZzzStats.ANOMALY_MASTERY_FLAT,
+      toggle: after('After EX Special or Chain'),
+      values: [10, 12, 13, 15, 16],
+    },
   ]),
   '12006': engineBuffs('Reverb Mark III', 'Support', [
     { id: 'atk', label: 'ATK after a Chain Attack or Ultimate', stat: ZzzStats.ATK_P, toggle: after('After Chain or Ultimate'), values: [8, 9, 10, 11, 12] },
@@ -1731,9 +1740,9 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
   '14139': engineBuffs('Roaring Furnace', 'Stun', [
     {
       id: 'fire-dmg',
-      label: 'Fire DMG per Chain Attack or Ultimate',
+      label: 'DMG Bonus per Fire Chain Attack or Ultimate',
       stat: ZzzStats.ELEMENT_DMG,
-      element: 'Fire',
+      giverElement: 'Fire',
       toggle: stacks('Stacks', 2),
       values: [10, 11.5, 13, 14.5, 16],
     },

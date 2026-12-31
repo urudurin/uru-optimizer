@@ -19,6 +19,8 @@ export const ZzzStats = {
   ANOMALY_MASTERY_FLAT: 'Anomaly Mastery (flat)',
   // Sheer Force given in combat (Pan Yinhu, Lucia, Banyue), added after the ATK and HP parts
   SHEER_FORCE_FLAT: 'Sheer Force (flat)',
+  // Flat Impact (Chief Sidekick); the other passives and discs give it as a percent of base
+  IMPACT_FLAT: 'Impact (flat)',
 } as const
 
 type ZzzStatsKeys = keyof typeof ZzzStats

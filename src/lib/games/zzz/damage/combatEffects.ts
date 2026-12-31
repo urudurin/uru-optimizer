@@ -84,8 +84,9 @@ export type ZzzCombatEffect = {
   startWith?: (specialties: string[]) => number,
   // Mindscape it needs
   minMindscape?: number,
-  // Awakened Potential level it needs (damage/potentialEffects.ts)
+  // Awakened Potential level it needs (damage/potentialEffects.ts), and the last one it counts at
   minPotential?: number,
+  maxPotential?: number,
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
   kinds?: (context: ZzzCombatContext) => KindBonus,
   skills?: (context: ZzzCombatContext) => Record<string, number>,
@@ -144,6 +145,8 @@ export type ZzzCombatEffect = {
   // Gear effects for agents of one specialty or attribute only
   specialty?: string,
   element?: string,
+  // Only for one agent (Sol Exuvia's RES ignore), with their name for the page
+  wearer?: { id: string, name: string },
   // Only for agents who trigger Abloom
   needsAbloom?: boolean,
   confidence: 'confirmed' | 'sourced' | 'unverified',
@@ -242,10 +245,11 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'miyabi-m2',
-      label: 'Mindscape 2: Dodge Counter DMG +30% and CRIT Rate +15%',
+      label: 'Mindscape 2: Kazahana and Dodge Counter DMG +30%, CRIT Rate +15%',
       minMindscape: 2,
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 15 }],
       kinds: () => ({ dodgeCounter: 30 }),
+      skills: () => ({ BasicAttackKazahana: 30 }),
       confidence: 'sourced',
     },
     {
@@ -448,6 +452,23 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Jane: Gnawed's Assault CRIT (Core Skill), Mindscape 2's Assault CRIT DMG
   '1261': [
     {
+      id: 'jane-passion-atk',
+      label: 'Passion: ATK +2 per point of Anomaly Proficiency above 120 (up to 600)',
+      toggle: { kind: 'switch', label: 'Passion' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'anomalyProficiency', above: 120, per: 2, max: 600 } }],
+      confidence: 'sourced',
+    },
+    // The stat data has the enhanced attacks only: 482.1% and 322.7% Daze at level 1, where zzz_calculator (official wiki) has
+    // 300.8% and 229.2% without Awakened Potential
+    {
+      id: 'jane-salchow-unawakened',
+      label: 'Salchow Jump\'s consecutive attacks deal 62% as much DMG without Awakened Potential',
+      maxPotential: 0,
+      hitScale: () => ({ 'BasicAttackSalchowJump:0': 300.8 / 482.1 }),
+      daze: () => ({ bonus: { 'BasicAttackSalchowJump:0': (229.2 / 322.7 - 1) * 100 } }),
+      confidence: 'sourced',
+    },
+    {
       id: 'jane-core-assault-crit',
       label: 'Core Skill: Assault can CRIT against Gnawed enemies: CRIT Rate 40% + 0.16% per Anomaly Proficiency, CRIT DMG 50%',
       toggle: { kind: 'switch', label: 'Gnawed' },
@@ -546,6 +567,21 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Yanagi
   '1221': [
+    // The buff of the stance she leaves lasts 8s more, so switching back and forth keeps both
+    {
+      id: 'yanagi-jougen',
+      label: 'Jougen stance: Electric DMG +10% (and for 8s after it)',
+      toggle: { kind: 'switch', label: 'Jougen' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'yanagi-kagen',
+      label: 'Kagen stance: PEN Ratio +10% (and for 8s after it)',
+      toggle: { kind: 'switch', label: 'Kagen' },
+      stats: () => [{ stat: ZzzStats.PEN_RATIO, value: 10 }],
+      confidence: 'sourced',
+    },
     {
       id: 'yanagi-core-disorder',
       label: 'Core Skill: Disorder multiplier +250% after an EX Special Attack',
@@ -1269,6 +1305,21 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       minMindscape: 1,
       toggle: { kind: 'switch', label: 'Tremor' },
       resIgnore: () => 10,
+      confidence: 'sourced',
+    },
+    {
+      id: 'banyue-m1-sheer',
+      label: 'Mindscape 1: Lion\'s Roar, Mountain Tremor, Toppling Mountain and Crushing Peaks Sheer DMG +10% against Tremor',
+      minMindscape: 1,
+      follows: 'banyue-m1-res',
+      kindSheerDmg: () => ({
+        EXSpecialAttackLionsRoar: 10,
+        EXSpecialAttackLionsRoarWrath: 10,
+        EXSpecialAttackMountainTremor: 10,
+        EXSpecialAttackMountainTremorWrath: 10,
+        BasicAttackTopplingMountain: 10,
+        BasicAttackCrushingPeaks: 10,
+      }),
       confidence: 'sourced',
     },
     {
@@ -2427,10 +2478,10 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'soldier11-m2',
-      label: 'Mindscape 2: Fire Suppression DMG +3% per stack (up to 12)',
+      label: 'Mindscape 2: Basic Attack, Dash Attack and Dodge Counter DMG +3% per stack (up to 12)',
       minMindscape: 2,
       toggle: { kind: 'stacks', label: 'Stacks', max: 12 },
-      skills: ({ setting }) => ({ BasicAttackFireSuppression: 3 * Number(setting), DashAttackFireSuppression: 3 * Number(setting) }),
+      kinds: ({ setting }) => ({ basic: 3 * Number(setting), dash: 3 * Number(setting), dodgeCounter: 3 * Number(setting) }),
       confidence: 'sourced',
     },
     {
@@ -2462,6 +2513,22 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Yidhari (her Sheer Force from HP is in data/enkaGameData.ts)
   '1051': [
+    // It takes the Decibels of an Ultimate, and Lucia's and Zhao's give her the same 5% (team/buffs.ts)
+    {
+      id: 'yidhari-wellspring',
+      label: 'Chain Attack skill: Max HP +5% in her own Ether Veil: Wellspring (leave it off when a teammate gives it)',
+      toggle: { kind: 'switch', label: 'Her own Wellspring' },
+      offByDefault: true,
+      stats: () => [{ stat: ZzzStats.HP_P, value: 5 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'yidhari-charged-strike',
+      label: 'Basic Attack: Crushing Strike\'s 3rd hit DMG +30% right after a charged Frostbite Embrace',
+      toggle: { kind: 'switch', label: 'After a charged Frostbite Embrace' },
+      skills: () => ({ 'BasicAttackCrushingStrike:3': 30 }),
+      confidence: 'sourced',
+    },
     {
       id: 'yidhari-core',
       label: 'Core Skill: DMG +2% per 1% of HP missing (up to 50%)',
@@ -2597,9 +2664,9 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Rina
   '1211': [{
     id: 'rina-m2',
-    label: 'Mindscape 2: DMG +15% while Rina is the active agent',
+    label: 'Mindscape 2: DMG +15% for 12s after Rina takes the field',
     minMindscape: 2,
-    toggle: { kind: 'switch', label: 'Rina on field' },
+    toggle: { kind: 'switch', label: 'Just took the field' },
     stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 15 }],
     confidence: 'sourced',
   }],
@@ -2795,6 +2862,12 @@ export function resolveZzzCombat(
     }
     if ((effect.minPotential ?? 0) > potential) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Awakened Potential ${effect.minPotential}` })
+      continue
+    }
+    // Not listed at all: Awakened Potential replaces it
+    if (effect.maxPotential !== undefined && potential > effect.maxPotential) continue
+    if (effect.wearer && effect.wearer.id !== agentId) {
+      resolved.applied.push({ effect, setting, counted: false, reason: `Only for ${effect.wearer.name}` })
       continue
     }
     if (effect.specialty && gear && effect.specialty !== gear.specialty) {

@@ -90,7 +90,7 @@ export const QINGMING_BIRDCAGE: WEngineData = {
   specialty: 'Rupture',
   baseAtk: 743,
   subStat: { stat: ZzzStats.HP_P, value: 30 },
-  // The Sheer DMG stacks on EX Special and Ultimate aren't modeled
+  // Its Sheer DMG on EX Specials and the Ultimate is in damage/gearEffects.ts
   passive: withStacks(
     flatPassive(ZzzStats.CRIT_RATE, [20, 23, 26, 29, 32], 'Qingming Birdcage passive'),
     ZzzStats.ELEMENT_DMG,

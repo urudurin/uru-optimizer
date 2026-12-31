@@ -1010,7 +1010,12 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
   // Hits only a Mindscape adds (in-game text; its kit effect in mindscapes.ts says how many). 'other' where the text names no kind
   '1101': [mindscapeHit('ExtraExplosion', 6, 'extra explosion DMG', 360)],
   '1151': [mindscapeHit('GuardBoarsExplosion', 6, 'guard boar explosion', 300)],
-  '1271': [mindscapeHit('ElectrifiedExtraHit', 6, 'extra hit of Electrified\'s Finishing Move', 500)],
+  // Counter Assists the stat data got after skills.json was extracted (genshin-optimizer's allStat_gen.json, Dec 2026)
+  '1071': [{ key: 'CounterAssistBastionSuppression', category: 'assist', hits: [[926.2, 84.2]], label: 'Counter Assist: Bastion Suppression' }],
+  '1271': [
+    { key: 'CounterAssistThunderclapSuppressor', category: 'assist', hits: [[842, 76.6]], label: 'Counter Assist: Thunderclap Suppressor' },
+    mindscapeHit('ElectrifiedExtraHit', 6, 'extra hit of Electrified\'s Finishing Move', 500),
+  ],
   '1411': [mindscapeHit('PowerfulShell', 6, 'powerful shell', 300)],
   '1241': [mindscapeHit('EtherBuckshot', 6, 'extra Ether Buckshot bullet', 220)],
   '1301': [mindscapeHit('EXSpecialAttackLaserExtraHit', 6, 'laser extra hit', 250, 'exSpecial')],
@@ -1223,7 +1228,8 @@ const DEFAULT_COUNTS: Record<string, Record<string, number>> = {
     'ChainAttackEncroachingIce:0': 2,
     'UltimateFrozenHeavens:0': 1,
   },
-  // Cissia: 12 Corrode Bones from the Venom of two Venomous Bites (3 extra strikes), a Tongue Flick string, a Chain and an Ultimate
+  // Cissia: 12 Corrode Bones from the Venom of two Venomous Bites (3 extra strikes), a Tongue Flick string, a Chain and an Ultimate.
+  // A bite is 3 of its first hit and 1 of its second in the game's own formula (zzz_calculator's source data), an extra strike 1 of the first
   '1521': {
     'BasicAttackTongueFlick:0': 1,
     'BasicAttackTongueFlick:1': 1,
@@ -1231,8 +1237,8 @@ const DEFAULT_COUNTS: Record<string, Record<string, number>> = {
     'BasicAttackTongueFlick:3': 1,
     'BasicAttackSerpentsKiss:0': 2,
     'CorrodeBone:0': 12,
-    'EXSpecialAttackVenomousBite:0': 2,
-    'EXSpecialAttackVenomousBite:1': 3,
+    'EXSpecialAttackVenomousBite:0': 2 * 3 + 3,
+    'EXSpecialAttackVenomousBite:1': 2,
     'ChainAttackGangOperation:0': 1,
     'UltimateOphidiophobia:0': 1,
   },
@@ -1287,6 +1293,14 @@ function readable(key: string): string {
   return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
 }
 
+// Names for hits that land a set number of times each use, where the skill's numbers alone would mislead (the game's own formulas)
+const HIT_LABELS: Record<string, Record<string, string>> = {
+  '1521': {
+    'EXSpecialAttackVenomousBite:0': 'EX Special Attack Venomous Bite (3 each time, 1 for each extra strike)',
+    'EXSpecialAttackVenomousBite:1': 'EX Special Attack Venomous Bite, last hit (1 each time)',
+  },
+}
+
 // Every damaging hit of an agent's skills, in the game's order
 export function agentHits(agentId: string): SkillHit[] {
   return [...(AGENT_SKILLS[agentId]?.skills ?? []), ...(SCREENSHOT_SKILLS[agentId] ?? []), ...(EXTRA_SKILLS[agentId] ?? [])].flatMap((skill) =>
@@ -1296,7 +1310,8 @@ export function agentHits(agentId: string): SkillHit[] {
       kind: skill.kind ?? hitKind(skill.key, skill.category),
       aftershock: AFTERSHOCK_HITS[agentId]?.includes(`${skill.key}:${index}`) ?? false,
       index,
-      label: skill.label ?? (skill.hits.length > 1 ? `${readable(skill.key)} ${index + 1}` : readable(skill.key)),
+      label: HIT_LABELS[agentId]?.[`${skill.key}:${index}`] ?? skill.label
+        ?? (skill.hits.length > 1 ? `${readable(skill.key)} ${index + 1}` : readable(skill.key)),
       base,
       growth,
       ...(skill.byCore ? { byCore: skill.byCore } : {}),

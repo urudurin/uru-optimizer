@@ -57,9 +57,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       extraHits: () => each('EXSpecialAttackEndlessTalismanSuppressionBreak:0', 1, ['UltimateEndlessTalismanSuppression:0']),
     }, 'break'),
   ],
-  '1071': [at('caesar', 1, 'the enemy\'s RES -15% near the shield', { toggle: sw('Shielded'), resIgnore: () => 15 })],
   '1211': [
-    at('rina', 2, 'DMG +15% on taking the field', { toggle: sw('Just took the field'), stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 15 }] }),
     at('rina', 6, 'Electric DMG +15% after her EX Special, Chain Attack or Ultimate', {
       toggle: sw('After her EX Special'),
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 15 }],

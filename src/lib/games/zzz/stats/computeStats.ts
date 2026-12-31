@@ -236,7 +236,7 @@ export function finalizeStats(agent: AgentData, wEngine: WEngineData | undefined
     hp,
     atk,
     def: base.def * (1 + totals[I.DEF_P] / 100) + totals[I.DEF],
-    impact: base.impact * (1 + totals[I.IMPACT] / 100),
+    impact: base.impact * (1 + totals[I.IMPACT] / 100) + totals[I.IMPACT_FLAT],
     anomalyMastery: base.anomalyMastery * (1 + totals[I.ANOMALY_MASTERY] / 100) + totals[I.ANOMALY_MASTERY_FLAT],
     anomalyProficiency: base.anomalyProficiency + totals[I.ANOMALY_PROFICIENCY],
     critRate: base.critRate + totals[I.CRIT_RATE],

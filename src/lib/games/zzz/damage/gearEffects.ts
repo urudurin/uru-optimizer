@@ -227,6 +227,28 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     },
     confidence: 'sourced',
   }],
+  '14154': (r) => [{
+    id: 'frostfall-sickle-abloom',
+    label: `Frostfall Sickle: Abloom DMG +${at([35, 38.5, 42, 45.5, 50], r)}% at 2 Special Attack stacks (a multiplier of its own)`,
+    specialty: 'Anomaly',
+    element: 'Ice',
+    needsAbloom: true,
+    toggle: { kind: 'switch', label: '2 stacks' },
+    anomalies: () => ({ abloom: { buff: at([35, 38.5, 42, 45.5, 50], r) } }),
+    confidence: 'sourced',
+  }],
+  '14137': (r) => [{
+    id: 'qingming-birdcage-sheer',
+    label: `Qingming Birdcage: EX Special and Ultimate Ether Sheer DMG +${at([10, 11.5, 13, 14.5, 16], r)}% per Qingming Companion`,
+    specialty: 'Rupture',
+    element: 'Ether',
+    toggle: { kind: 'stacks', label: 'Qingming Companion', max: 2 },
+    kindSheerDmg: ({ setting }) => {
+      const more = at([10, 11.5, 13, 14.5, 16], r) * Number(setting)
+      return { exSpecial: more, ult: more }
+    },
+    confidence: 'sourced',
+  }],
   // Ode of Resurrected Wings
   '14158': (r) => [{
     id: 'ode-of-resurrected-wings-anomaly',
@@ -291,7 +313,7 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     r,
   ) => [kindEffect('zanshin-herb-case', 'Zanshin Herb Case', 'Attack', ['dash'], at([40, 46, 52, 58, 64], r), 'Electric Dash Attack', { element: 'Electric' })],
   '14124': (r) => [
-    kindEffect('riot-suppressor', 'Riot Suppressor Mark VI', 'Attack', ['basic'], at([35, 43.5, 52, 60.5, 70], r), 'Ether Basic Attack', {
+    kindEffect('riot-suppressor', 'Riot Suppressor Mark VI', 'Attack', ['basic', 'dash'], at([35, 43.5, 52, 60.5, 70], r), 'Ether Basic and Dash Attack', {
       element: 'Ether',
       toggle: { kind: 'switch', label: 'Charge' },
     }),
@@ -308,6 +330,33 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
   }],
 
   // RES and DEF ignore
+  '14132': (r) => [{
+    id: 'heartstring-nocturne',
+    label: `Heartstring Nocturne: Chain Attack and Ultimate ignore ${at([12.5, 14.5, 16.5, 18.5, 20], r)}% of the enemy's Fire RES per stack`,
+    specialty: 'Attack',
+    element: 'Fire',
+    toggle: { kind: 'stacks', label: 'Heartstring', max: 2 },
+    kindResIgnore: ({ setting }) => {
+      const ignored = at([12.5, 14.5, 16.5, 18.5, 20], r) * Number(setting)
+      return { chain: ignored, ult: ignored }
+    },
+    confidence: 'sourced',
+  }],
+  '14146': (r) => [{
+    id: 'cordis-germina-def',
+    label: `Cordis Germina: Basic Attack and Ultimate ignore ${at([20, 23, 26, 29, 32], r)}% of the enemy's DEF at 2 stacks`,
+    specialty: 'Attack',
+    toggle: { kind: 'switch', label: '2 stacks' },
+    kindDefIgnore: () => ({ basic: at([20, 23, 26, 29, 32], r), ult: at([20, 23, 26, 29, 32], r) }),
+    confidence: 'sourced',
+  }],
+  '14155': (r) => [
+    ignoreEffect('sol-exuvia', 'Sol Exuvia', 'Attack', 'res', at([16, 17.5, 19, 20.5, 22], r), {
+      element: 'Ether',
+      wearer: { id: '1551', name: 'Pyrois' },
+      toggle: { kind: 'switch', label: 'Eclipse' },
+    }),
+  ],
   '14143': (r) => [ignoreEffect('cloudcleave-radiance', 'Cloudcleave Radiance', 'Attack', 'res', at([20, 22, 24, 26, 28], r), { element: 'Physical' })],
   '14157': (r) => [ignoreEffect('chief-sidekick', 'Chief Sidekick', 'Stun', 'res', at([15, 17.2, 19.5, 21.7, 24], r), { element: 'Fire' })],
   '14159': (r) => [
