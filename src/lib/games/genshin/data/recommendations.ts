@@ -129,7 +129,7 @@ const FIRST: Record<string, GenshinRecommendation> = {
   },
   Varesa: {
     parts: { sands: ['atkPct'], goblet: ['electroDmg'], circlet: CRIT },
-    // Obsidian Codex is the user's choice (Dec 31 2026)
+    // Both are good (the user, Dec 31 2026): EQUAL_SETS
     sets: [['ObsidianCodex'], ['LongNightsOath']],
   },
 
@@ -640,3 +640,6 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
   ...LISTED,
   ...Object.fromEntries(Object.entries(TEAMS).map(([id, teammates]) => [id, { ...LISTED[id], teammates, reviewed: '2026-12-31' }])),
 }
+
+// Characters whose listed 4-pieces are equally good: whoever wears one is compared with builds in it, and isn't told to swap
+export const EQUAL_SETS: ReadonlySet<string> = new Set(['Varesa'])

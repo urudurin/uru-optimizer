@@ -3,7 +3,10 @@ import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
 import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
+import {
+  EQUAL_SETS,
+  GENSHIN_RECOMMENDATIONS,
+} from 'lib/games/genshin/data/recommendations'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import {
   genshinBenchmarkVariants,
@@ -91,12 +94,34 @@ describe('every damage dealer', () => {
       const [worn, bare] = [genshinScore(id, listed), genshinScore(id, 'NoSet')]
       if (!(worn.damage > 0)) problems.push(`${id}: no damage`)
       else if (worn.damage <= bare.damage * 1.001) problems.push(`${id}: ${listed} adds nothing`)
-      // A team set is judged against builds in the same set (wornTeamSet)
+      // A team set is judged against builds in the same set (wornTeamSet), and one of several equally good ones too (EQUAL_SETS)
       const forTeam = SET_4PC_BUFFS[listed]?.length > 0
-      if (!forTeam && Math.abs(worn.benchmark / bare.benchmark - 1) > 0.001) problems.push(`${id}: the benchmark follows the worn set`)
+      if (!forTeam && !EQUAL_SETS.has(id) && Math.abs(worn.benchmark / bare.benchmark - 1) > 0.001) problems.push(`${id}: the benchmark follows the worn set`)
     }
     expect(problems).toEqual([])
   }, 60_000)
+
+  it('Varesa: compared with builds in the set worn, either of her two', () => {
+    const metadata = genshinMetadata('Varesa')
+    const setsOf = (setId: string) => {
+      const pieces = ([['flower', 'hp'], ['plume', 'atk'], ['sands', 'atkPct'], ['goblet', 'electroDmg'], ['circlet', 'critRate']] as const).map((
+        [slot, stat],
+      ): Artifact => ({
+        id: slot,
+        slot,
+        setId,
+        setName: setId,
+        rarity: 5,
+        level: 20,
+        main: { stat, value: MAX_MAIN_VALUE[stat]! },
+        substats: GENSHIN_SUBS,
+      }))
+      return [...new Set(genshinBenchmarkVariants(pieces, metadata).flatMap((variant) => fourPieceSetsOf(variant.map((piece) => piece.setId))))]
+    }
+    expect(setsOf('ObsidianCodex')).toEqual(['ObsidianCodex'])
+    expect(setsOf('LongNightsOath')).toEqual(['LongNightsOath'])
+    expect(setsOf('GladiatorsFinale')).toEqual(expect.arrayContaining(['LongNightsOath', 'ObsidianCodex']))
+  })
 })
 
 // Scores of a few fixed builds. They may change, but not by accident: when one does and you meant it, raise SCORE_VERSION
@@ -116,7 +141,7 @@ describe('pinned scores', () => {
         "HuTao": 73.7,
         "Neuvillette": 64.1,
         "Xiangling": 109.7,
-        "version": 54,
+        "version": 55,
       }
     `)
   })

@@ -6,7 +6,10 @@ import {
   MAIN_STAT_OPTIONS,
   MAX_MAIN_VALUE,
 } from 'lib/games/genshin/data/mainStatOptions'
-import { FOR_OWN_DAMAGE } from 'lib/games/genshin/data/recommendations'
+import {
+  EQUAL_SETS,
+  FOR_OWN_DAMAGE,
+} from 'lib/games/genshin/data/recommendations'
 import {
   averageRoll,
   maxRoll,
@@ -164,8 +167,8 @@ const ELEMENT_SETS: Record<string, string> = {
 // plainSets: false leaves out the element's sets for characters without curated ones (support scores)
 export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>, plainSets = true): Artifact[][] {
   const { simulation } = metadata
-  const team = wornTeamSet(metadata.characterId, artifacts, simulation?.sets)
-  const judged = team && simulation ? { ...metadata, simulation: { ...simulation, sets: [[team]] } } : metadata
+  const worn = wornTeamSet(metadata.characterId, artifacts, simulation?.sets) ?? wornEqualSet(metadata.characterId, artifacts, simulation?.sets)
+  const judged = worn && simulation ? { ...metadata, simulation: { ...simulation, sets: [[worn]] } } : metadata
   return benchmarkVariants(artifacts, judged, genshinPieceOps(metadata, plainSets))
 }
 
@@ -176,6 +179,13 @@ export function wornTeamSet(characterId: string, artifacts: Artifact[], listed: 
   if (FOR_OWN_DAMAGE.has(characterId)) return undefined
   const [worn] = fourPieceSetsOf(artifacts.map((artifact) => artifact.setId))
   return worn && SET_4PC_BUFFS[worn]?.length > 0 && listed.some((option) => option.length === 1 && option[0] === worn) ? worn : undefined
+}
+
+// The listed 4-piece these artifacts complete, for a character whose listed sets are equally good
+export function wornEqualSet(characterId: string, artifacts: Artifact[], listed: string[][] = []): string | undefined {
+  if (!EQUAL_SETS.has(characterId)) return undefined
+  const [worn] = fourPieceSetsOf(artifacts.map((artifact) => artifact.setId))
+  return worn && listed.some((option) => option.length === 1 && option[0] === worn) ? worn : undefined
 }
 
 export function genshinPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Artifact> {

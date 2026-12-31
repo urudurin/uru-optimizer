@@ -12,6 +12,7 @@ import {
   genshinDamageScore,
   genshinPieceOps,
   genshinScoreInputs,
+  wornEqualSet,
   wornTeamSet,
 } from 'lib/games/genshin/optimizer/analysis'
 import {
@@ -130,6 +131,9 @@ function analysisInput(
   if (!score) return undefined
   const fourPiece = fourPieceSetsOf(worn.map((a) => a.setId))[0]
   const teamSet = wornTeamSet(character.id, worn, metadata.simulation?.sets)
+  const listed = metadata.simulation?.sets
+  const equalSet = wornEqualSet(character.id, worn, listed)
+  const others = (listed ?? []).flatMap((option) => (option.length === 1 && option[0] !== equalSet ? [nameFromGoodKey(option[0])] : []))
   const setName = teamSet && nameFromGoodKey(teamSet)
   const notes = setName
     ? [
@@ -138,6 +142,12 @@ function analysisInput(
       ...(genshinRole(settings, roster).teamSets.includes(teamSet) && !['ViridescentVenerer', 'ArchaicPetra'].includes(teamSet)
         ? [`A teammate in this setup wears ${setName} too, and the team gets it only once.`]
         : []),
+    ]
+    : equalSet
+    ? [
+      `Compared with builds in ${nameFromGoodKey(equalSet)} too: ${others.join(' and ')} ${
+        others.length > 1 ? 'are' : 'is'
+      } just as good for ${character.name}.`,
     ]
     : undefined
   const damageWith = (teammateOverrides: TeammateOverrides) => {
