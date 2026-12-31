@@ -100,7 +100,7 @@ export function zzzBiggestFix(scored: ScoredAgent, worn: Disc[], settings: ZzzDa
 function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysisInput<Disc> | undefined {
   const { agent, build } = scored
   const metadata = zzzBenchmarkMetadata(worn, zzzMetadata(agent))
-  const rows = (stats: FinalStats) => zzzStatRows(toDisplayStats(stats), agent.specialty)
+  const rows = (stats: FinalStats) => zzzStatRows(toDisplayStats(stats), agent)
   const common = {
     pieces: worn,
     parts: metadata.simulation?.parts ?? metadata.parts,

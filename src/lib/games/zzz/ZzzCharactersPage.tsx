@@ -353,7 +353,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                 />
               )}
 
-              <StatList rows={zzzStatRows(display, entry.specialty)} />
+              <StatList rows={zzzStatRows(display, agent)} />
               {agent
                 ? (
                   <ZzzScoring

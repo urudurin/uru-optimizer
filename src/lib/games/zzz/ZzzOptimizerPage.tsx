@@ -1219,7 +1219,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                   <Text size='xs' c='dimmed'>{`Lv ${agent.level} · Core Skill ${CORE_SKILL_NAMES[coreSkillLevel]}`}</Text>
                 </Group>
               }
-              rows={zzzStatRows(best.display, agent.specialty)}
+              rows={zzzStatRows(best.display, agent)}
               rating={pickedSupportScore ?? pickedDpsScore
                 ?? (pickedScore.waiting ? undefined : scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6))}
               ratingWaiting={pickedScore.waiting}

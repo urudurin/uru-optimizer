@@ -109,7 +109,7 @@ function analysisInput(
   const { charId } = character
   const metadata = wuwaMetadata(charId)
   const element = CHARACTER_INFO[charId]?.element ?? undefined
-  const rows = (stats: WuwaStats) => wuwaStatRows(toDisplayStats(stats), element)
+  const rows = (stats: WuwaStats) => wuwaStatRows(toDisplayStats(stats), character, element)
   const common = {
     pieces,
     parts: metadata.simulation?.parts ?? metadata.parts,

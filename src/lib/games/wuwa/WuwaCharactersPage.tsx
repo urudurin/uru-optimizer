@@ -198,7 +198,7 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
   const cost = loadout.reduce((sum, echo) => sum + echo.cost, 0)
   const name = characterName(character.charId)
 
-  const rows = wuwaStatRows(shown, element)
+  const rows = wuwaStatRows(shown, character, element)
 
   return (
     <ShowcaseCard

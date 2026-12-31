@@ -999,7 +999,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                   <Text size='xs' c='dimmed'>{`Lv ${character.level} · S${character.sequence}`}</Text>
                 </Group>
               }
-              rows={wuwaStatRows(toDisplayStats(build.stats), element)}
+              rows={wuwaStatRows(toDisplayStats(build.stats), character, element)}
               rating={pickedSupportScore ?? pickedDpsScore ?? (pickedScore.waiting ? undefined : wuwaBuildScore(character, build.echoes, pickedWeights))}
               ratingWaiting={pickedScore.waiting}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
