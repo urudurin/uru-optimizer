@@ -1,6 +1,7 @@
 // The squad each damage dealer's Default DPS score counts (team/standardSquad.ts gives the squadmates standard builds), after
 // HSR's default teams. Unverified (Dec 30 2026): our own picks, and the guides' for the newest agents. Every squad meets the agent's own Additional Ability, which
-// the score counts as met. Remielle has none: most of her damage isn't modelled, so her score keeps the typical squad buffs
+// the score counts as met. Support and Defense agents have none: their score is for what they give the squad
+// (optimizer/supportScore.ts), not their own damage
 export const SQUADS: Record<string, [string, string]> = {
   // Well-known squads, from general game knowledge
   // Nekomata: Anby, Nicole
@@ -80,6 +81,35 @@ export const SQUADS: Record<string, [string, string]> = {
   '1631': ['1571', '1311'],
   // Phoenix: Remielle, Velina
   '1641': ['1581', '1561'],
+  // Remielle: Phoenix, Velina. Always three Anomaly agents, which her kit is built on (the user)
+  '1581': ['1641', '1561'],
   // Kafka: Vivian, Yuzuha (guides from before her release)
   '1651': ['1331', '1411'],
+
+  // Stun agents, with the squad they're played for (public team guides, Dec 31 2026, listed in DATA-SOURCES.md).
+  // Where the guide's squad doesn't meet their Additional Ability, another guide squad that does
+  // Anby: Grace, Rina
+  '1011': ['1181', '1211'],
+  // Koleda: Sunbringer, Robin
+  '1101': ['1601', '1661'],
+  // Lycaon: Ellen, Soukaku
+  '1141': ['1191', '1131'],
+  // Lighter: Evelyn, Astra Yao
+  '1161': ['1321', '1311'],
+  // Qingyi: Cissia, Astra Yao
+  '1251': ['1521', '1311'],
+  // Pulchra: Starlight - Billy, Lucia
+  '1351': ['1531', '1451'],
+  // Trigger: Soldier 0 - Anby, Orphie & Magus
+  '1361': ['1381', '1301'],
+  // Ju Fufu: Ye Shunguang, Sunna
+  '1391': ['1431', '1491'],
+  // Dialyn: Ye Shunguang, Sunna
+  '1481': ['1431', '1491'],
+  // Nangong Yu: Miyabi, Yuzuha
+  '1511': ['1091', '1411'],
+  // Norma: Sunbringer (her faction), Robin
+  '1571': ['1601', '1661'],
+  // Roxy: Sunbringer, Robin
+  '1621': ['1601', '1661'],
 }

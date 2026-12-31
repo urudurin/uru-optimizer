@@ -41,7 +41,7 @@ import {
 // its main stats, the optimizer's default rank (rotation damage when the agent has skill data, CRIT DMG otherwise) and
 // the default rotation (damage/damage.ts). The preset itself rides along for the optimizer's preset picker. A preset
 // with sets (our hand-written ones) also gives the DPS score's benchmark its sets and mains (the simulation), with the squad
-// from data/squads.ts.
+// from data/squads.ts. An agent with a squad but no sets (Remielle) keeps the worn ones in the benchmark.
 
 export type ZzzMetadata = CharacterMetadata<Rotation> & { preset: BuildPreset }
 
@@ -61,7 +61,7 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
     parts: preset.mainStats,
     sortOption: zzzDefaultRank(agent.id),
     rotation,
-    ...(preset.sets.length > 0
+    ...(preset.sets.length > 0 || SQUADS[agent.id]
       ? {
         simulation: {
           teammates: (SQUADS[agent.id] ?? []).map((id) => ({ id })),

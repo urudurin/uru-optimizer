@@ -73,9 +73,8 @@ import {
 
 const NO_WUWA_OUTRO = 'chisa ciaccona galbrena jinhsi rover-aero rover-spectro yangyang yuanwu'
 const NO_OUTRO_REASON = 'the Outro does nothing for the next Resonator that we count'
-const NO_ZZZ_ROTATION =
-  '1011 1031 1071 1101 1121 1131 1141 1151 1161 1211 1251 1271 1311 1341 1351 1361 1371 1381 1391 1411 1421 1431 1451 1481 1491 1511 1571 1621 1661'
-const NO_ZZZ_SQUAD = '1011 1031 1071 1101 1121 1131 1141 1151 1161 1211 1251 1271 1311 1341 1351 1361 1391 1411 1421 1451 1481 1491 1511 1571 1581 1621 1661'
+const NO_ZZZ_ROTATION = '1031 1071 1121 1131 1151 1211 1271 1311 1341 1371 1381 1411 1421 1431 1451 1491 1661'
+const NO_ZZZ_SQUAD = '1031 1071 1121 1131 1151 1211 1271 1311 1341 1411 1421 1451 1491 1661'
 
 type Reasons = Record<string, string>
 const same = (ids: string, reason: string): Reasons => Object.fromEntries(ids.split(' ').filter(Boolean).map((id) => [id, reason]))
@@ -184,9 +183,17 @@ describe('ZZZ tables cover every agent', () => {
       'rotation of their own',
       all,
       hasOwnRotation,
-      same(NO_ZZZ_ROTATION, 'every EX Special and Chain line once: supports and Stun agents, mostly'),
+      same(
+        NO_ZZZ_ROTATION,
+        'every EX Special and Chain line once: supports, whose score is for what they give the squad, and Yixuan, Soldier 0 - Anby and Ye Shunguang',
+      ),
     )
-    expectComplete('data/squads.ts', all, has(SQUADS), same(NO_ZZZ_SQUAD, 'gap: supports and Stun agents are scored in no squad of their own'))
+    expectComplete(
+      'data/squads.ts',
+      all,
+      has(SQUADS),
+      same(NO_ZZZ_SQUAD, 'Support and Defense agents: their score is for what they give the squad (zzz/optimizer/supportScore.ts), not their own damage'),
+    )
     expectComplete('data/presets.ts', all, (id) => id in PRESETS || id in SQUAD_SETS || id in DAMAGE_SETS, { '1581': 'gap: no sets listed' })
   })
 })

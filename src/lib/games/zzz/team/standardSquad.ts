@@ -56,6 +56,10 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
   '1171': { wEngineId: '14117' },
   // Rina: Weeping Cradle; she shares her PEN Ratio
   '1211': { wEngineId: '14121', mains: { 5: ZzzStats.PEN_RATIO } },
+  // Grace: Fusion Compiler
+  '1181': { wEngineId: '14118' },
+  // Ellen: Deep Sea Visitor
+  '1191': { wEngineId: '14119' },
   // Yanagi: Timeweaver
   '1221': { wEngineId: '14122' },
   // Qingyi: Ice-Jade Teapot
@@ -66,18 +70,24 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
   '1301': { wEngineId: '14130' },
   // Astra Yao: Elegant Vanity; she shares her ATK
   '1311': { wEngineId: '14131', ...ATK },
+  // Evelyn: Heartstring Nocturne
+  '1321': { wEngineId: '14132' },
   // Vivian: Flight of Fancy
   '1331': { wEngineId: '14133' },
   // Zhao: Half-Sugar Bunny; her DMG Bonus grows with HP
   '1341': { wEngineId: '14134', ...HP },
   // Trigger: Spectral Gaze
   '1361': { wEngineId: '14136' },
+  // Soldier 0 - Anby: Severed Innocence
+  '1381': { wEngineId: '14138' },
   // Ju Fufu: Roaring Fur-nace; her CRIT DMG buff grows with ATK
   '1391': { wEngineId: '14139', mains: { 5: ZzzStats.ATK_P, 6: ZzzStats.ATK_P } },
   // Yuzuha: Metanukimorphosis; she shares her ATK, and her anomaly buff grows with Anomaly Mastery
   '1411': { wEngineId: '14141', mains: { 4: ZzzStats.ATK_P, 5: ZzzStats.ATK_P, 6: ZzzStats.ANOMALY_MASTERY }, substats: ATK.substats },
   // Pan Yinhu: Tremor Trigram Vessel; he shares his ATK as Sheer Force
   '1421': { wEngineId: '13142', ...ATK },
+  // Ye Shunguang: Cloudcleave Radiance
+  '1431': { wEngineId: '14143' },
   // Lucia: Dreamlit Hearth; her Sheer Force buff grows with HP
   '1451': { wEngineId: '14145', ...HP },
   // Seed: Cordis Germina
@@ -88,6 +98,10 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
   '1491': { wEngineId: '14149' },
   // Nangong Yu: Neon Fantasies
   '1511': { wEngineId: '14151' },
+  // Cissia: Serpentine Seeker
+  '1521': { wEngineId: '14152' },
+  // Starlight - Billy: Starlight Rider Faceplate
+  '1531': { wEngineId: '14153' },
   // Promeia: Frostfall Sickle
   '1541': { wEngineId: '14154' },
   // Velina: Joyau Dore
@@ -100,6 +114,8 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
     mains: { 4: ZzzStats.ANOMALY_PROFICIENCY, 5: ZzzStats.ATK_P, 6: ZzzStats.ATK_P },
     substats: [ZzzStats.ATK_P, ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK],
   },
+  // Sunbringer: Dragonfire Mirage
+  '1601': { wEngineId: '14160' },
   // Roxy: Crimson Moon Casket
   '1621': { wEngineId: '14162' },
   // Phoenix: Plume of Rebirth; her Sear's CRIT Rate grows with Anomaly Mastery

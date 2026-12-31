@@ -1,4 +1,4 @@
-// Default rotations for damage dealers (Dec 30 2026): our own estimates from the skill text, about 25 seconds on one enemy
+// Default rotations for damage dealers and Stun agents (Dec 30 2026): our own estimates from the skill text, about 25 seconds on one enemy
 // with one Chain Attack window and one Ultimate, unverified. Only one of two lines that exclude each other (charge levels,
 // Evelyn's two Ultimates). Anomaly agents count two of their own anomalies and one Disorder, more for those whose kit sets
 // off extra ones. Vivian's and Aria's Ablooms are on their own Corruption.
@@ -289,5 +289,140 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'anomaly:disorder': 1,
     'anomaly:abloom:phoenix-basic': 2,
     'anomaly:abloom:phoenix-ult': 1,
+  },
+
+  // Stun agents (Dec 31 2026, unverified): their field time until the stun, then one Chain Attack and one Ultimate. Their
+  // own anomalies aren't counted
+  '1011': {
+    BasicAttackTurboVolt: 2,
+    BasicAttackThunderbolt: 2,
+    EXSpecialAttackLightningBolt: 2,
+    ChainAttackElectroEngine: 1,
+    UltimateOverdriveEngine: 1,
+  },
+  // Koleda: enhanced Basic Attacks from Furnace Fire. The other lines are her attacks together with Ben
+  '1101': {
+    'BasicAttackSmashNBash:0': 2,
+    'BasicAttackSmashNBash:1': 2,
+    'BasicAttackSmashNBash:4': 2,
+    'BasicAttackSmashNBash:5': 2,
+    'EXSpecialAttackBoilingFurnace:0': 2,
+    'EXSpecialAttackBoilingFurnace:1': 2,
+    'ChainAttackNaturalDisaster': 1,
+    'UltimateHammerquake:0': 1,
+  },
+  // Lycaon: every hit fully charged
+  '1141': {
+    'BasicAttackMoonHunter:1': 1,
+    'BasicAttackMoonHunter:3': 1,
+    'BasicAttackMoonHunter:5': 1,
+    'BasicAttackMoonHunter:7': 1,
+    'BasicAttackMoonHunter:10': 1,
+    'EXSpecialAttackThrillOfTheHunt:2': 2,
+    'ChainAttackAsYouWish': 1,
+    'UltimateMissionComplete': 1,
+  },
+  // Lighter: one string that ends in Morale Burst, and one EX Special with its follow-up
+  '1161': {
+    'BasicAttackLFormThunderingFist:0': 1,
+    'BasicAttackLFormThunderingFist:1': 1,
+    'BasicAttackLFormThunderingFist:2': 1,
+    'BasicAttackLFormThunderingFist:8': 1,
+    'BasicAttackLFormThunderingFist:12': 1,
+    'BasicAttackLFormThunderingFist:13': 1,
+    'BasicAttackLFormThunderingFist:15': 1,
+    'EXSpecialAttackVFormSunriseUppercutFullDistance:0': 2,
+    'EXSpecialAttackVFormSunriseUppercutFullDistance:1': 1,
+    'ChainAttackVFormScorchingSun': 1,
+    'UltimateWFormCrownedInferno': 1,
+  },
+  // Qingyi: two full Enchanted Moonlit Blossoms, built up with enhanced fourth hits
+  '1251': {
+    'BasicAttackPenultimate:0': 2,
+    'BasicAttackPenultimate:2': 2,
+    'BasicAttackPenultimate:3': 2,
+    'BasicAttackPenultimate:5': 2,
+    'BasicAttackEnchantedMoonlitBlossoms': 2,
+    'EXSpecialAttackMoonlitBegonia:0': 2,
+    'ChainAttackTranquilSerenade': 1,
+    'UltimateEightSoundsOfGanzhou': 1,
+  },
+  // Pulchra: one Nightmare Shadow, five hits and the Finishing Move, while a squadmate is on the field
+  '1351': {
+    'BasicAttackSwiftStrike': 2,
+    'BasicAttackLeapingStrike': 1,
+    'SpecialAttackRendingClawNightmareShadow:0': 5,
+    'SpecialAttackRendingClawNightmareShadow:1': 1,
+    'EXSpecialAttackRendingClawFlashstep': 2,
+    'ChainAttackHeyDidntExpectThatRight': 1,
+    'UltimateOhTimeToPlay': 1,
+  },
+  // Trigger: four sniper shots for 100 Purge, then Harmonizing Shots as a squadmate attacks (one every 3s, and four more
+  // from Coordinated Support), two of them Tartarus
+  '1361': {
+    'BasicAttackSilencedShot:0': 4,
+    'BasicAttackSilencedShot:2': 1,
+    'BasicAttackHarmonizingShot': 8,
+    'BasicAttackHarmonizingShotTartarus': 2,
+    'EXSpecialAttackFlashBurial': 1,
+    'ChainAttackStygianGuide': 1,
+    'UltimateUnderworldRequiem': 1,
+  },
+  // Ju Fufu: Hu Wei attacks and spends 100 Might on each Suppressing Tiger Cauldron while a squadmate is on the field. Her
+  // spinning state (Momentum) isn't counted
+  '1391': {
+    BasicAttackTigerSevenFormsFlamingClaw: 1,
+    BasicAttackHuWei: 8,
+    EXSpecialAttackTigerSevenFormsAltMountainDescendingSavageTiger: 2,
+    ChainAttackTigerCauldronCollapse: 1,
+    ChainAttackSuppressingTigerCauldron: 3,
+    UltimateTigerSevenFormsRagingTigerExplosion: 1,
+  },
+  // Dialyn: Rock, Scissors and Paper in turn. The extra damage from the previous agent's ATK or Sheer Force has no line
+  '1481': {
+    BasicAttackHappyToBeOfService: 1,
+    BasicAttackRockPaperScissors: 1,
+    EXSpecialAttackGetLost: 1,
+    EXSpecialAttackRock: 1,
+    EXSpecialAttackScissors: 1,
+    EXSpecialAttackPaper: 1,
+    ChainAttackWelcomeMat: 1,
+    UltimateServiceStoppedForNumberDialed: 1,
+  },
+  // Nangong Yu: Adorable Explosive Impact, whose second and third hits follow her EX Specials. Its last line needs Aria
+  '1511': {
+    'BasicAttackShootingStarStep': 1,
+    'BasicAttackAdorableExplosiveImpact:0': 1,
+    'BasicAttackAdorableExplosiveImpact:1': 2,
+    'BasicAttackAdorableExplosiveImpact:2': 2,
+    'EXSpecialAttackTheUnbearableWeightOfLove': 2,
+    'ChainAttackCometGravity': 1,
+    'UltimateMeteorShower': 1,
+  },
+  // Norma: one En-Nah Barrage before the stun, held for 2s, and one on the stunned enemy. How often her turrets fire is a guess
+  '1571': {
+    'BasicAttackEngineeringInsurance': 1,
+    'BasicAttackHatTrick': 2,
+    'EXSpecialAttackEnNahBarrage:0': 2,
+    'EXSpecialAttackEnNahBarrage:1': 1,
+    'EXSpecialAttackEnNahBarrage:2': 1,
+    'EXSpecialAttackEnNahBarrage:3': 2,
+    'EXSpecialAttackEnNahBarrage:4': 2,
+    'SpecialAttackTargetPractice': 6,
+    'EXSpecialAttackExplosiveExperiment:1': 4,
+    'ChainAttackImpactDrill': 1,
+    'UltimateDoctrineOfSuperiorFirepower': 1,
+  },
+  // Roxy: two EX Specials with a second of Whirlwind each, three Eyes of the Storm from the 75 Energy, blown up as one Giant Windstorm
+  '1621': {
+    'BasicAttackDoStayAWhile': 1,
+    'EXSpecialAttackDontCatchAChill': 2,
+    'EXSpecialAttackKindlyRestInPeace:0': 2,
+    'EXSpecialAttackKindlyRestInPeace:1': 3,
+    'SpecialAttackForgiveMeForNotSeeingYouOff': 1,
+    'EyeOfTheStorm:0': 3,
+    'EyeOfTheStorm:2': 1,
+    'ChainAttackGaleBurialGreatHammer': 1,
+    'UltimateRequiemForTheNightBurial': 1,
   },
 }
