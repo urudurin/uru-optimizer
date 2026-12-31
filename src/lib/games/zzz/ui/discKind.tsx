@@ -98,8 +98,8 @@ export function zzzDiscKind({ builds, images, discs, weightsFor }: {
   builds: ImportedBuild[],
   images: ZzzImages,
   discs: Disc[],
-  // An agent's substat weights (optimizer/discWeights.ts), by agent id
-  weightsFor: (agentId: string) => Record<string, number>,
+  // An agent's substat weights (optimizer/discWeights.ts), by agent id; undefined while they're worked out: no score yet
+  weightsFor: (agentId: string) => Record<string, number> | undefined,
 }): GearKind<Disc> {
   const ownerNames = new Map(builds.map((b) => [b.agentId, b.name]))
   const setNames = new Map<string, string>([
@@ -111,8 +111,12 @@ export function zzzDiscKind({ builds, images, discs, weightsFor }: {
   const weightCache = new Map<string, Record<string, number>>()
   const weightsOf = (id: string) => {
     let weights = weightCache.get(id)
-    if (!weights) weightCache.set(id, weights = weightsFor(id))
+    if (!weights && (weights = weightsFor(id))) weightCache.set(id, weights)
     return weights
+  }
+  const scoreFor = (disc: Disc, id: string) => {
+    const weights = AGENTS[id] && weightsOf(id)
+    return weights && scoreDisc(disc, weights, AGENTS[id])
   }
   const setOptions = [...setNames].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))
 
@@ -138,18 +142,21 @@ export function zzzDiscKind({ builds, images, discs, weightsFor }: {
     // Only agents with a saved build can wear discs in the save
     owners: () => builds.map((b) => ({ value: b.agentId, label: b.name })).sort((a, b) => a.label.localeCompare(b.label)),
     ownerName: (id) => ownerNames.get(id) ?? AGENTS[id]?.name ?? `Agent ${id}`,
-    scoreFor: (disc, id) => (AGENTS[id] ? scoreDisc(disc, weightsOf(id), AGENTS[id]) : undefined),
-    potentialFor: (disc, id) => (AGENTS[id] ? discPotential(disc, weightsOf(id)) : undefined),
+    scoreFor,
+    potentialFor: (disc, id) => {
+      const weights = AGENTS[id] && weightsOf(id)
+      return weights && discPotential(disc, weights)
+    },
     score: (disc) => {
       const agent = disc.equippedBy ? AGENTS[disc.equippedBy] : undefined
-      return agent ? scoreDisc(disc, weightsOf(agent.id), agent) : undefined
+      return agent && scoreFor(disc, agent.id)
     },
     preview: (disc) => (
       <DiscCard
         disc={disc}
         icon={images.sets[disc.setId]}
         owner={disc.equippedBy ? ownerNames.get(disc.equippedBy) : undefined}
-        score={disc.equippedBy && AGENTS[disc.equippedBy] ? scoreDisc(disc, weightsOf(disc.equippedBy), AGENTS[disc.equippedBy]) : undefined}
+        score={disc.equippedBy ? scoreFor(disc, disc.equippedBy) : undefined}
       />
     ),
 

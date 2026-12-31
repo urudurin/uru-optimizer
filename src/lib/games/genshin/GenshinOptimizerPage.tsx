@@ -141,6 +141,7 @@ import {
   migrateOptimizerSettings,
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
+import { useScoresLater } from 'lib/games/shared/scoreQueue'
 import {
   rollsFromTotals,
   type StatSimulation,
@@ -367,6 +368,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   // characters: every character for teammates and owners; usable: the ones with stat data, for the character picker
   const { gear: artifacts, roster: characters, characters: usable, images } = data
   const saveCharacter = useGenshinStore((s) => s.saveCharacter)
+  const later = useScoresLater()
   const { running, result, setResult, selected, setSelected } = search
 
   const {
@@ -549,9 +551,10 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const currentDamage = hasTalentData(character.id)
     ? rotationDamage(computeGenshinStats(character, worn, {}, wornSetup.teamBuffs, wornSetup.combat).stats, wornSetup.damageSetup)
     : undefined
-  const currentDpsScore = byDamage
-    ? genshinDamageScore(character, worn, target, teamBuffs, combat, genshinBenchmarkVariants(worn, metadata), setupForSets)
-    : undefined
+  const currentScore = later(`current ${character.id}`, () =>
+    byDamage
+      ? genshinDamageScore(character, worn, target, teamBuffs, combat, genshinBenchmarkVariants(worn, metadata), setupForSets)
+      : undefined)
 
   function run() {
     // Every 4-piece set's own effects, for a search over any sets
@@ -592,18 +595,21 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   // The character's substat weights, so an artifact has the grade it has on the other pages (optimizer/artifactWeights.ts)
   const pickedWeights = build ? genshinBuildWeights(character, { characters, artifacts }) : {}
   // Supports are rated by what they give the team, or their gear
-  const pickedSupportScore = build && result ? genshinSupportScore(character, build.artifacts) : undefined
-  const pickedDpsScore = build && result && !isSupport(character.id)
-    ? genshinDamageScore(
-      character,
-      build.artifacts,
-      picked?.target ?? result.target,
-      picked?.teamBuffs ?? teamBuffs,
-      picked?.combat ?? combat,
-      genshinBenchmarkVariants(build.artifacts, metadata),
-      setupForSets,
-    )
-    : undefined
+  const pickedScore = later(`picked ${character.id}`, () => ({
+    support: build && result ? genshinSupportScore(character, build.artifacts) : undefined,
+    dps: build && result && !isSupport(character.id)
+      ? genshinDamageScore(
+        character,
+        build.artifacts,
+        picked?.target ?? result.target,
+        picked?.teamBuffs ?? teamBuffs,
+        picked?.combat ?? combat,
+        genshinBenchmarkVariants(build.artifacts, metadata),
+        setupForSets,
+      )
+      : undefined,
+  }))
+  const { support: pickedSupportScore, dps: pickedDpsScore } = pickedScore.value ?? {}
   const shown = statsToShow(character)
   const resultValues = (score: number, stats: Partial<Record<GenshinStatKey, number>>) => ({
     score,
@@ -1081,7 +1087,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                 </Group>
               }
               rows={genshinStatRows(character, build.stats)}
-              rating={pickedSupportScore ?? pickedDpsScore ?? genshinBuildScore(character, build.artifacts, pickedWeights)}
+              rating={pickedSupportScore ?? pickedDpsScore ?? (pickedScore.waiting ? undefined : genshinBuildScore(character, build.artifacts, pickedWeights))}
+              ratingWaiting={pickedScore.waiting}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Artifact score'}
               noWeapon={character.weapon
                 ? undefined
@@ -1150,7 +1157,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
           game='genshin'
           characterId={character.id}
           pieceIds={worn.map((a) => a.id)}
-          score={character.weapon ? currentDpsScore : undefined}
+          score={character.weapon && !currentScore.waiting ? currentScore.value : undefined}
         />
       </>
     ),

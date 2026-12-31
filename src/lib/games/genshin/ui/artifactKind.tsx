@@ -68,20 +68,22 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
   images: GenshinImages,
   store?: EnkaGenshinStore,
   artifacts: Artifact[],
-  // A character's substat weights (optimizer/artifactWeights.ts)
-  weightsOf: (character: GenshinCharacter) => Record<string, number>,
+  // A character's substat weights (optimizer/artifactWeights.ts); undefined while they're worked out: no score yet
+  weightsOf: (character: GenshinCharacter) => Record<string, number> | undefined,
 }): GearKind<Artifact> {
   const byId = new Map(characters.map((c) => [c.id, c]))
   const weights = new Map<string, Record<string, number>>()
   const weightsFor = (c: GenshinCharacter) => {
     let w = weights.get(c.id)
-    if (!w) weights.set(c.id, w = weightsOf(c))
+    if (!w && (w = weightsOf(c))) weights.set(c.id, w)
     return w
   }
-  const score = (artifact: Artifact) => {
-    const owner = artifact.equippedBy ? byId.get(artifact.equippedBy) : undefined
-    return owner ? scoreArtifact(artifact, weightsFor(owner), owner.id) : undefined
+  const scoreFor = (artifact: Artifact, id: string) => {
+    const owner = byId.get(id)
+    const w = owner && weightsFor(owner)
+    return w && scoreArtifact(artifact, w, id)
   }
+  const score = (artifact: Artifact) => (artifact.equippedBy ? scoreFor(artifact, artifact.equippedBy) : undefined)
 
   const setNames = new Map<string, string>(artifacts.map((a) => [a.setId, a.setName]))
   for (const set of Object.values(store?.sets ?? {})) {
@@ -114,8 +116,12 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
     owners: () => characters.map((c) => ({ value: c.id, label: c.name })).sort((a, b) => a.label.localeCompare(b.label)),
     ownerName: (id) => byId.get(id)?.name ?? nameFromGoodKey(id),
     score,
-    scoreFor: (a, id) => (byId.get(id) ? scoreArtifact(a, weightsFor(byId.get(id)!), id) : undefined),
-    potentialFor: (a, id) => (byId.get(id) ? artifactPotential(a, weightsFor(byId.get(id)!)) : undefined),
+    scoreFor,
+    potentialFor: (a, id) => {
+      const owner = byId.get(id)
+      const w = owner && weightsFor(owner)
+      return w && artifactPotential(a, w)
+    },
     preview: (a) => (
       <ArtifactCard
         artifact={a}

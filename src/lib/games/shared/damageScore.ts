@@ -3,6 +3,7 @@ import {
   benchmarkRating,
   type GearScore,
 } from 'lib/games/shared/gearScore'
+import { putOff } from 'lib/games/shared/scoreQueue'
 import {
   readStorage,
   writeStorage,
@@ -97,8 +98,23 @@ export function simulateBuild(input: DamageScoreInput, params: SimParams, kind: 
   return simulateRolls(input, params, kind).score
 }
 
+type Rolled = { score: number, rolls: Record<string, number> }
+
+// A generator's result, worked out at once. The generators below stop after every roll, so they can also run in slices
+// between frames (shared/scoreQueue.ts)
+function finish<T>(steps: Generator<void, T>): T {
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
 // The same, with where the rolls went (the Benchmarks pages show them)
-export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 'average' | 'max'): { score: number, rolls: Record<string, number> } {
+export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 'average' | 'max'): Rolled {
+  return finish(rollSteps(input, params, kind))
+}
+
+function* rollSteps(input: DamageScoreInput, params: SimParams, kind: 'average' | 'max'): Generator<void, Rolled> {
   const rolls: Record<string, number> = Object.fromEntries(input.stats.map((stat) => [stat, params.free]))
   const cap = (stat: string) => params.maxPerSub - params.deductionPerMain * input.mains.filter((main) => main === stat).length
   // Substat slots a stat's rolls can fill, one per piece that can have it, and how many the whole build has to fill
@@ -127,6 +143,7 @@ export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 
     rolls[best.stat] += best.step
     current = best.score
     left -= best.step
+    yield
   }
   return { score: current, rolls }
 }
@@ -166,9 +183,15 @@ function shortlist(candidates: DamageScoreInput[], params: SimParams, limit: num
 
 // The candidate whose benchmark scores best, with that benchmark's rolls and the extra stats that make them
 export function bestBenchmark(candidates: DamageScoreInput[], params: SimParams, limit = MAX_BENCHMARKED) {
-  let best: { index: number, score: number, rolls: Record<string, number> } | undefined
+  return finish(bestBenchmarkSteps(candidates, params, limit))
+}
+
+type BestBenchmark = Rolled & { index: number, extra: Record<string, number> }
+
+function* bestBenchmarkSteps(candidates: DamageScoreInput[], params: SimParams, limit: number): Generator<void, BestBenchmark | undefined> {
+  let best: (Rolled & { index: number }) | undefined
   for (const index of shortlist(candidates, params, limit)) {
-    const benchmark = simulateRolls(candidates[index], params, 'average')
+    const benchmark = yield* rollSteps(candidates[index], params, 'average')
     if (!best || benchmark.score > best.score) best = { index, ...benchmark }
   }
   return best && { ...best, extra: extraFor(candidates[best.index], best.rolls, 'average', params) }
@@ -177,10 +200,15 @@ export function bestBenchmark(candidates: DamageScoreInput[], params: SimParams,
 // The three simulated builds behind a DPS score, after HSR's Benchmarks tab: the baseline (0%), the benchmark (100%)
 // and the perfect build (200%), each with its rolls per substat and the extra stats that make them
 export function benchmarkBuilds(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[] = []): BenchmarkBuilds {
+  return finish(benchmarkSteps(input, params, variants))
+}
+
+function* benchmarkSteps(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[]): Generator<void, BenchmarkBuilds> {
   const candidates = variants.length > 0 ? variants : [input]
-  const { index, score, rolls } = bestBenchmark(candidates, params.benchmark)!
+  const { index, score, rolls } = (yield* bestBenchmarkSteps(candidates, params.benchmark, MAX_BENCHMARKED))!
   const candidate = candidates[index]
-  const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max', sim: SimParams): SimulatedBuild => {
+  const perfect = yield* rollSteps(candidate, params.perfect, 'max')
+  const withExtra = (simulated: Rolled, kind: 'average' | 'max', sim: SimParams): SimulatedBuild => {
     const extra = extraFor(candidate, simulated.rolls, kind, sim)
     return { ...simulated, damage: damageOf(candidate)(extra), extra }
   }
@@ -189,20 +217,28 @@ export function benchmarkBuilds(input: DamageScoreInput, params: DamageScorePara
     mains: candidate.mains,
     baseline: withExtra(simulateRolls(candidate, NO_ROLLS, 'average'), 'average', NO_ROLLS),
     benchmark: withExtra({ score, rolls }, 'average', params.benchmark),
-    perfect: withExtra(simulateRolls(candidate, params.perfect, 'max'), 'max', params.perfect),
+    perfect: withExtra(perfect, 'max', params.perfect),
   }
 }
 
 // The pages work a score out on every render, and a full one is thousands of damage calculations (up to ~0.3 s). The
 // build's damage with one more roll of each substat is a cheap fingerprint of everything the score depends on (gear,
 // character, team, rotation, enemy), with one variant per set option for what the sets' own switches change, so a result
-// is reused while that fingerprint, the substats and the mains match
-const MEMO_SIZE = 32
-const memo = new Map<string, DamageScore | undefined>()
+// is reused while that fingerprint, the substats and the mains match. Pages put a new one off until after they've drawn
+// (shared/scoreQueue.ts), so there has to be room for every score on screen at once
+const MEMO_SIZE = 128
+type Scored = { builds: BenchmarkBuilds, score: DamageScore | undefined }
+const memo = new Map<string, Scored>()
 
 // variants: the builds the benchmark may be (shared/benchmarkVariants.ts); the best one's benchmark is what the build is
 // compared with. Without variants the build's own sets and mains are kept
 export function damageScore(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[] = []): DamageScore | undefined {
+  return scored(input, params, variants)?.score
+}
+
+// The score with the builds behind it, which are there even when a build without damage has no score. Undefined only while
+// it is put off
+export function scored(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[] = []): Scored | undefined {
   const score = input.score({})
   const damage = input.damage ? input.damage({}) : score
   const probes = input.stats.map((stat) => input.score({ [stat]: input.roll(stat, 'average') }))
@@ -218,35 +254,39 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
     variants.length,
     firstPerSets.map((v) => [v.sets, v.mains, v.score({})]),
   ])
-  if (memo.has(key)) return memo.get(key)
-
-  const builds = benchmarkBuilds(input, params, variants)
-  const { baseline, benchmark, perfect } = builds
-  let result: DamageScore | undefined
-  if (damage > 0 && benchmark.score > baseline.score) {
-    // Wrong main stats can do less than the baseline without substats: 0%
-    const percent = Math.max(0, Math.floor(calculateScorePercent(score, baseline.score, benchmark.score, perfect.score) * 1000) / 10)
-    // The grade stretches small damage gaps (an EM character's substats move her Swirls a few percent), so the plain
-    // damage share is shown next to it
-    const ofBenchmark = Math.round((damage / benchmark.damage) * 1000) / 10
-    result = {
-      percent,
-      rating: benchmarkRating(percent),
-      ofBenchmark,
-      ...(input.energy ? { energy: input.energy } : {}),
-      damage,
-      baseline: baseline.damage,
-      benchmark: benchmark.damage,
-      perfect: perfect.damage,
-      build: { variant: builds.variant, extra: benchmark.extra },
-      builds,
-      ...(variants.length > 0 ? { benchmarkMains: builds.mains } : {}),
-    }
+  function* steps(): Generator<void, void> {
+    const builds = yield* benchmarkSteps(input, params, variants)
+    memo.set(key, { builds, score: scoreFrom(input, score, damage, builds, variants.length > 0) })
+    if (memo.size > MEMO_SIZE) memo.delete(memo.keys().next().value!)
   }
+  if (!memo.has(key)) {
+    if (putOff(key, steps)) return undefined
+    finish(steps())
+  }
+  return memo.get(key)
+}
 
-  memo.set(key, result)
-  if (memo.size > MEMO_SIZE) memo.delete(memo.keys().next().value!)
-  return result
+function scoreFrom(input: DamageScoreInput, score: number, damage: number, builds: BenchmarkBuilds, varied: boolean): DamageScore | undefined {
+  const { baseline, benchmark, perfect } = builds
+  if (!(damage > 0 && benchmark.score > baseline.score)) return undefined
+  // Wrong main stats can do less than the baseline without substats: 0%
+  const percent = Math.max(0, Math.floor(calculateScorePercent(score, baseline.score, benchmark.score, perfect.score) * 1000) / 10)
+  // The grade stretches small damage gaps (an EM character's substats move her Swirls a few percent), so the plain
+  // damage share is shown next to it
+  const ofBenchmark = Math.round((damage / benchmark.damage) * 1000) / 10
+  return {
+    percent,
+    rating: benchmarkRating(percent),
+    ofBenchmark,
+    ...(input.energy ? { energy: input.energy } : {}),
+    damage,
+    baseline: baseline.damage,
+    benchmark: benchmark.damage,
+    perfect: perfect.damage,
+    build: { variant: builds.variant, extra: benchmark.extra },
+    builds,
+    ...(varied ? { benchmarkMains: builds.mains } : {}),
+  }
 }
 
 // The last damage score each character's current build got in the optimizer, for the characters pages, which have no

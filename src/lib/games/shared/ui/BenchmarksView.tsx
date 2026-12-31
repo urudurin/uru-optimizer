@@ -37,24 +37,28 @@ export type BenchmarksData = {
   basis: string,
 }
 
-export function BenchmarksView({ description, picker, mode, onMode, metadata, team, noTeamText = 'none (the kit alone)', data, emptyText, statLabel, unit }: {
-  description: string,
-  // The character picker (each game's card select)
-  picker: ReactNode,
-  mode: ScoringMode,
-  onMode: (mode: ScoringMode) => void,
-  metadata: CharacterMetadata<unknown> | undefined,
-  // The scoring team's names
-  team: string[],
-  // What the build is measured with when the team is empty
-  noTeamText?: string,
-  data: BenchmarksData | undefined,
-  // Why there's nothing to show (no damage data, ...)
-  emptyText: string,
-  statLabel: (stat: string) => string,
-  // What a roll is called for this game ('rolls', 'average rolls')
-  unit: string,
-}) {
+export function BenchmarksView(
+  { description, picker, mode, onMode, metadata, team, noTeamText = 'none (the kit alone)', data, waiting, emptyText, statLabel, unit }: {
+    description: string,
+    // The character picker (each game's card select)
+    picker: ReactNode,
+    mode: ScoringMode,
+    onMode: (mode: ScoringMode) => void,
+    metadata: CharacterMetadata<unknown> | undefined,
+    // The scoring team's names
+    team: string[],
+    // What the build is measured with when the team is empty
+    noTeamText?: string,
+    data: BenchmarksData | undefined,
+    // Being worked out (shared/scoreQueue.ts)
+    waiting?: boolean,
+    // Why there's nothing to show (no damage data, ...)
+    emptyText: string,
+    statLabel: (stat: string) => string,
+    // What a roll is called for this game ('rolls', 'average rolls')
+    unit: string,
+  },
+) {
   const stats = data ? [...new Set([...Object.keys(data.builds.benchmark.rolls), ...Object.keys(data.builds.perfect.rolls)])] : []
   stats.sort((a, b) => (data!.builds.benchmark.rolls[b] ?? 0) - (data!.builds.benchmark.rolls[a] ?? 0))
   const rolls = (value: number | undefined) => (value === undefined ? '-' : formatNumber(Math.round(value * 10) / 10))
@@ -82,7 +86,7 @@ export function BenchmarksView({ description, picker, mode, onMode, metadata, te
       {!data
         ? (
           <Panel>
-            <Text size='sm' c='dimmed'>{emptyText}</Text>
+            <Text size='sm' c='dimmed'>{waiting ? 'Working out the benchmark builds…' : emptyText}</Text>
           </Panel>
         )
         : (

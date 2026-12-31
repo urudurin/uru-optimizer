@@ -111,9 +111,12 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
 
 export type ScoringTeammate = { id: string, name: string, icon?: string }
 
-export function CharacterScoringPanel({ name, score, gearRating, supportRating, noWeapon, scoring, teammates, slots, defaultText, setup }: {
+export function CharacterScoringPanel({ name, score, waiting, gearRating, supportRating, noWeapon, scoring, teammates, slots, defaultText, setup }: {
   name: string,
-  score: DamageScore,
+  // Undefined while the first one is worked out
+  score: DamageScore | undefined,
+  // Being worked out (shared/scoreQueue.ts): the ratings are the last ones
+  waiting?: boolean,
   // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
   // their stats, with their own damage as a line under it, since it isn't why they're played
   gearRating?: { score?: GearScore, label: string },
@@ -142,7 +145,7 @@ export function CharacterScoringPanel({ name, score, gearRating, supportRating, 
       {rating
         ? (
           <>
-            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} noWeapon={noWeapon} />
+            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} noWeapon={noWeapon} waiting={waiting} />
             {supportRating && !noWeapon && supportRating.parts.length > 1 && (
               <Stack gap={0} align='center'>
                 {supportRating.parts.map((part) => (
@@ -161,11 +164,17 @@ export function CharacterScoringPanel({ name, score, gearRating, supportRating, 
             )}
           </>
         )
-        : <BuildRating score={score} label={DPS_SCORE_LABEL} noWeapon={noWeapon} />}
+        : <BuildRating score={score} label={DPS_SCORE_LABEL} noWeapon={noWeapon} waiting={waiting} />}
       <Text size='xs' c='dimmed' ta='center'>
-        {`Rotation damage ${formatNumber(Math.round(score.damage))}${
-          noWeapon ? ` without a ${noWeapon.weapon}` : rating && score.ofBenchmark !== undefined ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's` : ''
-        }`}
+        {score
+          ? `Rotation damage ${formatNumber(Math.round(score.damage))}${
+            noWeapon
+              ? ` without a ${noWeapon.weapon}`
+              : rating && score.ofBenchmark !== undefined
+              ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's`
+              : ''
+          }`
+          : 'Rotation damage …'}
       </Text>
       <Group gap='xs' justify='center'>
         {Array.from({ length: slots }, (_, index) => {

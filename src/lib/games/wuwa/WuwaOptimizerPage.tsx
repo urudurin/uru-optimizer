@@ -22,6 +22,7 @@ import {
   migrateOptimizerSettings,
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
+import { useScoresLater } from 'lib/games/shared/scoreQueue'
 import {
   rollsFromTotals,
   type StatSimulation,
@@ -357,6 +358,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const images = useWuwaImages()
   const portrait = useResonatorPortrait(character.charId)
   const saveCharacter = useWuwaStore((s) => s.saveCharacter)
+  const later = useScoresLater()
   const { running, result, setResult, selected, setSelected } = search
 
   // The Recommended build card: the Resonator's metadata (with imported presets laid over it) and the picked set option
@@ -457,17 +459,18 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     : undefined
   // The current loadout's DPS score when ranking by damage (shared/damageScore.ts), kept for the Resonators page
   const bonusFor = (list: Echo[]) => withFullSets(combatBonus, list, fullSetBonus)
-  const currentDpsScore = byDamage
-    ? wuwaDamageScore(
-      character,
-      wornEchoes,
-      target,
-      withFullSets(combatBonus, wornEchoes, fullSetBonus),
-      wuwaBenchmarkVariants(wornEchoes, metadata),
-      bonusFor,
-      benchmarkFor(wornEchoes),
-    )
-    : undefined
+  const currentScore = later(`current ${character.charId}`, () =>
+    byDamage
+      ? wuwaDamageScore(
+        character,
+        wornEchoes,
+        target,
+        withFullSets(combatBonus, wornEchoes, fullSetBonus),
+        wuwaBenchmarkVariants(wornEchoes, metadata),
+        bonusFor,
+        benchmarkFor(wornEchoes),
+      )
+      : undefined)
   // A complete 5-piece set leaves no room for a 2-piece set, a 3-piece set leaves room for one
   const fullSetPieces = fullSet ? (SONATA_SETS[fullSet]?.fullPieces ?? 5) : 0
   const maxTwoPiece = fullSet ? Math.floor((5 - fullSetPieces) / 2) : 2
@@ -567,18 +570,21 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   // The Resonator's substat weights, so an echo has the grade it has on the other pages (optimizer/echoWeights.ts)
   const pickedWeights = build ? wuwaBuildWeights(character, { characters, echoes }) : {}
   // Supports are rated by their gear
-  const pickedSupportScore = build && result ? wuwaSupportScore(character, build.echoes) : undefined
-  const pickedDpsScore = build && result && !isSupport(character.charId)
-    ? wuwaDamageScore(
-      character,
-      build.echoes,
-      result.target,
-      withFullSets(combatBonus, build.echoes, fullSetBonus),
-      wuwaBenchmarkVariants(build.echoes, metadata),
-      bonusFor,
-      benchmarkFor(wornEchoes),
-    )
-    : undefined
+  const pickedScore = later(`picked ${character.charId}`, () => ({
+    support: build && result ? wuwaSupportScore(character, build.echoes) : undefined,
+    dps: build && result && !isSupport(character.charId)
+      ? wuwaDamageScore(
+        character,
+        build.echoes,
+        result.target,
+        withFullSets(combatBonus, build.echoes, fullSetBonus),
+        wuwaBenchmarkVariants(build.echoes, metadata),
+        bonusFor,
+        benchmarkFor(wornEchoes),
+      )
+      : undefined,
+  }))
+  const { support: pickedSupportScore, dps: pickedDpsScore } = pickedScore.value ?? {}
   const mainFilters = COSTS.filter((cost) => mainStats[cost]?.length).length
   const filterSummary = [
     [fullSet ? `Full ${setName(fullSet)}` : '', ...twoPieceSets.slice(0, maxTwoPiece).map((id) => `2pc ${setName(id)}`)].filter(Boolean).join(' + ')
@@ -994,7 +1000,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
                 </Group>
               }
               rows={wuwaStatRows(toDisplayStats(build.stats), element)}
-              rating={pickedSupportScore ?? pickedDpsScore ?? wuwaBuildScore(character, build.echoes, pickedWeights)}
+              rating={pickedSupportScore ?? pickedDpsScore ?? (pickedScore.waiting ? undefined : wuwaBuildScore(character, build.echoes, pickedWeights))}
+              ratingWaiting={pickedScore.waiting}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Echo score'}
               noWeapon={character.weaponId !== undefined
                 ? undefined
@@ -1077,7 +1084,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
           game='wuwa'
           characterId={character.charId}
           pieceIds={wornEchoes.map((e) => e.id)}
-          score={character.weaponId !== undefined ? currentDpsScore : undefined}
+          score={character.weaponId !== undefined && !currentScore.waiting ? currentScore.value : undefined}
         />
       </>
     ),

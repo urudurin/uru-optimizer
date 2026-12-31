@@ -6,6 +6,7 @@ import {
   betterScore,
   useBuildWeightsVersion,
 } from 'lib/games/shared/damageWeights'
+import { useEachLater } from 'lib/games/shared/scoreQueue'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
@@ -24,7 +25,10 @@ import {
   MAX_ECHO_LEVEL,
 } from 'lib/games/wuwa/types'
 import { wuwaEchoKind } from 'lib/games/wuwa/ui/echoKind'
-import { useMemo } from 'react'
+import {
+  useCallback,
+  useMemo,
+} from 'react'
 
 // Every echo in the save, in the shared gear inventory (shared/ui/gear): filter, sort, add, edit and delete
 const maxEchoLevel = () => MAX_ECHO_LEVEL
@@ -38,18 +42,24 @@ export function WuwaEchoesPage({ onImport }: { onImport: () => void }) {
 
   // Scores go by what each substat adds to its Resonator's damage (optimizer/echoWeights.ts); saved weights and scoring setups change them
   const weightsVersion = useBuildWeightsVersion('wuwa')
-  const weightsFor = useMemo(() => {
-    const roster = { characters: wuwaRoster(characters), echoes }
-    const known = new Map(characters.map((c) => [c.charId, wuwaBuildWeights(c, roster)]))
-    return (c: CharacterState) => known.get(c.charId) ?? wuwaEchoWeights(c)
-  }, [characters, echoes, weightsVersion])
+  // Everyone's take up to a second the first time, so they're worked out after the page has drawn; no scores until then
+  const roster = useMemo(() => ({ characters: wuwaRoster(characters), echoes }), [characters, echoes])
+  const known = useEachLater(
+    () => characters.map((c) => c.charId),
+    (id) => wuwaBuildWeights(characters.find((c) => c.charId === id)!, roster),
+    [characters, roster, weightsVersion],
+  )
+  const weightsFor = useCallback((c: CharacterState) => known && (known.get(c.charId) ?? wuwaEchoWeights(c)), [known])
   const kind = useMemo(() => wuwaEchoKind({ characters, images, weightsFor }), [characters, images, weightsFor])
   // Clean-up: every saved Resonator, each echo at the better of its scores by damage and by the stat table
-  const candidates = useMemo(() => characters.map((c) => ({ id: c.charId, name: characterName(c.charId) })), [characters])
+  const candidates = useMemo(
+    () => (known ? characters.map((c) => ({ id: c.charId, name: characterName(c.charId) })) : []),
+    [characters, known],
+  )
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.charId, [weightsFor(c), wuwaEchoWeights(c)]]))
     return (echo: Echo, charId: string) => {
-      const [byDamage, general] = (weights.get(charId) ?? []).map((w) => scoreEcho(echo, w, charId))
+      const [byDamage, general] = (weights.get(charId) ?? []).map((w) => w && scoreEcho(echo, w, charId))
       return betterScore(byDamage, general)
     }
   }, [characters, weightsFor])

@@ -1,7 +1,8 @@
 import {
-  benchmarkBuilds,
   rotationDamageOf,
+  scored,
 } from 'lib/games/shared/damageScore'
+import { useMemoLater } from 'lib/games/shared/scoreQueue'
 import {
   type BenchmarksData,
   BenchmarksView,
@@ -23,7 +24,6 @@ import { MAIN_STAT_MAX } from 'lib/games/wuwa/echoStats'
 import {
   WUWA_SCORE_PARAMS,
   wuwaBenchmarkVariants,
-  wuwaDamageScore,
   wuwaScoreInputs,
 } from 'lib/games/wuwa/optimizer/analysis'
 import {
@@ -36,6 +36,7 @@ import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
 import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { setPieceCounts } from 'lib/games/wuwa/stats/computeStats'
+import { isFullLoadout } from 'lib/games/wuwa/types'
 import {
   type Cost,
   type Echo,
@@ -83,7 +84,7 @@ export function WuwaBenchmarksPage() {
   const worn = character ? character.echoIds.flatMap((echoId) => echoes.find((e) => e.id === echoId) ?? []) : []
 
   const key = JSON.stringify([character, scoring.settings, worn.map((e) => e.id), metadata?.source, metadata?.simulation])
-  const data = useMemo((): BenchmarksData | undefined => {
+  const data = useMemoLater(id, (): BenchmarksData | undefined => {
     if (!character || !metadata) return undefined
     const own = worn.length > 0
     const pieces = own ? worn : plainEchoes(metadata)
@@ -99,7 +100,9 @@ export function WuwaBenchmarksPage() {
     const benchmarkFor = wuwaBenchmarkFor(character, setup, scoring.settings.rotation.echo?.id, pieces[0]?.defId)
     const inputs = wuwaScoreInputs(character, pieces, target, teamBonus, variants, bonusFor, benchmarkFor)
     if (!inputs) return undefined
-    const builds = benchmarkBuilds(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
+    const result = scored(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
+    if (!result) return undefined
+    const { builds } = result
     const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
     return {
       builds,
@@ -112,7 +115,7 @@ export function WuwaBenchmarksPage() {
         ? {
           current: {
             damage: rotationDamageOf(inputs.input),
-            score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor, benchmarkFor),
+            score: isFullLoadout(worn) ? result.score : undefined,
             noWeapon: character.weaponId ? undefined : 'weapon',
           },
         }
@@ -128,7 +131,8 @@ export function WuwaBenchmarksPage() {
       onMode={scoring.setMode}
       metadata={metadata}
       team={scoring.settings.teammates.map(characterName)}
-      data={data}
+      data={data.value}
+      waiting={data.waiting}
       emptyText='No Resonator with skill data to benchmark.'
       statLabel={statLabel}
       unit='rolls'

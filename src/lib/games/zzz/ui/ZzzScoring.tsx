@@ -1,5 +1,9 @@
 import { Switch } from '@mantine/core'
 import {
+  useMemoLater,
+  useScoresLater,
+} from 'lib/games/shared/scoreQueue'
+import {
   CharacterScoringPanel,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
@@ -37,10 +41,7 @@ import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import { typicalSquadText } from 'lib/games/zzz/team/typicalSquad'
 import type { Disc } from 'lib/games/zzz/types'
 import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
-import {
-  type ReactNode,
-  useMemo,
-} from 'react'
+import type { ReactNode } from 'react'
 
 // The ZZZ Agents page's DPS score (shared/ui/CharacterScoring.tsx): Default is the agent's metadata simulation (squadmates on
 // standard builds, team/standardSquad.ts) or the
@@ -61,11 +62,17 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   fallback: ReactNode,
 }) {
   const scoring = useScoringSetup('zzz', agent.id, zzzScoringDefaults(agent.id), zzzDamageDefaults(agent.id))
+  const later = useScoresLater()
   if (worn.length < 6) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  const { setup, score } = zzzPageScore({ agent, wEngine, build }, worn, settings, { builds: roster, discs })
-  if (!score) return <>{fallback}</>
+  const page = later(build.id, () => ({
+    ...zzzPageScore({ agent, wEngine, build }, worn, settings, { builds: roster, discs }),
+    support: zzzSupportScore(build, worn),
+  }))
+  const { setup } = page.now
+  const score = page.value?.score
+  if (!score && !page.waiting) return <>{fallback}</>
   const gearScore = zzzBuildScore(build, worn, { builds: roster, discs })
 
   const teammateOptions = [...new Map(roster.filter((b) => b.agentId !== agent.id && AGENTS[b.agentId]).map((b) => [b.agentId, b.name]))]
@@ -78,9 +85,10 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     <CharacterScoringPanel
       name={agent.name}
       score={score}
-      gearRating={isSupportAgent(agent) ? { score: gearScore, label: 'Disc score' } : undefined}
+      waiting={page.waiting}
+      gearRating={isSupportAgent(agent) && page.value ? { score: gearScore, label: 'Disc score' } : undefined}
       noWeapon={build.wEngineId ? undefined : { weapon: 'W-Engine', gear: gearScore, gearLabel: 'Disc score' }}
-      supportRating={zzzSupportScore(build, worn)}
+      supportRating={page.value?.support}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}
@@ -130,7 +138,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             scaling={agent.specialty === 'Rupture' ? 'Sheer Force' : agent.specialty === 'Armorer' ? 'DEF' : 'ATK'}
             levels={setup.levels}
             rotation={custom.rotation}
-            damage={score.damage}
+            damage={score?.damage}
             enemy={custom.enemy}
             onEnemy={(enemy) => edit({ enemy })}
             onChange={(rotation) => edit({ rotation })}
@@ -165,13 +173,15 @@ export function ZzzScoreAnalysis({ agent, wEngine, build, worn, roster, discs, i
   const { parts, simulation } = zzzMetadata(agent)
   const settingsKey = JSON.stringify([settings, parts, simulation])
   const wornKey = worn.map((disc) => disc.id).join()
-  const analysis = useMemo(
+  const analysis = useMemoLater(
+    build.id,
     () => (worn.length >= 6 && build.wEngineId ? zzzScoreAnalysis({ agent, wEngine, build }, worn, settings, { builds: roster, discs }) : undefined),
     [agent, wEngine?.id, build, wornKey, settingsKey, roster, discs],
   )
   return (
     <ScoreAnalysisPanel
-      analysis={analysis}
+      analysis={analysis.value}
+      waiting={analysis.waiting}
       noWeapon={build.wEngineId ? undefined : 'W-Engine'}
       statLabel={(stat) => stat}
       slotLabel={(slot) => `Slot ${slot}`}

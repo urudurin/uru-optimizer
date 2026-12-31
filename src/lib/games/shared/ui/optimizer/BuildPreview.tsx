@@ -19,23 +19,27 @@ import type { ReactNode } from 'react'
 // The picked optimizer result as the character's showcase card, after HSR's OptimizerBuildPreview: the same card as the
 // character pages (shared/ui/Showcase.tsx), with the build's stats, its rating and its gear
 
-export function BuildPreview({ title, description, name, accent, portrait, weapon, heading, rows, rating, ratingLabel, noWeapon, notes, footer, gear }: {
-  title: string,
-  description?: string,
-  name: string,
-  accent?: string,
-  portrait?: string,
-  weapon?: { image?: string, name: string, meta: string },
-  // Badges and levels under the name
-  heading?: ReactNode,
-  rows: StatListRow[],
-  rating?: GearScore,
-  ratingLabel: string,
-  noWeapon?: NoWeapon,
-  notes?: string[],
-  footer?: ReactNode,
-  gear: ReactNode,
-}) {
+export function BuildPreview(
+  { title, description, name, accent, portrait, weapon, heading, rows, rating, ratingLabel, ratingWaiting, noWeapon, notes, footer, gear }: {
+    title: string,
+    description?: string,
+    name: string,
+    accent?: string,
+    portrait?: string,
+    weapon?: { image?: string, name: string, meta: string },
+    // Badges and levels under the name
+    heading?: ReactNode,
+    rows: StatListRow[],
+    rating?: GearScore,
+    ratingLabel: string,
+    // Still being worked out (shared/scoreQueue.ts)
+    ratingWaiting?: boolean,
+    noWeapon?: NoWeapon,
+    notes?: string[],
+    footer?: ReactNode,
+    gear: ReactNode,
+  },
+) {
   return (
     <Stack gap='xs'>
       <div className={classes.previewHeading}>
@@ -54,7 +58,7 @@ export function BuildPreview({ title, description, name, accent, portrait, weapo
               {heading}
             </div>
             <StatList rows={rows} />
-            <BuildRating score={rating} label={ratingLabel} noWeapon={noWeapon} />
+            <BuildRating score={rating} label={ratingLabel} noWeapon={noWeapon} waiting={ratingWaiting} />
             {notes && notes.length > 0 && <Notices messages={notes} />}
             {footer}
           </>

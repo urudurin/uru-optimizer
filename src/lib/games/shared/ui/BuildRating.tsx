@@ -26,7 +26,22 @@ const ENERGY_TITLE = 'Too little to have the Burst or Liberation back every rota
 // missing), so BuildRating says so instead and shows the gear score, which doesn't need one
 export type NoWeapon = { weapon: string, gear?: GearScore, gearLabel: string }
 
-export function BuildRating({ score, label, noWeapon }: { score?: GearScore, label: string, noWeapon?: NoWeapon }) {
+// waiting: the score is still being worked out (shared/scoreQueue.ts); the last one stays, faded, while there is one
+export function BuildRating({ score, label, noWeapon, waiting }: { score?: GearScore, label: string, noWeapon?: NoWeapon, waiting?: boolean }) {
+  if (waiting && !(noWeapon && label !== noWeapon.gearLabel)) {
+    return score
+      ? (
+        <div style={{ opacity: 0.5 }} aria-busy>
+          <BuildRating score={score} label={label} noWeapon={noWeapon} />
+        </div>
+      )
+      : (
+        <div className={gear.buildRating} aria-busy>
+          <div className={gear.buildRatingValue}>…</div>
+          <div className={gear.buildRatingLabel}>Working out the score</div>
+        </div>
+      )
+  }
   if (!score) return null
   if (noWeapon && label !== noWeapon.gearLabel) {
     // 'the support score', 'the DPS score'

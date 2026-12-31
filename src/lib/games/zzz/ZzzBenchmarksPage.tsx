@@ -1,4 +1,5 @@
-import { benchmarkBuilds } from 'lib/games/shared/damageScore'
+import { scored } from 'lib/games/shared/damageScore'
+import { useMemoLater } from 'lib/games/shared/scoreQueue'
 import {
   type BenchmarksData,
   BenchmarksView,
@@ -27,7 +28,6 @@ import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
 import {
   ZZZ_SCORE_PARAMS,
   zzzBenchmarkVariants,
-  zzzDamageScore,
   zzzScoreInputs,
 } from 'lib/games/zzz/optimizer/analysis'
 import {
@@ -116,7 +116,7 @@ export function ZzzBenchmarksPage() {
   const worn = build ? Object.values(build.discIds).flatMap((discId) => discs.find((d) => d.id === discId) ?? []) : []
 
   const key = JSON.stringify([id, agent?.level, agent?.base, build, scoring.settings, worn.map((d) => d.id), metadata?.source, metadata?.simulation])
-  const data = useMemo((): BenchmarksData | undefined => {
+  const data = useMemoLater(id, (): BenchmarksData | undefined => {
     if (!agent || !metadata || !build) return undefined
     const own = worn.length === 6
     const pieces = own ? worn : plainDiscs(metadata)
@@ -141,10 +141,12 @@ export function ZzzBenchmarksPage() {
     const variants = zzzBenchmarkVariants(pieces, metadata)
     const inputs = zzzScoreInputs(input, setup.damageSetup, variants, setupFor)
     if (!inputs) return undefined
-    const result = benchmarkBuilds(inputs.input, ZZZ_SCORE_PARAMS, inputs.variants)
-    const chosen = result.variant !== undefined ? variants[result.variant] : pieces
+    const result = scored(inputs.input, ZZZ_SCORE_PARAMS, inputs.variants)
+    if (!result) return undefined
+    const { builds } = result
+    const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
     return {
-      builds: result,
+      builds,
       slots: chosen.map((d) => `Slot ${d.slot}`),
       sets: describeSets(chosen),
       basis: own
@@ -154,7 +156,7 @@ export function ZzzBenchmarksPage() {
         ? {
           current: {
             damage: inputs.input.score({}),
-            score: zzzDamageScore(input, setup.damageSetup, variants, setupFor),
+            score: result.score,
             noWeapon: build.wEngineId ? undefined : 'W-Engine',
           },
         }
@@ -173,7 +175,8 @@ export function ZzzBenchmarksPage() {
       noTeamText={agent && scoring.settings.typicalSquad && typicalSquadText(agent)
         ? `none picked, typical squad buffs (${typicalSquadText(agent)}, our estimate)`
         : undefined}
-      data={data}
+      data={data.value}
+      waiting={data.waiting}
       emptyText='No agent with skill data to benchmark yet.'
       statLabel={(stat) => stat}
       unit='rolls'

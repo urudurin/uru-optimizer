@@ -1,3 +1,7 @@
+import {
+  useMemoLater,
+  useScoresLater,
+} from 'lib/games/shared/scoreQueue'
 import { keepOverridesFor } from 'lib/games/shared/teammateOverrides'
 import {
   CharacterScoringPanel,
@@ -38,10 +42,7 @@ import type {
   Echo,
 } from 'lib/games/wuwa/types'
 import { wuwaOverrideMembers } from 'lib/games/wuwa/ui/teammateOverrideMembers'
-import {
-  type ReactNode,
-  useMemo,
-} from 'react'
+import type { ReactNode } from 'react'
 
 // The WuWa Resonators page's DPS score (shared/ui/CharacterScoring.tsx): Default is the Resonator's metadata
 // simulation (teammates on
@@ -60,11 +61,17 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   fallback: ReactNode,
 }) {
   const scoring = useScoringSetup('wuwa', character.charId, wuwaScoringDefaults(character.charId), wuwaDamageDefaults(character.charId))
+  const later = useScoresLater()
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
-  const { setup, score } = wuwaPageScore(character, worn, settings, { characters: roster, echoes })
-  if (!score) return <>{fallback}</>
+  const page = later(character.charId, () => ({
+    ...wuwaPageScore(character, worn, settings, { characters: roster, echoes }),
+    support: wuwaSupportScore(character, worn),
+  }))
+  const { setup } = page.now
+  const score = page.value?.score
+  if (!score && !page.waiting) return <>{fallback}</>
 
   const name = characterName(character.charId)
   const gearScore = wuwaBuildScore(character, worn, wuwaBuildWeights(character, { characters: roster, echoes }))
@@ -74,9 +81,10 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
     <CharacterScoringPanel
       name={name}
       score={score}
-      gearRating={isSupport(character.charId) ? { score: gearScore, label: 'Echo score' } : undefined}
+      waiting={page.waiting}
+      gearRating={isSupport(character.charId) && page.value ? { score: gearScore, label: 'Echo score' } : undefined}
       noWeapon={character.weaponId === undefined ? { weapon: 'weapon', gear: gearScore, gearLabel: 'Echo score' } : undefined}
-      supportRating={wuwaSupportScore(character, worn)}
+      supportRating={page.value?.support}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}
@@ -112,7 +120,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
             teammates={custom.teammates}
             rotation={custom.rotation}
             mainEcho={worn[0]?.defId}
-            damage={score.damage}
+            damage={score?.damage}
             onChange={(rotation) => edit({ rotation })}
             onMode={(rotation, toggles) => edit({ rotation, combatSettings: { ...custom.combatSettings, ...toggles } })}
           />
@@ -158,7 +166,8 @@ export function WuwaScoreAnalysis({ character, worn, roster, echoes, setIcons, c
   const { parts, simulation } = wuwaMetadata(id)
   const settingsKey = JSON.stringify([settings, parts, simulation])
   const wornKey = worn.map((echo) => echo.id).join()
-  const analysis = useMemo(
+  const analysis = useMemoLater(
+    id,
     () => (hasSkillData(id) && worn.length > 0 && character.weaponId
       ? wuwaScoreAnalysis(character, worn, settings, { characters: roster, echoes })
       : undefined),
@@ -166,7 +175,8 @@ export function WuwaScoreAnalysis({ character, worn, roster, echoes, setIcons, c
   )
   return (
     <ScoreAnalysisPanel
-      analysis={analysis}
+      analysis={analysis.value}
+      waiting={analysis.waiting}
       noWeapon={character.weaponId === undefined ? 'weapon' : undefined}
       statLabel={(stat) => statLabel(stat as StatKey)}
       slotLabel={(cost) => `Cost ${cost}`}

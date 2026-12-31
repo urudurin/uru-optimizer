@@ -29,6 +29,10 @@ import type {
   GenshinCharacter,
 } from 'lib/games/genshin/types'
 import { genshinOverrideMembers } from 'lib/games/genshin/ui/teammateOverrideMembers'
+import {
+  useMemoLater,
+  useScoresLater,
+} from 'lib/games/shared/scoreQueue'
 import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   CharacterScoringPanel,
@@ -36,10 +40,7 @@ import {
 } from 'lib/games/shared/ui/CharacterScoring'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
 import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
-import {
-  type ReactNode,
-  useMemo,
-} from 'react'
+import type { ReactNode } from 'react'
 
 // The Genshin Characters page's DPS score (shared/ui/CharacterScoring.tsx): Default is the character's metadata
 // simulation or the kit alone, Custom their own scoring setup (genshin-scoring-overrides); the worn 4-piece counts in
@@ -61,12 +62,18 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     genshinScoringDefaults(character.id, character.constellation),
     genshinDamageDefaults(character.id, character.constellation),
   )
+  const later = useScoresLater()
   if (!hasTalentData(character.id) || worn.length < 5) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
   const fourPieceSet = fourPieceSetsOf(worn.map((a) => a.setId))[0]
-  const { setup, score } = genshinPageScore(character, worn, settings, { characters: roster, artifacts })
-  if (!score) return <>{fallback}</>
+  const page = later(character.id, () => ({
+    ...genshinPageScore(character, worn, settings, { characters: roster, artifacts }),
+    support: genshinSupportScore(character, worn),
+  }))
+  const { setup } = page.now
+  const score = page.value?.score
+  if (!score && !page.waiting) return <>{fallback}</>
 
   const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, { characters: roster, artifacts }))
   const iconOf = (id: string) => images.characters[id.startsWith('Traveler') ? 'Traveler' : id]?.icon ?? images.characters[id]?.icon
@@ -75,9 +82,10 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     <CharacterScoringPanel
       name={character.name}
       score={score}
-      gearRating={isSupport(character.id) ? { score: gearScore, label: 'Artifact score' } : undefined}
+      waiting={page.waiting}
+      gearRating={isSupport(character.id) && page.value ? { score: gearScore, label: 'Artifact score' } : undefined}
       noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
-      supportRating={genshinSupportScore(character, worn)}
+      supportRating={page.value?.support}
       scoring={scoring}
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}
@@ -112,7 +120,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
             talents={setup.talents}
             team={setup.reactionsInTeam}
             teamElements={setup.teamResult.members.flatMap((member) => member.element ?? [])}
-            damage={score.damage}
+            damage={score?.damage}
             onChange={(rotation) => edit({ rotation })}
             onMode={(mode, rotation) => edit({ rotation, onField: mode.onField, combatSettings: { ...custom.combatSettings, ...mode.combatSettings } })}
           />
@@ -147,7 +155,8 @@ export function GenshinScoreAnalysis({ character, worn, roster, artifacts, image
   const { parts, simulation } = genshinMetadata(character.id)
   const settingsKey = JSON.stringify([settings, parts, simulation])
   const wornKey = worn.map((artifact) => artifact.id).join()
-  const analysis = useMemo(
+  const analysis = useMemoLater(
+    character.id,
     () =>
       hasTalentData(character.id) && worn.length >= 5 && character.weapon
         ? genshinScoreAnalysis(character, worn, settings, { characters: roster, artifacts }, images)
@@ -156,7 +165,8 @@ export function GenshinScoreAnalysis({ character, worn, roster, artifacts, image
   )
   return (
     <ScoreAnalysisPanel
-      analysis={analysis}
+      analysis={analysis.value}
+      waiting={analysis.waiting}
       noWeapon={character.weapon ? undefined : 'weapon'}
       statLabel={(stat) => statLabel(stat as GenshinStatKey)}
       slotLabel={(slot) => `${slot[0].toUpperCase()}${slot.slice(1)}`}

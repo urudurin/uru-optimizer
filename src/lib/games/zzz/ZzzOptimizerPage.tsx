@@ -26,6 +26,7 @@ import {
   migrateOptimizerSettings,
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
+import { useScoresLater } from 'lib/games/shared/scoreQueue'
 import {
   COMBAT_CONDITIONS_MIGRATION,
   ENEMY_DEF_MIGRATION,
@@ -406,6 +407,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   ZzzOptimizerData
 >): OptimizerView {
   const { gear: discs, builds, images } = data
+  const later = useScoresLater()
   const { running, result, setResult, selected, setSelected } = search
   const outcome: OptimizerOutcome | null = result?.outcome ?? null
 
@@ -675,9 +677,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     computeInput ? toDisplayStats(computeStats({ ...computeInput, discs: list, conditions: statScreenConditions(), teamEffects: [] }).stats) : undefined
   const currentDamage = currentStats && rotationDamage(currentStats, currentSetup.damageSetup)
   // DPS scores when ranking by damage (shared/damageScore.ts): the current discs' is kept for the Agents page
-  const currentDpsScore = byDamage && computeInput
-    ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent)), setupForSets)
-    : undefined
+  const currentScore = later(`current ${agent.id}`, () =>
+    byDamage && computeInput
+      ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent)), setupForSets)
+      : undefined)
   // The picked build's own set bonuses count
   const pickedSetup = best && setupForSets(best.discs)
   const pickedInput = computeInput && best && { ...computeInput, teamEffects: pickedSetup?.combatEffects, discs: best.discs }
@@ -691,15 +694,18 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The agent's substat weights, so a disc has the grade it has on the other pages (optimizer/discWeights.ts)
   const pickedWeights = ratedBuild && best ? zzzBuildWeights(ratedBuild, { builds, discs }) : {}
   // Supports are rated by what they give the squad, or their discs
-  const pickedSupportScore = ratedBuild && best ? zzzSupportScore(ratedBuild, best.discs) : undefined
-  const pickedDpsScore = byDamage && computeInput && best && !isSupportAgent(agent)
-    ? zzzDamageScore(
-      pickedInput ?? { ...computeInput, discs: best.discs },
-      pickedSetup?.damageSetup ?? damageSetup,
-      zzzBenchmarkVariants(best.discs, zzzMetadata(agent)),
-      setupForSets,
-    )
-    : undefined
+  const pickedScore = later(`picked ${agent.id}`, () => ({
+    support: ratedBuild && best ? zzzSupportScore(ratedBuild, best.discs) : undefined,
+    dps: byDamage && computeInput && best && !isSupportAgent(agent)
+      ? zzzDamageScore(
+        pickedInput ?? { ...computeInput, discs: best.discs },
+        pickedSetup?.damageSetup ?? damageSetup,
+        zzzBenchmarkVariants(best.discs, zzzMetadata(agent)),
+        setupForSets,
+      )
+      : undefined,
+  }))
+  const { support: pickedSupportScore, dps: pickedDpsScore } = pickedScore.value ?? {}
   // Teammate set upgrades (shared/teammateUpgrades.ts, after HSR's): the picked build's rotation damage with each teammate
   // on each squad 4-piece instead, through their 4-piece override
   const teammateUpgrades = byDamage && computeInput && best
@@ -1194,7 +1200,9 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                 </Group>
               }
               rows={zzzStatRows(best.display, agent.specialty)}
-              rating={pickedSupportScore ?? pickedDpsScore ?? scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6)}
+              rating={pickedSupportScore ?? pickedDpsScore
+                ?? (pickedScore.waiting ? undefined : scoreBuild(best.discs.map((disc) => scoreDisc(disc, pickedWeights, agent)), 6))}
+              ratingWaiting={pickedScore.waiting}
               ratingLabel={pickedSupportScore ? SUPPORT_SCORE_LABEL : pickedDpsScore ? DPS_SCORE_LABEL : 'Disc score'}
               noWeapon={loadout.wEngineId
                 ? undefined
@@ -1261,7 +1269,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
           game='zzz'
           characterId={agent.id}
           pieceIds={currentDiscs.map((d) => d.id)}
-          score={loadout.wEngineId ? currentDpsScore : undefined}
+          score={loadout.wEngineId && !currentScore.waiting ? currentScore.value : undefined}
         />
       </>
     ),

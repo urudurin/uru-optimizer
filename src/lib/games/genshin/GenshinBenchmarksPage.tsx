@@ -12,7 +12,6 @@ import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import {
   GENSHIN_SCORE_PARAMS,
   genshinBenchmarkVariants,
-  genshinDamageScore,
   genshinScoreInputs,
 } from 'lib/games/genshin/optimizer/analysis'
 import {
@@ -33,9 +32,10 @@ import {
 } from 'lib/games/genshin/types'
 import { GenshinCharacterSelect } from 'lib/games/genshin/ui/pickers'
 import {
-  benchmarkBuilds,
   rotationDamageOf,
+  scored,
 } from 'lib/games/shared/damageScore'
+import { useMemoLater } from 'lib/games/shared/scoreQueue'
 import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   type BenchmarksData,
@@ -105,7 +105,7 @@ export function GenshinBenchmarksPage() {
   const worn = character ? Object.values(character.artifactIds).flatMap((artifactId) => artifacts.find((a) => a.id === artifactId) ?? []) : []
 
   const key = JSON.stringify([character, scoring.settings, worn.map((a) => a.id), metadata?.source, metadata?.simulation])
-  const data = useMemo((): BenchmarksData | undefined => {
+  const data = useMemoLater(id, (): BenchmarksData | undefined => {
     if (!character || !metadata) return undefined
     const own = worn.length === 5
     const pieces = own ? worn : plainArtifacts(character, metadata)
@@ -116,7 +116,9 @@ export function GenshinBenchmarksPage() {
     const variants = genshinBenchmarkVariants(pieces, metadata)
     const inputs = genshinScoreInputs(character, pieces, target, setup.teamBuffs, setup.combat, variants, setupFor)
     if (!inputs) return undefined
-    const builds = benchmarkBuilds(inputs.input, GENSHIN_SCORE_PARAMS, inputs.variants)
+    const result = scored(inputs.input, GENSHIN_SCORE_PARAMS, inputs.variants)
+    if (!result) return undefined
+    const { builds } = result
     const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
     return {
       builds,
@@ -129,7 +131,7 @@ export function GenshinBenchmarksPage() {
         ? {
           current: {
             damage: rotationDamageOf(inputs.input),
-            score: genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor),
+            score: result.score,
             noWeapon: character.weapon ? undefined : 'weapon',
           },
         }
@@ -145,7 +147,8 @@ export function GenshinBenchmarksPage() {
       onMode={scoring.setMode}
       metadata={metadata}
       team={scoring.settings.teammates.map((mateId) => roster.find((c) => c.id === mateId)?.name ?? nameFromGoodKey(mateId))}
-      data={data}
+      data={data.value}
+      waiting={data.waiting}
       emptyText='No character with talent data to benchmark.'
       statLabel={statLabel}
       unit='rolls'

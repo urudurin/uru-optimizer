@@ -267,9 +267,11 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
   return notes
 }
 
-export function ScoreAnalysisPanel({ analysis, noWeapon, statLabel, slotLabel, setName, setIcon, children }: {
+export function ScoreAnalysisPanel({ analysis, waiting, noWeapon, statLabel, slotLabel, setName, setIcon, children }: {
   // Undefined: no score for this build
   analysis?: ScoreAnalysis,
+  // Being worked out (shared/scoreQueue.ts): the last analysis stays until then
+  waiting?: boolean,
   // 'weapon' or 'W-Engine' while none is saved: the score would be far too low
   noWeapon?: string,
   statLabel: (stat: string) => string,
@@ -290,7 +292,9 @@ export function ScoreAnalysisPanel({ analysis, noWeapon, statLabel, slotLabel, s
   if (!analysis) {
     return (
       <div className={classes.panel}>
-        <Text size='sm' c='dimmed'>There is no DPS score for this build yet. It needs a full set of gear and damage data.</Text>
+        <Text size='sm' c='dimmed'>
+          {waiting ? 'Working out the score…' : 'There is no DPS score for this build yet. It needs a full set of gear and damage data.'}
+        </Text>
         {children}
       </div>
     )

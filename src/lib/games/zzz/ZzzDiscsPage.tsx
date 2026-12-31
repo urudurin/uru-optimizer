@@ -6,6 +6,7 @@ import {
   betterScore,
   useBuildWeightsVersion,
 } from 'lib/games/shared/damageWeights'
+import { useEachLater } from 'lib/games/shared/scoreQueue'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
@@ -24,7 +25,10 @@ import {
   MAX_DISC_LEVEL,
 } from 'lib/games/zzz/types'
 import { zzzDiscKind } from 'lib/games/zzz/ui/discKind'
-import { useMemo } from 'react'
+import {
+  useCallback,
+  useMemo,
+} from 'react'
 
 // S-rank discs reach +15; lower ranks score nothing, so their level doesn't matter here
 const maxDiscLevel = () => MAX_DISC_LEVEL
@@ -42,23 +46,25 @@ export function ZzzDiscsPage({ onImport }: { onImport: () => void }) {
   // Scores go by what each substat adds to its agent's damage (optimizer/discWeights.ts, with their first saved build's
   // W-Engine); saved weights and scoring setups change them
   const weightsVersion = useBuildWeightsVersion('zzz')
-  const weightsFor = useMemo(() => {
-    const roster = { builds: zzzRoster(builds), discs }
-    const first = new Map(builds.filter((b) => AGENTS[b.agentId]).reverse().map((b) => [b.agentId, b]))
-    const known = new Map([...first].map(([id, b]) => [id, zzzBuildWeights(b, roster)]))
-    return (agentId: string) => known.get(agentId) ?? zzzDiscWeights(AGENTS[agentId])
-  }, [builds, discs, gameData, weightsVersion])
+  // Everyone's take a while the first time, so they're worked out after the page has drawn; no scores until then
+  const first = useMemo(() => new Map(builds.filter((b) => AGENTS[b.agentId]).reverse().map((b) => [b.agentId, b])), [builds, gameData])
+  const roster = useMemo(() => ({ builds: zzzRoster(builds), discs }), [builds, discs, gameData])
+  const known = useEachLater(() => [...first.keys()], (id) => zzzBuildWeights(first.get(id)!, roster), [first, roster, weightsVersion])
+  const weightsFor = useCallback((agentId: string) => known && (known.get(agentId) ?? zzzDiscWeights(AGENTS[agentId])), [known])
   const kind = useMemo(() => zzzDiscKind({ builds, images, discs, weightsFor }), [builds, images, discs, weightsFor])
 
   // Clean-up: every saved agent with data, each disc at the better of its scores by damage and by the preset's stats
   const candidates = useMemo(
-    () => [...new Map(builds.filter((b) => AGENTS[b.agentId]).map((b) => [b.agentId, { id: b.agentId, name: AGENTS[b.agentId].name }])).values()],
-    [builds, gameData],
+    () =>
+      known
+        ? [...new Map(builds.filter((b) => AGENTS[b.agentId]).map((b) => [b.agentId, { id: b.agentId, name: AGENTS[b.agentId].name }])).values()]
+        : [],
+    [builds, gameData, known],
   )
   const scoreAs = useMemo(() => {
     const weights = new Map(candidates.map((c) => [c.id, [weightsFor(c.id), zzzDiscWeights(AGENTS[c.id])]]))
     return (disc: Disc, agentId: string) => {
-      const [byDamage, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w, AGENTS[agentId]))
+      const [byDamage, general] = (weights.get(agentId) ?? []).map((w) => w && scoreDisc(disc, w, AGENTS[agentId]))
       return betterScore(byDamage, general)
     }
   }, [candidates, weightsFor])

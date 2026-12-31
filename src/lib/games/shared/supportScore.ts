@@ -8,6 +8,7 @@ import {
   energyFactor,
   type EnergyNeed,
 } from 'lib/games/shared/energyNeed'
+import { waitingCount } from 'lib/games/shared/scoreQueue'
 
 // A support's score, after HSR's buff, heal and shield scores (lib/scoring/scoringConfig.ts BUFFER, HEAL, SHIELD): how
 // much their gear is worth to the team, on the DPS score's scale (shared/damageScore.ts: 0% has no substats, 100% is
@@ -79,7 +80,11 @@ export function supportScore<Piece, Stats extends object>(input: SupportScoreInp
     input.variants.map(describe),
   ])
   if (!memo.has(key)) {
-    memo.set(key, workOut(input))
+    const waiting = waitingCount()
+    const result = workOut(input)
+    // Put off (shared/scoreQueue.ts): nothing to keep yet
+    if (waitingCount() > waiting) return undefined
+    memo.set(key, result)
     if (memo.size > MEMO_SIZE) memo.delete(memo.keys().next().value!)
   }
   return memo.get(key)
