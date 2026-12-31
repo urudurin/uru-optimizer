@@ -352,7 +352,7 @@ describe('ZZZ damage', () => {
 
     // Abloom grows with Anomaly Proficiency: its damage goes with AP squared
     const abloom = rotationAnomaly('1331', 'Ether', { counts: { 'anomaly:abloom:Ether': 1 }, skillLevel: 12 })
-    expect(abloom.anomalyPerAp?.atk).toBeCloseTo(62.5 * 0.0615 / 10, 9)
+    expect(abloom.anomalyPerAp?.atk).toBeCloseTo(4 / 10, 9)
     const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS, ...abloom }
     const doubled = { ...stats, anomalyProficiency: stats.anomalyProficiency * 2 }
     expect(rotationDamage(doubled, setup) / rotationDamage(stats, setup)).toBeCloseTo(4, 6)
@@ -384,23 +384,23 @@ describe('ZZZ damage', () => {
     const ARIA = '1501'
     expect(anomalyHits(ARIA, 'Ether').filter((hit) => hit.kind === 'abloom').map((hit) => hit.attribute))
       .toEqual(['Physical', 'Fire', 'Ice', 'Electric', 'Ether', 'Wind'])
-    // 27.5% of Corruption's 62.5% tick per 10 Anomaly Mastery
-    expect(ariaAbloomPerAm('Ether')).toBeCloseTo(62.5 * 0.275 / 10, 9)
+    // 18% of ATK per 10 Anomaly Mastery
+    expect(ariaAbloomPerAm()).toBeCloseTo(1.8, 9)
     const rotation: Rotation = { counts: { 'anomaly:abloom:Ether': 2 }, skillLevel: 12 }
     const plain = rotationAnomaly(ARIA, 'Ether', rotation)
-    expect(plain.anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm('Ether'), 9)
+    expect(plain.anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm(), 9)
     expect(plain.anomalyPerAp).toBeUndefined()
 
     const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS, ...plain }
     const def = 794 / (794 + Math.max(0, 953 * (1 - stats.penRatio / 100) - stats.pen))
-    const expected = stats.atk * 2 * ariaAbloomPerAm('Ether') * stats.anomalyMastery / 100 * (1 + stats.elementDmg / 100) * def
+    const expected = stats.atk * 2 * ariaAbloomPerAm() * stats.anomalyMastery / 100 * (1 + stats.elementDmg / 100) * def
       * (stats.anomalyProficiency / 100) * 2
     expect(rotationDamage(stats, setup)).toBeCloseTo(expected, 4)
 
     // The stunned bonus follows the Enemy card; the Additional Ability adds 6 Corruption ticks
     expect(resolveZzzCombat(ARIA, 0, {}, undefined, false).anomalyBonus).toEqual({ corruption: { add: 375 } })
     const stunned = resolveZzzCombat(ARIA, 0, {}, undefined, true).anomalyBonus
-    expect(rotationAnomaly(ARIA, 'Ether', rotation, [], stunned).anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm('Ether') * 1.5, 9)
+    expect(rotationAnomaly(ARIA, 'Ether', rotation, [], stunned).anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm() * 1.5, 9)
     expect(rotationAnomaly(ARIA, 'Ether', { counts: { 'anomaly:corruption': 1 }, skillLevel: 12 }, [], stunned).anomalyMultiplier).toBe(1250 + 375)
   })
 

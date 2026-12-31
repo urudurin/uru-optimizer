@@ -61,11 +61,12 @@ describe('The smaller W-Engines\' passives', () => {
         specialty: 'Anomaly',
         element,
       }).statEffects.filter((effect) => effect.source.includes('Notes From the Chained')).map(({ stat, value }) => [stat, value])
-    // Promeia and Vivian; Miyabi only Freezes, Burnice neither
+    // Promeia, Vivian and Burnice (Tossing Method); Miyabi only Freezes, Jane neither
     expect(ap('1541', 'Ice')).toEqual([[ZzzStats.ANOMALY_PROFICIENCY, 48]])
     expect(ap('1331', 'Ether')).toEqual([[ZzzStats.ANOMALY_PROFICIENCY, 48]])
     expect(ap('1091', 'Ice')).toEqual([])
-    expect(ap('1171', 'Fire')).toEqual([])
+    expect(ap('1171', 'Fire')).toEqual([[ZzzStats.ANOMALY_PROFICIENCY, 48]])
+    expect(ap('1261', 'Physical')).toEqual([])
   })
 
   it('are only called left out when that costs damage', () => {

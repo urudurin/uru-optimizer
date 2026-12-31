@@ -182,7 +182,8 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     }),
     at('burnice', 6, 'Double Shot, special Afterburn and Burn ignore 25% Fire RES', {
       kindResIgnore: () => ({ EXSpecialAttackIntenseHeatStirringMethodDoubleShot: 25, SpecialAfterburn: 25 }),
-      anomalies: () => ({ burn: { resIgnore: 25 } }),
+      // Her Abloom comes from her own Burn
+      anomalies: () => ({ 'burn': { resIgnore: 25 }, 'anomaly:abloom:toss': { resIgnore: 25 } }),
     }),
     at('burnice', 6, 'Double Shot sets off a special Afterburn, 60% of ATK, every 0.5s', {
       toggle: stacks('Special Afterburns', 40, 6),

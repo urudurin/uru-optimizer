@@ -146,6 +146,14 @@ describe('hits Mindscapes add', () => {
     expect(impacts(500) / impacts(100)).toBeCloseTo(3, 6)
   })
 
+  it('go along with the skill that sets off an Abloom (Burnice, Grace)', () => {
+    expect(added('1171', 0)).toEqual({ 'anomaly:abloom:toss': 1 })
+    // No Pulse Grenade in Grace's Default rotation: it needs Awakened Potential
+    expect(added('1181', 0)).toEqual({})
+    const grenades = { ...defaultRotation('1181'), counts: { 'PulseGrenadeMultiplier:0': 2 } }
+    expect(withExtraHits(grenades, kit('1181', 0).extraHits).counts['anomaly:abloom:pulse']).toBe(2)
+  })
+
   it('build no Daze unless the text says so', () => {
     const plain = { impactOf: () => 100, bonusOf: () => 0 }
     const daze = (id: string, mindscape: number) =>

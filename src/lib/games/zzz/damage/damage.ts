@@ -508,35 +508,24 @@ const YANAGI_ID = '1221'
 const ARIA_ID = '1501'
 const VELINA_ID = '1561'
 const PHOENIX_ID = '1641'
+const GRACE_ID = '1181'
 const BURNICE_ID = '1171'
 const PROMEIA_ID = '1541'
 const KAFKA_ID = '1651'
 export const REMIELLE_ID = '1581'
 
-// Vivian's Abloom (GO's Vivian sheet and util.ts abloomDmgInst): an anomaly's single-hit multiplier (GO's
-// anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, by Core Skill level. Its
-// multiplier grows with Anomaly Proficiency, so the rotation keeps it per point of AP (DamageSetup.anomalyPerAp)
-const ABLOOM: Record<string, { perHit: number, per10Ap: number[] }> = {
-  Physical: { perHit: 713, per10Ap: [0.0037, 0.0044, 0.0051, 0.0058, 0.0065, 0.007, 0.0075] },
-  Fire: { perHit: 50, per10Ap: [0.04, 0.0466, 0.0532, 0.0598, 0.0664, 0.073, 0.08] },
-  Ice: { perHit: 500, per10Ap: [0.0054, 0.0063, 0.0072, 0.0081, 0.009, 0.0099, 0.0108] },
-  Electric: { perHit: 125, per10Ap: [0.016, 0.0186, 0.0212, 0.0238, 0.0264, 0.029, 0.032] },
-  Ether: { perHit: 62.5, per10Ap: [0.0307, 0.0359, 0.0411, 0.0463, 0.0515, 0.0565, 0.0615] },
-  Wind: { perHit: 1250, per10Ap: [0.0016, 0.0018, 0.0021, 0.0024, 0.0026, 0.0029, 0.0032] },
-}
+// An anomaly's single-hit multiplier in percent of ATK (GO's anomalyMultipliers), for an Abloom worth a share of it
+const ANOMALY_PER_HIT: Record<string, number> = { Physical: 713, Fire: 50, Ice: 500, Electric: 125, Ether: 62.5, Wind: 1250 }
 
-// Aria's Abloom (her Core Skill, in-game text at Core Skill level 7, the user's screenshot; the levels below from
-// genshin-optimizer's stat data): the same single-hit
-// multipliers times a per-attribute rate per 10 points of Anomaly Mastery; +50% (a multiplier of its own) on a stunned
-// enemy, which her kit effect adds from the Enemy card
-const ARIA_ABLOOM_PER_10_AM: Record<string, number[]> = {
-  Physical: [0.0125, 0.0146, 0.0167, 0.0188, 0.0208, 0.0229, 0.025],
-  Fire: [0.179, 0.208, 0.238, 0.268, 0.298, 0.327, 0.357],
-  Ice: [0.018, 0.021, 0.024, 0.027, 0.03, 0.033, 0.036],
-  Electric: [0.072, 0.083, 0.095, 0.107, 0.119, 0.131, 0.143],
-  Ether: [0.138, 0.16, 0.183, 0.206, 0.229, 0.252, 0.275],
-  Wind: [0.007, 0.008, 0.009, 0.011, 0.012, 0.013, 0.014],
-}
+// Vivian's Abloom, in percent of ATK per 10 Anomaly Proficiency by Core Skill level: fixed multipliers since ZZZ 3.4 (Dec 18 2026),
+// as zzz_calculator (MIT) has them from the official wiki. It used to be a share of the anomaly's own hit, worth nearly the same. Its
+// multiplier grows with Anomaly Proficiency, so the rotation keeps it per point of AP (DamageSetup.anomalyPerAp)
+const VIVIAN_ABLOOM = [2, 2.34, 2.68, 3, 3.32, 3.65, 4]
+const VIVIAN_ABLOOM_PHYSICAL_ICE = [2.7, 3.15, 3.65, 4.14, 4.65, 5, 5.4]
+
+// Aria's, per 10 Anomaly Mastery, the same for every attribute (same source); +50% (a multiplier of its own) on a stunned enemy, which
+// her kit effect adds from the Enemy card
+const ARIA_ABLOOM = [9, 10.5, 12, 13.8, 15, 16.5, 18]
 
 // Whether an agent's Abloom grows with Anomaly Mastery (Aria) rather than Anomaly Proficiency (Vivian)
 export function abloomScalesWithMastery(agentId: string): boolean {
@@ -544,16 +533,13 @@ export function abloomScalesWithMastery(agentId: string): boolean {
 }
 
 // Aria's Abloom multiplier in percent of ATK per point of Anomaly Mastery
-export function ariaAbloomPerAm(attribute: string, core = TOP_SKILL_LEVELS.core): number {
-  const rate = ARIA_ABLOOM_PER_10_AM[attribute]?.[core]
-  const abloom = ABLOOM[attribute]
-  return rate && abloom ? abloom.perHit * rate / 10 : 0
+export function ariaAbloomPerAm(core = TOP_SKILL_LEVELS.core): number {
+  return ARIA_ABLOOM[core] / 10
 }
 
-// Abloom multiplier in percent of ATK per point of Anomaly Proficiency
+// Vivian's Abloom multiplier in percent of ATK per point of Anomaly Proficiency
 export function abloomPerAp(attribute: string, core = TOP_SKILL_LEVELS.core): number {
-  const abloom = ABLOOM[attribute]
-  return abloom ? abloom.perHit * abloom.per10Ap[core] / 10 : 0
+  return (attribute === 'Physical' || attribute === 'Ice' ? VIVIAN_ABLOOM_PHYSICAL_ICE : VIVIAN_ABLOOM)[core] / 10
 }
 
 // Polarity Disorder, a share of the agent's own Disorder. Yanagi's (GO's Yanagi sheet): 15% (anom_base_ -85%) plus (500% +
@@ -661,6 +647,11 @@ const NANGONG_MODIFIED: AnomalyHit = { key: 'anomaly:abloom:modified', kind: 'ab
 // Burnice's Mindscape 6: 1,800% of a Burn's single hit (50% of ATK)
 const BURNICE_BURN: AnomalyHit = { key: 'anomaly:burn:blast', kind: 'burn', label: 'Burn (Mindscape 6, 1,800% of a tick, once per 20s)', fixed: 900 }
 
+// Burnice's Abloom (Tossing Method's heavy attack) and Grace's (her Pulse Grenade, from Awakened Potential 1): fixed since ZZZ 3.4, as
+// zzz_calculator has them. Their kit effects count one for each of those hits
+const BURNICE_ABLOOM: AnomalyHit = { key: 'anomaly:abloom:toss', kind: 'abloom', label: 'Abloom (Tossing Method, 300%)', fixed: 300 }
+const GRACE_ABLOOM: AnomalyHit = { key: 'anomaly:abloom:pulse', kind: 'abloom', label: 'Abloom (Pulse Grenade, 357%)', fixed: 357 }
+
 // Phoenix's Abloom: 225% + 20% per Basic Attack level and 300% + 27% per Chain level (in-game text). Fixed multipliers like Promeia's:
 // the text gives one for every attribute's anomaly, and zzz_calculator has them so. genshin-optimizer's sheet takes them as a share of
 // a Burn's single hit (50% of ATK) instead, which would be half as much
@@ -702,7 +693,7 @@ export function anomalyHitAt(hit: AnomalyHit, rotation: Pick<Rotation, 'skillLev
 
 // A fixed Abloom's multiplier in percent of ATK: its own, or the share times that attribute's single-hit anomaly multiplier
 export function abloomShareMultiplier(hit: AnomalyHit): number {
-  return hit.fixed ?? (hit.share ?? 0) * (ABLOOM[hit.attribute ?? 'Wind']?.perHit ?? 0)
+  return hit.fixed ?? (hit.share ?? 0) * (ANOMALY_PER_HIT[hit.attribute ?? 'Wind'] ?? 0)
 }
 
 // The anomalies an agent of this attribute triggers, as rotation lines. A Wind agent can set off Vortex from every other
@@ -721,7 +712,8 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
     { key: `anomaly:${kind}`, kind, label: ANOMALY_HIT[kind].label },
     { key: 'anomaly:disorder', kind: 'disorder', label: agentId === MIYABI_ID ? 'Disorder (Frostbite)' : 'Disorder' },
     ...(POLARITY[agentId] ? [{ key: 'anomaly:polarity', kind: 'polarity', label: 'Polarity Disorder' } satisfies AnomalyHit] : []),
-    ...(agentId === BURNICE_ID ? [BURNICE_BURN] : []),
+    ...(agentId === BURNICE_ID ? [BURNICE_BURN, BURNICE_ABLOOM] : []),
+    ...(agentId === GRACE_ID ? [GRACE_ABLOOM] : []),
     ...(agentId === NANGONG_YU_ID ? [...NANGONG_ABLOOM, NANGONG_MODIFIED] : []),
     ...vortex.map((attribute): AnomalyHit => ({ key: `anomaly:vortex:${attribute}`, kind: 'vortex', label: `Vortex (${attribute})`, attribute })),
     ...(agentId === VELINA_ID ? VELINA_ABLOOM : []),
@@ -729,7 +721,12 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
     ...(agentId === PROMEIA_ID ? PROMEIA_ABLOOM : []),
     ...(agentId === KAFKA_ID ? KAFKA_DISORDER : []),
     ...(agentId === VIVIAN_ID || agentId === ARIA_ID
-      ? Object.keys(ABLOOM).map((attribute): AnomalyHit => ({ key: `anomaly:abloom:${attribute}`, kind: 'abloom', label: `Abloom (${attribute})`, attribute }))
+      ? Object.keys(ANOMALY_PER_HIT).map((attribute): AnomalyHit => ({
+        key: `anomaly:abloom:${attribute}`,
+        kind: 'abloom',
+        label: `Abloom (${attribute})`,
+        attribute,
+      }))
       : []),
   ]
 }
@@ -857,7 +854,7 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
     const secondsLeft = Math.min(10, Math.max(0, 10 + (bonus.secondsLonger ?? 0) - (rotation.disorderAfter ?? 0)))
     const add = (bonus.add ?? 0) + (hit.kind === 'disorder' || hit.kind === 'polarity' ? (bonus.addPerSecondLeft ?? 0) * secondsLeft : 0)
     if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share && !hit.fixed) {
-      const perPoint = count * ariaAbloomPerAm(hit.attribute ?? element, coreOf(rotation)) * buff
+      const perPoint = count * ariaAbloomPerAm(coreOf(rotation)) * buff
       perAm.atk += perPoint
       perAm.atkBonus += perPoint * (bonus.dmg ?? 0) / 100
       continue

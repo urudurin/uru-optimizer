@@ -517,7 +517,13 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     id: 'grace-ability-shock',
     label: 'Additional Ability: Shock DMG +18% per EX Special Attack hit (2 stacks), with Electric, Belobog or Anomaly agents in the squad',
     toggle: { kind: 'stacks', label: 'EX Special hits', max: 2 },
-    anomalies: ({ setting }) => ({ shock: { dmg: 18 * Number(setting) } }),
+    // Her Abloom comes from her own Shock
+    anomalies: ({ setting }) => ({ 'shock': { dmg: 18 * Number(setting) }, 'anomaly:abloom:pulse': { dmg: 18 * Number(setting) } }),
+    confidence: 'sourced',
+  }, {
+    id: 'grace-pulse-abloom',
+    label: 'Pulse Grenade: Abloom, 357% of ATK, on an enemy with an attribute anomaly (Awakened Potential 1)',
+    extraHits: () => ({ key: 'anomaly:abloom:pulse', count: 1, needs: ['PulseGrenadeMultiplier:0'], each: true }),
     confidence: 'sourced',
   }],
   // Vivian
@@ -1356,6 +1362,11 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%), with another Anomaly agent or Sons of Calydon member in the squad',
     toggle: { kind: 'switch', label: 'Squad qualifies' },
     anomalies: () => ({ burn: { add: BURNICE_BURN_TICKS } }),
+    confidence: 'sourced',
+  }, {
+    id: 'burnice-toss-abloom',
+    label: 'EX Special Attack: Tossing Method: Abloom, 300% of ATK, on an enemy with an attribute anomaly',
+    extraHits: () => ({ key: 'anomaly:abloom:toss', count: 1, needs: ['EXSpecialAttackIntenseHeatTossingMethod:0'], each: true }),
     confidence: 'sourced',
   }, {
     id: 'burnice-m1',

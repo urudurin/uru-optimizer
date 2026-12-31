@@ -116,7 +116,7 @@ function anomalyText(agentId: string, element: string, line: AnomalyHit, rotatio
   if (hit.share || hit.fixed) return `${abloomShareMultiplier(hit).toFixed(1)}%`
   if (hit.kind === 'abloom') {
     return abloomScalesWithMastery(agentId)
-      ? `${(ariaAbloomPerAm(hit.attribute ?? element, coreOf(rotation)) * 10).toFixed(2)}% / 10 AM`
+      ? `${(ariaAbloomPerAm(coreOf(rotation)) * 10).toFixed(2)}% / 10 AM`
       : `${(abloomPerAp(hit.attribute ?? element, coreOf(rotation)) * 10).toFixed(2)}% / 10 AP`
   }
   return `${anomalyMultiplier(agentId, element, hit.kind, rotation.disorderAfter, hit.attribute).toFixed(1)}%`
