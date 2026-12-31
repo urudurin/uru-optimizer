@@ -194,6 +194,6 @@ describe('ZZZ tables cover every agent', () => {
       has(SQUADS),
       same(NO_ZZZ_SQUAD, 'Support and Defense agents: their score is for what they give the squad (zzz/optimizer/supportScore.ts), not their own damage'),
     )
-    expectComplete('data/presets.ts', all, (id) => id in PRESETS || id in SQUAD_SETS || id in DAMAGE_SETS, { '1581': 'gap: no sets listed' })
+    expectComplete('data/presets.ts', all, (id) => id in PRESETS || id in SQUAD_SETS || id in DAMAGE_SETS)
   })
 })

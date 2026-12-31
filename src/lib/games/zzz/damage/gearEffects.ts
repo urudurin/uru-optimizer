@@ -56,10 +56,23 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
       confidence: 'sourced',
     }],
   }],
+  // The Lumiflux part; the Anomaly Proficiency is in data/sets.ts
+  'feathered-fate': [{
+    pieces: 4,
+    effects: [{
+      id: 'feathered-fate-lumiflux',
+      label: 'Feathered Fate 4pc: Attribute Anomaly DMG +15% for Lumiflux agents (a multiplier of its own)',
+      element: 'Lumiflux',
+      anomalies: () => ({ anomaly: { buff: 15 } }),
+      confidence: 'sourced',
+    }],
+  }],
+  // Only an Ice agent can set off a Freeze
   'notes-from-the-chained': [{
     pieces: 4,
     effects: [{
       id: 'notes-from-the-chained-freeze',
+      element: 'Ice',
       label: 'Notes From the Chained 4pc: Anomaly and Disorder DMG +16% (a multiplier of its own) after Freeze',
       toggle: { kind: 'switch', label: 'After Freeze' },
       anomalies: () => ({ anomaly: { buff: 16 }, disorder: { buff: 16 } }),

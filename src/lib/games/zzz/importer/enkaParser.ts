@@ -91,6 +91,8 @@ const ELEMENT_NAMES: Record<string, string> = {
   Elec: 'Electric',
   Ether: 'Ether',
   Wind: 'Wind',
+  // Remielle's, by its in-game name
+  Lumen: 'Lumiflux',
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

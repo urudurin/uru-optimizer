@@ -14,6 +14,7 @@ import {
   DEFAULT_ENEMY,
   defaultRotation,
   type EnemySettings,
+  REMIELLE_ID,
   type Rotation,
   rotationAnomaly,
   rotationAtLevels,
@@ -29,6 +30,7 @@ import type {
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import { remielleLuminize } from 'lib/games/zzz/optimizer/luminize'
 import { fightingConditions } from 'lib/games/zzz/stats/computeStats'
 import type { ZzzBuffSetting } from 'lib/games/zzz/team/buffs'
 import {
@@ -152,6 +154,9 @@ export function zzzDamageSetup(
     // The agent's kit and gear plus what teammates give some hits only (Pulchra's Aftershock DMG)
     // The kit's anomaly bonuses plus the squad's (Remielle's Refringe)
     const anomalyBonus = addAnomalyBonuses(addAnomalyBonuses({}, kit.anomalyBonus), teamResult.anomalyBonus)
+    const luminizeFor = agent.id === REMIELLE_ID && byDamage
+      ? remielleLuminize(settings, gear, { builds, discs }, anomalyBonus.anomaly)
+      : undefined
     const kindBonus = { ...kit.kindBonus }
     for (const [kind, value] of Object.entries(teamResult.kindBonus) as [keyof typeof kindBonus, number][]) {
       kindBonus[kind] = (kindBonus[kind] ?? 0) + value
@@ -195,6 +200,7 @@ export function zzzDamageSetup(
         sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
         sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
         ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
+        ...(luminizeFor ? { luminize: luminizeFor(lines) } : {}),
         agentLevel: agent.level,
         enemy: {
           ...enemy,

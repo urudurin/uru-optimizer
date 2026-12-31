@@ -243,10 +243,9 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
   '1561': { m6: 'the stronger second Windswept' },
   '1571': { m4: 'none', m6: 'the 200% missiles need a count' },
   '1581': {
-    kit: 'Luminize and Voidflares, most of her own damage',
-    m1: 'Luminize\'s RES ignore',
-    m4: 'Luminize\'s stronger multiplier',
-    m6: 'Luminize triggering twice',
+    m1: 'the 3 special Voidflares on entering combat',
+    m4: 'none',
+    m6: 'the special Voidflares from her 4th Basic Attack hit',
   },
   '1601': { m4: 'the 65% more Embermark on one skill, once in 180s' },
   '1651': { m4: 'the extra Lightning Surge at 60% of Disorder, once per stun, needs a count' },

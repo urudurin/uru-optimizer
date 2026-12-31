@@ -32,7 +32,7 @@ describe('ZZZ damage dealer sets', () => {
     expect(DAMAGE_SETS['1601'].every((set) => set.fourPiece === 'monument-of-the-star')).toBe(true)
   })
 
-  it('cover every damage dealer with a default rotation but Miyabi (own preset) and Remielle; Stun agents have squad sets', () => {
+  it('cover every damage dealer with a default rotation but Miyabi and Remielle (own presets); Stun agents have squad sets', () => {
     expect(Object.keys(DEFAULT_ROTATIONS).filter((id) => !DAMAGE_SETS[id] && !SQUAD_SETS[id])).toEqual(['1091', '1581'])
   })
 

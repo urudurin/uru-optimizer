@@ -627,9 +627,15 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
   ],
   // Remielle: in-game text at Core Skill level 7 (the user's screenshots, Oct 30 2026); GO's sheet is a placeholder. Her
-  // Refringe strengthens teammates' anomalies (team/buffs.ts); her own Luminize damage depends on their stored anomalies'
-  // strength, which isn't modelled
+  // Refringe strengthens teammates' anomalies (team/buffs.ts); her own Luminize goes by their
+  // anomalies' strength (optimizer/luminize.ts)
   '1581': [{
+    id: 'remielle-phase-flow',
+    label: 'Special Attack: squad DMG +18% for 60s after entering Phase Flow (1.5% per level)',
+    toggle: { kind: 'switch', label: 'After Phase Flow' },
+    stats: ({ levels }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 1.5 * levels.special }],
+    confidence: 'sourced',
+  }, {
     id: 'remielle-squad-atk',
     label: 'Additional Ability: ATK +6% / 12% / 40% of her initial ATK with 1 / 2 / 3 Anomaly agents in the squad (up to 1,600)',
     toggle: { kind: 'stacks', label: 'Anomaly agents in the squad', max: 3 },

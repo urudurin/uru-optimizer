@@ -11,7 +11,7 @@ import {
   it,
 } from 'vitest'
 
-// Attributes of the Anomaly agents with anomaly lines (Remielle has none), written out since tests don't load Enka's data
+// Attributes of the Anomaly agents with anomaly lines (Remielle's go by her squadmates'), written out since tests don't load Enka's data
 const ANOMALY_ELEMENTS: Record<string, string> = {
   '1091': 'Ice',
   '1171': 'Fire',
@@ -24,6 +24,7 @@ const ANOMALY_ELEMENTS: Record<string, string> = {
   '1501': 'Ether',
   '1541': 'Ice',
   '1561': 'Wind',
+  '1581': 'Lumiflux',
   '1641': 'Fire',
   '1651': 'Electric',
 }

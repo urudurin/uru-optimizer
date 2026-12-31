@@ -460,6 +460,14 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       confidence: 'confirmed',
     },
     {
+      id: 'remielle-phase-flow',
+      label: 'Special Attack: squad DMG +18% for 60s after entering Phase Flow (1.5% per level)',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'After Phase Flow' },
+      value: (c) => (switchOn(c) ? 1.5 * c.giver.levels.special : 0),
+      confidence: 'sourced',
+    },
+    {
       id: 'remielle-refringe',
       label:
         'Core Skill: Refringe, attribute anomalies on an enemy with her Lumiflux Buildup get stronger by her Refringe Coefficient (0.02% of her Anomaly Proficiency, +10% with 3 Anomaly agents)',

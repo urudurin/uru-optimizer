@@ -223,7 +223,8 @@ describe('zzzTeamBuffsFor', () => {
       expect(result.applied.find((a) => a.buff.id === 'remielle-squad-atk')?.value).toBeCloseTo(giver.atk * 0.12, 6)
       // Refringe: 0.02% of her Anomaly Proficiency as a multiplier on attribute anomalies, rotation damage only
       expect(result.anomalyBonus).toEqual({ anomaly: { buff: expect.closeTo(0.02 * giver.anomalyProficiency, 6) } })
-      expect(result.effects.map((e) => e.stat)).toEqual([ZzzStats.ATK])
+      // Her squad ATK, and squad DMG after Phase Flow
+      expect(result.effects.map((e) => e.stat)).toEqual([ZzzStats.ATK, ZzzStats.ELEMENT_DMG])
     } finally {
       delete AGENTS[REMIELLE]
     }

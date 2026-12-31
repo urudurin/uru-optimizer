@@ -198,9 +198,32 @@ export type DamageSetup = {
   // per set of values; these are left out of the anomaly fields above. stun: the points Disorder gets on an enemy that isn't stunned,
   // and at least 100% + this on one that is
   anomalyGroups?: (AnomalyPart & { defIgnore: number, resIgnore: number, stun: number })[],
+  // Remielle's Luminize, from her squadmates' anomalies
+  luminize?: Luminize,
   agentLevel: number,
   enemy: EnemySettings,
   debuffs: EnemyDebuffs,
+}
+
+// Remielle's Luminize (in-game text, genshin-optimizer's locale files and stat data): each skill that sets it off deals its
+// multiplier once per stored Voidflare, and a Voidflare holds the strength of the squadmate's anomaly it came from: their
+// ATK, DMG Bonus, PEN and Anomaly Proficiency. She adds a share of her initial ATK to theirs, her Refringe Coefficient and
+// her Anomaly Proficiency on the multiplier. Nothing in it CRITs
+export type Luminize = {
+  // Sum over the rotation of count x multiplier x Voidflares, in percent of ATK
+  multiplier: number,
+  // Each squadmate's part of the Voidflares (adding up to 1), their ATK without her share, and every other multiplier of
+  // their anomalies (DMG Bonus, DEF, RES, DMG taken, stun, Anomaly Proficiency and level)
+  squad: { atk: number, factor: number, weight: number }[],
+  // What she gives them of her initial ATK (a fraction, up to max)
+  atkShare: number,
+  atkShareMax: number,
+  // Refringe Coefficient: a fixed part and a part per point of her Anomaly Proficiency
+  refringe: number,
+  refringePerAp: number,
+  // More on Luminize's multiplier: fixed (Mindscape 4) and per point of her Anomaly Proficiency (Core Skill)
+  bonus: number,
+  bonusPerAp: number,
 }
 
 export type AnomalyPart = Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm'>
@@ -222,7 +245,7 @@ export type AnomalyCrit = {
 }
 
 // DEF multiplier, with DEF ignore of some hits added to the team's shred (GO: DEF x (1 - DEF shred - DEF ignore))
-function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>, defIgnore = 0, penRatio = 0): number {
+export function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>, defIgnore = 0, penRatio = 0): number {
   const factor = levelFactor(setup.agentLevel)
   const from = setup.defIgnoreFromStat
   const fromStat = from ? from.scale * Math.min(from.max, from.base + from.per * Math.max(0, stats[from.stat] - from.above)) : 0
@@ -321,6 +344,15 @@ function ownBonus(stats: FinalStats, { multiplier, bonusFromStat: from }: NonNul
   return from ? multiplier * Math.min(from.max, from.per * stats[from.stat]) / 100 : 0
 }
 
+// stats.atk already has the share she gives herself, so her initial ATK is what's left without it
+export function luminizeDamage(stats: FinalStats, luminize: Luminize): number {
+  const { atkShare, atkShareMax } = luminize
+  const shared = Math.min(atkShareMax, stats.atk * atkShare / (1 + atkShare))
+  const strength = luminize.squad.reduce((sum, mate) => sum + mate.weight * (mate.atk + shared) * mate.factor, 0)
+  const ap = stats.anomalyProficiency
+  return luminize.multiplier / 100 * strength * (1 + luminize.refringe + luminize.refringePerAp * ap) * (1 + luminize.bonus + luminize.bonusPerAp * ap)
+}
+
 // Average damage of the whole rotation (crits counted at their rate; anomalies crit only with a kit that says so)
 export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
   const f = damageFactors(stats, setup)
@@ -358,13 +390,13 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
     const stun = group.stun ? Math.max(f.stun, 1 + group.stun / 100) : f.stun
     return sum + anomalyDamage(stats, setup, f, group, def) * (f.res + group.resIgnore / 100) * f.dmgTaken * stun
   }, 0)
-  return shared * (standard * f.direct + anomaly) + special
+  return shared * (standard * f.direct + anomaly) + special + (setup.luminize ? luminizeDamage(stats, setup.luminize) : 0)
 }
 
 // Attribute Anomaly
 
-export type AnomalyKind = 'assault' | 'burn' | 'shatter' | 'shock' | 'corruption' | 'wind' | 'disorder' | 'vortex' | 'abloom' | 'polarity'
-type AttributeAnomaly = Exclude<AnomalyKind, 'disorder' | 'vortex' | 'abloom' | 'polarity'>
+export type AnomalyKind = 'assault' | 'burn' | 'shatter' | 'shock' | 'corruption' | 'wind' | 'disorder' | 'vortex' | 'abloom' | 'polarity' | 'luminize'
+type AttributeAnomaly = Exclude<AnomalyKind, 'disorder' | 'vortex' | 'abloom' | 'polarity' | 'luminize'>
 
 // What the agent's attribute triggers
 const ATTRIBUTE_ANOMALY: Record<string, AttributeAnomaly> = {
@@ -419,6 +451,7 @@ const VELINA_ID = '1561'
 const PHOENIX_ID = '1641'
 const PROMEIA_ID = '1541'
 const KAFKA_ID = '1651'
+export const REMIELLE_ID = '1581'
 
 // Vivian's Abloom (GO's Vivian sheet and util.ts abloomDmgInst): an anomaly's single-hit multiplier (GO's
 // anomalyMultipliers) times her Core Skill's per-attribute rate per 10 Anomaly Proficiency, by Core Skill level. Its
@@ -491,7 +524,7 @@ export function polarityFlatPerAp(skillLevel: number): number {
 // flat: a Polarity Disorder's flat damage per point of Anomaly Proficiency, [at skill level 0, growth per level]
 // category: the skill whose level flat and byLevel go by (Special Attack when left out)
 // byCore: what share, fixed or flat's first number is at each Core Skill level (what's written is at F); byLevel: what a
-// skill level adds to share (written at 12)
+// skill level adds to share or fixed (written at 12)
 export type AnomalyHit = {
   key: string,
   kind: AnomalyKind,
@@ -572,14 +605,34 @@ const PHOENIX_ABLOOM: AnomalyHit[] = [
   { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate)', attribute: 'Fire', share: 5.97, byLevel: 0.27, category: 'chain' },
 ]
 
+// The skills that set off Remielle's Luminize, percent of a squadmate's ATK for each stored Voidflare at skill level 12, counted
+// with three of them. Rainbow's End and Fleeting Grace use the Voidflares up, the other two don't
+const VOIDFLARES = 3
+const LUMINIZE: AnomalyHit[] = [
+  { key: 'anomaly:luminize:feather', kind: 'luminize', label: 'Luminize (Flower & Feather Dance, 3 Voidflares)', fixed: 320, byLevel: 10, category: 'assist' },
+  { key: 'anomaly:luminize:ultimate', kind: 'luminize', label: 'Luminize (Ultimate, 3 Voidflares)', fixed: 336, byLevel: 10.5, category: 'chain' },
+  { key: 'anomaly:luminize:fleeting', kind: 'luminize', label: 'Luminize (Fleeting Grace, 3 Voidflares)', fixed: 320, byLevel: 10, category: 'basic' },
+  { key: 'anomaly:luminize:rainbow', kind: 'luminize', label: 'Luminize (Rainbow\'s End, 3 Voidflares)', fixed: 160, byLevel: 5, category: 'basic' },
+]
+
+// Luminize over the rotation, for DamageSetup.luminize. Mindscape 6: her Basic Attacks set it off twice
+export function luminizeMultiplier(rotation: Rotation, mindscape: number): number {
+  return VOIDFLARES * LUMINIZE.reduce((sum, line) => {
+    const twice = mindscape >= 6 && line.category === 'basic' ? 2 : 1
+    return sum + (rotation.counts[line.key] ?? 0) * twice * (anomalyHitAt(line, rotation).fixed ?? 0)
+  }, 0)
+}
+
 // An anomaly line at the rotation's skill levels: its share, fixed multiplier and flat damage as they count then
 export function anomalyHitAt(hit: AnomalyHit, rotation: Pick<Rotation, 'skillLevel' | 'levels'>): AnomalyHit {
   const atCore = hit.byCore?.[coreOf(rotation)]
   if (atCore !== undefined) {
     return hit.flat ? { ...hit, flat: [atCore, hit.flat[1]] } : hit.fixed !== undefined ? { ...hit, fixed: atCore } : { ...hit, share: atCore }
   }
-  if (!hit.byLevel || hit.share === undefined) return hit
-  return { ...hit, share: hit.share + hit.byLevel * (skillLevelOf(rotation, hit.category ?? 'special') - TOP_SKILL_LEVELS.special) }
+  if (!hit.byLevel) return hit
+  const grown = hit.byLevel * (skillLevelOf(rotation, hit.category ?? 'special') - TOP_SKILL_LEVELS.special)
+  if (hit.fixed !== undefined) return { ...hit, fixed: hit.fixed + grown }
+  return hit.share === undefined ? hit : { ...hit, share: hit.share + grown }
 }
 
 // A fixed Abloom's multiplier in percent of ATK: its own, or the share times that attribute's single-hit anomaly multiplier
@@ -590,6 +643,7 @@ export function abloomShareMultiplier(hit: AnomalyHit): number {
 // The anomalies an agent of this attribute triggers, as rotation lines. A Wind agent can set off Vortex from every other
 // anomaly; others only their own, and only with a Wind agent in the squad
 export function anomalyHits(agentId: string, element: string, teamElements: string[] = []): AnomalyHit[] {
+  if (agentId === REMIELLE_ID) return LUMINIZE
   const kind = ATTRIBUTE_ANOMALY[element]
   if (!kind) return []
   const own = agentId === MIYABI_ID ? 'Frost' : element
@@ -617,7 +671,7 @@ export function anomalyHits(agentId: string, element: string, teamElements: stri
 // One anomaly's multiplier in percent of ATK; Disorder and Vortex with the seconds that had passed of the anomaly they end
 export function anomalyMultiplier(agentId: string, element: string, kind: AnomalyKind, disorderAfter = 0, attribute?: string): number {
   // Abloom's grows with Anomaly Proficiency (abloomPerAp); Polarity Disorder's ATK part is a share of Disorder's
-  if (kind === 'abloom') return 0
+  if (kind === 'abloom' || kind === 'luminize') return 0
   if (kind === 'polarity') return polarityShare(agentId) * anomalyMultiplier(agentId, element, 'disorder', disorderAfter)
   if (kind === 'vortex') {
     const vortex = VORTEX[attribute ?? element]
@@ -686,7 +740,8 @@ export function rotationAnomaly(
 ): AnomalyPart & Pick<DamageSetup, 'anomalyGroups'> {
   const groups = new Map<string, { bonus: AnomalyBonus, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[] }>([['0|0|0', { bonus: {}, hits: [] }]])
   for (const line of anomalyHits(agentId, element, teamElements)) {
-    if (!rotation.counts[line.key]) continue
+    // Luminize goes by the squadmates' stats (DamageSetup.luminize)
+    if (!rotation.counts[line.key] || line.kind === 'luminize') continue
     const hit = anomalyHitAt(line, rotation)
     const bonus = bonusFor(hit, bonuses)
     const key = `${bonus.defIgnore ?? 0}|${bonus.resIgnore ?? 0}|${bonus.stun ?? 0}`

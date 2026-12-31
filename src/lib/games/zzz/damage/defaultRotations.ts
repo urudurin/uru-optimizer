@@ -248,15 +248,18 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'anomaly:abloom:sweeping': 1,
     'anomaly:abloom:ultimate': 1,
   },
-  // Remielle's Luminize, from her teammates' anomalies, has no line
+  // Remielle: one Phase Flow stores three Voidflares from her squadmates' anomalies. Flower & Feather Dance and the Ultimate use
+  // them without spending them, then Fleeting Grace (instead of Rainbow's End) spends them
   '1581': {
-    BasicAttackSoloDance: 1,
-    BasicAttackRainbowsEnd: 1,
-    BasicAttackFleetingGrace: 1,
-    EXSpecialAttackOdeToDawn: 2,
-    ChainAttackInterwovenDanceSteps: 1,
-    UltimateDazzlingCurtainCall: 1,
-    AssistFlowerFeatherDance: 1,
+    'BasicAttackSoloDance': 1,
+    'BasicAttackFleetingGrace': 1,
+    'EXSpecialAttackOdeToDawn': 2,
+    'ChainAttackInterwovenDanceSteps': 1,
+    'UltimateDazzlingCurtainCall': 1,
+    'AssistFlowerFeatherDance': 1,
+    'anomaly:luminize:feather': 1,
+    'anomaly:luminize:ultimate': 1,
+    'anomaly:luminize:fleeting': 1,
   },
   // Claret: Bloodbloom Oath; Maim has no line
   '1611': {

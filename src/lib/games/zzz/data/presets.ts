@@ -113,7 +113,7 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
 // listed, another 4-piece within about 5%; within 1% the order without a squad stands. Left out where the agent can't be
 // counted on for the condition: Fanged, Inferno and Thunder Metal's 4-pieces but for Anomaly agents of that attribute, Shadow
 // Harmony without Aftershocks or Dash Attacks, squad sets. Hormone Punk counted at half uptime, Chaotic Metal without
-// Corruption but for Ether Anomaly agents. Remielle has none: most of her damage (Luminize) isn't modelled
+// Corruption but for Ether Anomaly agents
 export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Nekomata
   '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
@@ -305,6 +305,27 @@ export const PRESETS: Record<string, BuildPreset> = {
     reviewed: '2026-12-29',
   },
   // Kafka
+  // Remielle: ATK and Anomaly Proficiency, not CRIT (the user: only Miyabi among Anomaly agents wants CRIT)
+  '1581': {
+    sets: [
+      { fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' },
+      { fourPiece: 'feathered-fate', twoPiece: 'freedom-blues' },
+      { fourPiece: 'swing-jazz', twoPiece: 'feathered-fate' },
+    ],
+    mainStats: {
+      4: [ZzzStats.ANOMALY_PROFICIENCY],
+      5: [ZzzStats.ATK_P],
+      6: [ZzzStats.ATK_P],
+    },
+    substatPriority: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P, ZzzStats.ATK],
+    rankBy: 'anomalyProficiency',
+    thenBy: ['atk'],
+    notes:
+      'Luminize goes by her squadmates\' anomalies: her ATK counts through the 40% she shares with two more Anomaly agents, which stops growing at 4,000 initial ATK (1,600 shared), and her Anomaly Proficiency strengthens it twice. It can\'t CRIT. Swing Jazz\'s 4-piece is about 1.5% behind for her own damage and gives the squad DMG',
+    source: OWN_SWEEP,
+    confidence: 'unverified',
+    reviewed: '2026-12-31',
+  },
   '1651': {
     sets: [{ fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' }, { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' }],
     mainStats: {
