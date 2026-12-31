@@ -64,7 +64,7 @@ describe('every ZZZ agent with stats of their own', () => {
         "1371": 25.9,
         "1381": 53.5,
         "1431": 30.4,
-        "version": 50,
+        "version": 51,
       }
     `)
   })
@@ -79,6 +79,22 @@ describe('sets worn for the squad', () => {
     const pieces = [1, 2, 3, 4, 5, 6].map((slot): Disc => ({ ...discs.find((d) => d.slot === slot)!, setId: slot <= 4 ? worn : 'chaos-jazz' }))
     return new Set(zzzBenchmarkVariants(pieces, metadata, plainSets).map((variant) => fourPieceSetsOf(variant.map((disc) => disc.setId))[0]))
   }
+
+  it('compares a listed set for anomaly buildup or Energy only with the same', () => {
+    const optionsFor = (worn: [string, string], sets: string[][]) => {
+      const pieces = [1, 2, 3, 4, 5, 6].map((slot): Disc => ({ ...discs.find((d) => d.slot === slot)!, setId: worn[slot <= 4 ? 0 : 1] }))
+      const listed = { ...metadata, simulation: { ...metadata.simulation!, sets } }
+      return [...new Set(zzzBenchmarkVariants(pieces, listed).map((variant) => `${variant[0].setId}+${variant[5].setId}`))].sort()
+    }
+    const sets = [['chaos-jazz', 'swing-jazz'], ['freedom-blues', 'swing-jazz'], ['feathered-fate', 'chaos-jazz']]
+    expect(optionsFor(['chaos-jazz', 'swing-jazz'], sets)).toEqual(['chaos-jazz+swing-jazz'])
+    // Any Energy Regen 2-piece, and any 2-piece with Freedom Blues
+    expect(optionsFor(['chaos-jazz', 'bloodwing-nocturne'], sets)).toEqual(['chaos-jazz+bloodwing-nocturne', 'chaos-jazz+swing-jazz'])
+    expect(optionsFor(['freedom-blues', 'chaos-jazz'], sets)).toEqual(['freedom-blues+chaos-jazz', 'freedom-blues+swing-jazz'])
+    // Not listed for them, or nothing the damage misses
+    expect(optionsFor(['thunder-metal', 'swing-jazz'], sets)).toHaveLength(4)
+    expect(optionsFor(['chaos-jazz', 'feathered-fate'], sets)).toHaveLength(4)
+  })
 
   it('compares a listed squad set only with squad sets, except in support scores', () => {
     expect([...fourPieces('swing-jazz')]).toEqual(['swing-jazz'])

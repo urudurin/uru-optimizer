@@ -114,7 +114,9 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
 // counted on for the condition: Fanged, Inferno and Thunder Metal's 4-pieces but for Anomaly agents of that attribute, Shadow
 // Harmony without Aftershocks or Dash Attacks, squad sets. Hormone Punk counted at half uptime, Chaotic Metal without
 // Corruption but for Ether Anomaly agents. Ranked again Dec 31 2026 on each agent's Default squad with the corrected squad buffs:
-// the 2-piece PEN Ratio of Puffer Electro now leads for five agents by 1-2%, and three 4-pieces 5-8% behind were dropped
+// the 2-piece PEN Ratio of Puffer Electro now leads for five agents by 1-2%, and three 4-pieces 5-8% behind were dropped.
+// Freedom Blues' 4-piece and Phaethon's Melody's 2-piece on Anomaly agents come from public guides, for the anomaly buildup the
+// numbers don't count (UNCOUNTED_FOUR and UNCOUNTED_TWO below)
 export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Nekomata
   '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }],
@@ -138,7 +140,10 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     twoPiece: 'thunder-metal',
   }],
   // Burnice
-  '1171': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
+  '1171': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }, {
+    fourPiece: 'freedom-blues',
+    twoPiece: 'swing-jazz',
+  }],
   // Grace
   '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'puffer-electro' }, { fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, {
     fourPiece: 'feathered-fate',
@@ -146,7 +151,7 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   }, {
     fourPiece: 'chaos-jazz',
     twoPiece: 'feathered-fate',
-  }],
+  }, { fourPiece: 'freedom-blues', twoPiece: 'thunder-metal' }],
   // Ellen
   '1191': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
     fourPiece: 'polar-metal',
@@ -164,7 +169,7 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   '1221': [{ fourPiece: 'feathered-fate', twoPiece: 'thunder-metal' }, { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' }, {
     fourPiece: 'thunder-metal',
     twoPiece: 'chaos-jazz',
-  }],
+  }, { fourPiece: 'freedom-blues', twoPiece: 'thunder-metal' }],
   // Zhu Yuan
   '1241': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, { fourPiece: 'the-sky-ablaze', twoPiece: 'branch-blade-song' }, {
     fourPiece: 'woodpecker-electro',
@@ -173,7 +178,10 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Jane
   '1261': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Piper
-  '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'phaethons-melody' }, {
+    fourPiece: 'freedom-blues',
+    twoPiece: 'fanged-metal',
+  }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Hugo
   '1291': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }],
   // Orphie & Magus
@@ -189,7 +197,10 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Vivian
   '1331': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaos-jazz' }],
   // Alice
-  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
+  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'phaethons-melody' }, {
+    fourPiece: 'fanged-metal',
+    twoPiece: 'white-water-ballad',
+  }],
   // Manato
   '1441': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }, {
     fourPiece: 'yunkui-tales',
@@ -341,7 +352,12 @@ export const PRESETS: Record<string, BuildPreset> = {
     reviewed: '2026-12-31',
   },
   '1651': {
-    sets: [{ fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' }, { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' }],
+    // The first two from public guides (read Dec 31 2026, DATA-SOURCES.md), for the anomaly buildup the numbers don't count. The user
+    // wears the first
+    sets: [{ fourPiece: 'chaos-jazz', twoPiece: 'swing-jazz' }, { fourPiece: 'freedom-blues', twoPiece: 'swing-jazz' }, {
+      fourPiece: 'chaos-jazz',
+      twoPiece: 'feathered-fate',
+    }, { fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' }],
     mainStats: {
       4: [ZzzStats.ANOMALY_PROFICIENCY],
       5: [ZzzStats.ELEMENT_DMG],
@@ -351,7 +367,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     rankBy: 'anomalyProficiency',
     thenBy: ['atk'],
     notes:
-      'Her Disorder grows with ATK and Anomaly Proficiency. Slot 6 ATK% is about 8% ahead for a fixed rotation, but Anomaly Mastery builds Shock faster, which the numbers don\'t count. Chaos Jazz\'s 4-piece is close behind',
+      'Her Disorder grows with ATK and Anomaly Proficiency. Slot 6 ATK% is about 8% ahead for a fixed rotation, but Anomaly Mastery builds Shock faster, which the numbers don\'t count. Nor do they count what Swing Jazz\'s Energy Regen (more Anomaly Mastery) and Freedom Blues do for it. By damage alone Feathered Fate is about 2% ahead of Chaos Jazz with the same 2-piece',
     source: OWN_SWEEP,
     confidence: 'unverified',
     reviewed: '2026-12-29',
@@ -554,13 +570,14 @@ function genericPreset(agent: AgentData): SpecialtyDefault {
 
 // Slot 6 stats the damage numbers miss: Daze (Impact), how fast anomalies build up (Anomaly Mastery) and how often EX Specials
 // come (Energy Regen). Kits that grow with one our lists don't have for them: Yuzuha's squad buff and Nangong Yu's anomalies with
-// Anomaly Mastery, Orphie & Magus's ATK for the squad and Velina's DMG and Anomaly Mastery with Energy Regen
+// Anomaly Mastery, Orphie & Magus's ATK for the squad, Velina's DMG and Anomaly Mastery and Kafka's Anomaly Mastery with Energy Regen
 const UNCOUNTED_SLOT6: ZzzStatsValues[] = [ZzzStats.IMPACT, ZzzStats.ANOMALY_MASTERY, ZzzStats.ENERGY_REGEN]
 const KIT_SLOT6: Record<string, ZzzStatsValues> = {
   '1301': ZzzStats.ENERGY_REGEN,
   '1411': ZzzStats.ANOMALY_MASTERY,
   '1511': ZzzStats.ANOMALY_MASTERY,
   '1561': ZzzStats.ENERGY_REGEN,
+  '1651': ZzzStats.ENERGY_REGEN,
 }
 // Agents played for what their EX Specials do for the squad
 const ENERGY_SPECIALTIES: ReadonlySet<string> = new Set(['Support', 'Stun', 'Defense'])
@@ -571,6 +588,24 @@ export function suitsSlot6(agentId: string, specialty: string | undefined, stat:
   if (!UNCOUNTED_SLOT6.includes(stat)) return false
   return listed.includes(stat) || KIT_SLOT6[agentId] === stat
     || (stat === ZzzStats.ENERGY_REGEN && ENERGY_SPECIALTIES.has(specialty ?? ''))
+}
+
+// Set effects the damage numbers miss in the same way: anomaly buildup from Freedom Blues' 4-piece and Anomaly Mastery, and more EX
+// Specials from Energy Regen, whose 2-pieces are the same
+const UNCOUNTED_FOUR: ReadonlySet<string> = new Set(['freedom-blues'])
+const ENERGY_TWO: ReadonlySet<string> = new Set(['swing-jazz', 'moonlight-lullaby', 'bloodwing-nocturne'])
+const UNCOUNTED_TWO: ReadonlySet<string> = new Set([...ENERGY_TWO, 'phaethons-melody'])
+
+// The listed set options to compare someone in this 4-piece and 2-piece with (optimizer/analysis.ts), when what those give isn't all
+// in the damage: every option with that 4-piece, or the one with that 2-piece. undefined: all of them
+export function uncountedSets(fourPiece: string | undefined, twoPiece: string | undefined, listed: string[][]): string[][] | undefined {
+  const same = listed.filter(([four]) => four === fourPiece)
+  const options = fourPiece && UNCOUNTED_FOUR.has(fourPiece)
+    ? same
+    : twoPiece && UNCOUNTED_TWO.has(twoPiece)
+    ? same.filter(([, two]) => two === twoPiece || (ENERGY_TWO.has(two) && ENERGY_TWO.has(twoPiece)))
+    : []
+  return options.length > 0 ? options : undefined
 }
 
 // Slot 5 defaults from before they listed PEN Ratio (Anomaly agents' and Soldier 0 - Anby's already did): Element DMG and one more

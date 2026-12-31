@@ -24,6 +24,7 @@ import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
+  wornUncountedSets,
   zzzBenchmarkMetadata,
   zzzBenchmarkVariants,
   zzzDamageScore,
@@ -126,12 +127,21 @@ function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSet
 
   const { setup, setupFor, input, variants, score } = zzzPageScore(scored, worn, settings, roster)
   if (!score) return undefined
+  const uncounted = wornUncountedSets(worn, zzzMetadata(agent).simulation?.sets)
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = zzzPageSetup(scored, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeStats({ ...input, teamEffects: other.combatEffects }).stats, other.damageSetup)
   }
   return {
     ...common,
+    ...(uncounted
+      ? {
+        notes: [
+          `The benchmark only wears ${uncounted.map((sets) => sets.map((id) => SETS[id]?.name ?? id).join(' + ')).join(' or ')}, like this build: `
+          + 'this score doesn\'t count faster anomaly buildup or extra Energy, so other sets would look better than they are.',
+        ],
+      }
+      : {}),
     kind: 'dps',
     score,
     variants,
