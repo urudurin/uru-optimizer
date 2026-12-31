@@ -113,10 +113,11 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
 // listed, another 4-piece within about 5%; within 1% the order without a squad stands. Left out where the agent can't be
 // counted on for the condition: Fanged, Inferno and Thunder Metal's 4-pieces but for Anomaly agents of that attribute, Shadow
 // Harmony without Aftershocks or Dash Attacks, squad sets. Hormone Punk counted at half uptime, Chaotic Metal without
-// Corruption but for Ether Anomaly agents
+// Corruption but for Ether Anomaly agents. Ranked again Dec 31 2026 on each agent's Default squad with the corrected squad buffs:
+// the 2-piece PEN Ratio of Puffer Electro now leads for five agents by 1-2%, and three 4-pieces 5-8% behind were dropped
 export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Nekomata
-  '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }],
   // Soldier 11
   '1041': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'woodpecker-electro', twoPiece: 'inferno-metal' }, {
     fourPiece: 'puffer-electro',
@@ -125,18 +126,24 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Yidhari
   '1051': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'polar-metal' }],
   // Corin
-  '1061': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
+  '1061': [{ fourPiece: 'woodpecker-electro', twoPiece: 'puffer-electro' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'puffer-electro',
+    twoPiece: 'woodpecker-electro',
+  }],
   // Billy
   '1081': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, { fourPiece: 'puffer-electro', twoPiece: 'woodpecker-electro' }],
   // Anton
-  '1111': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
-    fourPiece: 'dawns-bloom',
-    twoPiece: 'woodpecker-electro',
+  '1111': [{ fourPiece: 'woodpecker-electro', twoPiece: 'puffer-electro' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+    fourPiece: 'woodpecker-electro',
+    twoPiece: 'thunder-metal',
   }],
   // Burnice
   '1171': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
   // Grace
-  '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'feathered-fate', twoPiece: 'thunder-metal' }, {
+  '1181': [{ fourPiece: 'thunder-metal', twoPiece: 'puffer-electro' }, { fourPiece: 'thunder-metal', twoPiece: 'chaos-jazz' }, {
+    fourPiece: 'feathered-fate',
+    twoPiece: 'thunder-metal',
+  }, {
     fourPiece: 'chaos-jazz',
     twoPiece: 'feathered-fate',
   }],
@@ -146,7 +153,10 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     twoPiece: 'woodpecker-electro',
   }],
   // Harumasa
-  '1201': [{ fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, { fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }, {
+  '1201': [{ fourPiece: 'woodpecker-electro', twoPiece: 'puffer-electro' }, { fourPiece: 'woodpecker-electro', twoPiece: 'thunder-metal' }, {
+    fourPiece: 'woodpecker-electro',
+    twoPiece: 'branch-blade-song',
+  }, {
     fourPiece: 'shadow-harmony',
     twoPiece: 'thunder-metal',
   }],
@@ -165,10 +175,7 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Piper
   '1281': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'white-water-ballad' }],
   // Hugo
-  '1291': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }, {
-    fourPiece: 'polar-metal',
-    twoPiece: 'woodpecker-electro',
-  }],
+  '1291': [{ fourPiece: 'woodpecker-electro', twoPiece: 'polar-metal' }, { fourPiece: 'puffer-electro', twoPiece: 'polar-metal' }],
   // Orphie & Magus
   '1301': [{ fourPiece: 'shadow-harmony', twoPiece: 'woodpecker-electro' }, { fourPiece: 'shadow-harmony', twoPiece: 'branch-blade-song' }, {
     fourPiece: 'woodpecker-electro',
@@ -196,7 +203,10 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Banyue
   '1471': [{ fourPiece: 'yunkui-tales', twoPiece: 'branch-blade-song' }, { fourPiece: 'yunkui-tales', twoPiece: 'inferno-metal' }],
   // Aria
-  '1501': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaos-jazz' }],
+  '1501': [{ fourPiece: 'phaethons-melody', twoPiece: 'puffer-electro' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, {
+    fourPiece: 'phaethons-melody',
+    twoPiece: 'chaos-jazz',
+  }],
   // Pyrois
   '1551': [{ fourPiece: 'the-sky-ablaze', twoPiece: 'woodpecker-electro' }, { fourPiece: 'the-sky-ablaze', twoPiece: 'chaotic-metal' }, {
     fourPiece: 'woodpecker-electro',
@@ -325,7 +335,7 @@ export const PRESETS: Record<string, BuildPreset> = {
     rankBy: 'anomalyProficiency',
     thenBy: ['atk'],
     notes:
-      'Luminize goes by her squadmates\' anomalies: her ATK counts through the 40% she shares with two more Anomaly agents, which stops growing at 4,000 initial ATK (1,600 shared), and her Anomaly Proficiency strengthens it twice. It can\'t CRIT. Swing Jazz\'s 4-piece is about 1.5% behind for her own damage and gives the squad DMG',
+      'Luminize goes by her squadmates\' anomalies: her ATK counts through the 40% she shares with two more Anomaly agents, which stops growing at 4,000 initial ATK (1,600 shared), and her Anomaly Proficiency strengthens it twice. It can\'t CRIT. Swing Jazz\'s 4-piece costs about 11% of her own damage but gives the squad DMG, for a squad total from level to 6% lower',
     source: OWN_SWEEP,
     confidence: 'unverified',
     reviewed: '2026-12-31',
