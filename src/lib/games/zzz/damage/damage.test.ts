@@ -466,15 +466,15 @@ describe('ZZZ damage', () => {
     const abloom = anomalyHits(PHOENIX, 'Fire').filter((hit) => hit.kind === 'abloom')
     expect(abloom.map((hit) => [hit.key, abloomShareMultiplier(hit)])).toEqual([
       ['anomaly:abloom:phoenix-m4', 600],
-      ['anomaly:abloom:phoenix-basic', 4.45 * 50],
-      ['anomaly:abloom:phoenix-ult', 5.97 * 50],
+      ['anomaly:abloom:phoenix-basic', 445],
+      ['anomaly:abloom:phoenix-ult', 597],
     ])
     const kit = resolveZzzCombat(PHOENIX, 0, {})
     const rotation: Rotation = { counts: { 'anomaly:abloom:phoenix-basic': 1 }, skillLevel: 12 }
     const anomaly = rotationAnomaly(PHOENIX, 'Fire', rotation, [], kit.anomalyBonus)
     // Sear 30% + 0.7% per point above 155; Abloom CRIT DMG 25% (Sear) + 40% (Basic Attack) + 15% (Additional Ability, on by default)
     expect(anomaly.anomalyCrits).toEqual([{
-      multiplier: 4.45 * 50,
+      multiplier: 445,
       bonusMultiplier: 0,
       critRate: 30,
       critRatePerAp: 0,
@@ -483,7 +483,7 @@ describe('ZZZ damage', () => {
       critDmg: 80,
     }])
     const setup = { multiplier: 0, agentLevel: 60, enemy: DEFAULT_ENEMY, debuffs: NO_DEBUFFS }
-    const plain = { ...setup, anomalyMultiplier: 4.45 * 50 }
+    const plain = { ...setup, anomalyMultiplier: 445 }
     const at = (anomalyMastery: number) =>
       rotationDamage({ ...stats, anomalyMastery }, { ...setup, ...anomaly }) / rotationDamage({ ...stats, anomalyMastery }, plain)
     expect(at(150)).toBeCloseTo(1 + 0.3 * 0.8, 6)
@@ -491,19 +491,19 @@ describe('ZZZ damage', () => {
     expect(at(400)).toBeCloseTo(1 + 0.8, 6)
   })
 
-  it('Velina: fixed-share Abloom, Energy Regen scaling up to its caps, Windbite and her squad bonus', () => {
+  it('Velina: fixed Abloom, Energy Regen scaling up to its caps, Windbite and her squad bonus', () => {
     const VELINA = '1561'
     const abloom = anomalyHits(VELINA, 'Wind').filter((hit) => hit.kind === 'abloom')
     expect(abloom.map((hit) => [hit.key, abloomShareMultiplier(hit)])).toEqual([
-      ['anomaly:abloom:condensed', 1.45 * 1250],
-      ['anomaly:abloom:sweeping', 2.55 * 1250],
-      ['anomaly:abloom:ultimate', 6.8 * 1250],
+      ['anomaly:abloom:condensed', 145],
+      ['anomaly:abloom:sweeping', 255],
+      ['anomaly:abloom:ultimate', 680],
     ])
     const kit = resolveZzzCombat(VELINA, 0, {})
     const rotation: Rotation = { counts: { 'anomaly:abloom:sweeping': 1, 'anomaly:wind': 1, 'anomaly:vortex:Fire': 1 }, skillLevel: 12 }
     const anomaly = rotationAnomaly(VELINA, 'Wind', rotation, [], kit.anomalyBonus)
     const vortex = anomalyMultiplier(VELINA, 'Wind', 'vortex', 0, 'Fire') + 50
-    expect(anomaly.anomalyMultiplier).toBeCloseTo(2.55 * 1250 + 1250 + vortex, 6)
+    expect(anomaly.anomalyMultiplier).toBeCloseTo(255 + 1250 + vortex, 6)
     // +10% DMG on Windswept and Vortex only, not the Abloom
     expect(anomaly.anomalyBonusMultiplier).toBeCloseTo((1250 + vortex) * 0.1, 6)
 

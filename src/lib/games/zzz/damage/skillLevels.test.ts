@@ -77,7 +77,7 @@ describe('ZZZ skill levels', () => {
     const line = (agentId: string, element: string, key: string, levels = LOW) =>
       anomalyHitAt(anomalyHits(agentId, element).find((hit) => hit.key === key)!, rotationAtLevels({ counts: {}, skillLevel: 12 }, levels))
     // Phoenix: 225% + 20% per Basic Attack level past the first
-    expect(line('1641', 'Fire', 'anomaly:abloom:phoenix-basic').share).toBeCloseTo(2.65, 6)
+    expect(line('1641', 'Fire', 'anomaly:abloom:phoenix-basic').fixed).toBeCloseTo(265, 6)
     expect(line('1541', 'Ice', 'anomaly:abloom:trial').fixed).toBe(330)
     expect(line('1541', 'Ice', 'anomaly:abloom:trial', TOP_SKILL_LEVELS).fixed).toBe(635)
   })

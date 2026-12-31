@@ -579,8 +579,8 @@ export function polarityFlatPerAp(skillLevel: number): number {
 }
 
 // attribute: the anomaly a Vortex comes from
-// share: an Abloom worth a fixed share of the attribute's anomaly (Velina's), or a Polarity Disorder's share of Disorder (Kafka's)
-// fixed: an Abloom with a multiplier of its own, in percent of ATK, whatever the anomaly (Promeia's)
+// share: an Abloom worth a share of the attribute's anomaly (Nangong Yu's), or a Polarity Disorder's share of Disorder (Kafka's)
+// fixed: an Abloom with a multiplier of its own, in percent of ATK, whatever the anomaly (Promeia's, Velina's, Phoenix's)
 // flat: a Polarity Disorder's flat damage per point of Anomaly Proficiency, [at skill level 0, growth per level]
 // category: the skill whose level flat and byLevel go by (Special Attack when left out)
 // byCore: what share, fixed or flat's first number is at each Core Skill level (what's written is at F); byLevel: what a
@@ -626,8 +626,8 @@ const PROMEIA_ABLOOM: AnomalyHit[] = [
   { key: 'anomaly:abloom:special', kind: 'abloom', label: 'Abloom (Mindscape 6, 200%, once per 15s)', fixed: 200 },
 ]
 
-// Velina's Abloom (in-game text at Core Skill level 7, the user's screenshots): a fixed share of a Windswept, 1250% of
-// ATK. Condensed and Sweeping Cyclone explosions on an enemy with Windswept (Core Skill), and her Ultimate's heavy
+// Velina's Abloom (in-game text at Core Skill level 7, the user's screenshots): fixed multipliers of ATK like Promeia's, as in
+// zzz_calculator, not shares of a Windswept's 1250%. Condensed and Sweeping Cyclone explosions on an enemy with Windswept (Core Skill), and her Ultimate's heavy
 // attack (Additional Ability, with an Anomaly or Wind agent in the squad). Per the tooltips (user's screenshots): a Condensed Cyclone comes with each Vortex, a Sweeping Cyclone
 // with the Windbite Vortex (every third) and with EX Special Attack: Wind Shear - Eye of the Storm (fuelled by Windbloom), so
 // count the lines to match the rotation. Chromatic Tint turns a Sweeping Cyclone into another attribute's; not modelled
@@ -636,19 +636,17 @@ const VELINA_ABLOOM: AnomalyHit[] = [
     key: 'anomaly:abloom:condensed',
     kind: 'abloom',
     label: 'Abloom (Condensed Cyclone)',
-    attribute: 'Wind',
-    share: 1.45,
-    byCore: [0.85, 0.95, 1.05, 1.15, 1.25, 1.35, 1.45],
+    fixed: 145,
+    byCore: [85, 95, 105, 115, 125, 135, 145],
   },
   {
     key: 'anomaly:abloom:sweeping',
     kind: 'abloom',
     label: 'Abloom (Sweeping Cyclone)',
-    attribute: 'Wind',
-    share: 2.55,
-    byCore: [1.35, 1.55, 1.75, 1.95, 2.15, 2.35, 2.55],
+    fixed: 255,
+    byCore: [135, 155, 175, 195, 215, 235, 255],
   },
-  { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate heavy attack, 680%)', attribute: 'Wind', share: 6.8 },
+  { key: 'anomaly:abloom:ultimate', kind: 'abloom', label: 'Abloom (Ultimate heavy attack, 680%)', fixed: 680 },
 ]
 
 // Nangong Yu's Vibrato Abloom (her Core Skill at level 7, the user's screenshots): when 4 Vibrato are cleared from a
@@ -660,15 +658,16 @@ const NANGONG_ABLOOM: AnomalyHit[] = (
 // Her Mindscape 6's, when the enemy gets stunned: 500% of ATK for every attribute
 const NANGONG_MODIFIED: AnomalyHit = { key: 'anomaly:abloom:modified', kind: 'abloom', label: 'Abloom (Vibrato: Modified, Mindscape 6)', fixed: 500 }
 
-// Phoenix's Abloom (genshin-optimizer's Phoenix sheet: anom_mv_mult_ on Abloom, 225% + 20% per Basic Attack level and
-// 300% + 27% per Chain level): a share of a Burn's single hit
 // Burnice's Mindscape 6: 1,800% of a Burn's single hit (50% of ATK)
 const BURNICE_BURN: AnomalyHit = { key: 'anomaly:burn:blast', kind: 'burn', label: 'Burn (Mindscape 6, 1,800% of a tick, once per 20s)', fixed: 900 }
 
+// Phoenix's Abloom: 225% + 20% per Basic Attack level and 300% + 27% per Chain level (in-game text). Fixed multipliers like Promeia's:
+// the text gives one for every attribute's anomaly, and zzz_calculator has them so. genshin-optimizer's sheet takes them as a share of
+// a Burn's single hit (50% of ATK) instead, which would be half as much
 const PHOENIX_ABLOOM: AnomalyHit[] = [
   { key: 'anomaly:abloom:phoenix-m4', kind: 'abloom', label: 'Abloom (Mindscape 4, 600%)', fixed: 600 },
-  { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack)', attribute: 'Fire', share: 4.45, byLevel: 0.2, category: 'basic' },
-  { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate)', attribute: 'Fire', share: 5.97, byLevel: 0.27, category: 'chain' },
+  { key: 'anomaly:abloom:phoenix-basic', kind: 'abloom', label: 'Abloom (Basic Attack)', fixed: 445, byLevel: 20, category: 'basic' },
+  { key: 'anomaly:abloom:phoenix-ult', kind: 'abloom', label: 'Abloom (Ultimate)', fixed: 597, byLevel: 27, category: 'chain' },
 ]
 
 // The skills that set off Remielle's Luminize, percent of a squadmate's ATK for each stored Voidflare at skill level 12, counted
