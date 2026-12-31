@@ -202,8 +202,8 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     fourPiece: 'woodpecker-electro',
     twoPiece: 'branch-blade-song',
   }],
-  // Velina
-  '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }],
+  // Velina. Swing Jazz's Energy Regen from public guides: about 4% less here, where the EX Specials it brings aren't counted
+  '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }, { fourPiece: 'wuthering-salon', twoPiece: 'swing-jazz' }],
   // Sunbringer: the 2-pieces in the user's order. CRIT Rate still counts past 100% (Laceration), so Woodpecker's 8% holds its value in a squad
   '1601': [{ fourPiece: 'monument-of-the-star', twoPiece: 'woodpecker-electro' }, { fourPiece: 'monument-of-the-star', twoPiece: 'inferno-metal' }, {
     fourPiece: 'monument-of-the-star',
@@ -216,8 +216,12 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     fourPiece: 'dawns-bloom',
     twoPiece: 'branch-blade-song',
   }],
-  // Phoenix
-  '1641': [{ fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' }, { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' }],
+  // Phoenix. The first two are within about 1%. Freedom Blues from a public guide, for anomaly buildup, which isn't counted here
+  '1641': [
+    { fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' },
+    { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' },
+    { fourPiece: 'freedom-blues', twoPiece: 'phaethons-melody' },
+  ],
 }
 
 export const PRESETS: Record<string, BuildPreset> = {

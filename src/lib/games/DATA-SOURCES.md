@@ -221,6 +221,8 @@ ZZZ hits Mindscapes add (Dec 31 2026, `zzz/damage/mindscapes.ts`, `EXTRA_SKILLS`
 
 Phoenix's Abloom (Dec 31 2026, `zzz/damage/damage.ts`): 445% and 597% at skill level 12 are fixed multipliers of ATK now, by the in-game text and ZztIsolation/zzz_calculator (MIT, updated for 3.4). genshin-optimizer's sheet has them as a share of a Burn's hit. Velina's (145%, 255% and 680%, by Core Skill level) are fixed the same way, by the same calculator, no longer shares of a Windswept. Not checked in game.
 
+Velina's and Phoenix's disc sets (Dec 31 2026, `zzz/data/presets.ts`): ranked again with the corrected Ablooms, first picks unchanged. Two alternatives added from public guides, read as search summaries only: Velina's Swing Jazz 2-piece (gamerant.com, earlygg.com) and Phoenix's Freedom Blues with Phaethon's Melody (zzz-build.com).
+
 ZZZ default enemy DEF 953 (Dec 31 2026, `DEFAULT_ENEMY` in `zzz/damage/damage.ts`): ZztIsolation/zzz_calculator's boss list (MIT, read and not committed) gives 25 of 29 bosses DEF 952.8 and the other 4 476.4; genshin-optimizer and zenless-optimizer-0delay also use 953. The old 635 was a test enemy's. Which agents list PEN Ratio in slot 5 (`PEN_SLOT5` in `zzz/data/presets.ts`, plus Ye Shunguang and Sigrid) is our own measurement against that DEF.
 
 ZZZ slot 6 in the score benchmarks (Dec 31 2026, `suitsSlot6` in `zzz/data/presets.ts`): which agents Impact, Anomaly Mastery or Energy Regen suits is our own reading of their role and of the kit effects already in `zzz/team/buffs.ts` and `zzz/damage/combatEffects.ts`. The method is HSR's for its Energy Regen rope.
