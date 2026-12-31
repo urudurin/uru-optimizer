@@ -134,6 +134,8 @@ export type Artifact = {
   level: number,
   main: { stat: GenshinStatKey, value: number },
   substats: ArtifactSubstat[],
+  // The 4th substat it gets at +4, when the source says (GOOD version 3). Gives no stats yet
+  hiddenSubstat?: ArtifactSubstat,
   // Character id, when the source knows who wears it
   equippedBy?: string,
 }

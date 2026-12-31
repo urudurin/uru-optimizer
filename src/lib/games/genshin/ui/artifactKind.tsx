@@ -105,6 +105,7 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
     mainStatOf: (a) => a.main.stat,
     mainValueText: (a) => formatStatValue(a.main.stat, a.main.value),
     substats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
+    hiddenSubstat: (a) => (a.substats.length < 4 ? a.hiddenSubstat?.stat : undefined),
     substatValues: (a) => Object.fromEntries(a.substats.map((s) => [s.stat, s.value])),
     columnTop: (stat) => maxRoll(stat as GenshinStatKey) * COLUMN_TOP_ROLLS,
     formatValue: (stat, value) => formatStatValue(stat as GenshinStatKey, value),
@@ -181,6 +182,10 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
       const value = mainValue(draft)
       if (store && value === undefined) errors.push(`No main stat value for a ${rarity}★ +${draft.level} ${statLabel(main)}`)
       if (errors.length > 0 || value === undefined) return { errors }
+      // Rolls the source counted stay with a substat that wasn't changed; so does the hidden one while there's room for it
+      const rollsOf = (stat: GenshinStatKey, subValue: number) =>
+        existing?.substats.find((s) => s.stat === stat && s.value === subValue && existing.rarity === rarity)?.rolls ?? estimateRolls(stat, subValue, rarity)
+      const hidden = rarity === 5 && subs.length === 3 ? existing?.hiddenSubstat : undefined
       const artifact: Artifact = {
         id: existing?.id ?? newGearId('artifact'),
         slot: draft.slot as ArtifactSlot,
@@ -189,7 +194,8 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
         rarity,
         level: draft.level,
         main: { stat: main, value },
-        substats: subs.map((s) => ({ stat: s.stat as GenshinStatKey, value: s.value, rolls: estimateRolls(s.stat as GenshinStatKey, s.value, rarity) })),
+        substats: subs.map((s) => ({ stat: s.stat as GenshinStatKey, value: s.value, rolls: rollsOf(s.stat as GenshinStatKey, s.value) })),
+        ...(hidden && hidden.stat !== main && subs.every((s) => s.stat !== hidden.stat) ? { hiddenSubstat: hidden } : {}),
         ...(existing?.equippedBy ? { equippedBy: existing.equippedBy } : {}),
       }
       return { item: artifact, errors: [] }

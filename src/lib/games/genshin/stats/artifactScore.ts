@@ -57,16 +57,25 @@ export function scoreArtifact(artifact: Artifact, weights: Record<string, number
   return gradeMainStat(score, artifact.main.stat, curatedMains(characterId, artifact.slot), weights)
 }
 
+// The artifact as it will be at +4, for judging whether it's worth levelling
+export function withHiddenSubstat(artifact: Artifact): Artifact {
+  const { hiddenSubstat, substats } = artifact
+  return hiddenSubstat && substats.length < 4 ? { ...artifact, substats: [...substats, hiddenSubstat] } : artifact
+}
+
 // The artifact's score once at +20, average and best case (shared/gearScore.ts gearPotential), 5-star only: a roll
-// every 4 levels, the first ones adding a 4th substat if it has 3
+// every 4 levels, the first ones adding a 4th substat if it has 3. One the source already named (hiddenSubstat) counts as
+// itself, as HSR's previewSubstats do (lib/relics/scoring/futureScore.ts)
 export function artifactPotential(artifact: Artifact, weights: Record<string, number>): { avg: number, max: number } | undefined {
   if (artifact.rarity !== 5) return undefined
   const rolls = Math.max(0, 5 - Math.floor(artifact.level / 4))
-  const newSubstats = Math.min(rolls, Math.max(0, 4 - artifact.substats.length))
-  const substats = artifact.substats.map((sub) => ({ stat: sub.stat, units: maxRoll(sub.stat) > 0 ? sub.value / maxRoll(sub.stat) : 0 }))
+  const added = Math.min(rolls, Math.max(0, 4 - artifact.substats.length))
+  const known = withHiddenSubstat(artifact).substats
+  const newSubstats = Math.max(0, added - (known.length - artifact.substats.length))
+  const substats = known.map((sub) => ({ stat: sub.stat, units: maxRoll(sub.stat) > 0 ? sub.value / maxRoll(sub.stat) : 0 }))
   return gearPotential(substats, artifact.main.stat, weights, ARTIFACT_RULES, {
     newSubstats,
-    upgrades: rolls - newSubstats,
+    upgrades: rolls - added,
     pool: SUBSTATS,
     averageRoll: () => AVERAGE_ROLL,
   })

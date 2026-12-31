@@ -41,6 +41,8 @@ export type GearKind<T> = {
   substats: GearOption[],
   // Substat values as shown in game, by stat
   substatValues: (item: T) => Partial<Record<string, number>>,
+  // A substat it doesn't have yet but will get, counted by the substat filter
+  hiddenSubstat?: (item: T) => string | undefined,
   // A good-but-not-perfect total for one stat on one piece, the top of its column's color scale
   columnTop: (stat: string) => number,
   formatValue: (stat: string, value: number) => string,

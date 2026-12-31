@@ -63,8 +63,11 @@ export function mergeGenshinData(existing: GenshinData, received: GenshinData, m
       ? { ...artifact, equippedBy: undefined }
       : artifact
   )
+  // Enka doesn't know the 4th substat a new artifact will get, so one read from a GOOD file stays
+  const hidden = new Map(existing.artifacts.flatMap((a) => (a.hiddenSubstat ? [[a.id, a.hiddenSubstat] as const] : [])))
+  const artifacts = incoming.artifacts.map((a) => (!a.hiddenSubstat && hidden.has(a.id) ? { ...a, hiddenSubstat: hidden.get(a.id) } : a))
   return {
-    artifacts: mergeById(released, incoming.artifacts, 'merge'),
+    artifacts: mergeById(released, artifacts, 'merge'),
     characters: mergeById(existing.characters, incoming.characters, 'merge'),
   }
 }

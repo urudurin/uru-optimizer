@@ -13,6 +13,7 @@ import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
   genshinArtifactWeights,
   scoreArtifact,
+  withHiddenSubstat,
 } from 'lib/games/genshin/stats/artifactScore'
 import {
   type Artifact,
@@ -69,12 +70,13 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
   }, [characters, images, artifacts, weightsVersion])
   const kind = useMemo(() => genshinArtifactKind({ characters, images, store, artifacts, weightsOf }), [characters, images, store, artifacts, weightsOf])
   // Clean-up: every saved character, each artifact at the better of its scores for their current build and for the
-  // character in general, so a piece isn't called fodder just because today's build has enough of a stat
+  // character in general, so a piece isn't called fodder just because today's build has enough of a stat. The 4th substat
+  // it gets at +4 counts when it's known
   const candidates = useMemo(() => characters.map((c) => ({ id: c.id, name: c.name })), [characters])
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
     return (artifact: Artifact, characterId: string) => {
-      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(artifact, w, characterId))
+      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(withHiddenSubstat(artifact), w, characterId))
       return betterScore(build, general)
     }
   }, [characters, weightsOf])

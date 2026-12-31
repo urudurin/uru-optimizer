@@ -101,9 +101,44 @@ export function averageRoll(stat: GenshinStatKey): number {
   return (MAX_5_STAR_ROLL[stat] ?? 0) * 0.85
 }
 
-// How many times a substat rolled, from its total: the fewest rolls that can reach it. GOOD files only have totals
+// How many times a substat rolled, from its total as shown (rounded): the fewest rolls that can reach it. For sources
+// that only have totals
 export function estimateRolls(stat: GenshinStatKey, value: number, rarity: number): number {
   const max = MAX_5_STAR_ROLL[stat]
   if (!max || rarity !== 5) return 1
-  return Math.max(1, Math.ceil(value / max - 0.01))
+  const rounding = max >= 10 ? 0.5 : 0.05
+  return Math.max(1, Math.ceil(value / max - Math.max(0.01, rounding / max)))
+}
+
+// How many ways this many rolls of 7 to 10 tenths add up to a sum
+function waysToRoll(rolls: number, tenths: number): number {
+  if (rolls === 0) return tenths === 0 ? 1 : 0
+  if (tenths < rolls * 7 || tenths > rolls * 10) return 0
+  return [7, 8, 9, 10].reduce((sum, roll) => sum + waysToRoll(rolls - 1, tenths - roll), 0)
+}
+
+// Each substat's rolls on a 5-star artifact when the source says how many there are in all (and maybe each first roll):
+// the likeliest split that adds up to it. Undefined when none does
+export function rollsFromTotal(substats: { stat: GenshinStatKey, value: number, first?: number }[], total: number): number[] | undefined {
+  const options = substats.map(({ stat, value, first }) => {
+    const max = MAX_5_STAR_ROLL[stat]
+    if (!max) return []
+    const tenths = (amount: number) => Math.round(amount / max * 10)
+    // Every upgrade is as likely to land on any substat, which leaves 1 / (upgrades)! for each
+    return [1, 2, 3, 4, 5, 6].flatMap((rolls, upgrades) => {
+      const ways = first === undefined ? waysToRoll(rolls, tenths(value)) / 4 : waysToRoll(upgrades, tenths(value) - tenths(first))
+      const orders = [1, 1, 2, 6, 24, 120][upgrades]
+      return ways > 0 ? [{ rolls, chance: ways / orders }] : []
+    })
+  })
+  let best: { rolls: number[], chance: number } | undefined
+  const search = (index: number, rolls: number[], left: number, chance: number) => {
+    if (index === options.length) {
+      if (left === 0 && (!best || chance > best.chance)) best = { rolls, chance }
+      return
+    }
+    for (const option of options[index]) if (option.rolls <= left) search(index + 1, [...rolls, option.rolls], left - option.rolls, chance * option.chance)
+  }
+  search(0, [], total, 1)
+  return best?.rolls
 }

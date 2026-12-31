@@ -51,6 +51,12 @@ export function ArtifactCard({ artifact, owner, icon, score }: { artifact: Artif
             <span className={gear.subValue}>{formatStatValue(substat.stat, substat.value)}</span>
           </div>
         ))}
+        {artifact.hiddenSubstat && artifact.substats.length < 4 && (
+          <div className={gear.sub} style={{ opacity: 0.55 }} title='The substat it gets at +4. Gives no stats yet'>
+            <span>{`${statLabel(artifact.hiddenSubstat.stat)} (at +4)`}</span>
+            <span className={gear.subValue}>{formatStatValue(artifact.hiddenSubstat.stat, artifact.hiddenSubstat.value)}</span>
+          </div>
+        )}
       </div>
       <GearScoreLine score={score} />
       {owner && <div className={gear.footer}>{`Worn by ${owner}`}</div>}

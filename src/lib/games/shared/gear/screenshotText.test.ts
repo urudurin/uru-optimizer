@@ -1,4 +1,5 @@
 import type { GenshinImages } from 'lib/games/genshin/data/images'
+import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
 import type { Artifact } from 'lib/games/genshin/types'
 import { genshinArtifactKind } from 'lib/games/genshin/ui/artifactKind'
 import {
@@ -60,6 +61,43 @@ describe('gear screenshots', () => {
       { stat: 'atkPct', value: 5.8 },
       { stat: 'elementalMastery', value: 19 },
     ])
+  })
+
+  it('keeps what the import knew when a Genshin artifact is edited by hand', () => {
+    const artifact: Artifact = {
+      id: 'gi-1',
+      slot: 'flower',
+      setId: 'GladiatorsFinale',
+      setName: 'Gladiator\'s Finale',
+      rarity: 5,
+      level: 0,
+      main: { stat: 'hp', value: 717 },
+      substats: [{ stat: 'critRate', value: 3.9, rolls: 1 }, { stat: 'atk', value: 18, rolls: 1 }, { stat: 'atkPct', value: 5.3, rolls: 1 }],
+      hiddenSubstat: { stat: 'critDmg', value: 7.8, rolls: 1 },
+    }
+    const kind = genshinArtifactKind({
+      characters: [],
+      images: { artifacts: {} } as unknown as GenshinImages,
+      // The flower's HP at +0 and +20
+      store: { sets: {}, locs: {}, relicLevels: { 5: { 1: { 2: 717 }, 21: { 2: 4780 } } } } as unknown as EnkaGenshinStore,
+      artifacts: [artifact],
+      weightsOf: () => ({}),
+    })
+    const draft = kind.toDraft(artifact)
+    expect(kind.fromDraft(draft, artifact)).toEqual({ item: artifact, errors: [] })
+
+    // Its 4th substat now shows: nothing is hidden any more
+    const levelled = kind.fromDraft({ ...draft, level: 20, substats: [...draft.substats, { stat: 'critDmg', value: 7.8 }] }, artifact)
+    expect(levelled.errors).toEqual([])
+    expect(levelled.item?.hiddenSubstat).toBeUndefined()
+
+    // A roll count from the file stays with a substat nobody changed: 11.7% could be 3 or 4 rolls
+    const counted: Artifact = {
+      ...artifact,
+      level: 20,
+      substats: [{ stat: 'critRate', value: 11.7, rolls: 4 }, ...artifact.substats.slice(1), { stat: 'critDmg', value: 7.8, rolls: 1 }],
+    }
+    expect(kind.fromDraft(kind.toDraft(counted), counted).item?.substats[0].rolls).toBe(4)
   })
 
   it('fills a Genshin artifact from the OCR of a real screenshot\'s panel', () => {

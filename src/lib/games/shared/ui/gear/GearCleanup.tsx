@@ -39,7 +39,9 @@ export function GearCleanup<T>({ kind, items, candidates, scoreAs, maxLevel }: {
   return (
     <Panel
       title='Clean-up suggestions'
-      description={`Each ${noun} scored for every saved character by its substats (the Score column), to see which ones nobody would wear and which to level next. Sets and main stats aren't weighed, so check before deleting.`}
+      description={`Each ${noun} scored for every saved character by its substats (the Score column${
+        kind.hiddenSubstat ? ', plus the 4th substat it gets at +4 when the import had it' : ''
+      }), to see which ones nobody would wear and which to level next. Sets and main stats aren't weighed, so check before deleting.`}
     >
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing='lg'>
         <div>

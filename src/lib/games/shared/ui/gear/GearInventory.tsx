@@ -231,7 +231,7 @@ export function GearInventory<T extends { id: string }>({ kind, items, onSave, o
     if (filters.rarity.length && !filters.rarity.includes(row.rarity)) return false
     if (filters.level.length && !filters.level.some((bucket) => inLevelBucket(row.level, bucket))) return false
     if (filters.equipped.length && !filters.equipped.includes(row.owner ? 'yes' : 'no')) return false
-    if (filters.substat.length && !filters.substat.every((stat) => (row.subs[stat] ?? 0) > 0)) return false
+    if (filters.substat.length && !filters.substat.every((stat) => (row.subs[stat] ?? 0) > 0 || kind.hiddenSubstat?.(row.item) === stat)) return false
     return true
   }, [filters, kind])
 

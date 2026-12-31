@@ -1,4 +1,7 @@
-import { toGoodKey } from 'lib/games/genshin/goodKeys'
+import {
+  estimateRolls,
+  toGoodKey,
+} from 'lib/games/genshin/goodKeys'
 import {
   type EnkaGenshinStore,
   parseEnkaGenshin,
@@ -7,6 +10,8 @@ import {
   isGoodFile,
   parseGood,
 } from 'lib/games/genshin/importer/goodParser'
+import { mergeGenshinData } from 'lib/games/genshin/state/genshinState'
+import { artifactPotential } from 'lib/games/genshin/stats/artifactScore'
 import {
   describe,
   expect,
@@ -82,6 +87,52 @@ describe('parseGood', () => {
     ])
     expect(result.artifacts[1]).toMatchObject({ main: { stat: 'atkPct', value: 7 }, substats: [{ stat: 'critDmg', value: 7, rolls: 1 }] })
     expect(result.artifacts[1].equippedBy).toBeUndefined()
+  })
+
+  it('takes the roll count and the hidden 4th substat from version 3 files', () => {
+    // 11.7% CRIT Rate is 3 of the highest rolls or 4 lower ones: the estimate says 3, 9 rolls in all says 4
+    const substats = [{ key: 'atk', value: 31 }, { key: 'enerRech_', value: 5.2 }, { key: 'critRate_', value: 11.7 }, { key: 'eleMas', value: 42 }]
+    const fresh = {
+      ...flower,
+      level: 0,
+      location: '',
+      substats: [{ key: 'critRate_', value: 3.9 }, { key: 'atk', value: 18 }, { key: 'atk_', value: 5.3 }],
+      totalRolls: 3,
+      unactivatedSubstats: [{ key: 'eleMas', value: 23, initialValue: 23 }],
+    }
+    const { artifacts, warnings } = parseGood(
+      good({
+        artifacts: [
+          { ...flower, substats, totalRolls: 9 },
+          // A total that can't be: the estimates stay
+          { ...flower, substats, totalRolls: 40 },
+          fresh,
+          // Not one it can get
+          { ...fresh, unactivatedSubstats: [{ key: 'atk', value: 18 }] },
+        ],
+      }),
+      store,
+      '2026-12-31',
+    )
+    expect(warnings).toEqual([])
+    expect(artifacts[0].substats.map((s) => s.rolls)).toEqual([2, 1, 4, 2])
+    expect(artifacts[1].substats.map((s) => s.rolls)).toEqual([2, 1, 3, 2])
+    // 47 Elemental Mastery is 46.6 rounded up: two rolls
+    expect(estimateRolls('elementalMastery', 47, 5)).toBe(2)
+    expect(artifacts[2]).toMatchObject({ hiddenSubstat: { stat: 'elementalMastery', value: 23, rolls: 1 } })
+    expect(artifacts[2].substats).toHaveLength(3)
+    expect(artifacts[3].hiddenSubstat).toBeUndefined()
+
+    // Its potential goes by the substat it will get, not an average one
+    const weights = { critRate: 1, elementalMastery: 1 }
+    const average = artifactPotential(artifacts[3], weights)!
+    expect(artifactPotential(artifacts[2], weights)!.avg).toBeGreaterThan(average.avg)
+    expect(artifactPotential(artifacts[2], { critRate: 1, critDmg: 1 })!.max).toBeLessThan(artifactPotential(artifacts[3], { critRate: 1, critDmg: 1 })!.max)
+
+    // An Enka import, which doesn't know it, keeps it
+    const { hiddenSubstat: _, ...fromEnka } = artifacts[2]
+    const merged = mergeGenshinData({ artifacts: [artifacts[2]], characters: [] }, { artifacts: [fromEnka], characters: [] }, 'merge')
+    expect(merged.artifacts[0].hiddenSubstat).toEqual(artifacts[2].hiddenSubstat)
   })
 
   it('links characters, the Traveler, artifacts and weapons by location', () => {

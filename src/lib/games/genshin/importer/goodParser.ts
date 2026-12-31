@@ -3,6 +3,7 @@ import {
   GOOD_STATS,
   nameFromGoodKey,
   NUMERIC_STAT_IDS,
+  rollsFromTotal,
   toGoodKey,
 } from 'lib/games/genshin/goodKeys'
 import {
@@ -15,6 +16,7 @@ import {
   type ArtifactSubstat,
   type Element,
   type GenshinCharacter,
+  type GenshinStatKey,
   type GenshinWeapon,
   PERCENT_STATS,
 } from 'lib/games/genshin/types'
@@ -22,7 +24,7 @@ import {
 // Converts a GOOD file (Genshin Open Object Description, https://frzyc.github.io/genshin-optimizer/#/doc), the export
 // format of artifact scanners like Inventory Kamera and Irminsul, into the whole artifact inventory and every character.
 // GOOD has no final character stats (those come from Enka) and no main stat values, which are looked up from Enka's
-// main stat table (relic_levels.json). Names come from Enka's store files. Never throws: bad parts are skipped with a warning.
+// main stat table (relic_levels.json). Version 3 also has each artifact's roll count and the 4th substat a new one will get. Names come from Enka's store files. Never throws: bad parts are skipped with a warning.
 
 export type ParsedGood = {
   characters: GenshinCharacter[],
@@ -114,14 +116,23 @@ function parseArtifact(raw: unknown, index: number, store: EnkaGenshinStore, tab
   if (mainValue === undefined) warnings.push(`${where}: no main stat value for a ${rarity}★ +${level} ${mainStat}, shown as 0`)
 
   const substats: ArtifactSubstat[] = []
+  const firsts: (number | undefined)[] = []
   for (const sub of Array.isArray(raw.substats) ? raw.substats : []) {
     // Scanners leave empty substat rows as { key: '', value: 0 }
     if (isRecord(sub) && sub.key === '') continue
     const stat = isRecord(sub) ? GOOD_STATS[String(sub.key)] : undefined
     const value = isRecord(sub) ? asNumber(sub.value) : undefined
-    if (stat && value !== undefined) substats.push({ stat, value, rolls: estimateRolls(stat, value, rarity) })
-    else warnings.push(`${where}: a substat couldn't be read, skipped`)
+    if (stat && value !== undefined) {
+      substats.push({ stat, value, rolls: estimateRolls(stat, value, rarity) })
+      firsts.push(asNumber((sub as Record<string, unknown>).initialValue))
+    } else warnings.push(`${where}: a substat couldn't be read, skipped`)
   }
+  // Version 3 files say how many rolls there are in all; an estimate stays when they don't fit
+  const total = asNumber(raw.totalRolls)
+  const counts = rarity === 5 && total !== undefined && total !== substats.reduce((sum, sub) => sum + sub.rolls, 0)
+    ? rollsFromTotal(substats.map((sub, i) => ({ stat: sub.stat, value: sub.value, first: firsts[i] })), total)
+    : undefined
+  counts?.forEach((rolls, i) => substats[i].rolls = rolls)
 
   const artifact = {
     slot: slot as ArtifactSlot,
@@ -132,7 +143,16 @@ function parseArtifact(raw: unknown, index: number, store: EnkaGenshinStore, tab
     main: { stat: mainStat, value: mainValue ?? 0 },
     substats,
   }
-  return { id: artifactId(artifact), ...artifact }
+  const hidden = rarity === 5 && substats.length === 3 ? hiddenSubstat(raw, [mainStat, ...substats.map((sub) => sub.stat)]) : undefined
+  return { id: artifactId(artifact), ...artifact, ...(hidden ? { hiddenSubstat: hidden } : {}) }
+}
+
+// The 4th substat a 5-star with 3 gets at +4 (version 3 files)
+function hiddenSubstat(raw: Record<string, unknown>, taken: GenshinStatKey[]): ArtifactSubstat | undefined {
+  const [next] = Array.isArray(raw.unactivatedSubstats) ? raw.unactivatedSubstats : []
+  const stat = isRecord(next) ? GOOD_STATS[String(next.key)] : undefined
+  const value = isRecord(next) ? asNumber(next.value) : undefined
+  return stat && value !== undefined && value > 0 && !taken.includes(stat) ? { stat, value, rolls: 1 } : undefined
 }
 
 function parseWeapon(raw: Record<string, unknown>, tables: ReturnType<typeof nameTables>): GenshinWeapon {
