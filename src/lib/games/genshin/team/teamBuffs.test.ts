@@ -94,9 +94,9 @@ describe('team buffs', () => {
     expect(result.applied.find((a) => a.buff.id === 'kazuha-c2')?.reason).toBe('Needs KaedeharaKazuha at C2')
   })
 
-  it('Furina\'s Fanfare gives DMG Bonus per point, all 300 by default', () => {
+  it('Furina\'s Fanfare gives DMG Bonus per point, 250 on average by default', () => {
     const result = teamBuffsFor(xiangling, setup(['Furina']), { characters: [xiangling, furina], artifacts: [] })
-    expect(result.premod.allDmg).toBeCloseTo(300 * 0.25)
+    expect(result.premod.allDmg).toBeCloseTo(250 * 0.25)
     const half = teamBuffsFor(xiangling, setup(['Furina'], { settings: { 'Furina:furina-fanfare': 150 } }), { characters: [xiangling, furina], artifacts: [] })
     expect(half.premod.allDmg).toBeCloseTo(150 * 0.25)
   })

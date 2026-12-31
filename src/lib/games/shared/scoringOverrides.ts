@@ -72,6 +72,23 @@ export function migrateScoringOverrides(game: string) {
   writeStorage(modesKey(game), JSON.stringify(modes))
 }
 
+// ZZZ setups saved with every combat condition off, the default until Dec 30 2026 (it left 4-pieces and W-Engine passives
+// out of the damage), take today's default instead
+export const COMBAT_CONDITIONS_MIGRATION = 'combat-conditions'
+
+export function withoutIdleConditions(settings: Record<string, unknown>): Record<string, unknown> {
+  const { conditions, ...rest } = settings
+  const idle = conditions !== null && typeof conditions === 'object' && Object.values(conditions).every((on) => on === false)
+  return idle ? rest : settings
+}
+
+function migrateIdleConditions(game: string) {
+  const saved = readScoringOverrides(game)
+  if (game !== 'zzz' || saved.migrations?.includes(COMBAT_CONDITIONS_MIGRATION)) return
+  const byCharacter = Object.fromEntries(Object.entries(saved.byCharacter).map(([id, settings]) => [id, withoutIdleConditions(settings)]))
+  writeStorage(overridesKey(game), JSON.stringify({ ...saved, byCharacter, migrations: [...(saved.migrations ?? []), COMBAT_CONDITIONS_MIGRATION] }))
+}
+
 type ScoringStore = {
   overrides: SavedScoringOverrides,
   modes: Record<string, ScoringMode>,
@@ -89,6 +106,7 @@ export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>
   let store = stores.get(game)
   if (!store) {
     migrateScoringOverrides(game)
+    migrateIdleConditions(game)
     store = create<ScoringStore>()((set, get) => ({
       overrides: readScoringOverrides(game),
       modes: readScoringModes(game),

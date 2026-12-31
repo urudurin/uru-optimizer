@@ -7,6 +7,10 @@ import {
   defaultRotation,
   type Rotation,
 } from 'lib/games/wuwa/damage/damage'
+import {
+  ENERGY_NOT_KNOWN,
+  ENERGY_TARGETS,
+} from 'lib/games/wuwa/data/energyTargets'
 import skills from 'lib/games/wuwa/data/generated/skills.json'
 
 // The Energy Regen a Resonator needs to have their Liberation back every rotation. The Resonance Energy each line gives
@@ -56,5 +60,12 @@ export function estimatedEnergyRegen(charId: string, rotation: Rotation, teammat
 }
 
 export function energyRegenNeed(charId: string, rotation: Rotation, teammates: string[]): number | undefined {
-  return energyNeedOf(rotation.energyTarget, estimatedEnergyRegen(charId, rotation, teammates))
+  return energyNeedOf(rotation.energyTarget, defaultEnergyRegen(charId, rotation, teammates))
 }
+
+// The need without a typed target: what a guide asks for (data/energyTargets.ts), our estimate otherwise
+export const defaultEnergyRegen = (charId: string, rotation: Rotation, teammates: string[]): number | undefined =>
+  ENERGY_TARGETS[charId]?.need ?? estimatedEnergyRegen(charId, rotation, teammates)
+
+// Whether the lack of a need means it isn't known, not that 100% is enough
+export const energyNotKnown = (charId: string): string | undefined => ENERGY_NOT_KNOWN[charId]

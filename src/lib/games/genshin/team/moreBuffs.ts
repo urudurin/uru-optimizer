@@ -1059,10 +1059,10 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
   Mavuika: [
     buff({
       id: 'mavuika-a4-team',
-      label: '"Kiongozi": DMG +0.2% per Fighting Spirit her Burst used, right after the Burst (C4: +10% more)',
+      label: '"Kiongozi": DMG +0.2% per Fighting Spirit her Burst used, falling to nothing over 20s: half on average (C4: +10% more and it stays)',
       target: 'active',
       stat: 'allDmg',
-      v: (c) => (stackCount(c) > 0 ? 0.2 * stackCount(c) + (c.giver.constellation >= 4 ? 10 : 0) : 0),
+      v: (c) => (stackCount(c) > 0 ? (c.giver.constellation >= 4 ? 0.2 * stackCount(c) + 10 : 0.1 * stackCount(c)) : 0),
       a: 4,
       count: ['Fighting Spirit used', 200, 10],
     }),

@@ -47,9 +47,9 @@ describe('recommended Sonata sets', () => {
     }
   })
 
-  it('reach the metadata and the benchmark, also without listed main stats', () => {
+  it('reach the metadata and the benchmark, with the listed main stats', () => {
     const lucy = wuwaMetadata('lucy')
-    expect(lucy.parts).toEqual({})
+    expect(lucy.parts).toEqual({ 4: ['critRate', 'critDmg'], 3: ['spectroDmg', 'atkPct'], 1: ['atkPct'] })
     expect(lucy.simulation?.sets).toEqual(RECOMMENDED_SETS['lucy'])
     const first = wuwaBenchmarkVariants([], lucy)[0].map((echo) => echo.setId)
     expect(first).toEqual(['shadow-of-shattered-dreams', 'celestial-light', 'celestial-light', 'lingering-tunes', 'lingering-tunes'])

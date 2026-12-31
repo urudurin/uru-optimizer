@@ -1,5 +1,5 @@
 import {
-  optimizeArtifacts,
+  optimizeAnySet,
   type OptimizerOutcome,
   type OptimizerRequest,
 } from 'lib/games/genshin/optimizer/artifactOptimizer'
@@ -17,7 +17,7 @@ export function genshinArtifactSearchWorker(e: MessageEvent<GenshinArtifactWorke
   const { workerType: _, ...request } = e.data
   let outcome: OptimizerOutcome
   try {
-    outcome = optimizeArtifacts({ ...request, onProgress: (progress) => self.postMessage({ progress } satisfies ProgressMessage) })
+    outcome = optimizeAnySet({ ...request, onProgress: (progress) => self.postMessage({ progress } satisfies ProgressMessage) })
   } catch (error) {
     outcome = { ok: false, reason: `The search failed: ${error instanceof Error ? error.message : String(error)}` }
   }

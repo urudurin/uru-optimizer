@@ -111,7 +111,8 @@ export function zzzSupportInput(build: ImportedBuild, worn: Disc[]): SupportScor
     ],
     pieces: worn,
     variants: zzzBenchmarkVariants(worn, zzzMetadata(agent), false),
-    params: ZZZ_SCORE_PARAMS,
+    // HSR's supports lose rolls sooner: past 6, less 1 per matching main (supportDiminishingReturns)
+    params: { ...ZZZ_SCORE_PARAMS, benchmark: { ...ZZZ_SCORE_PARAMS.benchmark, diminish: { limit: 6, perMain: 1 } } },
     stats: SUBSTAT_STATS,
     roll: (stat, kind) => (getSubstatValue('S', stat as ZzzStatsValues, 1) ?? 0) * (kind === 'max' ? 1 : BENCHMARK_QUALITY),
     actual: zzzSubstatTotals(worn),

@@ -201,6 +201,9 @@ export const castsEchoSkills = (id: string) => ECHO_SKILL_CASTS.has(id)
 export const dealsEchoAndHeavy = (id: string) => ECHO_AND_HEAVY.has(id)
 export const hasCoordinatedAttacks = (id: string) => COORDINATED.has(id)
 export const shiftsTuneConcord = (id: string) => SELF_HEAL_AND_CONCORD.has(id)
+// Anna only does in the teams where she plays Tune Concord
+export const isInConcord = (id: string, team: string[]) => shiftsTuneConcord(id) && annaInConcord(team)
+export const answersTuneRupture = (id: string) => ANSWERS_ANNA.rupture.has(id)
 // Spend Concerto Energy without leaving: Camellya's Ephemeral (70), and Suoming's Rift Cleaver with Unison (20), which makes
 // her Seal Master, a state that starts off
 export const spendsConcerto = (id: string, isOn: (settingId: string) => boolean) => id === 'camellya' || (id === 'suoming' && isOn('suoming-seal-master'))

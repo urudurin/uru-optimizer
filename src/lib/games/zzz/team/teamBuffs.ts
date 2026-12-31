@@ -118,7 +118,7 @@ export function squadMember(agentId: string, mindscape: number, levels: SkillLev
 }
 
 export function isDebuff(stat: string): stat is EnemyDebuffKey {
-  return stat === 'defShred' || stat === 'resShred' || stat === 'dmgTaken' || stat === 'stunBonus' || stat === 'directDmg'
+  return stat === 'defShred' || stat === 'resShred' || stat === 'dmgTaken' || stat === 'stunBonus' || stat === 'directDmg' || stat === 'stunAlways'
 }
 
 function isHitBonus(stat: string): stat is HitBonusKey {

@@ -27,6 +27,10 @@ import {
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
 import {
+  COMBAT_CONDITIONS_MIGRATION,
+  withoutIdleConditions,
+} from 'lib/games/shared/scoringOverrides'
+import {
   rollsFromTotals,
   type StatSimulation,
 } from 'lib/games/shared/statSimulation'
@@ -102,6 +106,11 @@ import {
   RotationCard,
 } from 'lib/games/zzz/damage/DamageCards'
 import {
+  SET_EFFECTS,
+  wEngineLeftOut,
+} from 'lib/games/zzz/damage/gearEffects'
+import { leftOut } from 'lib/games/zzz/damage/mindscapes'
+import {
   agentAtBuild,
   buildCoreSkill,
   CORE_SKILL_NAMES,
@@ -153,6 +162,7 @@ import {
   zzzDamageDefaults,
   type ZzzDamageSettings,
   zzzDamageSetup,
+  type ZzzSetupGear,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import {
   countCombinations,
@@ -301,6 +311,8 @@ function migrateSaves() {
   )
   // F was the default before builds had their own Core Skill
   migrateOptimizerSettings(SETTINGS_KEY, 'core-skill-from-build', (_id, saved) => (saved.coreSkill === '6' ? { ...saved, coreSkill: '' } : saved))
+  // Everything off was the default until Dec 30 2026, which left 4-pieces and W-Engine passives out of the damage
+  migrateOptimizerSettings(SETTINGS_KEY, COMBAT_CONDITIONS_MIGRATION, (_id, saved) => withoutIdleConditions(saved))
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)
@@ -325,7 +337,7 @@ function useZzzOptimizerData(): ZzzOptimizerData {
   return { characters: agents, gear: discs, builds, storeBuilds, images }
 }
 
-// An agent nobody changed yet starts with the user's own W-Engine and the stat screen's conditions
+// An agent nobody changed yet starts with the user's own W-Engine, in combat
 function defaultSettings(id: string, data: ZzzOptimizerData): ZzzOptimizerSettings {
   return {
     loadout: defaultLoadout(AGENTS[id] ?? data.characters[0], data.builds),
@@ -593,6 +605,15 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The search runs in a web worker, so the page stays responsive while it works
   function run() {
     if (loadout.wEngineId && !W_ENGINES[loadout.wEngineId]) return
+    // Every 4-piece set with effects on some hits, for a search over any sets
+    const setVariants = byDamage && !fourPieceSet
+      ? Object.fromEntries(
+        setOptions.filter((option) => SET_EFFECTS[option.value]?.some((entry) => entry.pieces === 4)).map((option) => {
+          const own = setupWith({ fourPieceSet: option.value, twoPieceSet: twoPieceSet ?? undefined })
+          return [option.value, { damage: own.damageSetup, teamEffects: own.combatEffects }]
+        }),
+      )
+      : undefined
     void search.start({
       agentId: agent.id,
       agentLevel: agent.level,
@@ -607,6 +628,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
       maxStats,
       teamEffects: combatEffects,
       damage: damageSetup,
+      setVariants,
       sortBy,
       thenBy,
       limit: resultLimitOf(resultLimit),
@@ -625,26 +647,34 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     ? { agent, wEngine, wEngineRefinement: Number(loadout.refinement), coreSkillLevel, conditions, teamEffects: combatEffects }
     : undefined
   const currentDiscs = agentBuild ? Object.values(agentBuild.discIds).flatMap((id) => discs.find((d) => d.id === id) ?? []) : []
-  const currentStats = computeInput && currentDiscs.length > 0 ? computeStats({ ...computeInput, discs: currentDiscs }).stats : undefined
+  // The setup with these set bonuses, or with the ones some discs have
+  const setupWith = (sets: Pick<ZzzSetupGear, 'fourPieceSet' | 'twoPieceSet'>) =>
+    zzzDamageSetup(
+      agent,
+      settings,
+      { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), coreSkill: coreSkillLevel, ...sets },
+      byDamage,
+      { builds, discs },
+    )
+  const setupForSets = (list: Disc[]) => setupWith(wornSets(list))
+  const currentSetup = setupForSets(currentDiscs)
+  const currentStats = computeInput && currentDiscs.length > 0
+    ? computeStats({ ...computeInput, teamEffects: currentSetup.combatEffects, discs: currentDiscs }).stats
+    : undefined
   const currentDisplay = currentStats && toDisplayStats(currentStats)
   // The stat screen of some discs: no combat conditions or squad buffs (Basic stats view)
   const screenDisplay = (list: Disc[]) =>
     computeInput ? toDisplayStats(computeStats({ ...computeInput, discs: list, conditions: statScreenConditions(), teamEffects: [] }).stats) : undefined
-  const currentDamage = currentStats && rotationDamage(currentStats, damageSetup)
+  const currentDamage = currentStats && rotationDamage(currentStats, currentSetup.damageSetup)
   // DPS scores when ranking by damage (shared/damageScore.ts): the current discs' is kept for the Agents page
-  const setupForSets = (list: Disc[]) =>
-    zzzDamageSetup(
-      agent,
-      settings,
-      { wEngineId: loadout.wEngineId, refinement: Number(loadout.refinement), coreSkill: coreSkillLevel, ...wornSets(list) },
-      true,
-      { builds, discs },
-    )
   const currentDpsScore = byDamage && computeInput
     ? zzzDamageScore({ ...computeInput, discs: currentDiscs }, damageSetup, zzzBenchmarkVariants(currentDiscs, zzzMetadata(agent)), setupForSets)
     : undefined
+  // The picked build's own set bonuses count
+  const pickedSetup = best && setupForSets(best.discs)
+  const pickedInput = computeInput && best && { ...computeInput, teamEffects: pickedSetup?.combatEffects, discs: best.discs }
   // Substat weights for the picked build (optimizer/discWeights.ts), with the damage setup when ranking by damage
-  const pickedWeights = computeInput && best ? zzzTargetWeights({ ...computeInput, discs: best.discs }, byDamage ? damageSetup : undefined) : {}
+  const pickedWeights = pickedInput ? zzzTargetWeights(pickedInput, byDamage ? pickedSetup?.damageSetup : undefined) : {}
   // Supports are rated by what they give the squad, or their discs
   const pickedSupportScore = ownBuild && best
     ? zzzSupportScore({
@@ -655,14 +685,21 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     }, best.discs)
     : undefined
   const pickedDpsScore = byDamage && computeInput && best && !isSupportAgent(agent)
-    ? zzzDamageScore({ ...computeInput, discs: best.discs }, damageSetup, zzzBenchmarkVariants(best.discs, zzzMetadata(agent)), setupForSets)
+    ? zzzDamageScore(
+      pickedInput ?? { ...computeInput, discs: best.discs },
+      pickedSetup?.damageSetup ?? damageSetup,
+      zzzBenchmarkVariants(best.discs, zzzMetadata(agent)),
+      setupForSets,
+    )
     : undefined
   // Teammate set upgrades (shared/teammateUpgrades.ts, after HSR's): the picked build's rotation damage with each teammate
   // on each squad 4-piece instead, through their 4-piece override
   const teammateUpgrades = byDamage && computeInput && best
     ? (() => {
       const damageWith = (overrides: typeof team.overrides) => {
-        const parts = teamPartsFor(zzzTeamBuffsFor(agent.id, { ...team, overrides }, { builds, discs }, fourPieceSet ?? undefined))
+        const parts = (pickedSetup ?? currentSetup).teamPartsFor(
+          zzzTeamBuffsFor(agent.id, { ...team, overrides }, { builds, discs }, wornSets(best.discs).fourPieceSet),
+        )
         const stats = computeStats({ ...computeInput, teamEffects: parts.combatEffects, discs: best.discs }).stats
         return rotationDamage(stats, parts.setupFor(fullRotation))
       }
@@ -682,11 +719,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     })()
     : undefined
   // Each rotation line's share of the picked build's damage, for the build analysis
-  const bestStats = best && computeInput ? computeStats({ ...computeInput, discs: best.discs }).stats : undefined
+  const bestStats = pickedInput && computeStats(pickedInput).stats
   const breakdown = bestStats && byDamage
     ? splitDamage(
       rotationLines(agent.id, agent.element, fullRotation, teamElements, teamResult.teamHits),
-      (line) => rotationDamage(bestStats, setupFor(singleLineRotation(fullRotation, line))),
+      (line) => rotationDamage(bestStats, (pickedSetup ?? currentSetup).setupFor(singleLineRotation(fullRotation, line))),
     )
     : undefined
   const rankRow = statRows.find((row) => row.key === sortBy) ?? statRows[0]
@@ -718,9 +755,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     ? simulations.flatMap((simulation) => {
       const pieces = simulation.pieceIds.flatMap((id) => discs.find((d) => d.id === id) ?? [])
       if (pieces.length < 6 || pieces.length !== simulation.pieceIds.length) return []
-      const stats = zzzSimulatedStats({ ...computeInput, discs: pieces }, simulation.rolls)
+      const setup = setupForSets(pieces)
+      const stats = zzzSimulatedStats({ ...computeInput, teamEffects: setup.combatEffects, discs: pieces }, simulation.rolls)
       const display = toDisplayStats(stats)
-      const damage = byDamage ? rotationDamage(stats, damageSetup) : undefined
+      const damage = byDamage ? rotationDamage(stats, setup.damageSetup) : undefined
       const scoreText = byDamage ? formatNumber(Math.round(damage ?? 0)) : formatStat(rankRow, display[sortBy as keyof FinalStats])
       const mains = pieces.slice(3).map((d) => d.main.stat).join(' / ')
       return [{ simulation, pieces, display, damage, scoreText, describe: `${describeSets(pieces)} · ${mains}` }]
@@ -1027,7 +1065,12 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
             />
           </FormRow>
         </FormRows>
-        <KitDisclaimer name={agent.name} effects={KIT_EFFECTS[agent.id]} byDamage={byDamage} />
+        <KitDisclaimer
+          name={agent.name}
+          effects={KIT_EFFECTS[agent.id]}
+          byDamage={byDamage}
+          leftOut={[...leftOut(agent.id, builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0), ...wEngineLeftOut(wEngine)]}
+        />
       </>
     ),
     sidebar: {
@@ -1162,7 +1205,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               teammateUpgrades={teammateUpgrades && { ranked: teammateUpgrades, setName }}
               buildLabel={`Build #${selected + 1}`}
               rows={analysisRows}
-              upgrades={zzzSubstatUpgrades({ ...computeInput, discs: best.discs }, sortBy, damageSetup)}
+              upgrades={zzzSubstatUpgrades(
+                { ...computeInput, teamEffects: pickedSetup?.combatEffects, discs: best.discs },
+                sortBy,
+                pickedSetup?.damageSetup ?? damageSetup,
+              )}
               breakdown={breakdown}
               scoreLabel={rankLabel}
               formatRoll={(upgrade) => /%|CRIT/.test(upgrade.stat) ? `${upgrade.roll}%` : String(upgrade.roll)}
@@ -1175,7 +1222,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                   counted: entry.counted,
                 })),
                 ...(sortBy === 'damage'
-                  ? kit.applied.map((entry) => ({
+                  ? (pickedSetup ?? currentSetup).kit.applied.map((entry) => ({
                     group: 'Own effects',
                     source: agent.name,
                     label: entry.effect.label,

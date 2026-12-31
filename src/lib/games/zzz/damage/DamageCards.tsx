@@ -83,6 +83,7 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
     debuffs.defShred ? `${debuffs.defShred}% DEF shred` : '',
     debuffs.resShred ? `${debuffs.resShred}% RES shred` : '',
     debuffs.dmgTaken ? `${debuffs.dmgTaken}% more DMG taken` : '',
+    debuffs.stunAlways ? `stun multiplier +${debuffs.stunAlways}%, stunned or not` : '',
     debuffs.stunBonus ? `stun multiplier +${debuffs.stunBonus}%` : '',
     debuffs.directDmg ? `direct DMG +${debuffs.directDmg}%` : '',
   ].filter(Boolean)

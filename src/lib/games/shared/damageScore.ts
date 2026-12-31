@@ -33,6 +33,9 @@ export type SimParams = {
   pieceSubstats: number,
   // Also tries several rolls of a stat at once, for what only starts past a threshold (support scores)
   lookahead?: boolean,
+  // Rolls of one stat past this many, less perMain for every piece whose main stat it is, count for less (excess ^ 0.75): HSR's
+  // diminishing returns (lib/scoring/simScoringUtils.ts substatRollsModifier), since nobody's gear rolls that much of one stat
+  diminish?: { limit: number, perMain: number },
 }
 
 export type DamageScoreParams = {
@@ -74,10 +77,16 @@ export type DamageScore = GearScore & {
 }
 
 // The extra stats that turn the build's substats into these rolls
-function extraFor(input: DamageScoreInput, rolls: Record<string, number>, kind: 'average' | 'max'): Record<string, number> {
+function extraFor(input: DamageScoreInput, rolls: Record<string, number>, kind: 'average' | 'max', params: SimParams): Record<string, number> {
   const extra: Record<string, number> = {}
+  const counted = (stat: string) => {
+    const count = rolls[stat] ?? 0
+    if (!params.diminish) return count
+    const limit = params.diminish.limit - params.diminish.perMain * input.mains.filter((main) => main === stat).length
+    return count > limit ? limit + (count - limit) ** 0.75 : count
+  }
   for (const stat of new Set([...input.stats, ...Object.keys(input.actual)])) {
-    const value = (rolls[stat] ?? 0) * (input.stats.includes(stat) ? input.roll(stat, kind) : 0) - (input.actual[stat] ?? 0)
+    const value = counted(stat) * (input.stats.includes(stat) ? input.roll(stat, kind) : 0) - (input.actual[stat] ?? 0)
     if (value !== 0) extra[stat] = value
   }
   return extra
@@ -96,7 +105,7 @@ export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 
   const pieces = (stat: string) => input.mains.length - (params.deductionPerMain > 0 ? input.mains.filter((main) => main === stat).length : 0)
   const unfilled = (of: Record<string, number>) =>
     params.pieceSubstats * input.mains.length - input.stats.reduce((sum, stat) => sum + Math.min(of[stat], pieces(stat)), 0)
-  let current = input.score(extraFor(input, rolls, kind))
+  let current = input.score(extraFor(input, rolls, kind, params))
   let left = params.goal - params.free * input.stats.length
   while (left > 0) {
     // One roll at a time, or as many as it takes to reach what a stat only gives past a threshold (params.lookahead)
@@ -108,7 +117,7 @@ export function simulateRolls(input: DamageScoreInput, params: SimParams, kind: 
         const next = { ...rolls, [stat]: rolls[stat] + step }
         // The rolls left after this one must still be able to fill every piece's substats
         if (unfilled(next) > Math.max(left - step, unfilled(rolls) - step)) continue
-        const score = input.score(extraFor(input, next, kind))
+        const score = input.score(extraFor(input, next, kind, params))
         const gain = params.lookahead ? (score - current) / step : score
         if (!best || gain > best.gain) best = { stat, step, score, gain }
       }
@@ -148,7 +157,7 @@ function shortlist(candidates: DamageScoreInput[], params: SimParams): number[] 
   return candidates
     .map((candidate, index) => {
       const even = Object.fromEntries(candidate.stats.map((stat) => [stat, params.goal / candidate.stats.length]))
-      return { index, score: candidate.score(extraFor(candidate, even, 'average')) }
+      return { index, score: candidate.score(extraFor(candidate, even, 'average', params)) }
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, MAX_BENCHMARKED)
@@ -165,16 +174,16 @@ export function benchmarkBuilds(input: DamageScoreInput, params: DamageScorePara
     if (!best || benchmark.score > best.benchmark.score) best = { index, benchmark }
   }
   const candidate = candidates[best!.index]
-  const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max'): SimulatedBuild => {
-    const extra = extraFor(candidate, simulated.rolls, kind)
+  const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max', sim: SimParams): SimulatedBuild => {
+    const extra = extraFor(candidate, simulated.rolls, kind, sim)
     return { ...simulated, damage: damageOf(candidate)(extra), extra }
   }
   return {
     ...(variants.length > 0 ? { variant: best!.index } : {}),
     mains: candidate.mains,
-    baseline: withExtra(simulateRolls(candidate, NO_ROLLS, 'average'), 'average'),
-    benchmark: withExtra(best!.benchmark, 'average'),
-    perfect: withExtra(simulateRolls(candidate, params.perfect, 'max'), 'max'),
+    baseline: withExtra(simulateRolls(candidate, NO_ROLLS, 'average'), 'average', NO_ROLLS),
+    benchmark: withExtra(best!.benchmark, 'average', params.benchmark),
+    perfect: withExtra(simulateRolls(candidate, params.perfect, 'max'), 'max', params.perfect),
   }
 }
 
@@ -239,7 +248,7 @@ export function damageScore(input: DamageScoreInput, params: DamageScoreParams, 
 // once the gear changes it no longer shows. A cache only, so it isn't in backups.
 
 // Scores worked out with other rules than today's (no version: before Dec 29 2026) don't show either
-const SCORE_VERSION = 27
+export const SCORE_VERSION = 28
 
 type RememberedScores = Record<string, { version?: number, gear: string, percent: number, rating: string, ofBenchmark?: number }>
 

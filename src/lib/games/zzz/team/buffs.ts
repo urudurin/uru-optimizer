@@ -56,7 +56,7 @@ export type ZzzBuffContext = {
 }
 
 // Effects on the enemy rather than the agent, in percent (damage/damage.ts EnemyDebuffs)
-export type EnemyDebuffKey = 'defShred' | 'resShred' | 'dmgTaken' | 'stunBonus' | 'directDmg'
+export type EnemyDebuffKey = 'defShred' | 'resShred' | 'dmgTaken' | 'stunBonus' | 'directDmg' | 'stunAlways'
 
 export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
   defShred: 'enemy DEF shred',
@@ -64,6 +64,7 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
   dmgTaken: 'enemy DMG taken',
   stunBonus: 'enemy stun multiplier',
   directDmg: 'direct DMG',
+  stunAlways: 'stun multiplier, stunned or not',
 }
 
 // DMG Bonus for some hits only, counted in rotation damage (damage/damage.ts KindBonus)
@@ -167,6 +168,16 @@ const catsGaze = (c: ZzzBuffContext) => {
     ? [240, 280, 320, 360, 400, 440, 480][c.giver.levels.core] + (m2 ? 300 : 0)
     : 0
 }
+// Seed's Vanguard is the Attack agent with the highest initial ATK
+const isVanguard = (c: ZzzBuffContext) => c.receiver.specialty === 'Attack'
+const needsVanguard = (c: ZzzBuffContext) => (isVanguard(c) ? undefined : 'Only for an Attack agent, her Vanguard')
+const yuzuhaQualifies = (c: ZzzBuffContext) =>
+  others(c).some((m) => m.specialty === 'Anomaly' || (c.giver.faction !== undefined && m.faction === c.giver.faction))
+const needsYuzuha = (c: ZzzBuffContext) => (yuzuhaQualifies(c) ? undefined : 'Needs an Anomaly agent or Spook Shack member')
+const yuzuhaAnomaly = (c: ZzzBuffContext) =>
+  switchOn(c) && yuzuhaQualifies(c)
+    ? Math.min(20, 0.2 * Math.max(0, c.giverStats.anomalyMastery - 100)) * (c.giver.mindscape >= 1 ? 1.3 : 1)
+    : 0
 const cissiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Stun' || m.element === 'Electric')
 const promeiaQualifies = (c: ZzzBuffContext) => others(c).some((m) => m.specialty === 'Anomaly' || m.specialty === 'Support')
 
@@ -186,7 +197,7 @@ const WELLSPRING: ZzzTeamBuff = {
 const guardianAriaDef = ({ giver, giverStats }: ZzzBuffContext) =>
   Math.min(440 + 30 * giver.levels.special, (44 + 3 * giver.levels.special) * Math.max(0, giverStats.hp - 16000) / 1000)
 
-export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
+const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Astra Yao: Idyllic Cadenza after her EX Special or Chain Attack
   '1311': [
     {
@@ -365,10 +376,10 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   '1361': [
     {
       id: 'trigger-stun',
-      label: 'Core Skill: the stunned enemy\'s stun multiplier +35% after her Aftershocks hit (genshin-optimizer)',
-      stat: 'stunBonus',
+      label: 'Core Skill: the enemy\'s stun multiplier +35% after her Aftershocks hit, stunned or not (+20% more at Mindscape 1)',
+      stat: 'stunAlways',
       toggle: { kind: 'switch', label: 'Aftershock hit' },
-      value: (c) => (switchOn(c) ? [20, 22.5, 25, 27.5, 30, 32.5, 35][c.giver.levels.core] : 0),
+      value: (c) => (switchOn(c) ? [20, 22.5, 25, 27.5, 30, 32.5, 35][c.giver.levels.core] + (c.giver.mindscape >= 1 ? 20 : 0) : 0),
       confidence: 'sourced',
     },
     {
@@ -388,7 +399,8 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Additional Ability: Aftershock DMG while the enemy is in her Binding Trap',
       stat: 'aftershockDmg',
       toggle: { kind: 'switch', label: 'Binding Trap' },
-      value: (c) => (switchOn(c) ? 30 : 0),
+      // Mindscape 6 makes it count for every hit instead (MINDSCAPE_BUFFS)
+      value: (c) => (switchOn(c) && c.giver.mindscape < 6 ? 30 : 0),
       confidence: 'sourced',
     },
   ],
@@ -404,10 +416,10 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'nangong-misstep',
-      label: 'Additional Ability: Misstep, the enemy\'s stun multiplier +30% (after her Basic Attack\'s third hit or Ultimate)',
+      label: 'Additional Ability: Misstep, the enemy\'s stun multiplier +30%, +60% at Mindscape 2 (after her Basic Attack\'s third hit or Ultimate)',
       stat: 'stunBonus',
       toggle: { kind: 'switch', label: 'Misstep' },
-      value: (c) => (switchOn(c) ? 30 : 0),
+      value: (c) => (switchOn(c) ? (c.giver.mindscape >= 2 ? 60 : 30) : 0),
       confidence: 'confirmed',
     },
   ],
@@ -416,10 +428,10 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   '1571': [
     {
       id: 'norma-tech-divide',
-      label: 'Additional Ability: Tech Divide, the enemy\'s stun multiplier +3% per stack (up to 10)',
+      label: 'Additional Ability: Tech Divide, the enemy\'s stun multiplier +3% per stack (up to 10; +6% at Mindscape 2)',
       stat: 'stunBonus',
       toggle: { kind: 'stacks', label: 'Tech Divide stacks (max 10)', max: () => 10 },
-      value: (c) => (typeof c.setting === 'number' ? 3 * c.setting : 0),
+      value: (c) => (typeof c.setting === 'number' ? (c.giver.mindscape >= 2 ? 6 : 3) * c.setting : 0),
       confidence: 'confirmed',
     },
     {
@@ -476,7 +488,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Ben
   '1121': [{
     id: 'ben-ability-crit',
-    label: 'Additional Ability: CRIT Rate +16% while he shields, with 3 Fire or Belobog agents in the squad',
+    label: 'Additional Ability: CRIT Rate +16% while he shields, with another Fire or Belobog agent in the squad',
     stat: ZzzStats.CRIT_RATE,
     toggle: { kind: 'switch', label: 'Shield up' },
     value: (c) => (switchOn(c) && abilityCount(c.squad, 'Fire', 'BelebogHeavyIndustries') >= 3 ? 16 : 0),
@@ -566,7 +578,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Koleda
   '1101': [{
     id: 'koleda-chain-dmg',
-    label: 'Additional Ability: Chain Attack DMG +35% per EX Special debuff (up to 2) on a stunned enemy, with 3 Fire, Belobog, Rupture or Armorer agents',
+    label: 'Additional Ability: Chain Attack DMG +35% per EX Special debuff (up to 2) on a stunned enemy, with another Fire, Belobog, Rupture or Armorer agent',
     stat: 'chainDmg',
     toggle: { kind: 'stacks', label: 'EX Special debuffs on a stunned enemy (max 2)', max: () => 2 },
     value: (c) => typeof c.setting === 'number' && abilityCount(c.squad, 'Fire', 'BelebogHeavyIndustries', ['Rupture', 'Armorer']) >= 3 ? 35 * c.setting : 0,
@@ -588,7 +600,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     {
       id: 'lighter-elation',
       label:
-        'Additional Ability: Fire and Ice DMG +1.25% per Elation stack (20), +0.25% per stack per 10 of his Impact above 170 (up to 75%), with 2 Attack or Sons of Calydon agents',
+        'Additional Ability: Fire and Ice DMG +1.25% per Elation stack (20), +0.25% per stack per 10 of his Impact above 170 (up to 75%), with another Attack or Sons of Calydon agent',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: '20 Elation stacks' },
       value: (c) => {
@@ -684,7 +696,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'lycaon-stun',
-      label: 'Additional Ability: the stunned enemy\'s stun multiplier +35%, with 3 Ice, Victoria Housekeeping or Anomaly agents',
+      label: 'Additional Ability: the stunned enemy\'s stun multiplier +35%, with another Ice, Victoria Housekeeping or Anomaly agent',
       stat: 'stunBonus',
       value: (c) => (abilityCount(c.squad, 'Ice', 'VictoriaHousekeepingCo', ['Anomaly']) >= 3 ? 35 : 0),
       blockedBy: (c) =>
@@ -706,7 +718,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     confidence: 'sourced',
   }, {
     id: 'panyinhu-dmg-taken',
-    label: 'Additional Ability: the enemy takes 20% more DMG with Depleted Qi (+10% at Mindscape 1), with 2 Rupture or Yunkui Summit agents',
+    label: 'Additional Ability: the enemy takes 20% more DMG with Depleted Qi (+10% at Mindscape 1), with another Rupture or Yunkui Summit agent',
     stat: 'dmgTaken',
     toggle: { kind: 'switch', label: 'Depleted Qi' },
     value: (c) => switchOn(c) && abilityCount(c.squad, '', 'YunkuiSummit', ['Rupture']) >= 2 ? 20 + (c.giver.mindscape >= 1 ? 10 : 0) : 0,
@@ -716,7 +728,7 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Piper
   '1281': [{
     id: 'piper-dmg',
-    label: 'Additional Ability: squad DMG +18% at 20 Power, with 4 Anomaly, Physical or Sons of Calydon members counted',
+    label: 'Additional Ability: squad DMG +18% at 20 Power, with another Anomaly, Physical or Sons of Calydon member',
     stat: ZzzStats.ELEMENT_DMG,
     toggle: { kind: 'switch', label: '20 Power' },
     value: (c) => (switchOn(c) && abilityCount(c.squad, 'Physical', 'SonsOfCalydon', ['Anomaly']) >= 4 ? 18 : 0),
@@ -1162,7 +1174,8 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Direct Strike, her partner\'s ATK +1,000',
       stat: ZzzStats.ATK,
       toggle: { kind: 'switch', label: 'Direct Strike partner' },
-      value: (c) => (switchOn(c) ? [100, 225, 350, 475, 600, 725, 1000][c.giver.levels.core] : 0),
+      value: (c) => (switchOn(c) && isVanguard(c) ? [100, 225, 350, 475, 600, 725, 1000][c.giver.levels.core] : 0),
+      blockedBy: needsVanguard,
       confidence: 'sourced',
     },
     {
@@ -1170,7 +1183,17 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Core Skill: Direct Strike, her partner\'s CRIT DMG +30%',
       stat: ZzzStats.CRIT_DMG,
       toggle: { kind: 'switch', label: 'Direct Strike partner' },
-      value: (c) => (switchOn(c) ? [15, 17.5, 20, 22.5, 25, 27.5, 30][c.giver.levels.core] : 0),
+      value: (c) => (switchOn(c) && isVanguard(c) ? [15, 17.5, 20, 22.5, 25, 27.5, 30][c.giver.levels.core] : 0),
+      blockedBy: needsVanguard,
+      confidence: 'sourced',
+    },
+    {
+      id: 'seed-vanguard-besiege',
+      label: 'Core Skill: Besiege, her partner\'s DMG +25%',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: { kind: 'switch', label: 'Besiege' },
+      value: (c) => (switchOn(c) && isVanguard(c) ? [12.5, 14.5, 16.5, 18.5, 20.5, 22.5, 25][c.giver.levels.core] : 0),
+      blockedBy: needsVanguard,
       confidence: 'sourced',
     },
     {
@@ -1178,8 +1201,8 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Mindscape 2: her partner ignores 20% of the enemy\'s DEF with Besiege',
       stat: 'defShred',
       toggle: { kind: 'switch', label: 'Besiege' },
-      value: (c) => (switchOn(c) && c.giver.mindscape >= 2 ? 20 : 0),
-      blockedBy: needsMindscape(2),
+      value: (c) => (switchOn(c) && isVanguard(c) && c.giver.mindscape >= 2 ? 20 : 0),
+      blockedBy: (c) => needsVanguard(c) ?? needsMindscape(2)(c),
       confidence: 'sourced',
     },
   ],
@@ -1207,7 +1230,17 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
         'Additional Ability: attribute anomalies +0.2% per point of her Anomaly Mastery above 100 (up to 20%, x1.3 at Mindscape 1), a multiplier of their own',
       stat: 'anomalyBuff',
       toggle: { kind: 'switch', label: 'Tanuki Wish' },
-      value: (c) => (switchOn(c) ? Math.min(20, 0.2 * Math.max(0, c.giverStats.anomalyMastery - 100)) * (c.giver.mindscape >= 1 ? 1.3 : 1) : 0),
+      value: yuzuhaAnomaly,
+      blockedBy: needsYuzuha,
+      confidence: 'sourced',
+    },
+    {
+      id: 'yuzuha-disorder',
+      label: 'Additional Ability: the same for Disorder DMG',
+      stat: 'disorderBuff',
+      toggle: { kind: 'switch', label: 'Tanuki Wish' },
+      value: yuzuhaAnomaly,
+      blockedBy: needsYuzuha,
       confidence: 'sourced',
     },
     {
@@ -1274,6 +1307,119 @@ export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
 // By disc set id (the slugified name, data/sets.ts), checked against the in-game text (Dec 30 2026, genshin-optimizer's
 // disc_<Set>_gen.json). Yunkui Tales isn't one: its Sheer DMG is the wearer's only, though genshin-optimizer's sheet gives
 // it to the squad
+// What the squad gets from Mindscapes that the kits above lacked (Dec 30 2026, in-game text; damage/mindscapes.ts has the agent's own)
+type MindscapeBuff = Omit<ZzzTeamBuff, 'id' | 'label' | 'value' | 'toggle' | 'confidence'> & { onlyFor?: (c: ZzzBuffContext) => string | undefined }
+const mindscapeBuff = (id: string, level: number, label: string, toggle: string | [string, number], amount: number, rest: MindscapeBuff): ZzzTeamBuff => {
+  const { onlyFor, ...buff } = rest
+  return {
+    ...buff,
+    id: `${id}-squad-m${level}`,
+    label: `Mindscape ${level}: ${label}`,
+    toggle: typeof toggle === 'string' ? { kind: 'switch', label: toggle } : { kind: 'stacks', label: toggle[0], max: () => toggle[1] },
+    // amount is per stack for stacks
+    value: (c) => (switchOn(c) && c.giver.mindscape >= level && !onlyFor?.(c) ? amount * (typeof toggle === 'string' ? 1 : Number(c.setting)) : 0),
+    blockedBy: (c) => needsMindscape(level)(c) ?? onlyFor?.(c),
+    confidence: 'sourced',
+  }
+}
+
+const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '1071': [mindscapeBuff('caesar', 1, 'the enemy\'s RES -15% around whoever has her shield', 'Shielded by Caesar', 15, { stat: 'resShred' })],
+  '1211': [mindscapeBuff('rina', 6, 'Electric DMG +15% after her EX Special, Chain Attack or Ultimate', 'After her EX Special', 15, {
+    stat: ZzzStats.ELEMENT_DMG,
+    element: 'Electric',
+  })],
+  '1131': [mindscapeBuff('soukaku', 4, 'the enemy\'s Ice RES -10% after Fly the Flag', 'Hit by Fly the Flag', 10, { stat: 'resShred', element: 'Ice' })],
+  '1181': [mindscapeBuff('grace', 2, 'the enemy\'s Electric RES -8.5% after a grenade', 'Grenade hit', 8.5, { stat: 'resShred', element: 'Electric' })],
+  '1061': [
+    mindscapeBuff('corin', 2, 'the enemy\'s Physical RES -0.5% per hit (up to 20)', ['Hits (max 20)', 20], 0.5, { stat: 'resShred', element: 'Physical' }),
+  ],
+  '1171': [mindscapeBuff('burnice', 2, 'PEN Ratio +4% per Thermal Penetration (up to 5)', ['Thermal Penetration (max 5)', 5], 4, { stat: ZzzStats.PEN_RATIO })],
+  '1221': [mindscapeBuff('yanagi', 4, 'PEN Ratio +16% against Exposed enemies', 'Exposed', 16, { stat: ZzzStats.PEN_RATIO })],
+  '1261': [
+    {
+      id: 'jane-squad-assault-crit',
+      label: 'Core Skill: Assault can CRIT against Gnawed enemies, its CRIT Rate from her Anomaly Proficiency, CRIT DMG 50% (100% at Mindscape 2)',
+      stat: 'anomalies',
+      element: 'Physical',
+      valueLabel: 'Assault CRIT Rate',
+      toggle: { kind: 'switch', label: 'Gnawed' },
+      value: (c) => {
+        if (!switchOn(c) || c.receiver.specialty !== 'Anomaly') return 0
+        const core = c.giver.levels.core
+        const perAp = [0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16][core]
+        return Math.min(100, [20, 25, 28, 31, 34, 37, 40][core] + perAp * c.giverStats.anomalyProficiency)
+      },
+      blockedBy: onlyAnomaly,
+      anomalies: (critRate, giver) => ({ assault: { critRate, critDmg: giver.mindscape >= 2 ? 100 : 50 } }),
+      confidence: 'sourced',
+    },
+    mindscapeBuff('jane', 4, 'attribute anomaly DMG +18% after an Assault or Disorder', 'After Assault or Disorder', 18, {
+      stat: 'anomalies',
+      onlyFor: onlyAnomaly,
+      anomalies: (dmg) => ({ anomaly: { dmg } }),
+    }),
+  ],
+  '1351': [mindscapeBuff('pulchra', 6, 'her Binding Trap\'s 30% counts for every hit', 'Binding Trap', 30, { stat: ZzzStats.ELEMENT_DMG })],
+  '1401': [
+    mindscapeBuff('alice', 1, 'the enemy\'s DEF -20% after her Assault', 'After an Assault', 20, { stat: 'defShred' }),
+    mindscapeBuff('alice', 2, 'Assault and Physical Disorder DMG +15% (a multiplier of its own)', 'Counted', 15, {
+      stat: 'anomalies',
+      element: 'Physical',
+      onlyFor: onlyAnomaly,
+      anomalies: (buff) => ({ assault: { buff }, disorder: { buff } }),
+    }),
+  ],
+  '1561': [mindscapeBuff('velina', 1, 'Windswept ignores 20% Wind RES', 'Counted', 20, {
+    stat: 'anomalies',
+    element: 'Wind',
+    onlyFor: onlyAnomaly,
+    anomalies: (resIgnore) => ({ wind: { resIgnore } }),
+  })],
+  // One Sugar Point per 0.4s charged, so usually 2 shells
+  '1411': [{
+    ...mindscapeBuff('yuzuha', 6, 'Disorder multiplier +105% per shell that hit (up to 3)', ['Shells (max 3)', 3], 105, {
+      stat: 'anomalies',
+      valueLabel: 'Disorder multiplier',
+      onlyFor: onlyAnomaly,
+      anomalies: (add) => ({ disorder: { add } }),
+    }),
+    toggle: { kind: 'stacks', label: 'Shells (max 3)', max: () => 3, start: () => 2 },
+  }],
+  '1571': [mindscapeBuff('norma', 1, 'the enemy\'s RES -15% after a warhead hits', 'Warhead hit', 15, { stat: 'resShred' })],
+  '1511': [
+    mindscapeBuff('nangong', 1, 'the enemy\'s RES -18% after her Basic Attack or EX Special', 'After her Basic or EX Special', 18, { stat: 'resShred' }),
+  ],
+  '1581': [
+    mindscapeBuff('remielle', 1, 'attribute anomaly DMG +10% in Phase Flow', 'Phase Flow', 10, {
+      stat: 'anomalies',
+      onlyFor: onlyAnomaly,
+      anomalies: (dmg) => ({ anomaly: { dmg } }),
+    }),
+    mindscapeBuff('remielle', 2, 'Refringe Coefficient +20%, and anomalies ignore 15% DEF', 'Prismatic', 20, {
+      stat: 'anomalies',
+      onlyFor: onlyAnomaly,
+      anomalies: (buff) => ({ anomaly: { buff, defIgnore: 15 } }),
+    }),
+  ],
+  // Claret's Remnant Edge: every Armorer in the squad
+  '1611': [{
+    id: 'claret-remnant-edge',
+    label: 'Additional Ability: Armorers\' Laceration DMG +25% after a Maim, with another Stun, Armorer or Electric agent',
+    stat: 'lacerationDmg',
+    toggle: { kind: 'switch', label: 'Remnant Edge' },
+    value: (c) => (switchOn(c) && c.receiver.specialty === 'Armorer' ? 25 : 0),
+    blockedBy: () => 'Only for Armorer agents',
+    confidence: 'sourced',
+  }],
+}
+
+export const AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = Object.fromEntries(
+  [...new Set([...Object.keys(CORE_AGENT_BUFFS), ...Object.keys(MINDSCAPE_BUFFS)])].map((
+    id,
+  ) => [id, [...(CORE_AGENT_BUFFS[id] ?? []), ...(MINDSCAPE_BUFFS[id] ?? [])]]),
+)
+
 export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
   'swing-jazz': [{
     id: 'swing-jazz',

@@ -44,6 +44,8 @@ export const WEAPON_SCREEN_PASSIVES: Record<string, ScreenPassive> = {
   // ATK bonus of 1.2% of Max HP
   PrimordialJadeCutter: { confidence: 'sourced', apply: (s, r) => ({ atk: (s.hp ?? 0) * byRefinement(1.2, 0.3, r) / 100 }) },
   // ATK bonus of 0.8% of Max HP
+  // ATK bonus of 52% of Elemental Mastery
+  StaffOfTheScarletSands: { confidence: 'sourced', apply: (s, r) => ({ atk: (s.elementalMastery ?? 0) * byRefinement(52, 13, r) / 100 }) },
   StaffOfHoma: { confidence: 'sourced', apply: (s, r) => ({ atk: (s.hp ?? 0) * byRefinement(0.8, 0.2, r) / 100 }) },
   MistsplitterReforged: allElemental,
   SkywardAtlas: allElemental,

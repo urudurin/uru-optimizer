@@ -85,4 +85,6 @@ export const FACTIONS: Record<string, Faction> = {
   '1631': 'CriminalInvestigationSpecialResponseTeam', // Severian
   '1641': 'KrampusComplianceAuthority', // Phoenix
   '1651': 'UnknownRealm', // Kafka
+  '1601': 'RoscaeliferExternalStrategyDepartment', // Sunbringer (pull request 3366, Dec 30 2026)
+  '1661': 'UnknownRealm', // Robin (the same)
 }

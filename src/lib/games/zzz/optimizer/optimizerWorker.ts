@@ -5,7 +5,7 @@ import { loadZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { wEngineAtBuild } from 'lib/games/zzz/data/wEngineLevels'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import {
-  optimizeDiscs,
+  optimizeAnySet,
   type OptimizerOutcome,
   type OptimizerRequest,
 } from 'lib/games/zzz/optimizer/discOptimizer'
@@ -38,7 +38,7 @@ export async function zzzDiscSearchWorker(e: MessageEvent<ZzzDiscWorkerInput>) {
   let outcome: OptimizerOutcome
   try {
     outcome = agent && (wEngine || !wEngineId)
-      ? optimizeDiscs({
+      ? optimizeAnySet({
         ...rest,
         agent: { ...agent, level: agentLevel, base: agentBase },
         wEngine,

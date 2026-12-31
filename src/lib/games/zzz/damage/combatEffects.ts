@@ -12,6 +12,7 @@ import {
   SET_EFFECTS,
   W_ENGINE_EFFECTS,
 } from 'lib/games/zzz/damage/gearEffects'
+import { MINDSCAPE_EFFECTS } from 'lib/games/zzz/damage/mindscapes'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import {
   type SkillLevels,
@@ -63,6 +64,8 @@ export type ZzzCombatEffect = {
   offByDefault?: boolean,
   // Starts on only with a squadmate of this attribute (or no squad picked yet)
   onWithElement?: string,
+  // Where stacks start with these squadmates (their specialties), once a squad is picked (Hugo's Stun agents)
+  startWith?: (specialties: string[]) => number,
   // Mindscape it needs
   minMindscape?: number,
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
@@ -80,6 +83,10 @@ export type ZzzCombatEffect = {
   defIgnore?: (context: ZzzCombatContext) => number,
   // Points on the enemy's stun multiplier (Nangong Yu's Misstep), added to the team's
   stunBonus?: (context: ZzzCombatContext) => number,
+  // The same, but on an enemy that isn't stunned too (Trigger)
+  stunAlways?: (context: ZzzCombatContext) => number,
+  // Percent on some hits' multiplier once CRIT Rate reaches a value, checked on every build (Evelyn)
+  critScale?: { atLeast: number, hits: HitScoped },
   // Points on direct DMG, next to Windswept's (Roxy), added to the team's
   directDmg?: (context: ZzzCombatContext) => number,
   // DMG Bonus of one skill's hits that grows with a stat, by skill key (damage.ts BonusFromStat)
@@ -152,7 +159,9 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
   const scale: HitScoped = {}
   for (const skill of SCREENSHOT_SKILL_KEYS['1601'] ?? []) {
     const share = SUNBRINGER_EMBERMARK_SKILLS.includes(skill) ? 0.6 : skill === 'Maim' ? 0.4 : mindscape >= 2 ? 0.3 : 0
-    if (share) scale[skill] = 1 + share * more
+    // Mindscape 6: "This Wish" bursts 80% of its own Embermark a second time
+    const again = mindscape >= 6 && skill === 'UltimateThisWishShallReshapeTheWorld' ? 1.8 : 1
+    if (share) scale[skill] = 1 + share * more * again
   }
   return scale
 }
@@ -169,7 +178,7 @@ const SIGRID_EXTRA = 'ConvergingSpearExtra'
 const SIGRID_UNBRIDLED = ['BasicAttackFrostTippedSpear:3', 'exSpecial', 'assistFollowUp', 'chain', 'ult', 'dodgeCounter']
 
 // By agent id
-export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
+const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Miyabi
   '1091': [
     {
@@ -181,7 +190,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'miyabi-ability',
-      label: 'Additional Ability: Shimotsuki DMG +60% with 3 Support, Anomaly or Section 6 agents in the squad',
+      label: 'Additional Ability: Shimotsuki DMG +60% with another Support, Anomaly or Section 6 agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       skills: () => ({ BasicAttackShimotsuki: 60 }),
       confidence: 'sourced',
@@ -1096,7 +1105,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'anton-ability-shock',
-      label: 'Additional Ability: Shock +45% (a multiplier of its own) in Burst Mode, with 3 Electric or Belobog agents in the squad',
+      label: 'Additional Ability: Shock +45% (a multiplier of its own) in Burst Mode, with another Electric or Belobog agent in the squad',
       toggle: { kind: 'switch', label: 'Burst Mode, squad qualifies' },
       anomalies: () => ({ shock: { buff: 45 } }),
       confidence: 'sourced',
@@ -1207,7 +1216,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'ben-ability-crit',
-      label: 'Additional Ability: CRIT Rate +16% for the squad while shielded, with 3 Fire or Belobog agents in the squad',
+      label: 'Additional Ability: CRIT Rate +16% for the squad while shielded, with another Fire or Belobog agent in the squad',
       toggle: { kind: 'switch', label: 'Shielded, squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 16 }],
       confidence: 'sourced',
@@ -1234,8 +1243,8 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'billy-ability',
-      label: 'Additional Ability: Ultimate DMG +50% per stack (up to 2), with 3 Physical or Cunning Hares agents in the squad',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+      label: 'Additional Ability: Ultimate DMG +50% per Chain Attack before it (up to 2), with another Physical or Cunning Hares agent in the squad',
+      toggle: { kind: 'stacks', label: 'Chain Attacks before the Ultimate', max: 2, start: 1 },
       kinds: ({ setting }) => ({ ult: 50 * Number(setting) }),
       confidence: 'sourced',
     },
@@ -1338,7 +1347,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'corin-ability',
-      label: 'Additional Ability: DMG +35% against a stunned enemy, with 3 Physical or Victoria Housekeeping agents in the squad',
+      label: 'Additional Ability: DMG +35% against a stunned enemy, with another Physical or Victoria Housekeeping agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: ({ enemyStunned }) => [{ stat: ZzzStats.ELEMENT_DMG, value: enemyStunned ? 35 : 0 }],
       confidence: 'sourced',
@@ -1363,9 +1372,10 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'dialyn-ability',
-      label: 'Additional Ability: CRIT DMG +50%, and squad DMG +40% with Overwhelmingly Positive',
+      label: 'Additional Ability: EX Special CRIT DMG +50%, and squad DMG +40% with Overwhelmingly Positive',
       toggle: { kind: 'switch', label: 'Squad qualifies, Overwhelmingly Positive' },
-      stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 50 }, { stat: ZzzStats.ELEMENT_DMG, value: 40 }],
+      kindCritDmg: () => ({ exSpecial: 50 }),
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 40 }],
       confidence: 'sourced',
     },
     {
@@ -1410,7 +1420,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'ellen-ability',
-      label: 'Additional Ability: Ice DMG +3% per Ice attack (up to 10), with 3 Ice or Victoria Housekeeping agents in the squad',
+      label: 'Additional Ability: Ice DMG +3% per Ice attack (up to 10), with another Ice or Victoria Housekeeping agent in the squad',
       toggle: { kind: 'stacks', label: 'Ice attacks', max: 10 },
       stats: ({ setting }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 3 * Number(setting) }],
       confidence: 'sourced',
@@ -1467,8 +1477,8 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'evelyn-ability-multiplier',
       label: 'Additional Ability: Chain Attacks and Ultimates deal x1.25 at 80% CRIT Rate or more, with a Stun or Support agent',
-      toggle: { kind: 'switch', label: 'CRIT Rate 80%+, squad qualifies' },
-      hitScale: () => ({ chain: 1.25, ult: 1.25 }),
+      toggle: { kind: 'switch', label: 'Squad qualifies' },
+      critScale: { atLeast: 80, hits: { chain: 25, ult: 25 } },
       confidence: 'sourced',
     },
     {
@@ -1499,19 +1509,21 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1201': [
     {
       id: 'harumasa-core-crit',
-      label: 'Core Skill: Hiten no Tsuru Slash and Ultimate CRIT Rate +25%',
+      label: 'Core Skill: Hiten no Tsuru Slash, Chasing Thunder and Ultimate CRIT Rate +25%',
       kindCritRate: ({ core }) => ({
         DashAttackHitenNoTsuruSlash: [10.6, 13, 15.4, 17.8, 20.2, 22.6, 25][core],
+        ChasingThunder: [10.6, 13, 15.4, 17.8, 20.2, 22.6, 25][core],
         ult: [10.6, 13, 15.4, 17.8, 20.2, 22.6, 25][core],
       }),
       confidence: 'sourced',
     },
     {
       id: 'harumasa-core-crit-dmg',
-      label: 'Core Skill: Hiten no Tsuru Slash and Ultimate CRIT DMG +12% per Gleaming Edge (up to 6)',
+      label: 'Core Skill: Hiten no Tsuru Slash, Chasing Thunder and Ultimate CRIT DMG +12% per Gleaming Edge (up to 6)',
       toggle: { kind: 'stacks', label: 'Gleaming Edge', max: 6 },
       kindCritDmg: ({ setting, core }) => ({
         DashAttackHitenNoTsuruSlash: [6, 7, 8, 9, 10, 11, 12][core] * Number(setting),
+        ChasingThunder: [6, 7, 8, 9, 10, 11, 12][core] * Number(setting),
         ult: [6, 7, 8, 9, 10, 11, 12][core] * Number(setting),
       }),
       confidence: 'sourced',
@@ -1552,21 +1564,24 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'hugo-core-totalize',
       label:
-        'Core Skill: Totalize, on a stunned enemy his EX Special and Ultimate deal x(10 + 2.8 per second of stun left up to 5, + 1 per second after that up to 15)',
+        'Core Skill: Totalize, on a stunned enemy the last hit of his EX Special and Ultimate gets +1,000% of ATK, +280% per second of stun left up to 5 and +100% per second after that up to 15',
       toggle: { kind: 'stacks', label: 'Seconds of stun left', max: 15 },
-      hitScale: ({ setting, enemyStunned, core }): HitScoped => {
+      // Points on the multiplier: the text says it "increases by 1,000%", up to 3,400% in all (a real factor reads "increases to 125% of the
+      // original value", Evelyn). genshin-optimizer multiplies by 34 instead
+      hitAdd: ({ setting, enemyStunned, core }): HitScoped => {
         if (!enemyStunned) return {}
         const left = Number(setting)
-        const scale = [5, 5.83, 6.67, 7.5, 8.33, 9.17, 10][core] + [1.4, 1.63, 1.87, 2.1, 2.33, 2.57, 2.8][core] * Math.min(left, 5)
+        const add = [5, 5.83, 6.67, 7.5, 8.33, 9.17, 10][core] + [1.4, 1.63, 1.87, 2.1, 2.33, 2.57, 2.8][core] * Math.min(left, 5)
           + [0.5, 0.58, 0.67, 0.75, 0.83, 0.92, 1][core] * Math.max(0, Math.min(left, 15) - 5)
-        return { exSpecial: scale, ult: scale }
+        return { 'EXSpecialAttackSoulHunterPunishment:1': add * 100, 'UltimateBlaspheme:0': add * 100 }
       },
       confidence: 'sourced',
     },
     {
       id: 'hugo-core-atk',
       label: 'Core Skill: ATK +300 with one Stun agent in the squad, +900 with two',
-      toggle: { kind: 'stacks', label: 'Stun agents in the squad', max: 2 },
+      toggle: { kind: 'stacks', label: 'Stun agents in the squad', max: 2, start: 1 },
+      startWith: (specialties) => specialties.filter((specialty) => specialty === 'Stun').length,
       stats: (
         { setting, core },
       ) => [{ stat: ZzzStats.ATK, value: [0, [25, 50, 80, 120, 180, 270, 300][core], [75, 150, 240, 360, 540, 810, 900][core]][Math.min(2, Number(setting))] }],
@@ -1612,9 +1627,9 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'hugo-m6-unstunned',
-      label: 'Mindscape 6: his EX Special deals x10 on an enemy that isn\'t stunned',
+      label: 'Mindscape 6: the last hit of his EX Special gets +1,000% of ATK on an enemy that isn\'t stunned',
       minMindscape: 6,
-      hitScale: ({ enemyStunned }): HitScoped => (enemyStunned ? {} : { exSpecial: 10 }),
+      hitAdd: ({ enemyStunned }): HitScoped => (enemyStunned ? {} : { 'EXSpecialAttackSoulHunterPunishment:1': 1000 }),
       confidence: 'sourced',
     },
   ],
@@ -1666,7 +1681,8 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1101': [
     {
       id: 'koleda-ability',
-      label: 'Additional Ability: Chain Attack DMG +35% per EX Special debuff (up to 2) on a stunned enemy, with 3 Fire, Belobog, Rupture or Armorer agents',
+      label:
+        'Additional Ability: Chain Attack DMG +35% per EX Special debuff (up to 2) on a stunned enemy, with another Fire, Belobog, Rupture or Armorer agent',
       toggle: { kind: 'stacks', label: 'EX Special debuffs', max: 2 },
       kinds: ({ setting, enemyStunned }) => ({ chain: enemyStunned ? 35 * Number(setting) : 0 }),
       confidence: 'sourced',
@@ -1692,7 +1708,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'lighter-ability',
       label:
-        'Additional Ability: Fire and Ice DMG +25% at 20 Elation stacks, +0.5% per Impact above 170 (up to 75% in all), with 2 Attack or Sons of Calydon agents',
+        'Additional Ability: Fire and Ice DMG +25% at 20 Elation stacks, +0.5% per Impact above 170 (up to 75% in all), with another Attack or Sons of Calydon agent',
       toggle: { kind: 'switch', label: '20 Elation, squad qualifies' },
       stats: ({ mindscape }) => [
         { stat: ZzzStats.ELEMENT_DMG, value: mindscape >= 2 ? 31.25 : 25 },
@@ -1777,7 +1793,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'lycaon-ability',
-      label: 'Additional Ability: the stunned enemy\'s stun multiplier +35%, with 3 Ice, Victoria Housekeeping or Anomaly agents',
+      label: 'Additional Ability: the stunned enemy\'s stun multiplier +35%, with another Ice, Victoria Housekeeping or Anomaly agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stunBonus: () => 35,
       confidence: 'sourced',
@@ -1837,9 +1853,9 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'nekomata-ability',
-      label: 'Additional Ability: EX Special DMG +35% per Assault inflicted (up to 2), with 3 Support, Physical or Cunning Hares agents',
+      label: 'Additional Ability: EX Special and Dodge Counter DMG +35% per Assault inflicted (up to 2), with another Support, Physical or Cunning Hares agent',
       toggle: { kind: 'stacks', label: 'Assaults inflicted', max: 2 },
-      kinds: ({ setting }) => ({ exSpecial: 35 * Number(setting) }),
+      kinds: ({ setting }) => ({ exSpecial: 35 * Number(setting), dodgeCounter: 35 * Number(setting) }),
       confidence: 'sourced',
     },
     {
@@ -1871,7 +1887,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1281': [
     {
       id: 'piper-ability',
-      label: 'Additional Ability: squad DMG +18% at 20 Power, with 4 Anomaly, Physical or Sons of Calydon members counted',
+      label: 'Additional Ability: squad DMG +18% at 20 Power, with another Anomaly, Physical or Sons of Calydon member',
       toggle: { kind: 'switch', label: '20 Power, squad qualifies' },
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 18 }],
       confidence: 'sourced',
@@ -2036,6 +2052,21 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       resIgnore: () => 15,
       confidence: 'sourced',
     },
+    // Mindscapes 4 and 6: in-game text from genshin-optimizer's pull request 3366 (MIT, read Dec 30 2026)
+    {
+      id: 'sunbringer-m4',
+      label: 'Mindscape 4: DMG +10%',
+      minMindscape: 4,
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sunbringer-m6',
+      label: 'Mindscape 6: ignores 15% of the enemy\'s DEF (and a second Emberburst after "This Wish", counted with Emberburst)',
+      minMindscape: 6,
+      defIgnore: () => 15,
+      confidence: 'sourced',
+    },
   ],
   // Robin (the user's screenshots). Her skills' multipliers aren't known yet, so she has no hits to rank by
   '1661': [
@@ -2171,7 +2202,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'phoenix-ability',
-      label: 'Additional Ability: with Sear, anomaly CRIT DMG +15% with 3 Anomaly or Krampus Compliance Authority agents',
+      label: 'Additional Ability: with Sear, anomaly CRIT DMG +15% with another Anomaly or Krampus Compliance Authority agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ anomaly: { critDmg: 15 }, disorder: { critDmg: 15 } }),
       confidence: 'sourced',
@@ -2282,7 +2313,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'soldier11-ability',
-      label: 'Additional Ability: Fire DMG +10% (+22.5% more against a stunned enemy), with 3 Fire or Defense Force agents',
+      label: 'Additional Ability: Fire DMG +10% (+22.5% more against a stunned enemy), with another Fire or Defense Force agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: ({ enemyStunned }) => [{ stat: ZzzStats.ELEMENT_DMG, value: enemyStunned ? 32.5 : 10 }],
       confidence: 'sourced',
@@ -2308,9 +2339,9 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1361': [
     {
       id: 'trigger-core-stun',
-      label: 'Core Skill: the stunned enemy\'s stun multiplier +35% after her Aftershocks hit',
+      label: 'Core Skill: the enemy\'s stun multiplier +35% after her Aftershocks hit, stunned or not',
       toggle: { kind: 'switch', label: 'Aftershock hit' },
-      stunBonus: ({ core }) => [20, 22.5, 25, 27.5, 30, 32.5, 35][core],
+      stunAlways: ({ core }) => [20, 22.5, 25, 27.5, 30, 32.5, 35][core],
       confidence: 'sourced',
     },
     {
@@ -2366,16 +2397,16 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'zhuyuan-core',
       label: 'Core Skill: Enhanced Shotshell hits DMG +40% (+40% more against a stunned enemy)',
-      skills: ({ enemyStunned }) =>
+      skills: ({ enemyStunned, core }) =>
         Object.fromEntries(
           ['BasicAttackPleaseDoNotResist:3', 'BasicAttackPleaseDoNotResist:4', 'BasicAttackPleaseDoNotResist:5', 'DashAttackOverwhelmingFirepower:1']
-            .map((key) => [key, enemyStunned ? 80 : 40]),
+            .map((key) => [key, [20, 23.3, 26.6, 30, 33.3, 36.6, 40][core] * (enemyStunned ? 2 : 1)]),
         ),
       confidence: 'sourced',
     },
     {
       id: 'zhuyuan-ability',
-      label: 'Additional Ability: CRIT Rate +30% after an EX Special, Chain Attack or Ultimate, with 2 Support or Criminal Investigation agents',
+      label: 'Additional Ability: CRIT Rate +30% after an EX Special, Chain Attack or Ultimate, with another Support or Criminal Investigation agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 30 }],
       confidence: 'sourced',
@@ -2436,7 +2467,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'claret-ability-laceration',
-      label: 'Additional Ability: Laceration DMG +25% with Remnant Edge, with 3 Stun, Armorer or Electric agents in the squad',
+      label: 'Additional Ability: Laceration DMG +25% with Remnant Edge, with another Stun, Armorer or Electric agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       laceration: () => 25,
       confidence: 'sourced',
@@ -2469,6 +2500,14 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
 
 export type ZzzAppliedEffect = { effect: ZzzCombatEffect, setting: boolean | number, counted: boolean, reason?: string }
 
+// Each agent's kit with the Mindscapes in damage/mindscapes.ts
+export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = Object.fromEntries(
+  [...new Set([...Object.keys(CORE_KIT_EFFECTS), ...Object.keys(MINDSCAPE_EFFECTS)])].map((id) => [
+    id,
+    [...(CORE_KIT_EFFECTS[id] ?? []), ...(MINDSCAPE_EFFECTS[id] ?? [])],
+  ]),
+)
+
 export type ZzzResolvedCombat = {
   applied: ZzzAppliedEffect[],
   // Stat bonuses as effects for computeStats (ComputeInput.teamEffects)
@@ -2486,6 +2525,9 @@ export type ZzzResolvedCombat = {
   resIgnore: number,
   defIgnore: number,
   stunBonus: number,
+  stunAlways: number,
+  critScale: HitScoped,
+  critScaleAt?: number,
   directDmg: number,
   skillsFromStat: Record<string, BonusFromStat>,
   kindDefIgnore: HitScoped,
@@ -2556,6 +2598,8 @@ export function resolveZzzCombat(
   // The squadmates' attributes
   squadElements: string[] = [],
   levels: SkillLevels = TOP_SKILL_LEVELS,
+  // Their specialties
+  squadSpecialties: string[] = [],
 ): ZzzResolvedCombat {
   const resolved: ZzzResolvedCombat = {
     applied: [],
@@ -2570,6 +2614,8 @@ export function resolveZzzCombat(
     resIgnore: 0,
     defIgnore: 0,
     stunBonus: 0,
+    stunAlways: 0,
+    critScale: {},
     directDmg: 0,
     skillsFromStat: {},
     kindDefIgnore: {},
@@ -2589,7 +2635,8 @@ export function resolveZzzCombat(
   }
   for (const { effect, source } of effectSources(agentId, gear)) {
     const lacksElement = effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement)
-    const setting = settings[effect.id] ?? (lacksElement ? false : defaultEffectSetting(effect))
+    const setting = settings[effect.id]
+      ?? (lacksElement ? false : effect.startWith && squadSpecialties.length > 0 ? effect.startWith(squadSpecialties) : defaultEffectSetting(effect))
     if ((effect.minMindscape ?? 0) > mindscape) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Mindscape ${effect.minMindscape}` })
       continue
@@ -2620,6 +2667,11 @@ export function resolveZzzCombat(
     resolved.resIgnore += effect.resIgnore?.(context) ?? 0
     resolved.defIgnore += effect.defIgnore?.(context) ?? 0
     resolved.stunBonus += effect.stunBonus?.(context) ?? 0
+    resolved.stunAlways += effect.stunAlways?.(context) ?? 0
+    if (effect.critScale) {
+      addScoped(resolved.critScale, effect.critScale.hits)
+      resolved.critScaleAt = effect.critScale.atLeast
+    }
     resolved.directDmg += effect.directDmg?.(context) ?? 0
     Object.assign(resolved.skillsFromStat, effect.skillsFromStat)
     addScoped(resolved.kindDefIgnore, effect.kindDefIgnore?.(context))

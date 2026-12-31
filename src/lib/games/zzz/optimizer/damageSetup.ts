@@ -29,7 +29,7 @@ import type {
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
-import { statScreenConditions } from 'lib/games/zzz/stats/computeStats'
+import { fightingConditions } from 'lib/games/zzz/stats/computeStats'
 import type { ZzzBuffSetting } from 'lib/games/zzz/team/buffs'
 import {
   withZzzExtraDebuffs,
@@ -66,10 +66,12 @@ export type ZzzDamageSettings = {
   combatSettings: Record<string, boolean | number>,
 }
 
-// An agent's damage settings before any are changed: the stat screen's conditions, no squad, default enemy and rotation
+const conditionsFor = (ids: string[]) => fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element })))
+
+// An agent's damage settings before any are changed: in combat (fightingConditions), no squad, default enemy and rotation
 export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
   return {
-    conditions: statScreenConditions(),
+    conditions: conditionsFor([agentId]),
     teammates: [],
     teamSettings: {},
     teammateOverrides: {},
@@ -88,10 +90,11 @@ export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {
 // The Agents page's DPS score Default: the agent's metadata simulation (squad, on standard builds, and rotation), typical squad buffs
 // without a squad (shared/scoringOverrides.ts scoringDefaults)
 export function zzzScoringDefaults(agentId: string): ZzzDamageSettings {
-  return scoringDefaults(
+  const defaults = scoringDefaults(
     { ...zzzDamageDefaults(agentId), typicalSquad: true, standardTeam: true },
     AGENTS[agentId] ? zzzMetadata(AGENTS[agentId]).simulation : undefined,
   )
+  return { ...defaults, conditions: conditionsFor([agentId, ...defaults.teammates]) }
 }
 
 // coreSkill: another Core Skill level than the build's (the optimizer's setting)
@@ -140,6 +143,7 @@ export function zzzDamageSetup(
     enemy.stunned,
     teammates.flatMap((id) => AGENTS[id]?.element ?? []),
     levels,
+    teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
   )
   // The squad's attributes: Vortex lines, Windswept and Frostbite need a Wind or Ice agent
   const teamElements = [agent.element, ...teammates.map((id) => AGENTS[id]?.element ?? '')]
@@ -174,12 +178,14 @@ export function zzzDamageSetup(
           scale: kit.hitScale,
           add: kit.hitAdd,
           bonusFromStat: kit.skillsFromStat,
+          critScale: kit.critScale,
         },
       )
       const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(teamResult.teamHits, lines)]
       return {
         ...skills,
         ...(hitGroups.length > 0 ? { hitGroups } : {}),
+        ...(kit.critScaleAt ? { critScaleAt: kit.critScaleAt } : {}),
         ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
         scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
         lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
@@ -203,6 +209,7 @@ export function zzzDamageSetup(
           dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
           // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
           stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
+          stunAlways: (teamResult.debuffs.stunAlways ?? 0) + kit.stunAlways,
           directDmg: (teamResult.debuffs.directDmg ?? 0) + kit.directDmg,
         }, extraBuffs),
       }

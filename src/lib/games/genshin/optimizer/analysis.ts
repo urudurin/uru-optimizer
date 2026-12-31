@@ -1,6 +1,7 @@
 import type { CombatSetup } from 'lib/games/genshin/damage/combatEffects'
 import type { DamageSetup } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
+import { burstShare } from 'lib/games/genshin/damage/energy'
 import {
   MAIN_STAT_OPTIONS,
   MAX_MAIN_VALUE,
@@ -113,15 +114,17 @@ export function genshinScoreInputs(
   const actual: Record<string, number> = {}
   for (const artifact of artifacts) for (const sub of artifact.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + sub.value
   const setups = setupFor && setupPerSets(setupFor)
-  // The Burst's part of the worn build's damage: what too little Energy Recharge puts at risk
-  const wornStats = computeGenshinStats(character, artifacts, {}, teamBuffs, combat).stats
-  const share = damageShare(target.setup, (key) => key.startsWith('burst:'), (setup) => scoreStats(wornStats, { kind: 'damage', setup }))
   const inputFor = (pieces: Artifact[]) => {
     const own = setups?.(pieces)
     const pieceTarget: OptimizerTarget = own ? { kind: 'damage', setup: own.damageSetup } : target
     const [buffs, pieceCombat] = own ? [own.teamBuffs, own.combat] : [teamBuffs, combat]
     const need = pieceTarget.kind === 'damage' ? pieceTarget.setup.energyNeed : undefined
     const statsWith = (extra: Record<string, number>) => computeGenshinStats(character, pieces, extra, buffs, pieceCombat).stats
+    // The Burst's part of this build's damage: what too little Energy Recharge puts at risk. Each build's own, or the
+    // benchmark would follow the worn sets
+    const base = statsWith({})
+    const share = burstShare(character.id)
+      ?? damageShare(own?.damageSetup ?? target.setup, (key) => key.startsWith('burst:'), (setup) => scoreStats(base, { kind: 'damage', setup }))
     return {
       stats: SUBSTAT_STATS,
       roll: (stat: string, kind: 'average' | 'max') => (kind === 'max' ? maxRoll : averageRoll)(stat as GenshinStatKey),
@@ -133,7 +136,7 @@ export function genshinScoreInputs(
         return scoreStats(stats, pieceTarget) * energyFactor(stats.energyRecharge ?? 100, need, share)
       },
       damage: (extra: Record<string, number>) => scoreStats(statsWith(extra), pieceTarget),
-      ...(need ? { energy: { stat: 'energyRecharge', label: statLabel('energyRecharge'), have: statsWith({}).energyRecharge ?? 100, need } } : {}),
+      ...(need ? { energy: { stat: 'energyRecharge', label: statLabel('energyRecharge'), have: base.energyRecharge ?? 100, need } } : {}),
     }
   }
   return { input: inputFor(artifacts), variants: variants.map(inputFor) }

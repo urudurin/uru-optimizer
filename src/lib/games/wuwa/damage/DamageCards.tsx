@@ -29,7 +29,10 @@ import {
   SECTION_LABELS,
   statusStacksOf,
 } from 'lib/games/wuwa/damage/damage'
-import { estimatedEnergyRegen } from 'lib/games/wuwa/damage/energy'
+import {
+  defaultEnergyRegen,
+  energyNotKnown,
+} from 'lib/games/wuwa/damage/energy'
 import {
   modeRotation,
   type RotationMode,
@@ -116,7 +119,7 @@ export function RotationCard({ charId, rotation, teammates, mainEcho, damage, on
 }) {
   const hits = characterHits(charId)
   const modes = rotationModes(charId, teammates)
-  const estimate = estimatedEnergyRegen(charId, rotation, teammates)
+  const estimate = defaultEnergyRegen(charId, rotation, teammates)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {
     const counts = { ...rotation.counts }
@@ -158,7 +161,7 @@ export function RotationCard({ charId, rotation, teammates, mainEcho, damage, on
           title='What the DPS score asks for, to have the Liberation back every rotation. Empty: worked out from the rotation and team. 0: nothing'
           min={0}
           max={400}
-          placeholder={estimate ? `about ${estimate}` : 'none'}
+          placeholder={estimate ? `about ${estimate}` : energyNotKnown(charId) ? 'not known' : 'none'}
           value={rotation.energyTarget ?? ''}
           onChange={(value) => onChange({ ...rotation, energyTarget: value === '' ? undefined : Number(value) })}
         />

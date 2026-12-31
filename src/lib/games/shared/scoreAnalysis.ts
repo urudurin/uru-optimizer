@@ -66,6 +66,8 @@ export type ScoreAnalysis = {
   idle: { stat: string, rolls: number }[],
   // Crit Rate past 100% in combat, in points
   critOver: number,
+  // A game's own remarks about the benchmark
+  notes?: string[],
 }
 
 export type ScoreAnalysisInput<Piece> = {
@@ -94,6 +96,7 @@ export type ScoreAnalysisInput<Piece> = {
   // The substat that is CRIT Rate
   critRateStat: string,
   teammates?: TeammateUpgrades,
+  notes?: string[],
 }
 
 const EPSILON = 1e-9
@@ -193,6 +196,7 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
     mains,
     ...(set ? { set } : {}),
     ...(input.teammates && input.teammates.bySet.length > 0 ? { teammates: input.teammates } : {}),
+    ...(input.notes ? { notes: input.notes } : {}),
     builds: columns,
     // Not the energy a rotation needs, nor CRIT Rate that filled up to 100%
     idle: worn.stats

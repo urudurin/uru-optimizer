@@ -71,6 +71,16 @@ export function defaultConditions(): ActiveConditions {
   return { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }
 }
 
+// Agents who raise an Ether Veil (in-game text: Aria, Cissia, Lucia, Nangong Yu, Sunna, Ye Shunguang, Yidhari, Zhao)
+export const VEIL_AGENTS = ['1501', '1521', '1451', '1511', '1491', '1431', '1051', '1341']
+
+// What rotation damage counts until the user changes it: the agent on the field, the Ether Veil when someone in the squad
+// raises one, and Freeze or Shatter with an Ice agent. Quick Assist stays off (Astral Voice's wearer rarely enters by one)
+export function fightingConditions(squad: { id: string, element?: string }[]): ActiveConditions {
+  const veil = squad.some((member) => VEIL_AGENTS.includes(member.id))
+  return { ...defaultConditions(), inEtherVeil: veil, veilTriggered: veil, freezeOrShatter: squad.some((member) => member.element === 'Ice') }
+}
+
 // What the in-game agent stat screen shows: out of combat, so nothing that needs the agent on the field or an Ether Veil applies
 export function statScreenConditions(): ActiveConditions {
   return { onField: false, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }

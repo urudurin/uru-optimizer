@@ -32,7 +32,10 @@ import {
   transformativeLines,
 } from 'lib/games/genshin/damage/damage'
 import { defaultReaction } from 'lib/games/genshin/damage/defaultReactions'
-import { estimatedEnergyRecharge } from 'lib/games/genshin/damage/energy'
+import {
+  defaultEnergyRecharge,
+  energyNotKnown,
+} from 'lib/games/genshin/damage/energy'
 import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
 import type {
@@ -93,7 +96,7 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
   onMode: (mode: RotationMode, rotation: Rotation) => void,
 }) {
   const modes = rotationModes(character.id, teamElements, character.constellation)
-  const estimate = estimatedEnergyRecharge(character.id, rotation, teammates, onField)
+  const estimate = defaultEnergyRecharge(character.id, rotation, teammates, onField)
   // Bumped by an import, which saves rotations without the Saved list knowing
   const [imports, setImports] = useState(0)
   const hits = characterHits(character.id)
@@ -148,7 +151,7 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
           title='What the DPS score asks for, to have the Burst back every rotation. Empty: worked out from the rotation and team. 0: nothing'
           min={0}
           max={400}
-          placeholder={estimate ? `about ${estimate}` : 'none'}
+          placeholder={estimate ? `about ${estimate}` : energyNotKnown(character.id) ? 'not known' : 'none'}
           value={rotation.energyTarget ?? ''}
           onChange={(value) => onChange({ ...rotation, energyTarget: value === '' ? undefined : Number(value) })}
         />
@@ -306,7 +309,8 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
               </div>
             ))}
             <Text size='xs' c='dimmed'>
-              Triggered by {character.name}: scale with their Elemental Mastery and level, no DEF. Only Lunar-Charged and Stellar Swirl can CRIT.
+              Triggered by{' '}
+              {character.name}: scale with their Elemental Mastery and level, no DEF. Only Lunar-Charged, Lunar-Crystallize and Stellar Swirl can CRIT.
             </Text>
           </Stack>
         )}

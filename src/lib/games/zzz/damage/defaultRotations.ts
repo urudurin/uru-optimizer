@@ -36,7 +36,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
   '1061': { BasicAttackWipeout: 2, EXSpecialAttackSkirtAlert: 2, ChainAttackSorry: 1, UltimateVeryVerySorry: 1 },
   // Billy: about 30 Crouching Shots
   '1081': {
-    'BasicAttackFullFirepower:1': 30,
+    'BasicAttackFullFirepower:3': 30,
     'BasicAttackFullFirepower:4': 2,
     'EXSpecialAttackClearanceTime': 2,
     'ChainAttackStarlightMirage': 1,

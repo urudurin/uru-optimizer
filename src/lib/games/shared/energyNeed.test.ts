@@ -132,7 +132,7 @@ describe('Genshin Energy Recharge', () => {
     expect(flins({ 'burst:Thunderous Symphony DMG': 2, 'burst:Thunderous Symphony Additional DMG': 2 })).toBeLessThan(flins({ 'burst:Initial Skill DMG': 1 })!)
     expect(flins({ 'burst:Thunderous Symphony DMG': 1 })).toBeUndefined()
     // Not in our particle table: no need of their own
-    expect(estimatedEnergyRecharge('Anastasya', rotation('Anastasya'), [], true)).toBeUndefined()
+    expect(estimatedEnergyRecharge('Varka', rotation('Varka'), [], true)).toBeUndefined()
   })
 })
 

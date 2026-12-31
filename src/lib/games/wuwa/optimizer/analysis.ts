@@ -92,6 +92,8 @@ export const WUWA_SCORE_PARAMS: DamageScoreParams = {
 
 // The team's, kit's and complete sets' bonuses with these echoes (withFullSets)
 export type WuwaBonusFor = (echoes: Echo[]) => Bonus
+// What a benchmark build is scored with: its own main echo's target and bonuses (damageSetup.ts wuwaBenchmarkFor)
+export type WuwaBenchmarkFor = (echoes: Echo[]) => { mainEcho?: string, target: EchoTarget, bonus: Bonus }
 
 // The loadout's rating by rotation damage; only for a finished loadout ranked by damage
 // variants: the builds the benchmark may be (wuwaBenchmarkVariants); bonusFor: the bonus for each one's sets, the one
@@ -103,9 +105,10 @@ export function wuwaDamageScore(
   teamBonus: Bonus = {},
   variants: Echo[][] = [],
   bonusFor?: WuwaBonusFor,
+  benchmarkFor?: WuwaBenchmarkFor,
 ): DamageScore | undefined {
   if (!isFullLoadout(echoes)) return undefined
-  const inputs = wuwaScoreInputs(character, echoes, target, teamBonus, variants, bonusFor)
+  const inputs = wuwaScoreInputs(character, echoes, target, teamBonus, variants, bonusFor, benchmarkFor)
   return inputs && damageScore(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
 }
 
@@ -118,17 +121,20 @@ export function wuwaScoreInputs(
   teamBonus: Bonus = {},
   variants: Echo[][] = [],
   bonusFor?: WuwaBonusFor,
+  benchmarkFor?: WuwaBenchmarkFor,
 ): { input: DamageScoreInput, variants: DamageScoreInput[] } | undefined {
   if (target.kind !== 'damage' || echoes.length === 0) return undefined
   const actual: Record<string, number> = {}
   for (const echo of echoes) for (const sub of echo.substats) actual[sub.stat] = (actual[sub.stat] ?? 0) + sub.value
   const need = target.setup.energyNeed
-  // The Liberation's part of the worn build's damage: what too little Energy Regen puts at risk
   const liberation = new Set(characterHits(character.charId).filter((hit) => hit.section === 'liberation').map((hit) => hit.key))
-  const wornStats = statsScorer(character, echoes, teamBonus)()
-  const share = damageShare(target.setup, (key) => liberation.has(key), (setup) => scoreStats(wornStats, { kind: 'damage', setup }))
-  const inputFor = (pieces: Echo[]) => {
-    const statsWith = statsScorer(character, pieces, bonusFor?.(pieces) ?? teamBonus)
+  const inputFor = (pieces: Echo[], own?: ReturnType<WuwaBenchmarkFor>) => {
+    const statsWith = statsScorer(character, pieces, own?.bonus ?? bonusFor?.(pieces) ?? teamBonus)
+    const by = own?.target ?? target
+    // The Liberation's part of this build's damage: what too little Energy Regen puts at risk. Each build's own, or the
+    // benchmark would follow the worn sets
+    const base = statsWith()
+    const share = by.kind === 'damage' ? damageShare(by.setup, (key) => liberation.has(key), (setup) => scoreStats(base, { kind: 'damage', setup })) : 0
     return {
       stats: SUBSTAT_KEYS,
       roll: (stat: string, kind: 'average' | 'max') => maxRoll(stat as SubstatKey) * (kind === 'max' ? 1 : avgRollPct(stat as SubstatKey)),
@@ -137,13 +143,13 @@ export function wuwaScoreInputs(
       sets: setsKey(pieces),
       score: (extra: Record<string, number>) => {
         const stats = statsWith(extra)
-        return scoreStats(stats, target) * energyFactor(stats.energyRegen, need, share)
+        return scoreStats(stats, by) * energyFactor(stats.energyRegen, need, share)
       },
-      damage: (extra: Record<string, number>) => scoreStats(statsWith(extra), target),
-      ...(need ? { energy: { stat: 'energyRegen', label: statLabel('energyRegen'), have: statsWith().energyRegen, need } } : {}),
+      damage: (extra: Record<string, number>) => scoreStats(statsWith(extra), by),
+      ...(need ? { energy: { stat: 'energyRegen', label: statLabel('energyRegen'), have: base.energyRegen, need } } : {}),
     }
   }
-  return { input: inputFor(echoes), variants: variants.map(inputFor) }
+  return { input: inputFor(echoes), variants: variants.map((pieces) => inputFor(pieces, benchmarkFor?.(pieces))) }
 }
 
 // Each element's first 5-piece set, for Resonators without curated sets: 30% of their element's DMG from attacking or

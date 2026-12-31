@@ -5,7 +5,11 @@ import {
   Select,
   Text,
 } from '@mantine/core'
-import { kitEffectsOf } from 'lib/games/genshin/damage/combatEffects'
+import {
+  hasWeaponEffects,
+  kitEffectsOf,
+  SET_4PC_EFFECTS,
+} from 'lib/games/genshin/damage/combatEffects'
 import {
   type DamageSetup,
   hasTalentData,
@@ -21,6 +25,7 @@ import {
   EnemyCard,
   RotationCard,
 } from 'lib/games/genshin/damage/DamageCards'
+import { weaponLeftOut } from 'lib/games/genshin/damage/weaponEffects'
 import {
   type GenshinImages,
   useGenshinImages,
@@ -58,6 +63,7 @@ import {
   type OptimizerOutcome,
   type OptimizerTarget,
   scoreStats,
+  type SetSetup,
   targetLabel,
 } from 'lib/games/genshin/optimizer/artifactOptimizer'
 import { genshinTargetWeights } from 'lib/games/genshin/optimizer/artifactWeights'
@@ -314,7 +320,7 @@ const GENSHIN_OPTIMIZER_KIND: OptimizerKind<Artifact> = {
   takenNote: (name, swap) => (swap ? `will get ${name}'s current pieces in exchange` : 'will lose them (Settings: replace)'),
 }
 
-type GenshinResult = { outcome: OptimizerOutcome, ms: number, target: OptimizerTarget }
+type GenshinResult = { outcome: OptimizerOutcome, ms: number, target: OptimizerTarget, setups: Record<string, SetSetup> }
 type GenshinOptimizerData = OptimizerData<GenshinCharacter, Artifact> & { roster: GenshinCharacter[], images: GenshinImages }
 
 function useGenshinOptimizerData(): GenshinOptimizerData {
@@ -536,17 +542,32 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const target: OptimizerTarget = byDamage ? { kind: 'damage', setup: damageSetup } : genshinTarget(targetValue, character.element)
   // The current artifacts' rotation damage, for the Rotation card
   const worn = ARTIFACT_SLOTS.flatMap((slot) => artifacts.find((a) => a.id === character.artifactIds[slot]) ?? [])
-  const currentDamage = hasTalentData(character.id)
-    ? rotationDamage(computeGenshinStats(character, worn, {}, teamBuffs, combat).stats, damageSetup)
-    : undefined
   // The current artifacts' DPS score when ranking by damage (shared/damageScore.ts), kept for the Characters page
   const setupForSets = (pieces: Artifact[]) =>
     genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], { characters, artifacts })
+  const wornSetup = setupForSets(worn)
+  const currentDamage = hasTalentData(character.id)
+    ? rotationDamage(computeGenshinStats(character, worn, {}, wornSetup.teamBuffs, wornSetup.combat).stats, wornSetup.damageSetup)
+    : undefined
   const currentDpsScore = byDamage
     ? genshinDamageScore(character, worn, target, teamBuffs, combat, genshinBenchmarkVariants(worn, metadata), setupForSets)
     : undefined
 
   function run() {
+    // Every 4-piece set's own effects, for a search over any sets
+    const setSetup = (setup: ReturnType<typeof genshinDamageSetup>): SetSetup => ({
+      target: { kind: 'damage', setup: setup.damageSetup },
+      combat: setup.combat,
+      teamBuffs: setup.teamBuffs,
+    })
+    const setVariants = byDamage && !fourPieceSet
+      ? Object.fromEntries(
+        setOptions.filter((option) => SET_4PC_EFFECTS[option.value]).map((option) => [
+          option.value,
+          setSetup(genshinDamageSetup(character, settings, option.value, { characters, artifacts })),
+        ]),
+      )
+      : undefined
     void search.start({
       character,
       artifacts: searchArtifacts,
@@ -558,26 +579,38 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
       teamBuffs,
       // Combat effects only count for rotation damage; the stat targets stay on the stat screen
       combat: byDamage ? combat : undefined,
-    }, (response) => ({ ...response, target }))
+      setVariants,
+      worn: byDamage ? setSetup(wornSetup) : undefined,
+    }, (response) => ({ ...response, target, setups: { ...setVariants, '': { target, combat, teamBuffs } } }))
   }
 
   const outcome = result?.outcome
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
+  // What the picked build was worked out with: its own 4-piece set's setup when the search went over any sets
+  const picked = (build && result?.setups[fourPieceSetsOf(build.artifacts.map((a) => a.setId))[0] ?? '']) ?? result?.setups['']
   // Substat weights for the picked build (optimizer/artifactWeights.ts), with the damage setup it was searched with
   const pickedWeights = build && result
     ? genshinTargetWeights(
       character,
       build.artifacts,
-      result.target.kind === 'damage' ? result.target : { kind: 'damage', setup: damageSetup },
-      teamBuffs,
-      combat,
+      picked?.target.kind === 'damage' ? picked.target : { kind: 'damage', setup: damageSetup },
+      picked?.teamBuffs,
+      picked?.combat,
     )
     : {}
   // Supports are rated by what they give the team, or their gear
   const pickedSupportScore = build && result ? genshinSupportScore(character, build.artifacts) : undefined
   const pickedDpsScore = build && result && !isSupport(character.id)
-    ? genshinDamageScore(character, build.artifacts, result.target, teamBuffs, combat, genshinBenchmarkVariants(build.artifacts, metadata), setupForSets)
+    ? genshinDamageScore(
+      character,
+      build.artifacts,
+      picked?.target ?? result.target,
+      picked?.teamBuffs ?? teamBuffs,
+      picked?.combat ?? combat,
+      genshinBenchmarkVariants(build.artifacts, metadata),
+      setupForSets,
+    )
     : undefined
   const shown = statsToShow(character)
   const resultValues = (score: number, stats: Partial<Record<GenshinStatKey, number>>) => ({
@@ -605,8 +638,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const simulated = simulations.flatMap((simulation) => {
     const pieces = simulation.pieceIds.flatMap((id) => artifacts.find((a) => a.id === id) ?? [])
     if (pieces.length < 5 || pieces.length !== simulation.pieceIds.length) return []
-    const stats = genshinSimulatedStats(character, pieces, simulation.rolls, teamBuffs, byDamage ? combat : undefined)
-    const score = scoreStats(stats, target)
+    const setup = setupForSets(pieces)
+    const stats = genshinSimulatedStats(character, pieces, simulation.rolls, setup.teamBuffs, byDamage ? setup.combat : undefined)
+    const score = scoreStats(stats, byDamage ? { kind: 'damage', setup: setup.damageSetup } : target)
     const mains = pieces.slice(2).map((a) => statLabel(a.main.stat)).join(' / ')
     return [{ simulation, pieces, stats, score, scoreText: formatScore(target, score), describe: `${describeSets(pieces)} · ${mains}` }]
   })
@@ -624,8 +658,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   // on each squad 4-piece instead, through their 4-piece override
   const teammateUpgrades = byDamage && build
     ? (() => {
+      const buildSet = fourPieceSetsOf(build.artifacts.map((a) => a.setId))[0]
       const damageWith = (overrides: typeof team.overrides) => {
-        const variant = genshinDamageSetup(character, { ...settings, teammateOverrides: overrides }, fourPieceSet ?? undefined, { characters, artifacts })
+        const variant = genshinDamageSetup(character, { ...settings, teammateOverrides: overrides }, buildSet, { characters, artifacts })
         return rotationDamage(computeGenshinStats(character, build.artifacts, {}, variant.teamBuffs, variant.combat).stats, variant.damageSetup)
       }
       const mates = teammates.flatMap((id) => {
@@ -800,7 +835,9 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
           <FormRow id='genshin-filters' title='Artifact & stat filters' summary={filterSummary}>
             <FormCard
               title='Sets'
-              description='Only 2-piece bonuses the character screen shows are counted, not 4-piece effects, so pick the set you want to run here.'
+              description={byDamage
+                ? 'Leave this open to compare every set with its 4-piece effects.'
+                : 'Only 2-piece bonuses the character screen shows are counted, not 4-piece effects, so pick the set you want to run here.'}
             >
               <SetPicker
                 label='4-piece set'
@@ -945,7 +982,12 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
             />
           </FormRow>
         </FormRows>
-        <KitDisclaimer name={character.name} effects={kitEffectsOf(character.id)} byDamage={byDamage} />
+        <KitDisclaimer
+          name={character.name}
+          effects={kitEffectsOf(character.id)}
+          byDamage={byDamage}
+          leftOut={weaponLeftOut(character.weapon, hasWeaponEffects)}
+        />
       </>
     ),
     sidebar: {
@@ -1069,8 +1111,16 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
               teammateUpgrades={teammateUpgrades && { ranked: teammateUpgrades, setName }}
               buildLabel={`Build #${selected + 1}`}
               rows={analysisRows}
-              upgrades={genshinSubstatUpgrades(character, build.artifacts, result.target, teamBuffs, result.target.kind === 'damage' ? combat : undefined)}
-              breakdown={result.target.kind === 'damage' ? genshinBreakdown(result.target.setup, build.stats) : undefined}
+              upgrades={genshinSubstatUpgrades(
+                character,
+                build.artifacts,
+                picked?.target ?? result.target,
+                picked?.teamBuffs ?? teamBuffs,
+                result.target.kind === 'damage' ? picked?.combat : undefined,
+              )}
+              breakdown={result.target.kind === 'damage'
+                ? genshinBreakdown((picked?.target.kind === 'damage' ? picked.target : result.target).setup, build.stats)
+                : undefined}
               scoreLabel={targetLabel(result.target)}
               formatRoll={(upgrade) => formatStatValue(upgrade.stat as GenshinStatKey, upgrade.roll)}
               buffs={[
@@ -1082,7 +1132,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
                   counted: entry.counted,
                 })),
                 ...(result.target.kind === 'damage'
-                  ? resolvedCombat.applied.map((entry) => ({
+                  ? setupForSets(build.artifacts).resolvedCombat.applied.map((entry) => ({
                     group: 'Own effects',
                     source: entry.sourceName,
                     label: entry.effect.label,

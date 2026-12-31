@@ -108,8 +108,8 @@ describe('WuWa 4.0', () => {
   })
 
   it('grows Jingran\'s ATK, Fusion DMG and Heavy Attacks with Max HP', () => {
-    // 40,000 HP: ATK +1,440, Fusion DMG +60%, Soul Raid 234.29% + 15 x 21.10%
-    const passives = 2.44 * 1.6
+    // 40,000 HP: ATK +1,440, Fusion DMG +60% and 25 x 2% (Fortune in Disguise), Soul Raid 234.29% + 15 x 21.10%
+    const passives = 2.44 * 2.1
     expect(gain('jingran', 'Encroaching Yin')).toBeCloseTo(passives, 6)
     expect(gain('jingran', 'Heavy Attack - Soul Raid')).toBeCloseTo(passives * (234.29 + 15 * 21.1) / 234.29, 3)
     expect(gain('jingran', 'Heavy Attack - Soul Raid', { 'jingran-fire-of-life': false })).toBeCloseTo(passives, 6)

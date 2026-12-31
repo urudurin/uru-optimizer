@@ -13,7 +13,10 @@ import {
   singleLineRotation,
 } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
-import { setOptionPieces } from 'lib/games/wuwa/data/gameData'
+import {
+  ECHO_DEFINITIONS,
+  setOptionPieces,
+} from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import {
   wuwaBenchmarkVariants,
@@ -22,6 +25,7 @@ import {
   wuwaScoreInputs,
 } from 'lib/games/wuwa/optimizer/analysis'
 import {
+  wuwaBenchmarkFor,
   type WuwaDamageSettings,
   wuwaDamageSetup,
   wuwaScoringDefaults,
@@ -66,8 +70,9 @@ export function wuwaPageScore(character: CharacterState, worn: Echo[], settings:
   const target = { kind: 'damage' as const, setup: setup.damageSetup }
   const bonusFor = (list: Echo[]) => withFullSets(setup.combatBonus, list, setup.fullSetBonus)
   const variants = wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId))
-  const score = wuwaDamageScore(character, worn, target, bonusFor(worn), variants, bonusFor)
-  return { setup, target, bonusFor, variants, score }
+  const benchmarkFor = wuwaBenchmarkFor(character, setup, settings.rotation.echo?.id, worn[0]?.defId)
+  const score = wuwaDamageScore(character, worn, target, bonusFor(worn), variants, bonusFor, benchmarkFor)
+  return { setup, target, bonusFor, benchmarkFor, variants, score }
 }
 
 function partsOf(setup: DamageSetup, stats: WuwaStats) {
@@ -108,7 +113,7 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
     })
   }
 
-  const { setup, target, bonusFor, variants, score } = wuwaPageScore(character, worn, settings, roster)
+  const { setup, target, bonusFor, benchmarkFor, variants, score } = wuwaPageScore(character, worn, settings, roster)
   if (!score) return undefined
   const team = withStandardTeam(settings, roster)
   const members = wuwaOverrideMembers(charId, settings.teammates, team.characters, team.echoes)
@@ -116,19 +121,24 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
     const other = wuwaPageSetup(character, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeWuwaStats(character, worn, withFullSets(other.combatBonus, worn, other.fullSetBonus)).stats, other.damageSetup)
   }
+  const benchmarkEcho = score.builds.variant === undefined ? undefined : benchmarkFor(variants[score.builds.variant]).mainEcho
+  const echoName = benchmarkEcho && benchmarkEcho !== worn[0]?.defId ? ECHO_DEFINITIONS[benchmarkEcho]?.name : undefined
   return analyseScore({
     ...common,
+    ...(echoName ? { notes: [`The benchmark has ${echoName} in the main slot.`] } : {}),
     kind: 'dps',
     score,
     variants,
     ops: wuwaPieceOps(metadata),
     inputsFor: (lists) => wuwaScoreInputs(character, worn, target, bonusFor(worn), lists, bonusFor)?.variants ?? [],
     view: (list, extra) => {
-      const { stats } = computeWuwaStats(character, list, plus(bonusFor(list), extra))
+      // The benchmark's builds have their own main echo
+      const own = variants.includes(list) ? benchmarkFor(list) : undefined
+      const { stats } = computeWuwaStats(character, list, plus(own?.bonus ?? bonusFor(list), extra))
       return {
         basic: rows(computeWuwaStats(character, list, extra as Bonus).stats),
         combat: rows(stats),
-        parts: partsOf(setup.damageSetup, stats),
+        parts: partsOf(own?.target.setup ?? setup.damageSetup, stats),
         critRate: stats.critRate,
       }
     },

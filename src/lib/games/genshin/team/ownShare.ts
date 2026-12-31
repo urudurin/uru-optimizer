@@ -77,6 +77,8 @@ export function ownShare(buff: TeamBuff): CombatEffect {
           max: toggle.max(MAXED),
           ...(startWith
             ? { start: (character, party) => party && startWith(party, character) }
+            : toggle.start
+            ? { start: toggle.start }
             : {}),
         },
       }

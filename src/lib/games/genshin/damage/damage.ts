@@ -1,5 +1,6 @@
 import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
 import {
+  DEFAULT_SUPERCONDUCTS,
   defaultReaction,
   defaultTeamReactions,
   TEAM_SWIRLS,
@@ -846,7 +847,10 @@ export function defaultRotation(characterId: string, teamElements: Element[] = [
     counts[variants.length > 1 ? `reaction:${reaction}:${variant ?? variants[0]}` : `reaction:${reaction}`] = count
   }
   const party = [elementOfCharacter(characterId), ...teamElements]
+  // A Polestar Field takes Superconduct's place
   const field = teamKinds.includes('stellarconduct') && party.includes('Cryo') && party.includes('Electro')
+  const superconducts = !field && makesSuperconduct(party) ? DEFAULT_SUPERCONDUCTS[characterId] : undefined
+  if (superconducts) counts['reaction:superconduct'] = superconducts
   return {
     counts,
     infusion: spec?.infusion ?? false,
@@ -1239,10 +1243,20 @@ const REACTION_LEVEL_MULTIPLIER = [
   1363.4569,
   1405.0974,
   1446.8535,
+  1462.788,
+  1475.6956,
+  1497.9644,
+  1516.9423,
+  1561.468,
+  1593.5062,
+  1621.0258,
+  1643.8679,
+  1662.1382,
+  1674.8092,
 ]
 
 export function reactionLevelMultiplier(level: number): number {
-  return REACTION_LEVEL_MULTIPLIER[Math.max(1, Math.min(90, Math.round(level)))]
+  return REACTION_LEVEL_MULTIPLIER[Math.max(1, Math.min(100, Math.round(level)))]
 }
 
 // Per element: the summed multipliers (percent) of each scaling stat over the whole rotation
@@ -1356,19 +1370,19 @@ const TRANSFORMATIVE: Record<
   TransformativeReaction,
   { label: string, multiplier: number, triggeredBy: Element[], variants: DamageElement[], special?: boolean }
 > = {
-  overloaded: { label: 'Overloaded', multiplier: 2, triggeredBy: ['Pyro', 'Electro'], variants: ['Pyro'] },
-  electrocharged: { label: 'Electro-Charged', multiplier: 1.2, triggeredBy: ['Electro', 'Hydro'], variants: ['Electro'] },
-  superconduct: { label: 'Superconduct', multiplier: 0.5, triggeredBy: ['Cryo', 'Electro'], variants: ['Cryo'] },
-  shattered: { label: 'Shattered', multiplier: 1.5, triggeredBy: ['Geo'], variants: ['Physical'] },
+  overloaded: { label: 'Overloaded', multiplier: 2.75, triggeredBy: ['Pyro', 'Electro'], variants: ['Pyro'] },
+  electrocharged: { label: 'Electro-Charged', multiplier: 2, triggeredBy: ['Electro', 'Hydro'], variants: ['Electro'] },
+  superconduct: { label: 'Superconduct', multiplier: 1.5, triggeredBy: ['Cryo', 'Electro'], variants: ['Cryo'] },
+  shattered: { label: 'Shattered', multiplier: 3, triggeredBy: ['Geo'], variants: ['Physical'] },
   swirl: { label: 'Swirl', multiplier: 0.6, triggeredBy: ['Anemo'], variants: ['Pyro', 'Hydro', 'Electro', 'Cryo'] },
   burning: { label: 'Burning (per tick)', multiplier: 0.25, triggeredBy: ['Pyro', 'Dendro'], variants: ['Pyro'] },
   bloom: { label: 'Bloom (per Dendro Core)', multiplier: 2, triggeredBy: ['Dendro', 'Hydro'], variants: ['Dendro'] },
   hyperbloom: { label: 'Hyperbloom (per Sprawling Shot)', multiplier: 3, triggeredBy: ['Electro'], variants: ['Dendro'] },
   burgeon: { label: 'Burgeon (per Dendro Core)', multiplier: 3, triggeredBy: ['Pyro'], variants: ['Dendro'] },
-  lunarcharged: { label: 'Lunar-Charged', multiplier: 1.8, triggeredBy: ['Electro'], variants: ['Electro'], special: true },
+  lunarcharged: { label: 'Lunar-Charged', multiplier: 1.8, triggeredBy: ['Electro', 'Hydro'], variants: ['Electro'], special: true },
   // One Moondrift's hit: 0.96, which the contribution weights of four (1 + 1/2 + 1/12 + 1/12) bring to KQM's 1.6, like
   // Lunar-Charged's 1.8 to its 3 (HoYoWiki's Lunar Reactions page)
-  lunarcrystallize: { label: 'Lunar-Crystallize (per Moondrift hit)', multiplier: 0.96, triggeredBy: ['Geo'], variants: ['Geo'], special: true },
+  lunarcrystallize: { label: 'Lunar-Crystallize (per Moondrift hit)', multiplier: 0.96, triggeredBy: ['Geo', 'Hydro'], variants: ['Geo'], special: true },
   // Stellar Swirl's first Anemo hit, then its Vortex's Cryo explosion (x2 at level 1, x3 at level 2; KQM)
   stellarswirl: { label: 'Stellar Swirl (Anemo hit)', multiplier: 0.75, triggeredBy: ['Anemo'], variants: ['Anemo'], special: true },
   stellarvortex1: { label: 'Stellar Vortex explosion, level 1', multiplier: 2, triggeredBy: ['Anemo', 'Cryo'], variants: ['Cryo'], special: true },

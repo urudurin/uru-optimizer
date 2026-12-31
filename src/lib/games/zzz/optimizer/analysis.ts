@@ -64,10 +64,11 @@ export function zzzSubstatUpgrades(input: ComputeInput, sortBy: RankKey, damage?
 // HSR's DPS score rolls (shared/damageScore.ts; lib/scoring/simScoringUtils.ts benchmarkScoringParams and
 // maximumScoringParams), since six S-rank discs have HSR's 54 rolls: the benchmark is 48 rolls at 80% value (HSR's low
 // roll; ZZZ rolls are one fixed value), 2 on every substat and the rest placed, at most 30 less 5 per matching main;
-// perfect is 54 full rolls, at most 36 less 6 per matching main
+// perfect is 54 full rolls, at most 36 less 6 per matching main. The benchmark's rolls of one stat count for less past 12, less 2 per
+// matching main, as in HSR
 export const BENCHMARK_QUALITY = 0.8
 export const ZZZ_SCORE_PARAMS: DamageScoreParams = {
-  benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5, pieceSubstats: 4 },
+  benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5, pieceSubstats: 4, diminish: { limit: 12, perMain: 2 } },
   perfect: { goal: 54, free: 0, maxPerSub: 36, deductionPerMain: 6, pieceSubstats: 4 },
 }
 

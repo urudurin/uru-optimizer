@@ -33,6 +33,8 @@ const setup = (characterId: string, rotation: Partial<DamageSetup['rotation']>, 
 })
 const reaction = (id: string, ...team: Element[]) => defaultReaction(id, elementOfCharacter(id), team).reaction
 
+const NO_REACTION_IN_DEFAULT_TEAM = new Set(['Klee', 'Lyney', 'Kinich', 'Bennett', 'RaidenShogun', 'Clorinde', 'Rosaria', 'Fischl', 'Ganyu', 'Wriothesley'])
+
 describe('reactions of default rotations', () => {
   it('follow the team\'s elements', () => {
     expect(defaultRotation('HuTao', ['Hydro', 'Geo'])).toMatchObject({ reaction: 'vaporize', reactionShare: 80 })
@@ -57,7 +59,8 @@ describe('reactions of default rotations', () => {
       if (!simulation?.teammates.length) continue
       const team = teamReactions([id, ...simulation.teammates.map((mate) => mate.id)])
       const lines = Object.keys(simulation.rotation.counts).filter((key) => key.startsWith('reaction:'))
-      expect(simulation.rotation.reaction !== 'none' || lines.length > 0, id).toBe(true)
+      // These react in other teams than their Default one
+      if (!NO_REACTION_IN_DEFAULT_TEAM.has(id)) expect(simulation.rotation.reaction !== 'none' || lines.length > 0, id).toBe(true)
       const known = transformativeLines(element, team).map((line) => line.key)
       expect(lines.filter((key) => !known.includes(key)), id).toEqual([])
       // The benchmark can only use Elemental Mastery when it has a weight
@@ -79,6 +82,14 @@ describe('reactions of default rotations', () => {
     // Lunar reactions need someone who enables them
     expect(defaultRotation('Flins', ['Hydro'], ['lunarcharged']).counts['reaction:lunarcharged']).toBe(8)
     expect(defaultRotation('Flins', ['Hydro']).counts['reaction:lunarcharged']).toBeUndefined()
+    expect(defaultRotation('Ineffa', ['Hydro'], ['lunarcharged']).counts['reaction:lunarcharged']).toBe(8)
+    // Columbina's Hydro makes either
+    const columbina = (...team: Element[]) => defaultRotation('Columbina', team, ['lunarcharged', 'lunarbloom', 'lunarcrystallize']).counts
+    expect(columbina('Electro', 'Geo')).toMatchObject({ 'reaction:lunarcharged': 8 })
+    expect(columbina('Geo', 'Geo')).toMatchObject({ 'reaction:lunarcrystallize': 9 })
+    for (const team of [['Dendro'], ['Pyro'], []] as Element[][]) {
+      expect(Object.keys(columbina(...team)).some((key) => key.startsWith('reaction:'))).toBe(false)
+    }
   })
 })
 
@@ -89,6 +100,15 @@ describe('Superconduct', () => {
     const field = defaultRotation('Eula', ['Electro'], ['stellarconduct'])
     expect(field.superconduct).toBeUndefined()
     expect(field.polestar?.active).toBe(true)
+  })
+
+  it('deals its own Cryo hit, only without a Polestar Field', () => {
+    expect(defaultRotation('Eula', ['Electro']).counts['reaction:superconduct']).toBe(5)
+    expect(defaultRotation('Eula', ['Cryo']).counts['reaction:superconduct']).toBeUndefined()
+    expect(defaultRotation('Eula', ['Electro'], ['stellarconduct']).counts['reaction:superconduct']).toBeUndefined()
+    const one = rotationDamage(stats, setup('Eula', { counts: { 'reaction:superconduct': 1 } }))
+    // 1.5 times the level multiplier, no CRIT and no DEF, Cryo RES 10%
+    expect(one).toBeCloseTo(1.5 * 1446.853458 * (1 + 16 * 200 / 2200) * 0.9, 0)
   })
 
   it('takes 40% off Physical RES, once', () => {

@@ -27,6 +27,7 @@ import {
   wuwaScoreInputs,
 } from 'lib/games/wuwa/optimizer/analysis'
 import {
+  wuwaBenchmarkFor,
   wuwaDamageDefaults,
   wuwaDamageSetup,
   wuwaScoringDefaults,
@@ -95,7 +96,8 @@ export function WuwaBenchmarksPage() {
     const bonusFor = (list: Echo[]) => withFullSets(setup.combatBonus, list, setup.fullSetBonus)
     const teamBonus = bonusFor(pieces)
     const variants = wuwaBenchmarkVariants(pieces, metadata)
-    const inputs = wuwaScoreInputs(character, pieces, target, teamBonus, variants, bonusFor)
+    const benchmarkFor = wuwaBenchmarkFor(character, setup, scoring.settings.rotation.echo?.id, pieces[0]?.defId)
+    const inputs = wuwaScoreInputs(character, pieces, target, teamBonus, variants, bonusFor, benchmarkFor)
     if (!inputs) return undefined
     const builds = benchmarkBuilds(inputs.input, WUWA_SCORE_PARAMS, inputs.variants)
     const chosen = builds.variant !== undefined ? variants[builds.variant] : pieces
@@ -110,7 +112,7 @@ export function WuwaBenchmarksPage() {
         ? {
           current: {
             damage: rotationDamageOf(inputs.input),
-            score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor),
+            score: wuwaDamageScore(character, worn, target, teamBonus, variants, bonusFor, benchmarkFor),
             noWeapon: character.weaponId ? undefined : 'weapon',
           },
         }

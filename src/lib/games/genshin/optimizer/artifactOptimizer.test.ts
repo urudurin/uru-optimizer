@@ -1,11 +1,16 @@
 import type { CombatSetup } from 'lib/games/genshin/damage/combatEffects'
 import {
   mergeArtifactOutcomes,
+  optimizeAnySet,
   optimizeArtifacts,
   type OptimizerFilters,
   type OptimizerTarget,
   scoreStats,
 } from 'lib/games/genshin/optimizer/artifactOptimizer'
+import {
+  genshinDamageDefaults,
+  genshinDamageSetup,
+} from 'lib/games/genshin/optimizer/damageSetup'
 import {
   computeGenshinStats,
   type TeamBuffTotals,
@@ -17,6 +22,7 @@ import {
   type GenshinCharacter,
   type GenshinStatKey,
 } from 'lib/games/genshin/types'
+import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   describe,
   expect,
@@ -235,6 +241,33 @@ describe('optimizeArtifacts', () => {
     expect(outcome.truncated).toBe(false)
     expect(outcome.builds.map((b) => b.score)).toEqual(expected.map((score) => expect.closeTo(score, 6)))
     expect(outcome.builds[0].stats.burstDmg).toBeGreaterThan(0)
+  })
+
+  it('counts each build\'s own 4-piece effects when no set is picked', () => {
+    const setup = (set?: string) => {
+      const { damageSetup, combat, teamBuffs } = genshinDamageSetup(raiden, genshinDamageDefaults('RaidenShogun'), set, { characters: [raiden], artifacts })
+      return { target: { kind: 'damage', setup: damageSetup } as OptimizerTarget, combat, teamBuffs }
+    }
+    const setVariants = Object.fromEntries(SETS.map((set) => [set, setup(set)]))
+    const outcome = optimizeAnySet({ character: raiden, artifacts, filters: noFilters, minStats: {}, limit: 5, ...setup(), setVariants })
+    if (!outcome.ok) throw new Error(outcome.reason)
+    // Every combination with the setup for the set it completes
+    const scores: number[] = []
+    const walk = (depth: number, chosen: Artifact[]) => {
+      if (depth === 5) {
+        const own = setVariants[fourPieceSetsOf(chosen.map((a) => a.setId))[0]] ?? setup()
+        scores.push(scoreStats(computeGenshinStats(raiden, chosen, {}, own.teamBuffs, own.combat).stats, own.target))
+        return
+      }
+      for (const artifact of artifacts.filter((a) => a.slot === ARTIFACT_SLOTS[depth])) walk(depth + 1, [...chosen, artifact])
+    }
+    const plain = setup()
+    walk(0, [])
+    expect(outcome.truncated).toBe(false)
+    expect(outcome.builds.map((b) => b.score)).toEqual(scores.sort((a, b) => b - a).slice(0, 5).map((score) => expect.closeTo(score, 4)))
+    // At least one of them wins only because its 4-piece counts
+    const without = optimizeArtifacts({ character: raiden, artifacts, filters: noFilters, minStats: {}, limit: 5, ...plain })
+    expect(without.ok && without.builds[0].score).toBeLessThan(outcome.builds[0].score)
   })
 
   it('finds the same top 5 with DMG and bonuses that grow with a stat above a point, up to a cap', () => {

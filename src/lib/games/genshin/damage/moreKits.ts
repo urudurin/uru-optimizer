@@ -47,7 +47,9 @@ type Kit = {
   // A switch that starts on (sw) or off (off), or stacks (st)
   sw?: string,
   off?: string,
-  st?: [label: string, max: number],
+  st?: [label: string, max: number, start?: number],
+  // Whether a switch starts on, from the party
+  onWith?: (party: CombatContext['party']) => boolean,
   // Fixed stats are per stack
   stats?: Fixed<Stats>,
   hits?: Fixed<HitBuff[]>,
@@ -80,9 +82,9 @@ function kit(spec: Kit): CombatEffect {
   const part = <T extends object>(value: Fixed<T> | undefined, none: T) =>
     value === undefined ? undefined : (context: CombatContext): T => !counts(context) ? none : typeof value === 'function' ? value(read(context)) : value
   const toggle: EffectToggle | undefined = st
-    ? { kind: 'stacks', label: st[0], max: st[1] }
+    ? { kind: 'stacks', label: st[0], max: st[1], ...(st[2] === undefined ? {} : { start: () => st[2] }) }
     : sw ?? off
-    ? { kind: 'switch', label: (sw ?? off)!, ...(off ? { offByDefault: true } : {}) }
+    ? { kind: 'switch', label: (sw ?? off)!, ...(off ? { offByDefault: true } : {}), ...(spec.onWith ? { onWith: spec.onWith } : {}) }
     : undefined
   const parts = {
     toggle,
@@ -378,7 +380,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     kit({
       id: 'eula-lightfall',
       label: 'Lightfall Sword: a share of ATK per Energy stack, by Burst level',
-      st: ['Lightfall stacks', 30],
+      // 13 or so without C6, which starts it at 5 and adds more
+      st: ['Lightfall stacks', 30, 13],
       hits: ({ n, level }) => [{ labels: ['Lightfall Sword Base DMG'], addTerms: { atk: n * S.eulaLightfall[level('burst')] } }],
     }),
     kit({
@@ -1166,8 +1169,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'yelan-a4-own',
       label: 'Adapt With Ease: DMG +1%, +3.5% per second in her Burst (up to 50%), while she is on the field',
       a: 4,
-      st: ['Seconds into her Burst', 14],
-      stats: ({ n }) => ({ allDmg: Math.min(50, 1 + 3.5 * n) }),
+      st: ['Seconds into her Burst', 14, 7],
+      stats: ({ n, onField }) => (onField ? { allDmg: Math.min(50, 1 + 3.5 * n) } : {}),
     }),
   ],
   Shenhe: [
@@ -1371,7 +1374,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'arlecchino-c6-burst',
       label: 'C6: the Burst adds 700% of ATK x Bond of Life',
       c: 6,
-      st: ['Bond of Life (% of Max HP)', 200],
+      st: ['Bond of Life (% of Max HP)', 200, 85],
       hits: ({ n }) => [{ categories: ['burst'], addTerms: { atk: 7 * n } }],
     }),
   ],
@@ -1579,6 +1582,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'A1: in his light form, the enemy\'s Pyro RES -20% (-35% with 2 Hexerei in the party)',
       a: 1,
       off: 'Light form',
+      // The default rotation's form (defaultRotations.ts Durin)
+      onWith: ({ elements }) => !elements.includes('Hydro') && !elements.includes('Cryo'),
       debuffs: ({ hexerei }) => ({ resShred: { Pyro: hexerei >= 2 ? 35 : 20 } }),
     }),
   ],

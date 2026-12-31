@@ -122,6 +122,7 @@ import {
   wuwaSubstatUpgrades,
 } from 'lib/games/wuwa/optimizer/analysis'
 import {
+  wuwaBenchmarkFor,
   wuwaDamageDefaults,
   type WuwaDamageSettings,
   wuwaDamageSetup,
@@ -439,7 +440,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const pickedEchoes = result?.outcome.ok ? result.outcome.builds[selected]?.echoes ?? [] : []
   const shownSets = [...new Set([...(fullSet ? [fullSet] : []), ...completeSets(wornEchoes), ...completeSets(pickedEchoes)])]
   // What the team gives this Resonator and the damage setup, the same for every loadout (optimizer/damageSetup.ts)
-  const { teamResult, kit, weapon: weaponEffects, combatBonus, teamBonus, setEffects, fullSetBonus, damageSetup } = wuwaDamageSetup(
+  const setup = wuwaDamageSetup(
     character,
     settings,
     shownSets,
@@ -447,6 +448,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
     byDamage,
     { characters, echoes },
   )
+  const { teamResult, kit, weapon: weaponEffects, combatBonus, teamBonus, setEffects, fullSetBonus, damageSetup } = setup
+  const benchmarkFor = (worn: Echo[]) => (byDamage ? wuwaBenchmarkFor(character, setup, rotation.echo?.id, worn[0]?.defId) : undefined)
   const target: EchoTarget = byDamage ? { kind: 'damage', setup: damageSetup } : wuwaTarget(targetValue)
   // The current loadout's rotation damage, for the Rotation card
   const currentDamage = hasSkillData(character.charId) && wornEchoes.length > 0
@@ -462,6 +465,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
       withFullSets(combatBonus, wornEchoes, fullSetBonus),
       wuwaBenchmarkVariants(wornEchoes, metadata),
       bonusFor,
+      benchmarkFor(wornEchoes),
     )
     : undefined
   // A complete 5-piece set leaves no room for a 2-piece set, a 3-piece set leaves room for one
@@ -574,6 +578,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
       withFullSets(combatBonus, build.echoes, fullSetBonus),
       wuwaBenchmarkVariants(build.echoes, metadata),
       bonusFor,
+      benchmarkFor(wornEchoes),
     )
     : undefined
   const mainFilters = COSTS.filter((cost) => mainStats[cost]?.length).length

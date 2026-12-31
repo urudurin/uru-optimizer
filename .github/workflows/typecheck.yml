@@ -1,9 +1,9 @@
 name: Typecheck
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, multi-game]
   pull_request:
-    branches: [main, beta]
+    branches: [main, beta, multi-game]
     types: [opened, reopened, synchronize, review_requested, ready_for_review]
 jobs:
   test:

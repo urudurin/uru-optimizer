@@ -1,5 +1,7 @@
 import type { ZzzCombatEffect } from 'lib/games/zzz/damage/combatEffects'
 import type { KindBonus } from 'lib/games/zzz/damage/damage'
+import type { WEngineData } from 'lib/games/zzz/data/dataTypes'
+import { W_ENGINE_TEAM_BUFFS } from 'lib/games/zzz/team/buffs'
 import { ZzzStats } from 'lib/games/zzz/types'
 
 // What disc sets and W-Engines do to some hits only (Basic Attack DMG, Ultimate DMG, Anomaly DMG...), on top of their
@@ -354,4 +356,10 @@ function sheerEffect(id: string, name: string, element: string, perStack: number
     sheerDmg: ({ setting }) => perStack * Number(setting),
     confidence: 'sourced',
   }
+}
+
+// A W-Engine whose passive we have nothing for, by name (some A and B-rank ones): the page says so
+export function wEngineLeftOut(engine: WEngineData | undefined): string[] {
+  if (!engine || engine.passive(1).length > 0 || W_ENGINE_EFFECTS[engine.id] || W_ENGINE_TEAM_BUFFS[engine.id]) return []
+  return [`${engine.name}'s passive`]
 }

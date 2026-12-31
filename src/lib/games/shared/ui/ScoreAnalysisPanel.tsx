@@ -258,6 +258,7 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
     notes.push(`Best main stat change: ${mains[0].label}, for a ${name} of ${mains[0].score.toFixed(1)}%.`)
   }
   if (set) notes.push(`The benchmark wears ${setNames(set.sets)}. In those sets this gear would have a ${name} of ${set.score.toFixed(1)}%.`)
+  notes.push(...analysis.notes ?? [])
   if (idle.length > 0) {
     notes.push(
       `More of these substats would add nothing: ${idle.map(({ stat, rolls }) => `${statLabel(stat)} (${rolls.toFixed(1)} average rolls here)`).join(', ')}.`,

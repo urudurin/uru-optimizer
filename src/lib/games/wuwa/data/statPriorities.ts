@@ -32,6 +32,7 @@ export type StatPriority = {
 
 export const STAT_REVIEWED = '2026-10-26'
 const REVIEWED_4_0 = '2026-12-29'
+const REVIEWED_ROLLS = '2026-12-30'
 
 export const DEFAULT_PRIORITY: StatPriority = { scaling: 'atk', crit: true, confidence: 'unverified' }
 
@@ -42,6 +43,8 @@ const dps = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriori
   confidence: 'sourced',
   ...extra,
 })
+const rolls = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriority =>
+  dps(dmgTypes, { confidence: 'unverified', reviewed: REVIEWED_ROLLS, ...extra })
 // Supports whose heals, shields and buffs don't crit
 const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
 const guide = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriority => ({ ...dps(dmgTypes, extra), confidence: 'guide' })
@@ -55,14 +58,15 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'changli': dps(['skillDmg']),
   'jinhsi': dps(['skillDmg']),
   'camellya': dps(['basicDmg']),
-  'zhezhi': dps(['skillDmg'], { er: 0.5 }),
+  // Inklit Spirits, Stroke of Genius and Creation's Zenith count as Basic Attack DMG
+  'zhezhi': dps(['basicDmg'], { er: 0.5, reviewed: REVIEWED_ROLLS }),
   'xiangli-yao': dps(['libDmg']),
   'carlotta': dps(['skillDmg']),
   'zani': dps(['heavyDmg']),
   'lingyang': dps(['basicDmg']),
   'sanhua': dps(['skillDmg'], { er: 0.5 }),
   'mortefi': dps(['libDmg'], { er: 0.5 }),
-  'danjin': dps(['heavyDmg']),
+  'danjin': dps(['skillDmg'], { reviewed: REVIEWED_ROLLS }),
   'cartethyia': { scaling: 'hp', crit: true, dmgTypes: ['basicDmg'], confidence: 'sourced' },
   'verina': support('atk', { er: 1 }),
   'baizhi': support('hp', { er: 1 }),
@@ -80,6 +84,34 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'lily': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
   'suisui': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
   'mornye': support('def', { er: 1.25, reviewed: REVIEWED_4_0 }),
+
+  // Skill types by what one roll adds to our default rotation with the Default team, against Crit at 1: listed from about 0.3 up
+  // (Dec 30 2026). Before that these had no entry and were scored without any skill-type DMG
+  'aemeath': rolls(['libDmg']),
+  'augusta': rolls(['heavyDmg']),
+  // ATK from Energy Regen above 150%
+  'brant': rolls(['basicDmg'], { er: 0.85 }),
+  'cantarella': rolls(['basicDmg']),
+  'chisa': rolls(['libDmg']),
+  'ciaccona': rolls(['libDmg'], { er: 0.5 }),
+  'denia': rolls(['libDmg']),
+  'galbrena': rolls(['heavyDmg']),
+  'iuno': rolls(['libDmg']),
+  'lucilla': rolls(['basicDmg']),
+  'lucy': rolls(['heavyDmg']),
+  'lumi': rolls(['basicDmg', 'libDmg']),
+  'lupa': rolls(['libDmg']),
+  'luuk-herssen': rolls(['basicDmg']),
+  'lynae': rolls(['basicDmg']),
+  'phrolova': rolls(['skillDmg']),
+  'qingxiao': rolls(['basicDmg']),
+  'qiuyuan': rolls(['heavyDmg']),
+  'rebecca': rolls(['basicDmg']),
+  'rover-electro': rolls(['skillDmg']),
+  // Mostly Echo Skill DMG, which no substat gives; Energy Regen adds to it up to 150%
+  'sigrika': rolls([], { er: 0.5 }),
+  // Heals and buffs the team; her heals grow with ATK
+  'buling': support('atk', { er: 1, reviewed: REVIEWED_ROLLS }),
 
   // From Kuro's guide site, quoting each guide's substat priority
   // role_id=1312 Suoming (Void Enigma): "Energy Regen >= 118% > Crit DMG / Crit Rate > ATK > Basic Attack DMG Bonus"

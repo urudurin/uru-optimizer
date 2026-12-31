@@ -2,6 +2,12 @@ import type { Rotation } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import { BURST_ENERGY_COST } from 'lib/games/genshin/damage/kitScalings'
 import {
+  ENERGY_NOT_KNOWN,
+  ENERGY_TARGETS,
+} from 'lib/games/genshin/data/energyTargets'
+import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
+import { isSupport } from 'lib/games/genshin/data/statPriorities'
+import {
   energyNeedOf,
   estimatedNeed,
 } from 'lib/games/shared/energyNeed'
@@ -13,10 +19,8 @@ import {
 // Elemental Particles a character's Skill makes in about 20 seconds, as our default rotation uses it, rounded. Per cast
 // they follow the KQM community's tests (Elemental Skill Particles Database, updated for 3.4, and its character guides,
 // read 2026-12-30); 3.5 to 5.8 characters mostly aren't in either and are our own estimates.
-// Missing, so without a target of their own until you type one on the Rotation card, and counted as an average teammate:
-// Nefer, Mitya, Valeriy, Vesna, Danica, Anastasya and the Pyro and Cryo Traveler (no source yet), and Varka (KQM advises
-// against Energy Recharge on him, since his Burst is mostly skipped)
-const PARTICLES: Record<string, number> = {
+// Every character is here or in PARTICLES_WITHOUT_SOURCE below (shared/completeness.test.ts)
+export const PARTICLES: Record<string, number> = {
   KamisatoAyaka: 9,
   Jean: 5,
   Eula: 4,
@@ -139,6 +143,22 @@ const PARTICLES: Record<string, number> = {
   Nicole: 5,
   Vodyanitsa: 4,
   Odette: 5,
+  // The KQM library's particles per cast (read 2026-12-30); how often in 20 seconds is our estimate
+  Mitya: 5,
+  Valeriy: 3,
+  Danica: 5,
+  Anastasya: 5,
+  TravelerCryo: 3,
+  Vesna: 5,
+}
+
+// Counted as an average teammate
+export const PARTICLES_WITHOUT_SOURCE: Record<string, string> = {
+  Nefer: 'no count found; KQM asks for no Energy Recharge',
+  Varka: 'no count found; KQM advises against Energy Recharge on him',
+  TravelerPyro: 'no count found; KQM gives the need itself',
+  Skirk: 'her Burst uses no energy',
+  Mavuika: 'her Burst uses no energy',
 }
 
 // Energy a kit gives back as is: Venti's Burst to himself, Raiden Shogun's to the whole team, Durin's
@@ -192,5 +212,29 @@ export function estimatedEnergyRecharge(characterId: string, rotation: Rotation,
 }
 
 export function energyRechargeNeed(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
-  return energyNeedOf(rotation.energyTarget, estimatedEnergyRecharge(characterId, rotation, teammates, onField))
+  return energyNeedOf(rotation.energyTarget, defaultEnergyRecharge(characterId, rotation, teammates, onField))
 }
+
+const MOST = 260
+
+// The need without a typed target: what a guide asks for (data/energyTargets.ts), moved by as much as our estimate moves between
+// the Default team and this one; our estimate for everyone else. Supports never stay on the field, wherever the page's
+// switch is
+export function defaultEnergyRecharge(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
+  const field = onField && !isSupport(characterId)
+  const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field)
+  const sourced = ENERGY_TARGETS[characterId]
+  if (!sourced) return estimate(teammates)
+  if (sourced.need === 0) return undefined
+  const usual = (GENSHIN_RECOMMENDATIONS[characterId]?.teammates ?? []).map((mate) => mate.id)
+  if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return sourced.need
+  const [here, there] = [estimate(teammates), estimate(usual)]
+  if (!here || !there) return sourced.need
+  return Math.min(MOST, Math.max(100, Math.round(sourced.need * here / there / 5) * 5))
+}
+
+// The part of the damage a Burst without a damage line of its own stands for
+export const burstShare = (characterId: string): number | undefined => ENERGY_TARGETS[characterId]?.share
+
+// Whether the lack of a need means it isn't known, not that 100% is enough
+export const energyNotKnown = (characterId: string): string | undefined => ENERGY_NOT_KNOWN[characterId]

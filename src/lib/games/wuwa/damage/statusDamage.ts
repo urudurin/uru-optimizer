@@ -248,6 +248,8 @@ export const flareLimit = (team: string[]) => 10 + 3 * ['chisa', 'suisui'].filte
 export function defaultStacks(kind: StatusKind, stacks: number, team: string[]): number {
   if (kind === 'erosion') return stacks + erosionLimit(team) - EROSION_LIMIT
   if (kind === 'flare' && (stacks >= 10 || isFlareTeam(team))) return flareLimit(team)
+  // Hiyuki keeps Glacio Chafe at its limit, which Chisa and Suisui raise like Electro Flare's
+  if (kind === 'chafe' && stacks >= 10) return flareLimit(team)
   return stacks
 }
 

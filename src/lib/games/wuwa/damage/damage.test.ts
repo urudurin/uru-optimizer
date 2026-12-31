@@ -157,8 +157,9 @@ describe('WuWa damage', () => {
   })
 
   it('resolves the newer kits: amplify by kind, RES ignore and line boosts', () => {
-    expect(resolveWuwaCombat('galbrena', 0, {}).amplify).toMatchObject({ basic: 20, liberation: 20 })
-    expect(resolveWuwaCombat('galbrena', 0, {}).amplify.echo).toBeUndefined()
+    // By section, so her hits that count as Echo Skill DMG get it and the main echo's don't
+    expect(resolveWuwaCombat('galbrena', 0, {}).amplify).toEqual({})
+    expect(resolveWuwaCombat('galbrena', 0, {}).lineBuffs).toContainEqual({ section: 'forte', amplify: 20 })
     expect(resolveWuwaCombat('lupa', 0, {}).resShred).toBe(15)
     expect(resolveWuwaCombat('lupa', 0, { 'lupa-glory': 1 }).resShred).toBe(6)
     expect(resolveWuwaCombat('lingyang', 0, {}).lineScale).toEqual([{ section: 'intro', scale: 0.5 }])
@@ -179,6 +180,7 @@ describe('WuWa damage', () => {
     expect(resolveWuwaCombat('carlotta', 0, {}).defIgnore).toBe(18)
     expect(resolveWuwaCombat('sigrika', 0, {}).bonus).toEqual({ aeroDmg: 48 })
     expect(resolveWuwaCombat('sigrika', 0, { 'sigrika-blessing-of-runes': 5 }).bonus).toEqual({ aeroDmg: 15 })
+    expect(resolveWuwaCombat('sigrika', 0, {}).lineBuffs).toContainEqual({ types: ['echo'], dmgBonus: 48 })
     expect(resolveWuwaCombat('lucy', 0, {}).amplify).toEqual({})
     expect(resolveWuwaCombat('lucy', 0, { 'lucy-network-backdoor': 2 }).amplify).toEqual({ all: 25 })
     // Every labelStart boost matches at least one of the Resonator's lines

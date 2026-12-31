@@ -14,6 +14,8 @@ import {
 import type { Artifact } from 'lib/games/genshin/types'
 import { benchmarkBuilds } from 'lib/games/shared/damageScore'
 import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
+import { mainEchoBonus } from 'lib/games/wuwa/damage/damage'
+import { ECHO_DEFINITIONS } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { wuwaSampleData } from 'lib/games/wuwa/data/sampleData'
 import {
@@ -21,6 +23,7 @@ import {
   wuwaDamageScore,
 } from 'lib/games/wuwa/optimizer/analysis'
 import {
+  wuwaBenchmarkFor,
   wuwaDamageSetup,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
@@ -146,6 +149,22 @@ describe('the benchmark never copies the wearer\'s mistakes', () => {
     expect(noSets.benchmark).toBeCloseTo(good.benchmark, 3)
     expect(wrongMain.percent).toBeLessThan(good.percent)
     expect(noSets.percent).toBeLessThan(good.percent)
+    // Nor with the main echo: one that gives nothing lowers the score, not the bar
+    const withMain = (defId: string) => {
+      const worn = usual(() => setId, 'own').map((echo, i) => (i === 0 ? { ...echo, defId } : echo))
+      const own = wuwaDamageSetup(hsin, settings, [], defId, true, { characters, echoes })
+      const bonus = (list: Echo[]) => withFullSets(own.combatBonus, list, own.fullSetBonus)
+      const target = { kind: 'damage' as const, setup: own.damageSetup }
+      const variants = wuwaBenchmarkVariants(worn, wuwaMetadata(hsin.charId))
+      return wuwaDamageScore(hsin, worn, target, bonus(worn), variants, bonus, wuwaBenchmarkFor(hsin, own, undefined, defId))!
+    }
+    const plain = withMain('no-such-echo')
+    const boosted = Object.entries(ECHO_DEFINITIONS).filter(([id, echo]) =>
+      echo.cost === 4 && echo.setIds.includes(setId) && Object.keys(mainEchoBonus(id, hsin.charId).stats).length > 0
+    ).map(([id]) => withMain(id))
+    expect(boosted.length).toBeGreaterThan(0)
+    for (const one of boosted) expect(one.benchmark).toBeCloseTo(plain.benchmark, 3)
+    expect(Math.max(...boosted.map((one) => one.percent))).toBeGreaterThan(plain.percent)
     // An unfinished loadout has no DPS score
     expect(score(usual(() => setId, 'own').slice(0, 3))).toBeUndefined()
   })

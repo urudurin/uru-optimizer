@@ -95,12 +95,20 @@ export type OptimizerRequest = {
   thenBy?: RankKey[],
   // Needed to rank by 'damage': the rotation and the enemy (damage/damage.ts)
   damage?: DamageSetup,
+  // Ranking by damage without a 4-piece filter: the setup with each set's own effects on some hits (optimizeAnySet)
+  setVariants?: Record<string, SetSetup>,
+  // Builds that score less than this aren't worth finding, and how many groups to look at (optimizeAnySet)
+  floor?: number,
+  budget?: number,
   limit: number,
   // Called now and then while searching (added by the worker, never sent to it)
   onProgress?: ProgressCallback,
   // Search only part of the combinations (shared/progress.ts), for a search split across workers
   partition?: SearchPartition,
 }
+
+// What a build with one 4-piece set is worked out with
+export type SetSetup = { damage: DamageSetup, teamEffects?: StatEffect[] }
 
 export type OptimizerBuild = {
   // In slot order 1-6
@@ -427,12 +435,15 @@ export function optimizeDiscs(request: OptimizerRequest): OptimizerOutcome {
 
   // Best builds so far: values holds the sortBy stat followed by the thenBy stats, item the disc picked in each slot
   const top: Ranked<number[]>[] = []
+  const floor = request.floor ?? -Infinity
+  const budget = request.budget ?? VISIT_BUDGET
   // The highest ranking value builds with at most these totals can have, -Infinity when none can make the results. More of
   // any bonus never lowers a stat or the damage
   const boundOf = (totals: Float64Array, thresholds: StatEffect[]): number => {
     const stats = finalize(totals, thresholds)
     if (!meetsMins(stats)) return -Infinity
     const value = rankValue(sortBy, stats)
+    if (value < floor) return -Infinity
     if (top.length < limit) return value
     const bar = top[top.length - 1].values[0]
     if (value > bar) return value
@@ -514,13 +525,13 @@ export function optimizeDiscs(request: OptimizerRequest): OptimizerOutcome {
       const stats = finalize(leaf, thresholds)
       if (!meetsMins(stats) || !meetsMaxes(stats)) return
       const values = rankKeys.map((key) => rankValue(key, stats))
-      if (wouldRank(top, values, limit)) insertRanked(top, { values, item: groups.map((group) => group.disc) }, limit)
+      if (values[0] >= floor && wouldRank(top, values, limit)) insertRanked(top, { values, item: groups.map((group) => group.disc) }, limit)
     }
 
     // totals: the most of every stat any build from these groups has
     const visit = (totals: Float64Array) => {
       if (truncated) return
-      if (++visited > VISIT_BUDGET) {
+      if (++visited > budget) {
         truncated = true
         return
       }
@@ -600,14 +611,58 @@ export function optimizeDiscs(request: OptimizerRequest): OptimizerOutcome {
   return { ok: true, builds, combinations, visited, truncated }
 }
 
-// The whole search's outcome from its parts (request.partition): every build is in exactly one part
+// The search when no 4-piece set is picked but builds are ranked by damage. 4-piece effects on some hits only are part of
+// the damage setup, which the search above needs to be the same for every build, so it runs once per such set and once
+// without any. A complete set never lowers the damage, so the best of all together is exact. Each run only looks for
+// builds better than the ones already found
+export function optimizeAnySet(request: OptimizerRequest): OptimizerOutcome {
+  const { setVariants, onProgress, ...base } = request
+  const { filters, limit } = request
+  if (!setVariants || filters.fourPieceSet || request.sortBy !== 'damage') return optimizeDiscs({ ...base, onProgress })
+  const pools = filterPools(request)
+  const sets = Object.keys(setVariants).filter((id) => pools.filter((pool) => pool.some((disc) => disc.setId === id)).length >= 4)
+  const runs = [...sets.map((id): OptimizerRequest => ({ ...base, ...setVariants[id], filters: { ...filters, fourPieceSet: id } })), base]
+  let visited = 0
+  const outcomes: OptimizerOutcome[] = []
+  let best: OptimizerOutcome | undefined
+  runs.forEach((run, i) => {
+    const before = visited
+    // Half of the visits at most for the sets, so the last run keeps the other half
+    const budget = i < sets.length ? Math.max(1, Math.floor(VISIT_BUDGET / 2) - visited) : VISIT_BUDGET - visited
+    const floor = best?.ok && best.builds.length === limit ? best.builds[limit - 1].values[0] : undefined
+    const outcome = optimizeDiscs({
+      ...run,
+      floor,
+      budget,
+      onProgress: onProgress && ((p) => onProgress({ visited: before + p.visited, fraction: (i + p.fraction) / runs.length })),
+    })
+    if (outcome.ok) visited += outcome.visited
+    outcomes.push(outcome)
+    best = mergeDiscOutcomes(outcomes, request)
+  })
+  // The last run counts every combination the filters allow
+  const last = outcomes[outcomes.length - 1]
+  return best?.ok && last.ok ? { ...best, combinations: last.combinations } : best!
+}
+
+// The whole search's outcome from its parts (request.partition, or optimizeAnySet's runs, which can find the same build
+// twice: the better one counts)
 export function mergeDiscOutcomes(parts: OptimizerOutcome[], request: Pick<OptimizerRequest, 'limit'>): OptimizerOutcome {
   const failed = parts.find((part) => !part.ok)
   if (failed || parts.length === 0) return failed ?? { ok: false, reason: 'The search returned nothing' }
   const ok = parts as Extract<OptimizerOutcome, { ok: true }>[]
+  const seen = new Set<string>()
   return {
     ...ok[0],
-    builds: ok.flatMap((part) => part.builds).sort((a, b) => compareValues(b.values, a.values)).slice(0, request.limit),
+    builds: ok.flatMap((part) => part.builds)
+      .sort((a, b) => compareValues(b.values, a.values))
+      .filter((build) => {
+        const key = build.discs.map((disc) => disc.id).join('|')
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .slice(0, request.limit),
     visited: ok.reduce((sum, part) => sum + part.visited, 0),
     truncated: ok.some((part) => part.truncated),
   }

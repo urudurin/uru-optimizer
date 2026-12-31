@@ -1167,12 +1167,19 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
   Furina: [
     {
       id: 'furina-fanfare',
+      // C0 builds up to 300 over the first seconds: 250 on average (our estimate)
       label: 'Let the People Rejoice: DMG Bonus per Fanfare point',
       target: 'team',
       stage: 'premod',
       stat: 'allDmg',
       value: ({ giver, setting }) => (typeof setting === 'number' ? setting * FURINA_DMG_PER_FANFARE[burstLevel(giver, 3) - 1] : 0),
-      toggle: { kind: 'stacks', label: 'Fanfare points', max: (giver) => (giver.constellation >= 1 ? 400 : 300), step: 50 },
+      toggle: {
+        kind: 'stacks',
+        label: 'Fanfare points',
+        max: (giver) => (giver.constellation >= 1 ? 400 : 300),
+        step: 50,
+        start: (giver) => (giver.constellation >= 1 ? 400 : 250),
+      },
       confidence: 'sourced',
     },
   ],
@@ -1701,7 +1708,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     stat: 'allDmg',
     value: ({ giver, setting }) => (ascensionOf(giver) >= 4 && typeof setting === 'number' ? Math.min(50, 1 + 3.5 * setting) : 0),
     blockedBy: needsAscension(4),
-    toggle: { kind: 'stacks', label: 'Seconds into her Burst', max: () => 14, step: 1 },
+    toggle: { kind: 'stacks', label: 'Seconds into her Burst', max: () => 14, step: 1, start: () => 7 },
     confidence: 'sourced',
   }],
   Nilou: [

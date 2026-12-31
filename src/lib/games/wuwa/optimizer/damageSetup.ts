@@ -18,8 +18,17 @@ import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
 import { setEffectStarts } from 'lib/games/wuwa/damage/setTriggers'
 import { resolveWuwaWeaponEffects } from 'lib/games/wuwa/damage/weaponEffects'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
+import { ECHO_DEFINITIONS } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
-import { prepareWuwaCharacter } from 'lib/games/wuwa/stats/computeStats'
+import {
+  type EchoTarget,
+  scoreStats,
+  withFullSets,
+} from 'lib/games/wuwa/optimizer/echoOptimizer'
+import {
+  computeWuwaStats,
+  prepareWuwaCharacter,
+} from 'lib/games/wuwa/stats/computeStats'
 import type { WuwaBuffSetting } from 'lib/games/wuwa/team/buffs'
 import {
   withWuwaExtraBuffs,
@@ -143,4 +152,56 @@ export function wuwaDamageSetup(
     baseAtk: prepareWuwaCharacter(character).baseAtk,
   }
   return { teamResult, kit, weapon, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
+}
+
+export type WuwaSetup = ReturnType<typeof wuwaDamageSetup>
+
+// The same setup (by damage) with another echo in the main slot
+function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<WuwaSetup, 'combatBonus' | 'damageSetup'> {
+  const next = mainEchoBonus(echoId, charId)
+  const combatBonus = { ...setup.combatBonus }
+  const swap = (stats: Partial<Record<string, number>>, sign: number) => {
+    for (const [stat, value] of Object.entries(stats) as [keyof typeof combatBonus, number][]) combatBonus[stat] = (combatBonus[stat] ?? 0) + sign * value
+  }
+  swap(setup.mainEcho.stats, -1)
+  swap(next.stats, 1)
+  return {
+    combatBonus,
+    damageSetup: {
+      ...setup.damageSetup,
+      typeBonus: { echo: next.echoDmg + setup.teamResult.echoDmg },
+      coordinatedDmg: next.coordinatedDmg,
+    },
+  }
+}
+
+// What the benchmark's builds are scored with (analysis.ts WuwaBenchmarkFor): the worn setup, with whichever 4-cost echo of
+// the build's own sets does the most in the main slot, or the worn one when that is better. A weak main echo on the wearer
+// lowers the score and not the bar. A rotation that names its own echo keeps it
+export function wuwaBenchmarkFor(character: CharacterState, setup: WuwaSetup, rotationEcho: string | undefined, wornMain: string | undefined) {
+  const picked = new Map<string, { id: string | undefined, target: EchoTarget & { kind: 'damage' }, combatBonus: WuwaSetup['combatBonus'] }>()
+  return (pieces: Echo[]) => {
+    const sets = [...new Set(pieces.map((echo) => echo.setId))].sort()
+    const key = sets.join()
+    let best = picked.get(key)
+    if (!best) {
+      best = { id: rotationEcho ?? wornMain, target: { kind: 'damage', setup: setup.damageSetup }, combatBonus: setup.combatBonus }
+      const damageOf = (option: NonNullable<typeof best>) =>
+        scoreStats(computeWuwaStats(character, pieces, withFullSets(option.combatBonus, pieces, setup.fullSetBonus)).stats, option.target)
+      let most = damageOf(best)
+      const seen = new Set<string>()
+      for (const [id, echo] of rotationEcho ? [] : Object.entries(ECHO_DEFINITIONS)) {
+        if (echo.cost !== 4 || !echo.setIds.some((setId) => sets.includes(setId))) continue
+        const bonus = JSON.stringify(mainEchoBonus(id, character.charId))
+        if (seen.has(bonus)) continue
+        seen.add(bonus)
+        const next = withMainEcho(setup, character.charId, id)
+        const option = { id, target: { kind: 'damage' as const, setup: next.damageSetup }, combatBonus: next.combatBonus }
+        const damage = damageOf(option)
+        if (damage > most * (1 + 1e-9)) [best, most] = [option, damage]
+      }
+      picked.set(key, best)
+    }
+    return { mainEcho: best.id, target: best.target, bonus: withFullSets(best.combatBonus, pieces, setup.fullSetBonus) }
+  }
 }

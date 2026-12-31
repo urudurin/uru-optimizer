@@ -10,8 +10,10 @@ import {
   type TransformativeReaction,
 } from 'lib/games/genshin/damage/damage'
 import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
+import { MORE_WEAPON_EFFECTS } from 'lib/games/genshin/damage/weaponEffects'
 import { healing } from 'lib/games/genshin/data/healers'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
+import { makesShield } from 'lib/games/genshin/data/shielders'
 import {
   cinderCityBonus,
   SONG_HITS,
@@ -147,6 +149,7 @@ export const COMBAT_2PC_BONUSES: Record<string, Stats> = {
   NoblesseOblige: { burstDmg: 20 },
   GoldenTroupe: { skillDmg: 20 },
   MarechausseeHunter: { normalDmg: 15, chargedDmg: 15 },
+  MartialArtist: { normalDmg: 15, chargedDmg: 15 },
   LongNightsOath: { plungingDmg: 25 },
 }
 
@@ -154,7 +157,40 @@ export const COMBAT_2PC_BONUSES: Record<string, Stats> = {
 const stellar = <T>(value: T): { stellarconduct: T, stellarswirl: T } => ({ stellarconduct: value, stellarswirl: value })
 const lunar = (bonus: number): Partial<Record<ReactionBonusKey, number>> => ({ lunarcharged: bonus, lunarbloom: bonus, lunarcrystallize: bonus })
 
+// Skill uses within the 10s a Crimson Witch stack lasts; one for everyone else
+const CRIMSON_WITCH_SKILLS: Record<string, number> = { Diluc: 3, Klee: 2, Bennett: 2, Gaming: 2 }
+// Rosula Shardshot's damage by charges, against one shard's: 5, 7, 9 and 11 shards hitting, as an extra fraction
+const NAVIA_SHARDS = [0.2, 0.4, 0.66, 1]
+
 export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
+  Thundersoother: [{
+    id: 'thundersoother-4pc',
+    label: 'DMG +35% against enemies affected by Electro',
+    toggle: { kind: 'switch', label: 'Electro on the enemy', onWith: ({ elements }) => elements.includes('Electro') },
+    premod: () => ({ allDmg: 35 }),
+    confidence: 'sourced',
+  }],
+  Lavawalker: [{
+    id: 'lavawalker-4pc',
+    label: 'DMG +35% against enemies affected by Pyro',
+    toggle: { kind: 'switch', label: 'Pyro on the enemy', onWith: ({ elements }) => elements.includes('Pyro') },
+    premod: () => ({ allDmg: 35 }),
+    confidence: 'sourced',
+  }],
+  RetracingBolide: [{
+    id: 'retracing-bolide-4pc',
+    label: 'Normal and Charged Attack DMG +40% behind a shield',
+    toggle: { kind: 'switch', label: 'Shielded', onWith: ({ members = [] }) => members.some(makesShield) },
+    premod: () => ({ normalDmg: 40, chargedDmg: 40 }),
+    confidence: 'sourced',
+  }],
+  MartialArtist: [{
+    id: 'martial-artist-4pc',
+    label: 'Normal and Charged Attack DMG +25% for 8s after the Skill',
+    toggle: { kind: 'switch', label: 'After the Skill' },
+    premod: () => ({ normalDmg: 25, chargedDmg: 25 }),
+    confidence: 'sourced',
+  }],
   NightOfTheSkysUnveiling: [
     {
       id: 'night-sky-crit',
@@ -329,7 +365,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'crimson-witch-stacks',
       label: 'Pyro DMG +7.5% per Skill use, up to 3 stacks',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+      toggle: { kind: 'stacks', label: 'Stacks', max: 3, start: ({ id }) => CRIMSON_WITCH_SKILLS[id] ?? 1 },
       premod: ({ setting }) => ({ pyroDmg: 7.5 * stacks(setting) }),
       confidence: 'sourced',
     },
@@ -1369,7 +1405,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'mavuika-spirit',
       label:
-        'Hour of Burning Skies: Sunfell Slice and Flamestrider Normal and Charged Attacks add a share of ATK per Fighting Spirit point (100-200); A4: DMG +0.2% per point right after the Burst',
+        'Hour of Burning Skies: Sunfell Slice and Flamestrider Normal and Charged Attacks add a share of ATK per Fighting Spirit point (100-200); A4: DMG +0.2% per point right after the Burst (82% of it over her 7s, all of it at C4)',
       toggle: { kind: 'stacks', label: 'Fighting Spirit spent', max: 200 },
       hits: ({ character, setting }) => {
         const spirit = stacks(setting)
@@ -1380,7 +1416,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
           { labels: MAVUIKA_FLAMESTRIDER_CHARGED, addTerms: { atk: MAVUIKA_FLAME_CHARGED[level] * spirit } },
         ]
       },
-      premod: ({ character, setting }) => (ascended(character, 4) ? { allDmg: 0.2 * stacks(setting) } : {}),
+      premod: ({ character, setting }) => (ascended(character, 4) ? { allDmg: 0.2 * stacks(setting) * (character.constellation >= 4 ? 1 : 0.82) } : {}),
       confidence: 'sourced',
     },
     {
@@ -1768,11 +1804,19 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'navia-skill-charges',
-      label: 'Ceremonial Crystalshot: Skill DMG +15% per Crystal Shrapnel charge above 3 (up to 6); C2: Rosula Shardshot CRIT Rate +12% per charge (up to 3)',
+      label:
+        'Ceremonial Crystalshot: 5 shards and 2 more per Crystal Shrapnel charge (11 at 3, double DMG), Skill DMG +15% per charge above 3 (up to 6); C2: Rosula Shardshot CRIT Rate +12% per charge (up to 3); C6: CRIT DMG +45% per charge above 3',
       toggle: { kind: 'stacks', label: 'Crystal Shrapnel charges', max: 6 },
       premod: ({ setting }) => ({ skillDmg: 15 * Math.max(0, stacks(setting) - 3) }),
-      hits: ({ character, setting }) =>
-        character.constellation >= 2 ? [{ labels: ['Rosula Shardshot Base DMG'], critRate: 12 * Math.min(3, stacks(setting)) }] : [],
+      hits: ({ character, setting }) => {
+        const charges = stacks(setting)
+        return [{
+          labels: ['Rosula Shardshot Base DMG'],
+          scale: NAVIA_SHARDS[Math.min(3, charges)],
+          critRate: character.constellation >= 2 ? 12 * Math.min(3, charges) : 0,
+          critDmg: character.constellation >= 6 ? 45 * Math.max(0, charges - 3) : 0,
+        }]
+      },
       confidence: 'sourced',
     },
     {
@@ -1787,7 +1831,8 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'arlecchino-bond',
       label: 'Masque of the Red Death: Normal Attacks add a share of ATK per Bond of Life (Pyro infusion from 30%); C1 adds 100% more',
-      toggle: { kind: 'stacks', label: 'Bond of Life (% of Max HP)', max: 200 },
+      // From 145% or so after the Charged Attack it falls by 7.5% per hit: about 85% over her strings (our estimate)
+      toggle: { kind: 'stacks', label: 'Bond of Life (% of Max HP)', max: 200, start: () => 85 },
       hits: ({ character, setting }) => {
         const bond = stacks(setting) / 100
         const share = ARLECCHINO_BOND_ATK[autoLevel(character, 3) - 1] + (character.constellation >= 1 ? 100 : 0)
@@ -1883,9 +1928,10 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   Cyno: [{
     id: 'cyno-a1',
-    label: 'Featherfall Judgment: Elemental Skill DMG +35% in Endseer stance',
+    label: 'Featherfall Judgment: Mortuary Rite DMG +35% in Endseer stance',
     toggle: { kind: 'switch', label: 'Endseer stance' },
-    premod: ({ character }) => (ascended(character, 1) ? { skillDmg: 35 } : {}),
+    // The Skill's own hit and the Duststalker Bolts don't get it
+    hits: ({ character }) => (ascended(character, 1) ? [{ labels: ['Mortuary Rite DMG'], dmgBonus: 35 }] : []),
     confidence: 'sourced',
   }],
   Nahida: [{
@@ -1950,6 +1996,7 @@ const evenstarOwn = (id: string): CombatEffect[] => [{
 
 // By GOOD weapon key: combat effects that don't show on the stat screen (the always-on ones are in the stat data)
 export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
+  ...MORE_WEAPON_EFFECTS,
   Silverdawn: [{
     id: 'silverdawn',
     label: 'White Crown\'s Bequest: ATK +40% and Stellar Glimmer CRIT DMG +40% after the Skill or Burst',
@@ -2301,3 +2348,6 @@ export function setCountsOf(setIds: string[]): Map<string, number> {
   for (const id of setIds) counts.set(id, (counts.get(id) ?? 0) + 1)
   return counts
 }
+
+// Whether a weapon's passive is in the damage: an effect for its wearer, or a buff for the team
+export const hasWeaponEffects = (id: string) => WEAPON_EFFECTS[id] !== undefined || ownWeaponShares(id).length > 0

@@ -451,6 +451,10 @@ describe('ZZZ damage', () => {
     const m2 = resolveZzzCombat(SUNBRINGER, 2, {})
     expect(m2.hitScale.UltimateThisWishShallReshapeTheWorld).toBeCloseTo(1 + 0.6 * 1.35, 9)
     expect(m2.hitScale.BasicAttackThornbreak).toBeCloseTo(1 + 0.3 * 1.35, 9)
+    // Mindscape 6 bursts 80% of "This Wish"'s own Embermark again
+    const m6 = resolveZzzCombat(SUNBRINGER, 6, {})
+    expect(m6.hitScale.UltimateThisWishShallReshapeTheWorld).toBeCloseTo(1 + 0.6 * 1.35 * 1.8, 9)
+    expect(m6.hitScale.Maim).toBeCloseTo(m2.hitScale.Maim, 9)
     expect(resolveZzzCombat(SUNBRINGER, 0, { 'sunbringer-emberburst': false }).hitScale).toEqual({})
     // Laceration +25% (Additional Ability), CRIT Rate from CRIT DMG like Claret
     expect(m0.lacerationBonus).toBe(25)
@@ -652,13 +656,13 @@ describe('ZZZ damage', () => {
     expect(resolveZzzCombat('1071', 0, {}).dmgTaken).toBe(25)
   })
   it('hit scale, RES ignore for some hits, flat DMG from HP and flat Sheer Force (Hugo, Seed, Zhao, Banyue)', () => {
-    // Hugo: Totalize scales his EX Special and Ultimate on a stunned enemy, 10 + 2.8 x 5 + 10 = 34 with 15s of stun left
+    // Hugo: Totalize adds 1,000% + 280% x 5 + 100% x 10 = 3,400% to the last hit of his EX Special and Ultimate with 15s of stun left
     const hugo = resolveZzzCombat('1291', 0, {}, undefined, true)
-    expect(hugo.hitScale).toEqual({ exSpecial: 34, ult: 34 })
-    expect(resolveZzzCombat('1291', 0, {}).hitScale).toEqual({})
-    const ex = agentHits('1291').find((h) => h.kind === 'exSpecial')!
+    expect(hugo.hitAdd).toEqual({ 'EXSpecialAttackSoulHunterPunishment:1': 3400, 'UltimateBlaspheme:0': 3400 })
+    expect(resolveZzzCombat('1291', 0, {}).hitAdd).toEqual({})
+    const ex = agentHits('1291').find((h) => hitKey(h) === 'EXSpecialAttackSoulHunterPunishment:1')!
     const rotation: Rotation = { counts: { [hitKey(ex)]: 1 }, skillLevel: 12 }
-    expect(rotationSkills('1291', rotation, {}, {}, undefined, { scale: hugo.hitScale }).multiplier).toBeCloseTo(hitMultiplier(ex, 12) * 34, 6)
+    expect(rotationSkills('1291', rotation, {}, {}, undefined, { add: hugo.hitAdd }).multiplier).toBeCloseTo(hitMultiplier(ex, 12) + 3400, 6)
 
     // Seed: her Ultimate gets 25% RES ignore of its own
     const seed = resolveZzzCombat('1461', 0, {})

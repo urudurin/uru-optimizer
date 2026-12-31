@@ -69,7 +69,8 @@ describe('team buffs from the kit review', () => {
   it('Pack Hunt, for others and Lupa', () => {
     expect(team('brant', ['changli', 'lupa']).bonus).toMatchObject({ atkPct: 18, fusionDmg: 20 })
     expect(team('encore', ['lupa', 'the-shorekeeper']).bonus).toMatchObject({ atkPct: 18, fusionDmg: 10 })
-    expect(resolveWuwaCombat('lupa', 0, {}, ['changli', 'brant']).bonus).toMatchObject({ atkPct: 18, fusionDmg: 20 })
+    // 12% more from her Wildfire Banner
+    expect(resolveWuwaCombat('lupa', 0, {}, ['changli', 'brant']).bonus).toMatchObject({ atkPct: 30, fusionDmg: 20 })
     expect(resolveWuwaCombat('lupa', 0, {}, ['anna', 'the-shorekeeper']).applied.find(({ effect }) => effect.id === 'lupa-pack-hunt-fusion')?.setting)
       .toBe(1)
   })

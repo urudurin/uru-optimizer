@@ -86,6 +86,9 @@ export type OptimizerFilters = {
   minRarity?: number,
 }
 
+// What a build with one 4-piece set is worked out with: that set's combat effects are in all three
+export type SetSetup = { target: OptimizerTarget, combat?: CombatSetup, teamBuffs?: TeamBuffTotals }
+
 export type OptimizerRequest = {
   character: GenshinCharacter,
   artifacts: Artifact[],
@@ -100,6 +103,13 @@ export type OptimizerRequest = {
   // The character's own combat effects (damage/combatEffects.ts): kit, combat-only 2-pieces, and the 4-piece effects of
   // sets in combat.sets, which only the 4-piece filter's set can have here
   combat?: CombatSetup,
+  // Ranking by damage without a 4-piece filter: the setup for each set that could be completed (optimizeAnySet)
+  setVariants?: Record<string, SetSetup>,
+  // The setup for the set the character wears now, for the current build
+  worn?: SetSetup,
+  // Builds that score less than this aren't worth finding, and how many builds to look at (optimizeAnySet)
+  floor?: number,
+  budget?: number,
   // Called now and then while searching (added by the worker, never sent to it)
   onProgress?: ProgressCallback,
   // Search only part of the first slot (shared/progress.ts), for a search split across workers
@@ -257,9 +267,7 @@ export function filterPools(request: Pick<OptimizerRequest, 'character' | 'artif
 function currentBuild(
   character: GenshinCharacter,
   artifacts: Artifact[],
-  target: OptimizerTarget,
-  teamBuffs?: TeamBuffTotals,
-  combat?: CombatSetup,
+  { target, combat, teamBuffs }: SetSetup,
 ): OptimizerBuild | undefined {
   const byId = new Map(artifacts.map((a) => [a.id, a]))
   const worn = ARTIFACT_SLOTS.map((slot: ArtifactSlot) => byId.get(character.artifactIds[slot] ?? ''))
@@ -415,7 +423,9 @@ export function optimizeArtifacts(request: OptimizerRequest): OptimizerOutcome {
   const twoIndexes = filters.twoPieceSets.map((id) => setIndex.get(id)!)
   // Best builds so far, as pool indices per slot
   const top: Ranked<number[]>[] = []
-  const threshold = () => (top.length === limit ? top[top.length - 1].values[0] : -Infinity)
+  const floor = request.floor ?? -Infinity
+  const threshold = () => (top.length === limit ? Math.max(floor, top[top.length - 1].values[0]) : floor)
+  const budget = request.budget ?? VISIT_BUDGET
   let visited = 0
   let truncated = false
 
@@ -456,7 +466,7 @@ export function optimizeArtifacts(request: OptimizerRequest): OptimizerOutcome {
 
     const visit = (depth: number) => {
       if (truncated) return
-      if (++visited > VISIT_BUDGET) {
+      if (++visited > budget) {
         truncated = true
         return
       }
@@ -474,7 +484,7 @@ export function optimizeArtifacts(request: OptimizerRequest): OptimizerOutcome {
         finalize(leaf, final)
         if (!meetsMins(final) || !meetsMaxes(final)) return
         const value = score(final)
-        if (!wouldRank(top, [value], limit)) return
+        if (value < floor || !wouldRank(top, [value], limit)) return
         const item: number[] = []
         picks.forEach((p, d) => item[order[d]] = lists[d][p])
         // The full search finds the first pass's builds again
@@ -514,7 +524,7 @@ export function optimizeArtifacts(request: OptimizerRequest): OptimizerOutcome {
       for (const combo of combos[depth]) {
         for (let i = 0; i < STAT_COUNT; i++) withRest[i] = bound[i] + combo[i]
         finalize(withRest, final)
-        if (meetsMins(final) && (top.length < limit || score(final) > threshold())) {
+        if (meetsMins(final) && (top.length < limit ? score(final) >= floor : score(final) > threshold())) {
           promising = true
           break
         }
@@ -594,12 +604,52 @@ export function optimizeArtifacts(request: OptimizerRequest): OptimizerOutcome {
   return {
     ok: true,
     builds,
-    current: currentBuild(character, request.artifacts, target, request.teamBuffs, combat),
+    current: currentBuild(character, request.artifacts, request.worn ?? { target, combat, teamBuffs: request.teamBuffs }),
     poolSizes: pools.map((pool) => pool.length),
     prunedSizes: ARTIFACT_SLOTS.map((_, slot) => candidates[order.indexOf(slot)].length),
     visited,
     truncated,
   }
+}
+
+// The search when no 4-piece set is picked but builds are ranked by damage: a set's 4-piece effects differ per set, and
+// the search above needs them to be the same for every build. So it runs once per set the artifacts can complete, with
+// that set's effects, then once over everything without any; the best of all together is exact, since a complete set
+// never lowers the damage. Each run only looks for builds better than the ones already found
+export function optimizeAnySet(request: OptimizerRequest): OptimizerOutcome {
+  const { setVariants, onProgress, ...base } = request
+  const { filters, limit } = request
+  if (!setVariants || filters.fourPieceSet || filters.twoPieceSets.length > 1) return optimizeArtifacts({ ...base, onProgress })
+  const pools = filterPools(request)
+  // A 2-piece filter's set can still be complete with four; any other 4-piece leaves no room for it
+  const sets = Object.keys(setVariants).filter((id) =>
+    (filters.twoPieceSets.length === 0 || filters.twoPieceSets[0] === id) && pools.filter((pool) => pool.some((a) => a.setId === id)).length >= 4
+  )
+  const runs = [
+    ...sets.map((id): OptimizerRequest => ({ ...base, ...setVariants[id], filters: { ...filters, fourPieceSet: id, twoPieceSets: [] } })),
+    base,
+  ]
+  let visited = 0
+  const outcomes: OptimizerOutcome[] = []
+  let best: OptimizerOutcome | undefined
+  runs.forEach((run, i) => {
+    const before = visited
+    // Half of the visits at most for the sets, so the last run keeps the other half
+    const budget = i < sets.length ? Math.max(1, Math.floor(VISIT_BUDGET / 2) - visited) : VISIT_BUDGET - visited
+    const floor = best?.ok && best.builds.length === limit ? best.builds[limit - 1].score : undefined
+    const outcome = optimizeArtifacts({
+      ...run,
+      floor,
+      budget,
+      onProgress: onProgress && ((p) => onProgress({ visited: before + p.visited, fraction: (i + p.fraction) / runs.length })),
+    })
+    // A set the filters rule out leaves the others
+    if (!outcome.ok && i < sets.length) return
+    if (outcome.ok) visited += outcome.visited
+    outcomes.push(outcome)
+    best = mergeArtifactOutcomes(outcomes, limit)
+  })
+  return best!
 }
 
 // The whole search's outcome from its parts (request.partition): their builds together, best first without repeats (the

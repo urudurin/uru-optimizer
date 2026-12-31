@@ -23,6 +23,7 @@ import {
   filterPools,
   type MainStatSlot,
   mergeDiscOutcomes,
+  optimizeAnySet,
   optimizeDiscs,
   type OptimizerOutcome,
   type OptimizerRequest,
@@ -126,6 +127,31 @@ describe('optimizeDiscs', () => {
       .slice(0, 10)
       .map((r) => keys.map((key) => r.display[key]))
     expect(outcome.builds.map((b) => keys.map((key) => b.display[key]))).toEqual(expected)
+  })
+
+  it('counts each build\'s own 4-piece effects on some hits when no set is picked', () => {
+    const plain = {
+      multiplier: 1000,
+      anomalyMultiplier: 0,
+      bonusMultiplier: 0,
+      agentLevel: 60,
+      enemy: DEFAULT_ENEMY,
+      debuffs: NO_DEBUFFS,
+    }
+    const sets = [...new Set(discs.map((disc) => disc.setId))]
+    const setVariants = Object.fromEntries(sets.map((set, i) => [set, { damage: { ...plain, bonusMultiplier: 150 * (i + 1) } }]))
+    const request = makeRequest({ sortBy: 'damage', damage: plain, setVariants })
+    const outcome = optimizeAnySet(request)
+    if (!outcome.ok) throw new Error(outcome.reason)
+    const expected = allCombinations(filterPools(request))
+      .map((combo) => {
+        const four = sets.find((set) => setCount(combo, set) >= 4)
+        return rotationDamage(computeStats({ ...request, discs: combo }).stats, four ? setVariants[four].damage : plain)
+      })
+      .sort((a, b) => b - a)
+      .slice(0, 10)
+    expect(outcome.builds.map((build) => build.damage)).toEqual(expected.map((value) => expect.closeTo(value, 4)))
+    expect(outcome.combinations).toBe(729)
   })
 
   it('ranks by rotation damage like computing it for every build', () => {

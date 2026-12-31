@@ -202,12 +202,12 @@ describe('hit-specific and weapon combat effects', () => {
     expect(caught.hitBuffs).toContainEqual({ categories: ['burst'], critRate: 12 })
   })
   it('genshin-optimizer kits: Arlecchino\'s Bond of Life, Skirk\'s Death\'s Crossing scale, Itto\'s ATK from DEF', () => {
-    // Arlecchino at Normal Attack level 9: 221.2% of ATK per 100% Bond, 200% Bond
+    // Arlecchino at Normal Attack level 9: 221.2% of ATK per 100% Bond, 85% Bond on average
     const arle = character('Arlecchino', { element: 'Pyro' })
     const first = characterHits('Arlecchino').find((h) => h.talent === 'auto' && h.label === '1-Hit DMG')!
     const base = first.terms[0][1][8]
     const noBond = lineDamage(arle, first.label, { sets: [], settings: { 'arlecchino-bond': 0 } })
-    expect(lineDamage(arle, first.label) / noBond).toBeCloseTo((base + 2 * 221.2) / base, 6)
+    expect(lineDamage(arle, first.label) / noBond).toBeCloseTo((base + 0.85 * 221.2) / base, 6)
 
     // Skirk: x1.7 on Seven-Phase Flash hits with 3 stacks
     const skirk = character('Skirk', { element: 'Cryo' })

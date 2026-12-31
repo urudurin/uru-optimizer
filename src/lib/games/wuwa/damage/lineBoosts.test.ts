@@ -106,8 +106,9 @@ describe('line boosts', () => {
     expect(gain('camellya', 'skill', 'Vining Waltz 4', { 'camellya-crimson-buds': 0 })).toBeCloseTo(1.5, 6)
     expect(gain('camellya', 'forte', 'Ephemeral')).toBeCloseTo(1, 6)
     expect(gain('phoebe', 'liberation', 'Skill')).toBeCloseTo(3.55, 6)
-    expect(gain('lucy', 'normal', 'Heavy Attack - Multithreading')).toBeCloseTo(3.7, 6)
-    expect(gain('lucy', 'normal', 'Heavy Attack - Dual Threading')).toBeCloseTo(1, 6)
+    expect(gain('lucy', 'normal', 'Heavy Attack - Multithreading')).toBeCloseTo(3.7 * 1.05, 6)
+    // Cyberware Malfunction: 5% more taken
+    expect(gain('lucy', 'normal', 'Heavy Attack - Dual Threading')).toBeCloseTo(1.05, 6)
     expect(gain('denia', 'skill', 'Banish - Breakdown Form Stage 2')).toBeCloseTo(5.5, 6)
     expect(gain('denia', 'skill', 'Banish - Breakdown Form Stage 1')).toBeCloseTo(1, 6)
     expect(gain('denia', 'normal', 'Basic Attack - Breakdown Form Stage 4')).toBeCloseTo(1.5, 6)
@@ -115,10 +116,10 @@ describe('line boosts', () => {
     expect(gain('luuk-herssen', 'skill', 'Aureole of Execution: Glare')).toBeCloseTo(2.1, 6)
     expect(gain('luuk-herssen', 'liberation', 'Skill')).toBeCloseTo(1.75, 6)
     expect(gain('lupa', 'skill', 'Feral Fang')).toBeCloseTo(1.5, 6)
-    // +85% multiplier and 24 Afterflame (+36% DMG); the basic DMG type takes no other bonus here
-    expect(gain('galbrena', 'forte', 'Basic Attack - Seraphic Execution Stage 3')).toBeCloseTo(1.85 * 1.36, 6)
-    expect(gain('galbrena', 'forte', 'Resonance Skill - Ravage')).toBeCloseTo(1.36, 6)
-    expect(gain('galbrena', 'normal', 'Basic Attack Stage 3')).toBeCloseTo(1, 6)
+    // +85% multiplier and 24 Afterflame (+36% DMG), 20% Amplified by Fated End; the basic DMG type takes no other bonus here
+    expect(gain('galbrena', 'forte', 'Basic Attack - Seraphic Execution Stage 3')).toBeCloseTo(1.85 * 1.36 * 1.2, 6)
+    expect(gain('galbrena', 'forte', 'Resonance Skill - Ravage')).toBeCloseTo(1.36 * 1.2, 6)
+    expect(gain('galbrena', 'normal', 'Basic Attack Stage 3')).toBeCloseTo(1.2, 6)
   })
 
   it('amplify the named lines, added to the DMG Amplified of the rest', () => {
@@ -130,16 +131,18 @@ describe('line boosts', () => {
     expect(gain('aemeath', 'skill', 'Heavy Attack - Mech Charged II')).toBeCloseTo(3, 6)
     expect(gain('aemeath', 'liberation', 'Heavenfall Edict: Finale')).toBeCloseTo(1, 6)
     expect(gain('aemeath', 'liberation', 'Heavenfall Edict: Finale', { 'aemeath-between-the-stars': 3 })).toBeCloseTo(1.25, 6)
-    expect(gain('sigrika', 'forte', 'Forte Circuit - Learn My True Name')).toBeCloseTo(1.6, 6)
-    expect(gain('sigrika', 'forte', 'Runic Outburst')).toBeCloseTo(1.5 * 1.15, 6)
+    // Echo Skill DMG +48% from her Blessing of Runes, +50% from 150% Energy Regen
+    const echo = (energyRegen: number) => 1.48 + 0.02 * Math.min(25, Math.max(0, energyRegen - 125))
+    expect(gain('sigrika', 'forte', 'Forte Circuit - Learn My True Name')).toBeCloseTo(1.6 * echo(stats.energyRegen), 6)
+    expect(gain('sigrika', 'forte', 'Runic Outburst')).toBeCloseTo(1.5 * 1.15 * echo(stats.energyRegen), 6)
   })
 
-  it('count Qingxiao\'s Mindlock on the lines it names: 7% a stack up to 7, 2% after', () => {
+  it('count Qingxiao\'s Mindlock on the lines it names: 7% a stack up to 7, 2% after, as Amplify and as DMG Bonus', () => {
     expect(resolveWuwaCombat('qingxiao', 0, {}).amplify).toEqual({})
-    expect(gain('qingxiao', 'liberation', 'Skill')).toBeCloseTo(1.49, 6)
-    expect(gain('qingxiao', 'liberation', 'Skill', { 'qingxiao-to-know-to-banish': 15 })).toBeCloseTo(1.65, 6)
+    expect(gain('qingxiao', 'liberation', 'Skill')).toBeCloseTo(1.49 ** 2, 6)
+    expect(gain('qingxiao', 'liberation', 'Skill', { 'qingxiao-to-know-to-banish': 15 })).toBeCloseTo(1.65 ** 2, 6)
     expect(gain('qingxiao', 'normal', 'Basic Attack - Stringblade Stage 1')).toBeCloseTo(1, 6)
-    expect(gain('qingxiao', 'forte', 'Heaven\'s Reckoning: Ephemeral Transcendence')).toBeCloseTo(2 * 1.49, 6)
+    expect(gain('qingxiao', 'forte', 'Heaven\'s Reckoning: Ephemeral Transcendence')).toBeCloseTo(2 * 1.49 ** 2, 6)
   })
 
   it('give Hecate 120% of the base ATK', () => {

@@ -131,9 +131,10 @@ export type EnemySettings = {
 export const DEFAULT_ENEMY: EnemySettings = { def: 635, res: 0, stunned: false, stunMultiplier: 150 }
 
 // What the team does to the enemy (team/teamBuffs.ts), in percent
-// stunBonus: points on the enemy's stun multiplier (Nangong Yu's Misstep: 150% -> 180%)
+// stunBonus: points on the enemy's stun multiplier (Nangong Yu's Misstep: 150% -> 180%). stunAlways: the same, but on an enemy that isn't
+// stunned too (Trigger)
 // directDmg: points on direct DMG (skill hits, not anomalies), added to Windswept's 10% (Roxy)
-export type EnemyDebuffs = { defShred: number, resShred: number, dmgTaken: number, stunBonus: number, directDmg?: number }
+export type EnemyDebuffs = { defShred: number, resShred: number, dmgTaken: number, stunBonus: number, directDmg?: number, stunAlways?: number }
 
 export const NO_DEBUFFS: EnemyDebuffs = { defShred: 0, resShred: 0, dmgTaken: 0, stunBonus: 0 }
 
@@ -170,7 +171,10 @@ export type DamageSetup = {
     penRatio?: number,
     sheerDmg?: number,
     bonusFromStat?: BonusFromStat,
+    // Percent on the multiplier once CRIT Rate reaches critScaleAt (Evelyn: 25 at 80%)
+    critScale?: number,
   }[],
+  critScaleAt?: number,
   // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
   // bracket at most max
   defIgnoreFromStat?: DefIgnoreFromStat,
@@ -229,7 +233,7 @@ function defMultiplier(stats: FinalStats, setup: Omit<DamageSetup, 'multiplier'>
 
 // The enemy's stun multiplier with the squad's bonus to it, as a fraction
 function stunMultiplier(setup: Omit<DamageSetup, 'multiplier'>): number {
-  return (setup.enemy.stunMultiplier + (setup.debuffs.stunBonus ?? 0)) / 100
+  return (setup.enemy.stunMultiplier + (setup.debuffs.stunBonus ?? 0) + (setup.debuffs.stunAlways ?? 0)) / 100
 }
 
 // Each multiplier, for showing where the damage comes from
@@ -250,7 +254,7 @@ export function damageFactors(stats: FinalStats, setup: Omit<DamageSetup, 'multi
       ? Math.min(1 + setup.veilVulnerabilityCap / 100, stunMultiplier(setup))
       : setup.enemy.stunned
       ? stunMultiplier(setup)
-      : 1,
+      : 1 + (setup.debuffs.stunAlways ?? 0) / 100,
   }
 }
 
@@ -343,15 +347,15 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
             group.sheerDmg,
           )
           // RES ignore of these hits only, on top of the shared RES multiplier
-          * (group.resIgnore && f.res > 0 ? (f.res + group.resIgnore / 100) / f.res : 1),
+          * (group.resIgnore && f.res > 0 ? (f.res + group.resIgnore / 100) / f.res : 1)
+          * (group.critScale && stats.critRate >= (setup.critScaleAt ?? 0) ? 1 + group.critScale / 100 : 1),
       0,
     )
     + (setup.flatHp ? stats.hp * setup.flatHp / 100 * f.dmgBonus * f.crit * f.def : 0)
   const anomaly = anomalyDamage(stats, setup, f, setup, f.def)
   const special = (setup.anomalyGroups ?? []).reduce((sum, group) => {
     const def = group.defIgnore ? defMultiplier(stats, setup, group.defIgnore) : f.def
-    const usesStun = setup.enemy.stunned || !!setup.veilVulnerabilityCap
-    const stun = group.stun ? Math.max(usesStun ? f.stun : 1, 1 + group.stun / 100) : f.stun
+    const stun = group.stun ? Math.max(f.stun, 1 + group.stun / 100) : f.stun
     return sum + anomalyDamage(stats, setup, f, group, def) * (f.res + group.resIgnore / 100) * f.dmgTaken * stun
   }, 0)
   return shared * (standard * f.direct + anomaly) + special
@@ -1178,6 +1182,9 @@ export function defaultRotation(agentId: string, element?: string, squadElements
   return { ...rotation, counts: { ...counts, [vortex]: (counts[vortex] ?? 0) + disorders } }
 }
 
+// Whether the default rotation is written for this agent (else every EX Special and Chain line once)
+export const hasOwnRotation = (agentId: string): boolean => agentId in DEFAULT_COUNTS || agentId in DEFAULT_ROTATIONS
+
 function agentRotation(agentId: string): Rotation {
   const preset = DEFAULT_COUNTS[agentId]
   if (preset) return { counts: { ...preset }, skillLevel: DEFAULT_SKILL_LEVEL }
@@ -1265,6 +1272,8 @@ export function rotationSkills(
     sheerDmg?: HitScoped,
     scale?: HitScoped,
     add?: HitScoped,
+    // Percent on the multiplier past a CRIT Rate (DamageSetup.critScaleAt)
+    critScale?: HitScoped,
     // By skill key
     bonusFromStat?: Record<string, BonusFromStat>,
   } = {},
@@ -1274,7 +1283,7 @@ export function rotationSkills(
   // Hits in the Aftershock group keep its values; the rest go by their kind's
   const groupOf = (hit: SkillHit) =>
     inAftershock(hit)
-      ? { defIgnore: 0, critDmg: 0, critRate: 0, resIgnore: 0, penRatio: 0, sheerDmg: 0 }
+      ? { defIgnore: 0, critDmg: 0, critRate: 0, resIgnore: 0, penRatio: 0, sheerDmg: 0, critScale: 0 }
       : {
         defIgnore: scopedValue(scoped.defIgnore ?? {}, hit),
         critDmg: scopedValue(scoped.critDmg ?? {}, hit),
@@ -1282,6 +1291,7 @@ export function rotationSkills(
         resIgnore: scopedValue(scoped.resIgnore ?? {}, hit),
         penRatio: scopedValue(scoped.penRatio ?? {}, hit),
         sheerDmg: scopedValue(scoped.sheerDmg ?? {}, hit),
+        critScale: scopedValue(scoped.critScale ?? {}, hit),
       }
   const groupKey = (hit: SkillHit) => {
     const values = Object.values(groupOf(hit))
@@ -1289,9 +1299,15 @@ export function rotationSkills(
     return from || values.some((value) => value > 0) ? [...values, from].join('|') : ''
   }
   const groupValues = (hit: SkillHit) => {
-    const { penRatio, sheerDmg, ...values } = groupOf(hit)
+    const { penRatio, sheerDmg, critScale, ...values } = groupOf(hit)
     const from = scoped.bonusFromStat?.[hit.skill]
-    return { ...values, ...(penRatio ? { penRatio } : {}), ...(sheerDmg ? { sheerDmg } : {}), ...(from ? { bonusFromStat: from } : {}) }
+    return {
+      ...values,
+      ...(penRatio ? { penRatio } : {}),
+      ...(sheerDmg ? { sheerDmg } : {}),
+      ...(critScale ? { critScale } : {}),
+      ...(from ? { bonusFromStat: from } : {}),
+    }
   }
   const add = scoped.add ?? {}
   const scale = scoped.scale ?? {}

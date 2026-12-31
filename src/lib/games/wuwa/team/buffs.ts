@@ -9,6 +9,7 @@ import {
   inflictsHavocBane,
   inflictsNegativeStatus,
   isFlareTeam,
+  isInConcord,
   isStrainTeam,
   offTuneRate,
   shiftsHack,
@@ -272,6 +273,29 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     toggle: { kind: 'stacks', label: 'Blessing of Runes (0-6)', max: 6 },
     value: (c) => 3 * stacks(c),
     confidence: 'sourced',
+  }, {
+    id: 'blessing-of-runes-echo',
+    label: 'Blessing of Runes: Echo Skill DMG Bonus per stack',
+    stat: 'echoDmg',
+    toggle: { kind: 'stacks', label: 'Blessing of Runes (0-6)', max: 6 },
+    value: (c) => 3 * stacks(c),
+    confidence: 'sourced',
+  }],
+  // Spoofing Programs on every enemy she marked, for whoever hits them
+  'lucy': [{
+    id: 'cyberware-malfunction',
+    label: 'Cyberware Malfunction: targets take 5% more DMG for 30s (counted as DMG Amplified)',
+    stat: 'amplify:all',
+    toggle: { kind: 'switch', label: 'Marked' },
+    value: (c) => (on(c) ? 5 : 0),
+    confidence: 'sourced',
+  }, {
+    id: 'breach-protocol',
+    label: 'Breach Protocol: DEF -5% for 30s',
+    stat: 'defIgnore',
+    toggle: { kind: 'switch', label: 'Marked' },
+    value: (c) => (on(c) ? 5 : 0),
+    confidence: 'sourced',
   }],
   // Prismatic Overblast (Liberation): "increases the DMG dealt by all nearby Resonators in the team by 24% for 30s"
   'lynae': [{
@@ -376,7 +400,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
         'Heartforge - Synchrony: ATK from her Energy Regen (20% at 260%), after they inflict Tune Rupture - Shifting or anyone inflicts Tune Concord - Shifting',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'With a Tune Rupture or Tune Concord team' },
-      offByDefault: true,
+      offByDefault: (receiver, _, team) =>
+        !shiftsTuneRupture(receiver, [receiver, ...team]) && ![receiver, ...team].some((id) => isInConcord(id, [receiver, ...team])),
       value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
       confidence: 'sourced',
     },
@@ -385,7 +410,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Heartforge - Pursuit: ATK from her Energy Regen (20% at 260%), only after they inflict the Shifting themselves',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'They inflict Tune Rupture or Tune Concord - Shifting' },
-      offByDefault: true,
+      offByDefault: (receiver, _, team) => !shiftsTuneRupture(receiver, [receiver, ...team]) && !isInConcord(receiver, [receiver, ...team]),
       value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
       confidence: 'sourced',
     },
@@ -432,7 +457,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'amplify:all',
       toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
       offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id, [receiver, ...team]) || shiftsTuneStrain(id)),
-      value: (c) => erAbove(c, 100, 160, 40) * stacks(c) / 100,
+      // Sequence 1: it lasts 150% longer
+      value: (c) => erAbove(c, 100, 160, 40) * Math.min(100, stacks(c) * (c.giver.sequence >= 1 ? 2.5 : 1)) / 100,
       confidence: 'unverified',
     },
   ],
@@ -723,7 +749,7 @@ type Outro = {
   id: string,
   label: string,
   amplify: AmplifyKey,
-  value: number,
+  value: number | ((context: WuwaBuffContext) => number),
   incoming?: boolean,
   element?: ElementDmgKey,
   toggle?: WuwaBuffToggle,
@@ -737,7 +763,7 @@ function outro(entries: Outro[]): WuwaTeamBuff[] {
   return entries.map(({ amplify, value, ...entry }) => ({
     ...entry,
     stat: amplify,
-    value: (c) => (on(c) ? value : 0),
+    value: (c) => (!on(c) ? 0 : typeof value === 'number' ? value : value(c)),
     toggle: entry.toggle ?? { kind: 'switch', label: 'After their Outro' },
     confidence: 'sourced',
   }))
@@ -794,7 +820,12 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
   ]),
   'rebecca': incoming([
     { id: 'outro-all', label: 'Preem Choom: all DMG Amplified 15% (Edgerunner Bonds)', amplify: 'amplify:all', value: 15 },
-    { id: 'outro-heavy', label: 'Preem Choom: Heavy Attack DMG Amplified up to 35% (Overlimit)', amplify: 'amplify:heavy', value: 35 },
+    {
+      id: 'outro-heavy',
+      label: 'Preem Choom: Heavy Attack DMG Amplified up to 35% (Overlimit grows over the 14s: half on average, all of it for Lucy)',
+      amplify: 'amplify:heavy',
+      value: (c) => (c.receiver.charId === 'lucy' ? 35 : 17.5),
+    },
   ]),
   'sanhua': incoming([{ id: 'outro-basic', label: 'Silversnow: Basic Attack DMG Amplified 38%', amplify: 'amplify:basic', value: 38 }]),
   'taoqi': incoming([{ id: 'outro-skill', label: 'Iron Will: Resonance Skill DMG Amplified 38%', amplify: 'amplify:skill', value: 38 }]),

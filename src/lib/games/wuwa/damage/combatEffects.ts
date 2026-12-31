@@ -11,13 +11,17 @@ import type {
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import {
+  answersTuneRupture,
   bloodthirstPerRotation,
+  castsEchoSkills,
   inflictsElectroFlare,
+  inflictsGlacioChafe,
   inflictsHavocBane,
   isFlareTeam,
   isStrainTeam,
   NOT_TRIGGERED,
   offTuneRate,
+  shiftsTuneRupture,
   strainLimit,
 } from 'lib/games/wuwa/damage/setTriggers'
 import {
@@ -103,6 +107,11 @@ const DENIA_BREAKDOWN_LINES = ['Basic Attack', 'Heavy Attack', 'Mid-air Attack',
 
 // Galbrena's attacks in Demon Hypostasis
 const GALBRENA_DEMON_LINES = ['Basic Attack - Seraphic Execution', 'Heavy Attack - Flamewing Verdict', 'Mid-air Attack - Hellsent Barrage']
+
+// What her Oathbound Hunt names: every skill of hers
+const GALBRENA_SECTIONS = ['normal', 'skill', 'forte', 'liberation', 'intro', 'outro'] as const
+// Encore's attacks in Cosmos Rave
+const ENCORE_RAVE_LINES = ['Cosmos: ', 'Cosmos Rampage', 'Cosmos Rupture']
 
 // By Resonator id
 export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
@@ -196,6 +205,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       bonus: () => ({ fusionDmg: 20 }),
       defIgnore: 15,
       confidence: 'sourced',
+    },
+    {
+      id: 'changli-fiery-feather',
+      label: 'Fiery Feather: ATK +25% for the Flaming Sacrifice after her Liberation (half of them)',
+      toggle: { kind: 'switch', label: 'After her Liberation' },
+      // One Flaming Sacrifice in two comes right after a Liberation (our estimate), so half of the 25% on each
+      lineBuffs: () => [{ labelStart: 'Flaming Sacrifice', atkPct: 12.5 }],
+      confidence: 'unverified',
     },
   ],
   'camellya': [
@@ -319,6 +336,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     toggle: { kind: 'switch', label: 'After her Resonance Skill' },
     bonus: () => ({ fusionDmg: 10 }),
     confidence: 'sourced',
+  }, {
+    id: 'encore-angry-cosmos',
+    label: 'Angry Cosmos: DMG +10% in Cosmos Rave above 70% HP',
+    toggle: { kind: 'switch', label: 'Above 70% HP' },
+    lineBuffs: () => ENCORE_RAVE_LINES.map((labelStart) => ({ labelStart, dmgBonus: 10 })),
+    confidence: 'sourced',
   }],
   'calcharo': [{
     id: 'calcharo-bloodshed',
@@ -356,6 +379,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     label: 'Calligrapher\'s Touch: ATK +6% per Stroke of Genius or Creation\'s Zenith, up to 3',
     toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
     bonus: ({ setting }) => ({ atkPct: 6 * stacks(setting) }),
+    confidence: 'sourced',
+  }, {
+    id: 'zhezhi-creations-zenith',
+    label: 'Creation\'s Zenith: Basic Attack DMG +18% for 27s',
+    toggle: { kind: 'switch', label: 'After Creation\'s Zenith' },
+    bonus: () => ({ basicDmg: 18 }),
     confidence: 'sourced',
   }],
   'roccia': [{
@@ -399,9 +428,10 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'phrolova': [
     {
       id: 'phrolova-octet',
-      label: 'Octet: Crit DMG +2.5% per Aftersound stack (10 on entering battle), +1% per stack past the max, up to +100% more',
-      toggle: { kind: 'stacks', label: 'Stacks past 10 (0-100)', max: 100 },
-      bonus: ({ setting }) => ({ critDmg: 25 + stacks(setting) }),
+      label: 'Octet: Crit DMG +2.5% per Aftersound stack up to 24, then +1% per new stack, up to +100% more',
+      // The 24 she holds and about 10 gained past them before Scarlet Coda clears it all (our estimate)
+      toggle: { kind: 'stacks', label: 'Aftersound gained since the last Scarlet Coda', max: 124, start: 34 },
+      bonus: ({ setting }) => ({ critDmg: 2.5 * Math.min(24, stacks(setting)) + Math.max(0, stacks(setting) - 24) }),
       confidence: 'sourced',
     },
     {
@@ -434,12 +464,10 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'galbrena-fated-end',
-      label: 'Oathbound Hunt: DMG Amplified 5% per Fated End stack on the target, up to 4 (not Echo Skills)',
+      label: 'Oathbound Hunt: DMG Amplified 5% per Fated End stack on the target, up to 4 (not the main echo\'s)',
       toggle: { kind: 'stacks', label: 'Fated End stacks', max: 4 },
-      amplify: ({ setting }) => {
-        const value = 5 * stacks(setting)
-        return { basic: value, heavy: value, skill: value, liberation: value, intro: value, outro: value }
-      },
+      // By the skill it comes from, so her own hits that count as Echo Skill DMG get it too; the main echo's don't
+      lineBuffs: ({ setting }) => GALBRENA_SECTIONS.map((section) => ({ section, amplify: 5 * stacks(setting) })),
       confidence: 'sourced',
     },
     {
@@ -573,6 +601,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'lupa': [
+    {
+      id: 'lupa-wildfire-banner',
+      label: 'Wildfire Banner: ATK +12% for 8s after Feral Fang, her Heavy Attacks, Liberation or Dance With the Wolf',
+      toggle: { kind: 'switch', label: 'After one of those' },
+      bonus: () => ({ atkPct: 12 }),
+      confidence: 'sourced',
+    },
     {
       id: 'lupa-pack-hunt',
       label: 'Pack Hunt: ATK +6% per stack, up to 18%, for 35s after her Liberation',
@@ -839,9 +874,16 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'sigrika': [
     {
       id: 'sigrika-blessing-of-runes',
-      label: 'True Names Aligned: Blessing of Runes, Aero DMG +3% per stack (up to 6, one per different Echo Skill cast), +30% more at 6',
+      label: 'True Names Aligned: Blessing of Runes, Aero and Echo Skill DMG +3% per stack (up to 6, one per different Echo Skill cast), +30% more at 6',
       toggle: { kind: 'stacks', label: 'Blessing of Runes', max: 6 },
       bonus: ({ setting }) => ({ aeroDmg: 3 * stacks(setting) + (stacks(setting) >= 6 ? 30 : 0) }),
+      lineBuffs: ({ setting }) => [{ types: ['echo'], dmgBonus: 3 * stacks(setting) + (stacks(setting) >= 6 ? 30 : 0) }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'sigrika-energy-regen',
+      label: 'True Names Aligned: Echo Skill DMG +2% per 1% Energy Regen above 125%, up to 50%',
+      lineBuffs: () => [{ types: ['echo'], dmgBonus: { stat: 'energyRegen', above: 125, upTo: 150, per: 2 } }],
       confidence: 'sourced',
     },
     {
@@ -945,6 +987,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'lucy-spoofing-programs',
+      label: 'Spoofing Programs: Cyberware Malfunction, targets take 5% more DMG; Breach Protocol, their DEF -5%',
+      toggle: { kind: 'switch', label: 'Both marked (8 of her 24 RAM)' },
+      lineBuffs: () => [{ taken: 5 }],
+      defIgnore: 5,
+      confidence: 'sourced',
+    },
+    {
       id: 'lucy-network-backdoor',
       label: 'Function Cracking: Network Backdoor, all DMG Amplified 10% per stack (2 stacks: 25%) after a Botnet-marked boss is defeated',
       toggle: { kind: 'stacks', label: 'Network Backdoor stacks', max: 2 },
@@ -969,7 +1019,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }, {
     id: 'hiyuki-snowforged-blade',
     label: 'Snowforged Blade: Foreclaiming: Blade Liberation multiplier up per point consumed',
-    toggle: { kind: 'stacks', label: 'Snowforged Blade points', max: 3 },
+    toggle: { kind: 'stacks', label: 'Snowforged Blade points', max: 3, start: 1 },
     // "Total Foreclaiming: Blade Liberation DMG Increase per Snowforged Blade", by skill level
     lineBuffs: ({ setting }) => [{
       labelStart: 'Foreclaiming: Blade Liberation',
@@ -997,16 +1047,16 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'qingxiao': [{
     id: 'qingxiao-to-know-to-banish',
     label:
-      'To Know, To Banish: Stringblade, Ephemeral Transcendence and Billows Beneath Heaven deal 2% more DMG per Mindlock stack, +5% more per stack for the first 7',
+      'To Know, To Banish: Stringblade, Ephemeral Transcendence and Billows Beneath Heaven deal 2% more DMG per Mindlock stack, +5% more per stack for the first 7; Mindlock itself Amplifies them as much again',
     toggle: { kind: 'stacks', label: 'Mindlock stacks', max: 15, start: 7 },
     lineBuffs: ({ setting }) => {
       const amplify = 2 * stacks(setting) + 5 * Math.min(7, stacks(setting))
       return [
-        { labelStart: 'Heavy Attack - Stringblade', amplify },
-        { labelStart: 'Basic Attack - Ephemeral Transcendence', amplify },
-        { labelStart: 'Dodge Counter - Ephemeral Transcendence', amplify },
-        { labelStart: 'Heaven\'s Reckoning', amplify },
-        { section: 'liberation', amplify },
+        { labelStart: 'Heavy Attack - Stringblade', amplify, dmgBonus: amplify },
+        { labelStart: 'Basic Attack - Ephemeral Transcendence', amplify, dmgBonus: amplify },
+        { labelStart: 'Dodge Counter - Ephemeral Transcendence', amplify, dmgBonus: amplify },
+        { labelStart: 'Heaven\'s Reckoning', amplify, dmgBonus: amplify },
+        { section: 'liberation', amplify, dmgBonus: amplify },
       ]
     },
     confidence: 'sourced',
@@ -1139,6 +1189,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       confidence: 'sourced',
     },
     {
+      id: 'jingran-fortune-in-disguise',
+      label: 'Fortune in Disguise: Fusion DMG +0.05% per 1,000 Max HP for each stack, up to 2.5% each (half of the 50 stacks counted, our estimate)',
+      // 25 stacks x 0.05% per 1,000 HP
+      toggle: { kind: 'switch', label: '25 stacks on average' },
+      statsFromStats: [{ to: 'elementDmg', stat: 'hp', upTo: 50000, per: 25 * 0.05 / 1000 }],
+      confidence: 'unverified',
+    },
+    {
       id: 'jingran-yang-changes',
       label: 'Yang Changes, Yin Unites: ATK +36 per 1,000 Max HP, up to 1,800 (50,000 HP)',
       statsFromStats: [{ to: 'atk', stat: 'hp', upTo: 50000, per: 0.036 }],
@@ -1214,6 +1272,18 @@ export const hsinFlareSettings = (teammates: string[]): Record<string, boolean |
 function kitStarts(charId: string, sequence: number, teammates: string[]): Record<string, boolean | number> {
   const team = [charId, ...teammates]
   const bane: Record<string, number> = team.some(inflictsHavocBane) ? { 'havoc-bane': baneLimit(charId, sequence, teammates) } : {}
+  // Fine Snow: a stack per Resonator who applies Glacio Chafe or Havoc Bane, herself included
+  if (charId === 'hiyuki') return { ...bane, 'hiyuki-snow-rust': Math.min(3, team.filter((id) => inflictsGlacioChafe(id) || inflictsHavocBane(id)).length) }
+  // A stack per Resonator who inflicts or deals Tune Rupture, and 10 Rupturous Trail per response (three each a rotation, up to 30:
+  // our estimate). In the Fusion Burst mode the page's buttons set them
+  if (charId === 'aemeath' && teammates.length > 0) {
+    const rupture = team.filter((id) => shiftsTuneRupture(id, team) || answersTuneRupture(id)).length
+    return { ...bane, 'aemeath-between-the-stars': Math.min(3, rupture), 'aemeath-rupturous-trail': Math.min(30, 10 * rupture) }
+  }
+  // 8 Afterflame per different Echo Skill: a teammate whose own skills count as Echo Skills adds more than the main echo
+  if (charId === 'galbrena' && teammates.length > 0) {
+    return { ...bane, 'galbrena-afterflame': Math.min(40, 24 + 8 * teammates.filter(castsEchoSkills).length) }
+  }
   // Pack Hunt's second 10% needs three Fusion Resonators; without a team it starts met, like her Glory
   if (charId === 'lupa' && teammates.length > 0) {
     return { ...bane, 'lupa-pack-hunt-fusion': teammates.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1 }

@@ -23,6 +23,11 @@ const REACTING_SHARE: Record<string, number> = {
   Arlecchino: 35,
   // About half of her cyclic Charged Attacks in the Burst
   Mavuika: 50,
+  // Melts every Skill and Burst cast of his dark form, and some of the dragon's 15 hits
+  Durin: 40,
+  Klee: 35,
+  Bennett: 50,
+  Lyney: 40,
   // Hydro. Sharky's Bite has no cooldown; the other four keep Hydro on the enemy for their Pyro teammates instead
   Mualani: 90,
   Tartaglia: 20,
@@ -31,13 +36,22 @@ const REACTING_SHARE: Record<string, number> = {
   Xingqiu: 15,
   // At most 6 Cryo applications every 5s
   Lohen: 30,
+  // Frostflake Arrows and their Bloom have cooldowns of their own
+  Ganyu: 60,
+  Wriothesley: 35,
+  Rosaria: 40,
   // Electro. Four of the Burst's hits, and about one in three of the infused attacks
   Keqing: 40,
   // One hit of each round of three totems, every hit of the Burst
   YaeMiko: 45,
   Cyno: 35,
   Sethos: 40,
-  // Dendro. 18 Spreads in two rotations of about 44 hits
+  Fischl: 35,
+  RaidenShogun: 30,
+  Clorinde: 35,
+  // Dendro. Scalespiker Cannons have no cooldown to speak of
+  Kinich: 60,
+  // 18 Spreads in two rotations of about 44 hits
   Tighnari: 40,
   // Two of a 3-Mirror Projection Attack's hits every other time
   Alhaitham: 40,
@@ -85,6 +99,9 @@ const TEAM_REACTIONS: Record<string, TeamReactions> = {
   },
   // The thundercloud strikes about every 2.2s
   Flins: (team) => when(team.includes('Hydro'), { lunarcharged: 8 }),
+  Ineffa: (team) => when(team.includes('Hydro'), { lunarcharged: 8 }),
+  // Whichever Lunar reaction her Hydro makes: the Skill's Gravity Interference goes by the same order
+  Columbina: (team) => (team.includes('Electro') ? { lunarcharged: 8 } : when(!team.includes('Dendro') && team.includes('Geo'), { lunarcrystallize: 9 })),
   // Three triggers, then each of the three Moondrifts hits: one hit per trigger, about one every 2.2s
   Zibai: (team) => when(team.includes('Hydro'), { lunarcrystallize: 9 }),
   Linnea: (team) => when(team.includes('Hydro'), { lunarcrystallize: 9 }),
@@ -98,6 +115,9 @@ const TEAM_REACTIONS: Record<string, TeamReactions> = {
 }
 
 export const defaultTeamReactions = (characterId: string, teamElements: Element[]) => TEAM_REACTIONS[characterId]?.(teamElements) ?? {}
+
+// Superconducts per rotation of the characters played for Physical DMG, whose teams keep it up. Its own hit is small
+export const DEFAULT_SUPERCONDUCTS: Record<string, number> = { Eula: 5, Razor: 5, Freminet: 4 }
 
 // Swirls of Anemo characters who are played for their own damage, only with a team that has something to swirl
 export const TEAM_SWIRLS: Record<string, number> = {
