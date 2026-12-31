@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import stats from 'lib/games/genshin/data/generated/stats.json'
-import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
+import {
+  GENSHIN_RECOMMENDATIONS,
+  OFF_FIELD,
+} from 'lib/games/genshin/data/recommendations'
 import {
   genshinDamageDefaults,
   genshinDamageSetup,
@@ -96,6 +99,19 @@ describe('standard builds for the Default team', () => {
     // Skirk only works with Hydro and Cryo teammates, Vesna's Spirit Blades need a Cryo one
     expect(teamOf('Skirk').every((id) => ['Hydro', 'Cryo'].includes(elementOfCharacter(id) ?? ''))).toBe(true)
     expect(teamOf('Vesna').some((id) => elementOfCharacter(id) === 'Cryo')).toBe(true)
+  })
+
+  it('leaves on-field buffs out for characters who fight off the field', () => {
+    const settings = genshinScoringDefaults('Ororon')
+    expect(settings).toMatchObject({ onField: false, teammates: ['Chasca', 'Furina', 'Bennett'] })
+    const ororon = character('Ororon', { element: 'Electro' })
+    const roster = { characters: [ororon, character('Chasca', { element: 'Anemo' }), ...mates()], artifacts: [] }
+    const atk = (onField: boolean) => genshinDamageSetup(ororon, { ...settings, onField }, undefined, roster).teamBuffs.total.atk ?? 0
+    expect(atk(false)).toBe(0)
+    expect(atk(true)).toBeGreaterThan(700)
+    // Pyronado keeps Bennett's ATK from when it was cast
+    expect(genshinScoringDefaults('Xiangling').onField).toBe(true)
+    for (const id of OFF_FIELD) expect(GENSHIN_RECOMMENDATIONS[id], id).toBeDefined()
   })
 
   it('counts a set buff once when the character and a teammate wear the same set', () => {

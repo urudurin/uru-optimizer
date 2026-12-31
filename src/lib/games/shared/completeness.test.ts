@@ -71,9 +71,6 @@ import {
 // When this fails after adding a character: fill the table. When there is a real reason not to, write it below. When it
 // fails after filling one in: take the line out. "gap": work left, not a decision.
 
-const NO_GENSHIN_TEAM =
-  'Jean Lisa TravelerAnemo TravelerGeo TravelerElectro TravelerDendro TravelerHydro TravelerPyro Kaeya Amber Venti Zhongli Fischl Chongyun Mona Xinyan Rosaria Aloy Collei Lynette Furina Sigewinne Emilie Kachina Ororon Escoffier Ineffa Durin Columbina Illuga Linnea Mitya Vodyanitsa Danica Alyosha'
-const NO_WUWA_TEAM = 'aalto cantarella ciaccona jianxin lucilla lumi mortefi roccia sanhua yangyang yinlin yuanwu zhezhi'
 const NO_WUWA_OUTRO = 'chisa ciaccona galbrena jinhsi rover-aero rover-spectro yangyang yuanwu'
 const NO_OUTRO_REASON = 'the Outro does nothing for the next Resonator that we count'
 const NO_ZZZ_ROTATION =
@@ -99,13 +96,7 @@ describe('Genshin tables cover every character', () => {
     expectComplete('data/statPriorities.ts', ids, has(GENSHIN_PRIORITIES))
     expectComplete('data/recommendations.ts', ids, has(GENSHIN_RECOMMENDATIONS))
     const dealers = ids.filter((id) => !isGenshinSupport(id))
-    const soloed = 'gap: scored alone, without a Default team'
-    expectComplete(
-      'data/recommendations.ts teammates',
-      dealers,
-      (id) => (GENSHIN_RECOMMENDATIONS[id]?.teammates ?? []).length > 0,
-      same(NO_GENSHIN_TEAM, soloed),
-    )
+    expectComplete('data/recommendations.ts teammates', dealers, (id) => (GENSHIN_RECOMMENDATIONS[id]?.teammates ?? []).length > 0)
   })
 
   it('kit', () => {
@@ -144,7 +135,7 @@ describe('WuWa tables cover every Resonator', () => {
     expectComplete('data/statPriorities.ts', ids, has(WUWA_PRIORITIES))
     expectComplete('damage/defaultRotations.ts', ids, has(WUWA_ROTATIONS))
     expectComplete('data/recommendations.ts', ids, (id) => id in RECOMMENDED_SETS || id in ROLE_SETS)
-    expectComplete('data/teams.ts', ids.filter((id) => !isWuwaSupport(id)), has(TEAMS), same(NO_WUWA_TEAM, 'gap: scored alone, without a Default team'))
+    expectComplete('data/teams.ts', ids.filter((id) => !isWuwaSupport(id)), has(TEAMS))
   })
 
   it('kit, Outro and Sequences', () => {

@@ -20,6 +20,9 @@ import {
   characterName,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
+import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
+import { isSupport } from 'lib/games/wuwa/data/statPriorities'
+import { ENTERS_AFTER } from 'lib/games/wuwa/data/teams'
 import {
   type Bonus,
   computeWuwaStats,
@@ -147,9 +150,34 @@ function roughWorth({ buff, value }: WuwaAppliedBuff, charId: string): number {
   return value * (buff.stat === 'critDmg' ? 0.3 : 0.5)
 }
 
+const playedForOthers = (charId: string) => isSupport(charId) || (ROLE_SETS[charId]?.[0].team ?? false)
+
+// A Resonator played for a main DPS comes in before them: the main DPS leaves last and hands their Outro to whoever opens the
+// next rotation, usually the healer. So it doesn't count for them, unless the user switches it on by hand or they are the one
+// who opens (data/teams.ts ENTERS_AFTER)
+function withoutMainDpsOutro(applied: WuwaAppliedBuff[], settings: Record<string, WuwaBuffSetting>, charId: string) {
+  if (!playedForOthers(charId)) return
+  const before = applied.find((entry) => entry.giver.charId === ENTERS_AFTER[charId])?.giver.charId
+  for (const entry of applied) {
+    if (!entry.buff.incoming || !entry.counted || settings[entry.key]) continue
+    const helps = before ? entry.giver.charId === before : playedForOthers(entry.giver.charId)
+    if (helps) continue
+    const setting = entry.buff.toggle?.kind === 'stacks' ? 0 : false
+    Object.assign(entry, {
+      setting,
+      value: 0,
+      counted: false,
+      reason: before
+        ? `Comes in after ${characterName(before)}. Switch on to change`
+        : 'The main DPS leaves last, for whoever opens the next rotation. Switch on to change',
+    })
+  }
+}
+
 // "The incoming Resonator" is whoever comes in right after the giver, so with two teammates only the one who leaves last
 // reaches this Resonator. That is the one whose buffs help more, unless the user switches the other's on by hand
 function onlyLastOutro(applied: WuwaAppliedBuff[], settings: Record<string, WuwaBuffSetting>, charId: string) {
+  withoutMainDpsOutro(applied, settings, charId)
   const entries = applied.filter((entry) => entry.buff.incoming && entry.counted)
   const givers = [...new Set(entries.map((entry) => entry.giver.charId))]
   if (givers.length < 2) return

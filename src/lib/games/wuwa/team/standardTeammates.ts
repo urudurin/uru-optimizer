@@ -59,6 +59,14 @@ export const STANDARD_WEAPONS: Record<string, string> = {
   'yangyang-xuanling': 'azure-oath',
   'yinlin': 'stringmaster',
   'zhezhi': 'rime-draped-sprouts',
+  // Main damage dealers' signatures, for the team of who is played with them (Dec 31 2026)
+  'camellya': 'red-spring',
+  'carlotta': 'last-dance',
+  'hiyuki': 'frostburn',
+  'jinhsi': 'ages-of-harvest',
+  'jiyan': 'verdant-summit',
+  'phrolova': 'lethean-elegy',
+  'xiangli-yao': 'veritys-handle',
 }
 
 const COSTS: Cost[] = [4, 3, 3, 1, 1]

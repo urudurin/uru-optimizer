@@ -1,5 +1,6 @@
 import { hasTalentData } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
+import type { GenshinImages } from 'lib/games/genshin/data/images'
 import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
@@ -12,6 +13,10 @@ import {
   genshinDamageSetup,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
+import {
+  GENSHIN_ROSTER_IDS,
+  genshinRoster,
+} from 'lib/games/genshin/state/roster'
 import type {
   Artifact,
   GenshinCharacter,
@@ -35,6 +40,8 @@ const GENSHIN_SUBS: Artifact['substats'] = ([['critRate', 7], ['critDmg', 14], [
   value,
   rolls: 2,
 }))
+
+const IMAGES = { characterInfo: Object.fromEntries(GENSHIN_ROSTER_IDS.map((id) => [id, { element: elementOfCharacter(id) }])) } as unknown as GenshinImages
 
 function genshinScore(id: string, setId: string): DamageScore {
   const parts = genshinMetadata(id).parts as Record<string, GenshinStatKey[] | undefined>
@@ -64,8 +71,10 @@ function genshinScore(id: string, setId: string): DamageScore {
     substats: GENSHIN_SUBS,
   }))
   const settings = genshinScoringDefaults(id, 0)
+  // Everyone, as in the app: teammates who aren't in the roster give nothing
+  const roster = genshinRoster([character], IMAGES)
   const setupFor = (list: Artifact[]) =>
-    genshinDamageSetup(character, settings, fourPieceSetsOf(list.map((a) => a.setId))[0], { characters: [character], artifacts: pieces })
+    genshinDamageSetup(character, settings, fourPieceSetsOf(list.map((a) => a.setId))[0], { characters: roster, artifacts: pieces })
   const setup = setupFor(pieces)
   const variants = genshinBenchmarkVariants(pieces, genshinMetadata(id))
   return genshinDamageScore(character, pieces, { kind: 'damage', setup: setup.damageSetup }, setup.teamBuffs, setup.combat, variants, setupFor)!
@@ -100,11 +109,11 @@ describe('pinned scores', () => {
     ]
     expect({ version: SCORE_VERSION, ...Object.fromEntries(builds.map(([id, set]) => [id, round(genshinScore(id, set))])) }).toMatchInlineSnapshot(`
       {
-        "Alhaitham": 59,
-        "HuTao": 72.8,
-        "Neuvillette": 64,
-        "Xiangling": 129.1,
-        "version": 28,
+        "Alhaitham": 96.8,
+        "HuTao": 70.8,
+        "Neuvillette": 64.1,
+        "Xiangling": 109.7,
+        "version": 29,
       }
     `)
   })

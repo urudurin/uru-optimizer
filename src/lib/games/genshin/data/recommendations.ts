@@ -168,7 +168,8 @@ const FIRST: Record<string, GenshinRecommendation> = {
       sets: [['HeartOfTheFurnace'], ['EpochalAdvent'], ['TenacityOfTheMillelith'], ['NoblesseOblige']],
     },
     unlessInTeam: ['HeartOfTheFurnace'],
-    teammates: [{ id: 'Danica', fourPiece: 'TenacityOfTheMillelith' }],
+    // The core every 7.3 guide names for her (she is the Tsaritsa; read Dec 31 2026)
+    teammates: [{ id: 'Danica', fourPiece: 'TenacityOfTheMillelith' }, { id: 'Odette', fourPiece: 'HeartOfTheFurnace' }, { id: 'Mitya' }],
   },
   // Lohen, Mitya, Valeriy, Nicole, Varka, Prune and Jahoda: added Dec 29 2026
   Lohen: {
@@ -540,11 +541,20 @@ const REST: Record<string, GenshinRecommendation> = {
   Linnea: build(['defPct', 'energyRecharge'], ['defPct', 'geoDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['HuskOfOpulentDreams']]),
 }
 
-// Teams for main damage dealers who had none (Dec 30 2026), so Default doesn't score them alone. Off-field characters
-// stay without one: a team's buffs for whoever is on the field would count for them too
+// Characters whose damage lands while someone else fights and doesn't keep the buffs from when it was cast. They start off
+// the field, so a team's buffs for whoever is on it don't count for them. Left out on purpose: those who cast under the
+// buffs and keep them (Xiangling, Beidou, Lisa, Amber, Mona, the Electro and Anemo Travelers) or deal the damage on the spot
+// (Chongyun, Xinyan, Aloy, Sigewinne, the Geo and Hydro Travelers). Which is which is our own reading, unverified (Dec 31 2026)
+export const OFF_FIELD = new Set(
+  ('Fischl YaeMiko Ororon Ineffa Alyosha Emilie Collei TravelerDendro TravelerPyro Durin Furina Columbina Vodyanitsa Escoffier Lynette Venti '
+    + 'Albedo Chiori Zhongli Kachina Illuga Linnea').split(' '),
+)
+
+// Teams for damage dealers who had none (Dec 30 and 31 2026), so Default doesn't score them alone
 const venti = member('Venti', 'ViridescentVenerer')
 const odette = member('Odette', 'HeartOfTheFurnace')
 const qiqi = member('Qiqi', 'TenacityOfTheMillelith')
+const withZibai = (id: string) => [member('Zibai', 'NightOfTheSkysUnveiling'), ...zibaiTeam.filter((mate) => mate.id !== id)]
 const TEAMS: Record<string, SimulationTeammate[]> = {
   // Well-known teams, from general game knowledge
   Skirk: [member('Escoffier', 'GoldenTroupe'), shenhe, furina],
@@ -559,17 +569,58 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   Dehya: [bennett, member('Xingqiu'), kazuha],
   Freminet: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
   // The newest characters: the team most public guides name (read Dec 30 2026, listed in DATA-SOURCES.md), not our model's
-  // pick. Tsaritsa is left out, as we have no data for her. Odette is mostly played off the field for Sandrone
+  // pick. Odette is mostly played off the field for Sandrone
   Sandrone: [odette, member('YaeMiko'), qiqi],
   Odette: [member('Sandrone'), member('YaeMiko'), qiqi],
   Lohen: [member('Durin'), member('Nicole'), member('Citlali')],
   Vesna: [odette, member('Vodyanitsa', 'TenacityOfTheMillelith'), member('TravelerCryo', 'NoblesseOblige')],
   TravelerCryo: [odette, member('YaeMiko'), member('Alyosha', 'NoblesseOblige')],
+
+  // Dec 31 2026: the team public guides name for characters mostly played for someone else (listed in DATA-SOURCES.md)
+  Danica: [member('Anastasya'), odette, member('Mitya')],
+  Mitya: [member('Sandrone'), odette, member('Alyosha', 'NoblesseOblige')],
+  Alyosha: [member('Sandrone'), member('YaeMiko'), odette],
+  Vodyanitsa: [member('Vesna'), odette, member('TravelerCryo', 'NoblesseOblige')],
+  Ineffa: [member('Flins'), member('Columbina'), sucrose],
+  // Zibai's team is the user's own
+  Columbina: withZibai('Columbina'),
+  Linnea: withZibai('Linnea'),
+  Illuga: withZibai('Illuga'),
+  // Lohen is the driver guides name for his dark form's Melts
+  Durin: [member('Lohen'), member('Nicole'), member('Citlali')],
+  Mona: [member('Durin'), member('Citlali'), bennett],
+  Furina: [member('Neuvillette'), kazuha, member('Baizhu')],
+  Ororon: [member('Chasca'), furina, bennett],
+  Fischl: [member('Clorinde'), member('Mavuika', 'ScrollOfTheHeroOfCinderCity'), member('Chevreuse', 'NoblesseOblige')],
+  Venti: [member('YumemizukiMizuki'), furina, member('Ororon')],
+  Zhongli: [member('Keqing'), member('Fischl', 'GoldenTroupe'), member('TravelerDendro', 'DeepwoodMemories')],
+  Rosaria: [member('HuTao'), member('Xingqiu'), zhongli],
+  Kaeya: [member('HuTao'), member('Xingqiu'), zhongli],
+  Lisa: [member('RaidenShogun'), member('KujouSara', 'NoblesseOblige'), bennett],
+  Collei: [member('SangonomiyaKokomi', 'TenacityOfTheMillelith'), member('RaidenShogun'), member('TravelerDendro', 'DeepwoodMemories')],
+  Chongyun: [member('KamisatoAyaka'), member('Xingqiu'), member('Jean', 'ViridescentVenerer')],
+  Xinyan: [member('Eula'), member('Beidou'), bennett],
+  Aloy: [member('Xiangling'), kazuha, member('Diona', 'NoblesseOblige')],
+  Amber: [member('Xingqiu'), kazuha, bennett],
+  Lynette: [member('Tartaglia'), member('Xiangling'), bennett],
+  Sigewinne: [member('Yelan'), kazuha, furina],
+  Kachina: [member('Mualani'), member('Xiangling'), zhongli],
+  Jean: [member('Eula'), member('RaidenShogun'), member('Rosaria', 'NoblesseOblige')],
+  // Well-known teams, where our reading differs from the one the two guide sites list: the carry each is best known with
+  Escoffier: [member('Skirk'), shenhe, furina],
+  Emilie: [member('Kinich'), bennett, member('Durin')],
+  // No guide we read has these, so they are our own picks: the teams of characters played like them
+  TravelerAnemo: [member('Xiangling'), bennett, member('Xingqiu')],
+  TravelerGeo: [member('AratakiItto'), member('Gorou'), zhongli],
+  TravelerElectro: [member('RaidenShogun'), member('KujouSara', 'NoblesseOblige'), bennett],
+  TravelerDendro: [member('Keqing'), member('Fischl', 'GoldenTroupe'), zhongli],
+  TravelerHydro: [member('Xiangling'), bennett, kazuha],
+  TravelerPyro: [member('Mualani'), member('Citlali'), member('Xilonen')],
 }
 
 const LISTED: Record<string, GenshinRecommendation> = { ...FIRST, ...REST }
 
 export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
   ...LISTED,
-  ...Object.fromEntries(Object.entries(TEAMS).map(([id, teammates]) => [id, { ...LISTED[id], teammates, reviewed: '2026-12-30' }])),
+  ...Object.fromEntries(Object.entries(TEAMS).map(([id, teammates]) => [id, { ...LISTED[id], teammates, reviewed: '2026-12-31' }])),
 }

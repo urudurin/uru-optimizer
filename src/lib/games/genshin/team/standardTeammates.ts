@@ -78,6 +78,28 @@ export const STANDARD_WEAPONS: Record<string, [string, number]> = {
   Yelan: ['AquaSimulacra', 5],
   YunJin: ['FavoniusLance', 4],
   Zhongli: ['FavoniusLance', 4],
+  // Main damage dealers, for the team of who is played with them (Dec 31 2026)
+  Beidou: ['SerpentSpine', 4],
+  Chasca: ['AstralVulturesCrimsonPlumage', 5],
+  Clorinde: ['Absolution', 5],
+  Diona: ['FavoniusWarbow', 4],
+  Eula: ['SongOfBrokenPines', 5],
+  Flins: ['BloodsoakedRuins', 5],
+  HuTao: ['StaffOfHoma', 5],
+  Jean: ['FavoniusSword', 4],
+  KamisatoAyaka: ['MistsplitterReforged', 5],
+  Keqing: ['MistsplitterReforged', 5],
+  Kinich: ['FangOfTheMountainKing', 5],
+  Lohen: ['DisasterAndRemorse', 5],
+  Mitya: ['StarsealedEdict', 5],
+  Mualani: ['SurfsUp', 5],
+  Neuvillette: ['TomeOfTheEternalFlow', 5],
+  Skirk: ['Azurelight', 5],
+  Tartaglia: ['PolarStar', 5],
+  TravelerDendro: ['FavoniusSword', 4],
+  Vesna: ['BeyondTheChrysalis', 5],
+  YumemizukiMizuki: ['SunnyMorningSleepIn', 5],
+  Zibai: ['LightbearingMoonshard', 5],
 }
 
 export type StandardTeamSettings = {

@@ -2,12 +2,16 @@ import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 
 // The team each damage dealer's Default DPS score counts (team/standardTeammates.ts gives the teammates standard builds), after
 // HSR's default teams. Our own picks, unverified, unless a comment says otherwise (Dec 30 2026). Resonators mostly played for the team (the first list in
-// data/recommendations.ts ROLE_SETS is a team one) and healers have none unless the user names one: buffs for whoever is on the field would count for
-// them, and supports have a score of their own
+// data/recommendations.ts ROLE_SETS is a team one) are scored in the team of the main DPS they are played for, without that main DPS's Outro
+// (team/teamBuffs.ts). Healers have none unless the user names one: they have a score of their own
 
 const team = (...ids: [string, string]): [SimulationTeammate, SimulationTeammate] => [{ id: ids[0] }, { id: ids[1] }]
 // Lily's set for Unison teams, in the user's own words (data/recommendations.ts)
 const UNISON_LILY: SimulationTeammate = { id: 'lily', fourPiece: 'flower-of-tinged-yearning' }
+
+// Who leaves right before a Resonator, where it isn't the teammate team/teamBuffs.ts would pick. Phrolova's team has no healer
+// and goes Roccia, Cantarella, Phrolova, so Roccia comes in after Phrolova. General game knowledge, unverified
+export const ENTERS_AFTER: Record<string, string> = { roccia: 'phrolova' }
 
 export const TEAMS: Record<string, [SimulationTeammate, SimulationTeammate]> = {
   // Hsin, Suoming and Lily are the user's own team
@@ -59,4 +63,19 @@ export const TEAMS: Record<string, [SimulationTeammate, SimulationTeammate]> = {
   'qiuyuan': team('sigrika', 'the-shorekeeper'),
   'rebecca': team('lucy', 'mornye'),
   'rover-electro': team('hsin', 'suisui'),
+  // Played for a main DPS: the highest tier team they are in with more than one guide naming it (same source, read Dec 31 2026).
+  // Ciaccona's is also the user's team for Rover (Aero)
+  'aalto': team('jiyan', 'the-shorekeeper'),
+  'cantarella': team('phrolova', 'roccia'),
+  'ciaccona': team('cartethyia', 'rover-aero'),
+  'jianxin': team('xiangli-yao', 'the-shorekeeper'),
+  'lucilla': team('hiyuki', 'suisui'),
+  'lumi': team('carlotta', 'the-shorekeeper'),
+  'mortefi': team('augusta', 'the-shorekeeper'),
+  'roccia': team('phrolova', 'cantarella'),
+  'sanhua': team('camellya', 'the-shorekeeper'),
+  'yangyang': team('changli', 'the-shorekeeper'),
+  'yinlin': team('xiangli-yao', 'the-shorekeeper'),
+  'yuanwu': team('jinhsi', 'the-shorekeeper'),
+  'zhezhi': team('carlotta', 'the-shorekeeper'),
 }

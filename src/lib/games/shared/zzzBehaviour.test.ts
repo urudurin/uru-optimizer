@@ -62,7 +62,7 @@ describe('every ZZZ agent with stats of their own', () => {
         "1371": 26.1,
         "1381": 49.1,
         "1431": 24.9,
-        "version": 28,
+        "version": 29,
       }
     `)
   })

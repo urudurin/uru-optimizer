@@ -15,6 +15,7 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import type {
   CharacterState,
   Echo,
@@ -47,7 +48,7 @@ function wuwaScore(charId: string, setId: string): DamageScore {
     level: 25,
     substats: WUWA_SUBS,
   }))
-  const setup = wuwaDamageSetup(character, wuwaScoringDefaults(charId), [], undefined, true, { characters: [character], echoes })
+  const setup = wuwaDamageSetup(character, wuwaScoringDefaults(charId), [], undefined, true, { characters: wuwaRoster([character]), echoes })
   const bonusFor = (list: Echo[]) => withFullSets(setup.combatBonus, list, setup.fullSetBonus)
   const variants = wuwaBenchmarkVariants(echoes, wuwaMetadata(charId))
   return wuwaDamageScore(character, echoes, { kind: 'damage', setup: setup.damageSetup }, bonusFor(echoes), variants, bonusFor)!
@@ -78,11 +79,11 @@ describe('pinned scores', () => {
     const builds = ['jinhsi', 'camellya', 'hsin', 'cartethyia'].map((id) => [id, wuwaMetadata(id).simulation?.sets[0][0] ?? ''])
     expect({ version: SCORE_VERSION, ...Object.fromEntries(builds.map(([id, set]) => [id, round(wuwaScore(id, set))])) }).toMatchInlineSnapshot(`
       {
-        "camellya": 115.9,
-        "cartethyia": 63.9,
-        "hsin": 116.2,
-        "jinhsi": 123.8,
-        "version": 28,
+        "camellya": 114.3,
+        "cartethyia": 64.5,
+        "hsin": 119,
+        "jinhsi": 121.2,
+        "version": 29,
       }
     `)
   })

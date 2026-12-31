@@ -9,7 +9,10 @@ import {
 } from 'lib/games/wuwa/data/gameData'
 import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
-import { TEAMS } from 'lib/games/wuwa/data/teams'
+import {
+  ENTERS_AFTER,
+  TEAMS,
+} from 'lib/games/wuwa/data/teams'
 import {
   type WuwaDamageSettings,
   wuwaDamageSetup,
@@ -50,7 +53,7 @@ describe('standard builds for the Default team', () => {
 
   it('has a team for every damage dealer, and a weapon of the right type for every teammate', () => {
     // Buling heals; she just has no stat priorities yet
-    const dealers = Object.keys(CHARACTERS).filter((id) => hasSkillData(id) && !isSupport(id) && !ROLE_SETS[id]?.[0].team && id !== 'buling')
+    const dealers = Object.keys(CHARACTERS).filter((id) => hasSkillData(id) && !isSupport(id) && id !== 'buling')
     // Rover (Aero) is a healer whose team the user named
     expect(Object.keys(TEAMS).sort()).toEqual([...dealers, 'rover-aero'].sort())
     expect(isSupport('rover-aero')).toBe(true)
@@ -101,6 +104,29 @@ describe('standard builds for the Default team', () => {
     const worn = roster.echoes.map((echo) => (echo.cost === 3 ? { ...echo, mainStat: 'atkPct' as const } : echo))
     expect(wuwaSupportScore(rover, worn)).toMatchObject({ measures: 'healing' })
     expect(wuwaSupportScore(rover, worn)!.percent).toBeGreaterThan(70)
+  })
+
+  it('leaves the main DPS\'s Outro out for whoever is played for them, unless it is switched on', () => {
+    const outros = (charId: string, settings = wuwaScoringDefaults(charId)) =>
+      setupOf(charId, settings).teamResult.applied.filter((entry) => entry.buff.incoming)
+    for (const [id, mates] of Object.entries(TEAMS)) {
+      if (!ROLE_SETS[id]?.[0].team || ENTERS_AFTER[id]) continue
+      const main = mates.map((mate) => mate.id).filter((mate) => !isSupport(mate) && !ROLE_SETS[mate]?.[0].team)
+      expect(main, id).toHaveLength(1)
+      expect(outros(id).filter((entry) => entry.counted && main.includes(entry.giver.charId)).map((entry) => entry.key), id).toEqual([])
+    }
+    const entries = outros('yangyang')
+    expect(entries.map((entry) => entry.giver.charId)).toContain('changli')
+    const on = Object.fromEntries(entries.map((entry) => [entry.key, true]))
+    expect(
+      outros('yangyang', { ...wuwaScoringDefaults('yangyang'), teamSettings: on }).some((entry) => entry.giver.charId === 'changli' && entry.counted),
+    ).toBe(true)
+    // Roccia opens Phrolova's next rotation, Cantarella comes in after Roccia
+    const helping = (id: string) => [...new Set(outros(id).filter((entry) => entry.counted).map((entry) => entry.giver.charId))]
+    expect(helping('roccia')).toEqual(['phrolova'])
+    expect(helping('cantarella')).toEqual(['roccia'])
+    // Main damage dealers still get each other's
+    expect(outros('brant').some((entry) => entry.counted)).toBe(true)
   })
 
   it('keeps the user\'s Unison team as they play it', () => {

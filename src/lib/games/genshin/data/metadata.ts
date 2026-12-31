@@ -9,6 +9,7 @@ import stats from 'lib/games/genshin/data/generated/stats.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
 import {
   GENSHIN_RECOMMENDATIONS,
+  OFF_FIELD,
   RECOMMENDATIONS_REVIEWED,
 } from 'lib/games/genshin/data/recommendations'
 import {
@@ -110,7 +111,7 @@ export function genshinMetadata(characterId: string, constellation = 0, role?: G
 }
 
 // Whether a character starts on the field: most do, a few are usually played off it
-export const usuallyOnField = (characterId: string) => !GENSHIN_RECOMMENDATIONS[characterId]?.offField?.usual
+export const usuallyOnField = (characterId: string) => !OFF_FIELD.has(characterId) && !GENSHIN_RECOMMENDATIONS[characterId]?.offField?.usual
 
 function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
   const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]
