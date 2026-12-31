@@ -4,6 +4,7 @@ import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { getPreset } from 'lib/games/zzz/data/presets'
 import { zzzSampleData } from 'lib/games/zzz/data/sampleData'
 import { wEngineAtBuild } from 'lib/games/zzz/data/wEngineLevels'
 import {
@@ -15,6 +16,7 @@ import {
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import { wornSets } from 'lib/games/zzz/optimizer/discWeights'
+import { ZzzStats } from 'lib/games/zzz/types'
 import type { Disc } from 'lib/games/zzz/types'
 import {
   describe,
@@ -64,7 +66,7 @@ describe('every ZZZ agent with stats of their own', () => {
         "1371": 25.9,
         "1381": 53.5,
         "1431": 30.4,
-        "version": 52,
+        "version": 53,
       }
     `)
   })
@@ -79,6 +81,12 @@ describe('sets worn for the squad', () => {
     const pieces = [1, 2, 3, 4, 5, 6].map((slot): Disc => ({ ...discs.find((d) => d.slot === slot)!, setId: slot <= 4 ? worn : 'chaos-jazz' }))
     return new Set(zzzBenchmarkVariants(pieces, metadata, plainSets).map((variant) => fourPieceSetsOf(variant.map((disc) => disc.setId))[0]))
   }
+
+  it('puts Energy Regen first in slot 6 for the Anomaly agents whose Anomaly Mastery grows with it', () => {
+    const slot6 = (id: string) => getPreset({ ...AGENTS['1091'], id, specialty: 'Anomaly' }).mainStats[6][0]
+    expect([slot6('1561'), slot6('1651')]).toEqual([ZzzStats.ENERGY_REGEN, ZzzStats.ENERGY_REGEN])
+    expect(slot6('1401')).toBe(ZzzStats.ANOMALY_MASTERY)
+  })
 
   it('compares a listed set for anomaly buildup or Energy only with the same', () => {
     const optionsFor = (worn: [string, string], sets: string[][]) => {

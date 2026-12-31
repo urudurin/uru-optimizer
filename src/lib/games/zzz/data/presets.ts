@@ -116,7 +116,8 @@ export const SQUAD_SETS: Record<string, SetChoice[]> = {
 // Corruption but for Ether Anomaly agents. Ranked again Dec 31 2026 on each agent's Default squad with the corrected squad buffs:
 // the 2-piece PEN Ratio of Puffer Electro now leads for five agents by 1-2%, and three 4-pieces 5-8% behind were dropped.
 // Freedom Blues' 4-piece and Phaethon's Melody's 2-piece on Anomaly agents come from public guides, for the anomaly buildup the
-// numbers don't count (UNCOUNTED_FOUR and UNCOUNTED_TWO below)
+// numbers don't count (UNCOUNTED_FOUR and UNCOUNTED_TWO below). Ranked with a rough estimate of that and of Energy on Dec 31 2026
+// (DATA-SOURCES.md)
 export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   // Nekomata
   '1021': [{ fourPiece: 'woodpecker-electro', twoPiece: 'branch-blade-song' }],
@@ -196,8 +197,8 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
   }],
   // Vivian
   '1331': [{ fourPiece: 'phaethons-melody', twoPiece: 'chaotic-metal' }, { fourPiece: 'phaethons-melody', twoPiece: 'chaos-jazz' }],
-  // Alice
-  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, { fourPiece: 'fanged-metal', twoPiece: 'phaethons-melody' }, {
+  // Alice. Phaethon's Melody is about 2% ahead with anomaly buildup counted, 2% behind without
+  '1401': [{ fourPiece: 'fanged-metal', twoPiece: 'phaethons-melody' }, { fourPiece: 'fanged-metal', twoPiece: 'chaos-jazz' }, {
     fourPiece: 'fanged-metal',
     twoPiece: 'white-water-ballad',
   }],
@@ -223,8 +224,8 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     fourPiece: 'woodpecker-electro',
     twoPiece: 'branch-blade-song',
   }],
-  // Velina. Swing Jazz's Energy Regen from public guides: about 4% less here, where the EX Specials it brings aren't counted
-  '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }, { fourPiece: 'wuthering-salon', twoPiece: 'swing-jazz' }],
+  // Velina. Swing Jazz's Energy Regen is 2-7% ahead with anomaly buildup and Energy counted, 3-4% behind without
+  '1561': [{ fourPiece: 'wuthering-salon', twoPiece: 'swing-jazz' }, { fourPiece: 'wuthering-salon', twoPiece: 'chaos-jazz' }],
   // Sunbringer: the 2-pieces in the user's order. CRIT Rate still counts past 100% (Laceration), so Woodpecker's 8% holds its value in a squad
   '1601': [{ fourPiece: 'monument-of-the-star', twoPiece: 'woodpecker-electro' }, { fourPiece: 'monument-of-the-star', twoPiece: 'inferno-metal' }, {
     fourPiece: 'monument-of-the-star',
@@ -237,11 +238,11 @@ export const DAMAGE_SETS: Record<string, SetChoice[]> = {
     fourPiece: 'dawns-bloom',
     twoPiece: 'branch-blade-song',
   }],
-  // Phoenix. The first two are within about 1%. Freedom Blues from a public guide, for anomaly buildup, which isn't counted here
+  // Phoenix. Freedom Blues is 1-6% ahead with anomaly buildup counted (guides agree), about 9% behind without. The others are within 1%
   '1641': [
+    { fourPiece: 'freedom-blues', twoPiece: 'phaethons-melody' },
     { fourPiece: 'chaos-jazz', twoPiece: 'inferno-metal' },
     { fourPiece: 'feathered-fate', twoPiece: 'inferno-metal' },
-    { fourPiece: 'freedom-blues', twoPiece: 'phaethons-melody' },
   ],
 }
 
@@ -354,23 +355,26 @@ export const PRESETS: Record<string, BuildPreset> = {
   '1651': {
     // The first two from public guides (read Dec 31 2026, DATA-SOURCES.md), for the anomaly buildup the numbers don't count. The user
     // wears the first
-    sets: [{ fourPiece: 'chaos-jazz', twoPiece: 'swing-jazz' }, { fourPiece: 'freedom-blues', twoPiece: 'swing-jazz' }, {
-      fourPiece: 'chaos-jazz',
-      twoPiece: 'feathered-fate',
-    }, { fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' }],
+    sets: [
+      { fourPiece: 'chaos-jazz', twoPiece: 'swing-jazz' },
+      { fourPiece: 'freedom-blues', twoPiece: 'swing-jazz' },
+      { fourPiece: 'feathered-fate', twoPiece: 'swing-jazz' },
+      { fourPiece: 'feathered-fate', twoPiece: 'chaos-jazz' },
+      { fourPiece: 'chaos-jazz', twoPiece: 'feathered-fate' },
+    ],
     mainStats: {
       4: [ZzzStats.ANOMALY_PROFICIENCY],
       5: [ZzzStats.ELEMENT_DMG],
-      6: [ZzzStats.ATK_P, ZzzStats.ANOMALY_MASTERY],
+      6: [ZzzStats.ENERGY_REGEN, ZzzStats.ATK_P, ZzzStats.ANOMALY_MASTERY],
     },
     substatPriority: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P, ZzzStats.PEN],
     rankBy: 'anomalyProficiency',
     thenBy: ['atk'],
     notes:
-      'Her Disorder grows with ATK and Anomaly Proficiency. Slot 6 ATK% is about 8% ahead for a fixed rotation, but Anomaly Mastery builds Shock faster, which the numbers don\'t count. Nor do they count what Swing Jazz\'s Energy Regen (more Anomaly Mastery) and Freedom Blues do for it. By damage alone Feathered Fate is about 2% ahead of Chaos Jazz with the same 2-piece',
+      'Her Disorder grows with ATK and Anomaly Proficiency. Slot 6 Energy Regen pays for more EX Specials and raises her Anomaly Mastery: by our estimate 12-18% ahead of ATK%, though the DPS score, with its fixed rotation, has ATK% about 6% ahead. With Swing Jazz the first three 4-pieces are within about 3%, so wear your best discs',
     source: OWN_SWEEP,
     confidence: 'unverified',
-    reviewed: '2026-12-29',
+    reviewed: '2026-12-31',
   },
   // Sunna: a buffer, so the ATK her Core Skill shares rather than damage
   '1491': {
@@ -558,11 +562,18 @@ const KIT_DEFAULTS: Record<'HP' | 'ATK', SpecialtyDefault> = {
 }
 const KIT_STAT: Record<string, 'HP' | 'ATK'> = { '1271': 'ATK', '1341': 'HP', '1421': 'ATK', '1451': 'HP' }
 
+// Her DMG and Anomaly Mastery grow with Energy Regen: 8-26% ahead of Anomaly Mastery in slot 6 with anomaly buildup and Energy
+// estimated, and within about 1% of ATK% without
+const VELINA_ID = '1561'
+
 function genericPreset(agent: AgentData): SpecialtyDefault {
   if (KIT_STAT[agent.id]) return KIT_DEFAULTS[KIT_STAT[agent.id]]
 
   // Specialties newer than this list (Armorer) start from the Attack one
-  const preset = SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack
+  const usual = SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack
+  const preset = agent.id === VELINA_ID
+    ? { ...usual, mainStats: { ...usual.mainStats, 6: [ZzzStats.ENERGY_REGEN, ...usual.mainStats[6]] } }
+    : usual
   if (!PEN_SLOT5.has(agent.id)) return preset
   const [first, ...others] = preset.mainStats[5].filter((stat) => stat !== ZzzStats.PEN_RATIO)
   return { ...preset, mainStats: { ...preset.mainStats, 5: [first, ZzzStats.PEN_RATIO, ...others] } }
@@ -667,7 +678,9 @@ export function getPreset(agent: AgentData): BuildPreset {
           : `The main stats are a generic ${agent.specialty} starting point`
       }`
       : damageSets
-      ? `Sets picked by ${agent.name}'s own damage with squad buffs, best first. The same 4-piece with other 2-pieces is close, so use your better discs. The main stats are a generic ${agent.specialty} starting point`
+      ? `Sets picked by ${agent.name}'s own damage with squad buffs${
+        agent.specialty === 'Anomaly' ? ' and a rough estimate of anomaly buildup' : ''
+      }, best first. The same 4-piece with other 2-pieces is close, so use your better discs. The main stats are a generic ${agent.specialty} starting point`
       : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
     source: GENERIC_SOURCE,
     confidence: 'unverified',
