@@ -17,6 +17,7 @@ import {
   type EnemySettings,
   HIT_CATEGORY_LABELS,
   hitMultiplier,
+  makesSuperconduct,
   partyElement,
   type Reaction,
   reactionsFor,
@@ -30,6 +31,7 @@ import {
   transformativeBase,
   transformativeLines,
 } from 'lib/games/genshin/damage/damage'
+import { defaultReaction } from 'lib/games/genshin/damage/defaultReactions'
 import { estimatedEnergyRecharge } from 'lib/games/genshin/damage/energy'
 import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
@@ -164,7 +166,14 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
             <Button
               size='xs'
               variant='light'
-              onClick={() => onMode(mode, { counts: mode.counts, infusion: false, reaction: 'none', reactionShare: 100, polestar: rotation.polestar })}
+              onClick={() =>
+                onMode(mode, {
+                  counts: mode.counts,
+                  infusion: false,
+                  ...defaultReaction(character.id, element, teamElements ?? []),
+                  polestar: rotation.polestar,
+                  superconduct: rotation.superconduct,
+                })}
             >
               {mode.label}
             </Button>
@@ -176,7 +185,7 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
           character={character}
           onImport={(imported) => {
             setImports((n) => n + 1)
-            if (imported) onChange({ ...imported, talents: rotation.talents, polestar: rotation.polestar })
+            if (imported) onChange({ ...imported, talents: rotation.talents, polestar: rotation.polestar, superconduct: rotation.superconduct })
           }}
         />
       </Group>
@@ -215,6 +224,14 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
               />
             )}
           </>
+        )}
+        {(rotation.superconduct || makesSuperconduct([element, ...(teamElements ?? [])])) && !(polestar && rotation.polestar?.active) && (
+          <Switch
+            size='xs'
+            label='Superconduct (Physical RES -40%)'
+            checked={!!rotation.superconduct}
+            onChange={(event) => onChange({ ...rotation, superconduct: event.currentTarget.checked })}
+          />
         )}
         {polestar && (
           <>

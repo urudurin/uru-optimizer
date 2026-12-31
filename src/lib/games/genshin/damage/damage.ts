@@ -1,5 +1,10 @@
 import type { ReactionBonusKey } from 'lib/games/genshin/damage/combatEffects'
 import {
+  defaultReaction,
+  defaultTeamReactions,
+  TEAM_SWIRLS,
+} from 'lib/games/genshin/damage/defaultReactions'
+import {
   DEFAULT_ROTATIONS,
   DEFAULT_SWIRLS,
   type DefaultRotationSpec,
@@ -281,6 +286,8 @@ export type Rotation = {
   reactionShare: number,
   // Inside a Stellar-Conduct Polestar Field, and the hits it has recorded (0-12)
   polestar?: { active: boolean, hits: number },
+  // The enemy is under Superconduct: Physical RES -40%. A Polestar Field takes its place, so the two never add up
+  superconduct?: boolean,
   // Only this line counts, for the damage breakdown: leaves out the other teammates' hits (DamageSetup.teamHits)
   only?: string,
   // With only: the whole rotation's counts, which flat DMG with a hit limit is shared out over
@@ -337,9 +344,12 @@ export type DamageSetup = {
   stellarSwirlBase?: number,
   // Stellar Swirl contribution scores of the teammates who can trigger it (stellarContribution)
   stellarContributors?: number[],
+  // The same for the Lunar reactions' own damage: teammates of the two elements that make them
+  lunarContributors?: Partial<Record<SpecialKind, number[]>>,
 }
 
-// Stellar Swirl contribution weights by rank: the highest counts in full, the second at 1/2, the rest at 1/12
+// Contribution weights by rank, for Stellar Swirl and the Lunar reactions (KQM's Lunar and Stellar guides): the highest
+// counts in full, the second at 1/2, the rest at 1/12
 const CONTRIBUTION_WEIGHTS = [1, 1 / 2, 1 / 12]
 
 // How much a character's Stellar Swirl hit deals, for ranking contributions: level multiplier x EM bracket x CRIT
@@ -783,6 +793,9 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
   }),
 }
 
+// Cryo and Electro in the party keep Superconduct up (12s, renewed by every trigger)
+export const makesSuperconduct = (party: (Element | undefined)[]) => party.includes('Cryo') && party.includes('Electro')
+
 // The counts by hit key of a default rotation written by line label (damage/defaultRotations.ts)
 function specCounts(characterId: string, spec: DefaultRotationSpec, teamElements: Element[]): Record<string, number> {
   const [strings, length] = spec.normals ?? [0, 0]
@@ -820,7 +833,12 @@ export function defaultRotation(characterId: string, teamElements: Element[] = [
     counts[`${extra.talent}:${extra.label}`] = extra.defaultCount
   }
   const reactions = (Object.entries(spec?.reactions ?? {}) as [TransformativeReaction, number][]).map(([reaction, count]) => ({ reaction, count }))
-  if (DEFAULT_SWIRLS[characterId]) reactions.push({ reaction: 'swirl', count: DEFAULT_SWIRLS[characterId] })
+  for (const [reaction, count] of Object.entries(defaultTeamReactions(characterId, teamElements)) as [TransformativeReaction, number][]) {
+    const kind = NEEDS[reaction]
+    if (!kind || teamKinds.includes(kind)) reactions.push({ reaction, count })
+  }
+  const swirls = DEFAULT_SWIRLS[characterId] ?? (teamElements.length > 0 ? TEAM_SWIRLS[characterId] : undefined)
+  if (swirls) reactions.push({ reaction: 'swirl', count: swirls })
   for (const { reaction, count } of withStellar(reactions, teamKinds)) {
     const { variants } = TRANSFORMATIVE[reaction]
     const variant = (teamElements as DamageElement[]).find((element) => variants.includes(element))
@@ -832,9 +850,9 @@ export function defaultRotation(characterId: string, teamElements: Element[] = [
   return {
     counts,
     infusion: spec?.infusion ?? false,
-    reaction: 'none',
-    reactionShare: 100,
+    ...defaultReaction(characterId, elementOfCharacter(characterId), teamElements),
     ...(field ? { polestar: { active: true, hits: DEFAULT_POLESTAR_HITS } } : {}),
+    ...(!field && makesSuperconduct(party) ? { superconduct: true } : {}),
   }
 }
 
@@ -1264,7 +1282,7 @@ export type PreparedDamage = {
   // For hits with DEF ignore of their own: the DEF multiplier with that ignore on top of the shred
   defWithIgnore: (ignore: number) => number,
   reactionShare: number,
-  // count and res for flat damage per hit; contribution for Stellar Swirl lines
+  // count and res for flat damage per hit
   transformative: {
     base: number,
     // Flat DMG per point of EM, already times the triggers it reaches and RES (DamageSetup.reactionFlatPerEm)
@@ -1279,7 +1297,8 @@ export type PreparedDamage = {
     flat: number,
     count: number,
     res: number,
-    contribution: boolean,
+    // Contribution scores of the teammates who share the reaction
+    contributors: number[],
   }[],
   special: {
     terms: [ScalingStat, number][],
@@ -1301,7 +1320,6 @@ export type PreparedDamage = {
   bonusFromStat: ReactionFromStat[],
   // The rotation's main reaction (Vaporize, Spread...)
   reaction: Reaction,
-  stellarContributors: number[],
   characterLevel: number,
   // The Base DMG increase per Lunar or Stellar kind: from teammates, and the character's own passive
   baseBonus: Partial<Record<SpecialKind, number>>,
@@ -1309,7 +1327,7 @@ export type PreparedDamage = {
   // hits: how many of the rotation's hits it can reach
   // hits: how many use up its count, ownHits: the ones it lands on
   hitFlats: (HitFlat & { hits: number, ownHits: number })[],
-  // Direct hits of each Lunar or Stellar kind in the whole rotation
+  // Hits of each Lunar or Stellar kind in the whole rotation, direct ones and reactions
   specialHits: Partial<Record<SpecialKind, number>>,
   // Damage no stat changes, RES included (DamageSetup.fixedHits)
   fixed: number,
@@ -1330,6 +1348,7 @@ export type TransformativeReaction =
   | 'hyperbloom'
   | 'burgeon'
   | 'lunarcharged'
+  | 'lunarcrystallize'
   | 'stellarswirl'
   | 'stellarvortex1'
   | 'stellarvortex2'
@@ -1347,6 +1366,9 @@ const TRANSFORMATIVE: Record<
   hyperbloom: { label: 'Hyperbloom (per Sprawling Shot)', multiplier: 3, triggeredBy: ['Electro'], variants: ['Dendro'] },
   burgeon: { label: 'Burgeon (per Dendro Core)', multiplier: 3, triggeredBy: ['Pyro'], variants: ['Dendro'] },
   lunarcharged: { label: 'Lunar-Charged', multiplier: 1.8, triggeredBy: ['Electro'], variants: ['Electro'], special: true },
+  // One Moondrift's hit: 0.96, which the contribution weights of four (1 + 1/2 + 1/12 + 1/12) bring to KQM's 1.6, like
+  // Lunar-Charged's 1.8 to its 3 (HoYoWiki's Lunar Reactions page)
+  lunarcrystallize: { label: 'Lunar-Crystallize (per Moondrift hit)', multiplier: 0.96, triggeredBy: ['Geo'], variants: ['Geo'], special: true },
   // Stellar Swirl's first Anemo hit, then its Vortex's Cryo explosion (x2 at level 1, x3 at level 2; KQM)
   stellarswirl: { label: 'Stellar Swirl (Anemo hit)', multiplier: 0.75, triggeredBy: ['Anemo'], variants: ['Anemo'], special: true },
   stellarvortex1: { label: 'Stellar Vortex explosion, level 1', multiplier: 2, triggeredBy: ['Anemo', 'Cryo'], variants: ['Cryo'], special: true },
@@ -1358,6 +1380,7 @@ export type TransformativeLine = { key: string, label: string, reaction: Transfo
 // The Lunar or Stellar kind a reaction needs someone in the team to enable
 const NEEDS: Partial<Record<TransformativeReaction, SpecialKind>> = {
   lunarcharged: 'lunarcharged',
+  lunarcrystallize: 'lunarcrystallize',
   stellarswirl: 'stellarswirl',
   stellarvortex1: 'stellarswirl',
   stellarvortex2: 'stellarswirl',
@@ -1403,9 +1426,10 @@ export function elementOfHit(hit: TalentHit, element: Element | undefined, party
 // Everything that's the same for every build, worked out once
 export function prepareDamage(setup: DamageSetup): PreparedDamage {
   const { rotation, enemy, element } = setup
-  // Inside a Polestar Field (when the team can make one): Cryo and Electro DMG Bonus, and Physical RES -40%
+  // Inside a Polestar Field (when the team can make one): Cryo and Electro DMG Bonus, and Physical RES -40%, which
+  // Superconduct gives on its own
   const polestar = rotation.polestar?.active && (!setup.teamReactions || setup.teamReactions.includes('stellarconduct')) ? rotation.polestar : undefined
-  const debuffs = polestar
+  const debuffs = polestar || rotation.superconduct
     ? { ...setup.debuffs, resShred: { ...setup.debuffs.resShred, Physical: (setup.debuffs.resShred.Physical ?? 0) + 40 } }
     : setup.debuffs
   const fieldDmg = polestar && (element === 'Cryo' || element === 'Electro') ? polestarDmgBonus(polestar.hits) : 0
@@ -1520,6 +1544,12 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     const count = allCounts[hit.key] ?? 0
     if (hit.special && count > 0) kindTotals[hit.special] = (kindTotals[hit.special] ?? 0) + count * hit.times
   }
+  // Reactions of a kind use up the same hit-limited flat DMG as its direct hits
+  for (const line of transformativeLines(element, setup.teamReactions)) {
+    const kind = NEEDS[line.reaction]
+    const count = allCounts[line.key] ?? 0
+    if (kind && count > 0) kindTotals[kind] = (kindTotals[kind] ?? 0) + count
+  }
   const fixed = (setup.fixedHits ?? []).reduce((sum, hit) => {
     if (rotation.only !== undefined && rotation.only !== hit.key) return sum
     const shred = (debuffs.resShred[hit.element] ?? 0) + (debuffs.resShred.all ?? 0)
@@ -1553,7 +1583,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       flat: (setup.reactionFlat?.[bonusKey]?.flat ?? 0) * Math.min(count, setup.reactionFlat?.[bonusKey]?.hits ?? 0) * res,
       count,
       res,
-      contribution: kind === 'stellarswirl',
+      contributors: (kind === 'stellarswirl' ? setup.stellarContributors : kind && setup.lunarContributors?.[kind]) ?? [],
     })
   }
   const specialGroups = [...special].map(([key, terms]) => {
@@ -1607,7 +1637,6 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     specialFlatPerAtk: setup.specialFlatPerAtk ?? {},
     bonusFromStat: setup.reactionBonusFromStat ?? [],
     reaction: rotation.reaction,
-    stellarContributors: setup.stellarContributors ?? [],
     characterLevel: setup.characterLevel,
   }
 }
@@ -1693,8 +1722,11 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
     }
     // Flat DMG per hit, spread over the kind's hits when only some of them get it
     const kindHits = (kind: SpecialKind) =>
-      prepared.transformative.reduce((sum, r) => sum + (r.special && r.kind === kind ? r.count : 0), 0)
-      + Math.max(prepared.specialHits[kind] ?? 0, prepared.special.reduce((sum, g) => sum + (g.kind === kind ? g.hits : 0), 0))
+      Math.max(
+        prepared.specialHits[kind] ?? 0,
+        prepared.transformative.reduce((sum, r) => sum + (r.special && r.kind === kind ? r.count : 0), 0)
+          + prepared.special.reduce((sum, g) => sum + (g.kind === kind ? g.hits : 0), 0),
+      )
     // Hits of other damage that use up the same count
     const sharedHits = (kind: SpecialKind) => prepared.hitFlats.reduce((most, flat) => (flat.sharesWith === kind ? Math.max(most, flat.ownHits) : most), 0)
     const flatFor = (kind: SpecialKind | undefined) => {
@@ -1718,10 +1750,12 @@ export function preparedDamage(prepared: PreparedDamage, get: (stat: GenshinStat
       const multiplier = 1 + specialFromEm + reaction.bonus + bonusFor(reaction.key) + reaction.perEm * em
       let value = (reaction.base * baseFactor(reaction.kind) + flatFor(reaction.kind) * reaction.count * reaction.res + reaction.flatEm * em) * multiplier
         * critFor(reaction.kind) * elevated(reaction.kind)
-      if (reaction.contribution && prepared.stellarContributors.length > 0) {
+      if (reaction.contributors.length > 0) {
         // The character's share at their rank among the teammates who also contribute
-        const own = reactionLevelMultiplier(prepared.characterLevel) * baseFactor(reaction.kind) * multiplier * critFor(reaction.kind)
-        const rank = prepared.stellarContributors.filter((other) => other > own).length
+        // (the party's Lunar Base DMG increase is everyone's, so it doesn't move anyone up)
+        const ownBase = reaction.kind === 'stellarswirl' ? baseFactor(reaction.kind) : 1
+        const own = reactionLevelMultiplier(prepared.characterLevel) * ownBase * multiplier * critFor(reaction.kind)
+        const rank = reaction.contributors.filter((other) => other > own).length
         value *= CONTRIBUTION_WEIGHTS[Math.min(rank, CONTRIBUTION_WEIGHTS.length - 1)]
       }
       transformative += value

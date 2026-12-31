@@ -612,7 +612,8 @@ const GEO: Record<string, Entry> = {
 export const DEFAULT_ROTATIONS: Record<string, Entry> = { ...PYRO, ...HYDRO, ...ELECTRO, ...CRYO, ...DENDRO, ...ANEMO, ...GEO }
 
 // Swirls in a rotation, for Anemo characters who take the field to swirl or keep doing so off it. About one per 2.5s or
-// 3 hits of each talent that applies Anemo; the ones played for their own Anemo damage have none
+// 3 hits of each talent that applies Anemo; the ones played for their own Anemo damage are in
+// defaultReactions.ts TEAM_SWIRLS
 export const DEFAULT_SWIRLS: Record<string, number> = {
   TravelerAnemo: 5,
   Jean: 6,

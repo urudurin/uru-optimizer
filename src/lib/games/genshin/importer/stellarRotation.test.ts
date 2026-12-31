@@ -57,7 +57,9 @@ describe('Stellar Optimizer rotation import', () => {
     const result = only('KaedeharaKazuha', swirls, 'Anemo')
     expect(result.rotation?.counts).toEqual({ 'reaction:swirl:Pyro': 4, 'reaction:stellarvortex1': 2 })
     expect(result.leftOut).toEqual([{ path: 'reaction.overloaded', hits: 1 }])
-    expect(only('KaedeharaKazuha', [attack('reaction.lunarcrystallize', 1)]).leftOut).toHaveLength(1)
+    expect(only('KaedeharaKazuha', [attack('reaction.lunarcrystallize', 1)], 'Anemo').leftOut).toHaveLength(1)
+    expect(only('Zibai', [attack('reaction.lunarcrystallize', 3)], 'Geo').rotation?.counts).toEqual({ 'reaction:lunarcrystallize': 3 })
+    expect(only('KaedeharaKazuha', [attack('reaction.notone', 1)]).leftOut).toHaveLength(1)
   })
 
   it('keeps an absorbed element out of the character\'s own reaction', () => {

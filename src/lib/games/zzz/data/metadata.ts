@@ -65,7 +65,7 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
       ? {
         simulation: {
           teammates: (SQUADS[agent.id] ?? []).map((id) => ({ id })),
-          rotation,
+          rotation: defaultRotation(agent.id, agent.element, (SQUADS[agent.id] ?? []).flatMap((id) => AGENTS[id]?.element ?? [])),
           sets: preset.sets.map((set) => set.twoPiece ? [set.fourPiece, set.twoPiece] : [set.fourPiece]),
           parts,
           substats: Object.keys(weights).filter((stat) => weights[stat] > 0),

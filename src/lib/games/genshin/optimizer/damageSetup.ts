@@ -151,6 +151,11 @@ export function genshinDamageSetup(
   }
   // The damage setup for the team's buffs
   const damageSetupFor = (teamResult: TeamBuffResult) => {
+    // Teammates of the elements that make a Lunar reaction, ranked against for its contribution
+    const contributorsOf = (elements: string[]) =>
+      teamResult.members.filter((member) => member.element && elements.includes(member.element)).map((member) =>
+        stellarContribution(member.level, member.stats)
+      )
     const kitDebuffs = {
       defShred: teamResult.debuffs.defShred + resolvedCombat.debuffs.defShred,
       defIgnore: (teamResult.debuffs.defIgnore ?? 0) + resolvedCombat.debuffs.defIgnore,
@@ -214,6 +219,10 @@ export function genshinDamageSetup(
       stellarContributors: teamResult.members
         .filter((member) => member.element === 'Anemo' || member.element === 'Cryo')
         .map((member) => stellarContribution(member.level, member.stats)),
+      lunarContributors: {
+        lunarcharged: contributorsOf(['Hydro', 'Electro']),
+        lunarcrystallize: contributorsOf(['Hydro', 'Geo']),
+      },
     }
   }
   const damageSetup = damageSetupFor(teamResult)

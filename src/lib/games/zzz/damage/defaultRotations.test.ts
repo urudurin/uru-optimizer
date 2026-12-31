@@ -56,4 +56,13 @@ describe('ZZZ default rotations', () => {
     expect(miyabi['BasicAttackShimotsuki:2']).toBe(2)
     expect(miyabi['BasicAttackShimotsuki:0']).toBeUndefined()
   })
+
+  it('make Phoenix\'s Disorder a Vortex next to a Wind squadmate', () => {
+    expect(defaultRotation('1641').counts['anomaly:disorder']).toBe(1)
+    expect(defaultRotation('1641', 'Fire', ['Electric']).counts['anomaly:disorder']).toBe(1)
+    const wind = defaultRotation('1641', 'Fire', ['Wind', 'Ether']).counts
+    expect([wind['anomaly:disorder'], wind['anomaly:vortex:Fire'], wind['anomaly:burn']]).toEqual([undefined, 1, 2])
+    // A Wind agent's own rotation stays
+    expect(defaultRotation('1561', 'Wind', ['Fire', 'Wind'])).toEqual(defaultRotation('1561'))
+  })
 })

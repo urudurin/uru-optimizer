@@ -259,7 +259,7 @@ describe('Genshin damage', () => {
     expect(rotationDamage(stats, { ...swirl, stellarContributors: [own / 2] })).toBeCloseTo(alone, 6)
     expect(rotationDamage(stats, { ...swirl, stellarContributors: [own * 2] })).toBeCloseTo(alone / 2, 6)
     expect(rotationDamage(stats, { ...swirl, stellarContributors: [own * 2, own * 3] })).toBeCloseTo(alone / 12, 6)
-    // Lunar-Charged isn't ranked this way
+    // Lunar-Charged has its own ranking (lunarContributors)
     const lunar: DamageSetup = { ...swirl, characterId: 'Flins', element: 'Electro', rotation: { ...swirl.rotation, counts: { 'reaction:lunarcharged': 1 } } }
     expect(rotationDamage(stats, { ...lunar, stellarContributors: [own * 9] })).toBeCloseTo(rotationDamage(stats, lunar), 6)
   })

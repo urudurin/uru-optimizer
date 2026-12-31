@@ -156,7 +156,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
           onChange={(value) => onChange({ ...rotation, skillLevel: Number(value ?? 12) })}
           data={Array.from({ length: 16 }, (_, i) => String(i + 1))}
         />
-        <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(agentId))}>Default</Button>
+        <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(agentId, element, teamElements))}>Default</Button>
         <Button size='xs' variant='subtle' onClick={() => onChange({ ...rotation, counts: {} })}>Clear</Button>
         <SavedRotations game='zzz' characterId={agentId} rotation={rotation} onLoad={onChange} />
         <Text size='xs' ml='auto'>

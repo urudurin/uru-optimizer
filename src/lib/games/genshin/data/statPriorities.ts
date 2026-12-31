@@ -34,11 +34,11 @@ const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatP
 export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // HP scalers
   HuTao: hpCrit({ em: 0.5 }),
-  Yelan: hpCrit({ er: 0.5 }),
+  Yelan: hpCrit({ er: 0.5, em: 0.25 }),
   Neuvillette: hpCrit(),
   Furina: hpCrit({ er: 0.5 }),
   Zhongli: hpCrit(),
-  Mualani: hpCrit(),
+  Mualani: hpCrit({ em: 0.5 }),
   Sigewinne: hpCrit(),
   Nilou: support('hp'),
   SangonomiyaKokomi: support('hp'),
@@ -85,7 +85,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
 
   // ATK damage dealers who also want ER or EM
   RaidenShogun: atkCrit({ er: 0.75 }),
-  Xingqiu: atkCrit({ er: 0.5 }),
+  Xingqiu: atkCrit({ er: 0.5, em: 0.25 }),
   Xiangling: atkCrit({ er: 0.5, em: 0.5 }),
   Mona: atkCrit({ er: 0.5 }),
   Beidou: atkCrit({ er: 0.5 }),
@@ -99,7 +99,15 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Venti: atkCrit({ er: 0.5, em: 0.5 }),
   Lisa: atkCrit({ em: 0.5 }),
   Collei: atkCrit({ em: 0.5 }),
-  Dehya: atkCrit(),
+  Dehya: atkCrit({ em: 0.5 }),
+  // They Vaporize or Melt in their usual team (damage/defaultReactions.ts), so EM counts
+  Yoimiya: atkCrit({ em: 0.5 }),
+  Yanfei: atkCrit({ em: 0.5 }),
+  Diluc: atkCrit({ em: 0.5 }),
+  Arlecchino: atkCrit({ em: 0.5 }),
+  Mavuika: atkCrit({ em: 0.5 }),
+  Tartaglia: atkCrit({ em: 0.25 }),
+  KamisatoAyato: atkCrit({ em: 0.25 }),
   Ineffa: atkCrit(),
   Flins: atkCrit(),
 
@@ -111,7 +119,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // Valeriy's and Prune's team buffs grow with their ATK and don't crit; Jahoda heals from ATK
   Mitya: { scaling: 'em', crit: true, er: 0.5, confidence: 'sourced' },
   Varka: atkCrit(),
-  Lohen: atkCrit(),
+  Lohen: atkCrit({ em: 0.5 }),
   Nicole: support('atk'),
   Valeriy: support('atk'),
   Prune: support('atk'),

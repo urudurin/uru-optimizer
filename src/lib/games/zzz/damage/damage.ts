@@ -1048,7 +1048,16 @@ export type Rotation = {
 export const DEFAULT_SKILL_LEVEL = 12
 
 // A starting point: the agent's own, else every hit of the Ultimate, Chain Attack and EX Special once
-export function defaultRotation(agentId: string): Rotation {
+// With a Wind squadmate the agent's Disorders are Vortexes of their own attribute instead (Phoenix with Velina)
+export function defaultRotation(agentId: string, element?: string, squadElements: string[] = []): Rotation {
+  const rotation = agentRotation(agentId)
+  const { 'anomaly:disorder': disorders, ...counts } = rotation.counts
+  if (!disorders || !element || element === 'Wind' || !squadElements.includes('Wind')) return rotation
+  const vortex = `anomaly:vortex:${element}`
+  return { ...rotation, counts: { ...counts, [vortex]: (counts[vortex] ?? 0) + disorders } }
+}
+
+function agentRotation(agentId: string): Rotation {
   const preset = DEFAULT_COUNTS[agentId]
   if (preset) return { counts: { ...preset }, skillLevel: DEFAULT_SKILL_LEVEL }
   const counts: Record<string, number> = {}
