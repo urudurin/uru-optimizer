@@ -187,7 +187,8 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
 export const BURNICE_BURN_TICKS = 6 * 50
 export const RINA_SHOCK_TICKS = 3 * 125
 // Jane's 5 more seconds of Flinch, which only Disorder counts (one 7.5% tick a second)
-export const JANE_FLINCH_TICKS = 5 * 7.5
+export const JANE_FLINCH_SECONDS = 5
+export const JANE_FLINCH_TICKS = JANE_FLINCH_SECONDS * 7.5
 
 // Lucy's Cheer On!: percent of her initial ATK plus a flat part, by EX Special level (her squad's is in team/buffs.ts)
 export const lucyCheerOn = (special: number): AtkShare => ({ share: 0.13 + 0.008 * special, flat: 40 + 4 * special, max: 600 })
@@ -444,12 +445,11 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       }),
       confidence: 'sourced',
     },
-    // Alice's 18% per second left doesn't count these 5
     {
       id: 'jane-core-flinch',
       label: 'Core Skill: Flinch lasts 5s longer on Gnawed enemies (5 more ticks of 7.5% in Disorder)',
       toggle: { kind: 'switch', label: 'Gnawed' },
-      anomalies: () => ({ disorder: { add: JANE_FLINCH_TICKS } }),
+      anomalies: () => ({ disorder: { add: JANE_FLINCH_TICKS, secondsLonger: JANE_FLINCH_SECONDS } }),
       confidence: 'sourced',
     },
     {
@@ -472,7 +472,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1401': [
     {
       id: 'alice-core-disorder',
-      label: 'Core Skill: Physical Disorder multiplier +18% per second the Assault had left',
+      label: 'Core Skill: Physical Disorder multiplier +18% per second the Assault had left (up to 180%)',
       anomalies: () => ({ disorder: { addPerSecondLeft: 18 } }),
       confidence: 'sourced',
     },

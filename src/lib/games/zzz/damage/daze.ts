@@ -15,12 +15,18 @@ import dazeData from 'lib/games/zzz/data/generated/daze.json'
 
 const DAZE = (dazeData as unknown as { agents: Record<string, Record<string, number[][]>> }).agents
 
+// Vivian's EX Specials from Awakened Potential 1, which genshin-optimizer doesn't have yet (ZztIsolation/zzz_calculator, MIT)
+const EXTRA_DAZE: Record<string, number[][]> = {
+  EXSpecialAttackFlutteringFrockPlunge: [[425.2, 19.4]],
+  EXSpecialAttackNoblewomanTwirl: [[0, 19.4]],
+}
+
 // One boss' value (zzz.gachabase.net, Notorious Hunt boss 30034); others differ, so it's only a starting point
 export const TYPICAL_DAZE_TO_STUN = 16647
 
 // A hit's Daze in percent of Impact at the rotation's level, 0 for hits without any (Core Skill hits, Maim)
 export function dazeMultiplier(agentId: string, hit: SkillHit, rotation: Pick<Rotation, 'skillLevel' | 'levels'>): number {
-  const [base, growth] = DAZE[agentId]?.[hit.skill]?.[hit.index] ?? [0, 0]
+  const [base, growth] = (DAZE[agentId]?.[hit.skill] ?? EXTRA_DAZE[hit.skill])?.[hit.index] ?? [0, 0]
   return base + growth * (skillLevelOf(rotation, hit.category) - 1)
 }
 

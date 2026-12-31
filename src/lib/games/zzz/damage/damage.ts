@@ -732,7 +732,7 @@ export function anomalyMultiplier(agentId: string, element: string, kind: Anomal
 // Bonuses to some anomalies only, in percent: dmg adds to DMG Bonus, buff is a multiplier of its own (1 + buff), add
 // goes on the multiplier (Disorder's, which Vortex gets too), and an anomaly that can CRIT has a CRIT Rate (plus per
 // point of Anomaly Proficiency) and CRIT DMG. addPerSecondLeft adds to Disorder's multiplier per second the anomaly
-// had left of 10 (Alice). 'anomaly' is every attribute anomaly and Abloom (not Disorder, Polarity Disorder or Vortex)
+// had left, up to 10 (Alice; secondsLonger: what Jane adds to how long it lasts). 'anomaly' is every attribute anomaly and Abloom (not Disorder, Polarity Disorder or Vortex)
 // buffPerAm / buffAmAbove: a buff per point of Anomaly Mastery above a value (Promeia). defIgnore, resIgnore and stun
 // (DamageSetup.anomalyGroups) are in percent. A bonus can also go by a line's own key ('anomaly:surge:recitative')
 export type AnomalyBonus = {
@@ -745,6 +745,7 @@ export type AnomalyBonus = {
   stun?: number,
   add?: number,
   addPerSecondLeft?: number,
+  secondsLonger?: number,
   critRate?: number,
   critRatePerAp?: number,
   critRatePerAm?: number,
@@ -828,10 +829,10 @@ function anomalyPart(agentId: string, element: string, rotation: Rotation, hits:
   const crits: AnomalyCrit[] = []
   const perAp = { atk: 0, atkBonus: 0, flat: 0, flatBonus: 0 }
   const perAm: { atk: number, atkBonus: number, above?: number } = { atk: 0, atkBonus: 0 }
-  const secondsLeft = Math.max(0, 10 - (rotation.disorderAfter ?? 0))
   for (const { hit, bonus } of hits) {
     const count = rotation.counts[hit.key] ?? 0
     const buff = 1 + (bonus.buff ?? 0) / 100
+    const secondsLeft = Math.min(10, Math.max(0, 10 + (bonus.secondsLonger ?? 0) - (rotation.disorderAfter ?? 0)))
     const add = (bonus.add ?? 0) + (hit.kind === 'disorder' || hit.kind === 'polarity' ? (bonus.addPerSecondLeft ?? 0) * secondsLeft : 0)
     if (hit.kind === 'abloom' && agentId === ARIA_ID && !hit.share && !hit.fixed) {
       const perPoint = count * ariaAbloomPerAm(hit.attribute ?? element, coreOf(rotation)) * buff
@@ -995,8 +996,26 @@ const EXTRA_SKILLS: Record<string, SkillEntry[]> = {
     label: 'Core Skill: Afterburn',
     kind: 'assist',
   }],
-  // Vivian: every 0.55s while the enemy has an anomaly
-  '1331': [{ key: 'ViviansProphecy', category: 'core', hits: [[55, 0]], label: 'Core Skill: Vivian\'s Prophecy' }],
+  // Vivian: every 0.55s while the enemy has an anomaly. Awakened Potential 1's two EX Specials (20 Energy each, after a Violet
+  // Requiem) aren't in genshin-optimizer's data yet: numbers from ZztIsolation/zzz_calculator (MIT), whose data matches Nanoka's
+  // 3.4 and the official wiki; the English names are ours
+  '1331': [
+    {
+      key: 'EXSpecialAttackFlutteringFrockPlunge',
+      category: 'special',
+      hits: [[528.4, 48.1]],
+      label: 'EX Special Attack: Fluttering Frock - Plunge (Awakened Potential)',
+    },
+    {
+      key: 'EXSpecialAttackNoblewomanTwirl',
+      category: 'special',
+      hits: [[220, 20]],
+      label: 'EX Special Attack: Noblewoman - Twirl (Awakened Potential)',
+    },
+    { key: 'ViviansProphecy', category: 'core', hits: [[55, 0]], label: 'Core Skill: Vivian\'s Prophecy' },
+  ],
+  // Dialyn's Mindscape 6; its kit effect says how many (ZzzCombatEffect.extraHits)
+  '1481': [{ key: 'Aftertone', category: 'core', hits: [[480, 0]], label: 'Mindscape 6: Aftertone', kind: 'exSpecial' }],
   // Sunna's Cat's Gaze when she triggers it herself (Mindscape 6); what other agents trigger is in team/buffs.ts
   '1491': [{
     key: 'CatsGaze',

@@ -1,5 +1,6 @@
 import {
   BURNICE_BURN_TICKS,
+  JANE_FLINCH_SECONDS,
   JANE_FLINCH_TICKS,
   lucyCheerOn,
   RINA_SHOCK_TICKS,
@@ -1152,7 +1153,7 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     valueLabel: 'of ATK per Disorder',
     value: (c) => (c.receiver.specialty === 'Anomaly' ? JANE_FLINCH_TICKS : 0),
     blockedBy: onlyAnomaly,
-    anomalies: (add) => ({ disorder: { add } }),
+    anomalies: (add) => ({ disorder: { add, secondsLonger: JANE_FLINCH_SECONDS } }),
     confidence: 'sourced',
   }],
   // Alice

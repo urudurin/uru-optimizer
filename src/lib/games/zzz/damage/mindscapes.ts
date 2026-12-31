@@ -60,11 +60,18 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1331': [
     at('vivian', 2, 'Abloom x1.3 and ignores 15% RES', { anomalies: () => ({ abloom: { buff: 30, resIgnore: 15 } }) }),
-    at('vivian', 4, 'Suspension and Featherbloom always CRIT; ATK +12% after them', {
-      kindCritRate: () => ({ BasicAttackFlutteringFrockSuspension: 100, BasicAttackFeatherbloom: 100 }),
+    at('vivian', 4, 'Suspension, Plunge and Featherbloom always CRIT; ATK +12% after them', {
+      kindCritRate: () => ({ BasicAttackFlutteringFrockSuspension: 100, EXSpecialAttackFlutteringFrockPlunge: 100, BasicAttackFeatherbloom: 100 }),
       stats: () => [{ stat: ZzzStats.ATK_P, value: 12 }],
     }),
     at('vivian', 6, 'Ether DMG +40%', { stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 40 }] }),
+  ],
+  // Once a second, up to 12 times, after a squadmate comes in with the Ultimate she hands them (Chain Attack: Welcome Mat, Get Lost!)
+  '1481': [
+    at('dialyn', 6, 'Aftertone, 480% of ATK as EX Special DMG while the squadmate she gave an Ultimate attacks: once a second, up to 12 for each Ultimate', {
+      toggle: stacks('Aftertone hits', 99, 12),
+      extraHits: ({ setting }) => ({ key: 'Aftertone:0', count: Number(setting), needs: ['ChainAttackWelcomeMat:0', 'EXSpecialAttackGetLost:0'] }),
+    }),
   ],
   '1261': [
     at('jane', 1, 'DMG +0.1% per point of Anomaly Proficiency in Passion (up to 30%)', {
@@ -214,7 +221,6 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
   '1411': { m4: 'her Assist Follow-Ups\' DMG +30%', m6: 'the extra 300% shells' },
   '1421': { m2: 'none', m4: 'none' },
   '1451': { m4: 'none' },
-  '1481': { m6: 'the 480% hits need a count' },
   '1541': { m4: 'none' },
   '1551': { m2: 'none', m4: 'none', m6: 'its text is still hidden in the game data' },
   '1141': { m1: 'none', m2: 'none', m4: 'none' },
@@ -226,7 +232,7 @@ export const NOT_MODELLED: Record<string, Partial<Record<'m1' | 'm2' | 'm4' | 'm
   '1221': { m2: 'Polarity Disorder at 20% and up to 50% needs the number of extra thrusts' },
   '1241': { m1: 'none', m6: 'the extra 220% shots need a count' },
   '1301': { m6: 'the lasers\' extra 250% hits need a count' },
-  '1331': { m6: 'the special Abloom from 5 Guard Feathers', potential: 'the two new EX Special moves of Awakened Potential 1' },
+  '1331': { m6: 'the special Abloom from 5 Guard Feathers' },
   '1351': { m4: 'none' },
   '1321': { m6: 'the extra 375% Chain Attack hits (up to 16) need a count' },
   '1371': { m2: 'Endless Talisman Suppression - Break (1,200% Sheer Force) needs a count' },

@@ -5,6 +5,7 @@ import {
   withExtraHits,
 } from 'lib/games/zzz/damage/combatEffects'
 import {
+  addAnomalyBonuses,
   agentHits,
   defaultRotation,
   hitMultiplier,
@@ -12,10 +13,12 @@ import {
   rotationDamage,
   rotationSkills,
 } from 'lib/games/zzz/damage/damage'
+import { dazeMultiplier } from 'lib/games/zzz/damage/daze'
 import {
   AGENTS,
   MIYABI,
 } from 'lib/games/zzz/data/agents'
+import { TOP_SKILL_LEVELS } from 'lib/games/zzz/data/skillLevels'
 import {
   zzzDamageDefaults,
   zzzDamageSetup,
@@ -102,6 +105,59 @@ describe('Jane\'s longer Flinch', () => {
     expect(multiplier({}) - multiplier({ 'jane-core-flinch': false })).toBeCloseTo(37.5, 6)
     const [buff] = AGENT_BUFFS[JANE]
     expect(buff).toMatchObject({ id: 'jane-flinch', element: 'Physical' })
-    expect(buff.anomalies!(JANE_FLINCH_TICKS, {} as never, [])).toEqual({ disorder: { add: 37.5 } })
+    expect(buff.anomalies!(JANE_FLINCH_TICKS, {} as never, [])).toEqual({ disorder: { add: 37.5, secondsLonger: 5 } })
+  })
+
+  it('keeps Alice\'s 18% per second up when Disorder comes late, up to 180%', () => {
+    // What Alice's Disorder multiplier gains from Jane, over the 37.5% of the 5 ticks
+    const gain = (disorderAfter: number) => {
+      const multiplier = (jane: boolean) => {
+        const bonus = addAnomalyBonuses({}, resolveZzzCombat('1401', 0, {}).anomalyBonus)
+        if (jane) addAnomalyBonuses(bonus, AGENT_BUFFS[JANE][0].anomalies!(JANE_FLINCH_TICKS, {} as never, []))
+        return rotationAnomaly('1401', 'Physical', { counts: { 'anomaly:disorder': 1 }, skillLevel: 12, disorderAfter }, [], bonus).anomalyMultiplier!
+      }
+      return multiplier(true) - multiplier(false) - 37.5
+    }
+    expect(gain(0)).toBeCloseTo(0, 6)
+    expect(gain(3)).toBeCloseTo(18 * 3, 6)
+    expect(gain(8)).toBeCloseTo(18 * 5, 6)
+  })
+})
+
+describe('Vivian\'s EX Specials from Awakened Potential', () => {
+  const PLUNGE = 'EXSpecialAttackFlutteringFrockPlunge'
+  const TWIRL = 'EXSpecialAttackNoblewomanTwirl'
+  const kit = (potential: number, settings = {}, mindscape = 0) =>
+    resolveZzzCombat('1331', mindscape, settings, undefined, false, [], TOP_SKILL_LEVELS, [], potential)
+  const counts = (potential: number, settings = {}) => {
+    const { counts } = withExtraHits(defaultRotation('1331'), kit(potential, settings).extraHits)
+    return [counts[`${PLUNGE}:0`], counts[`${TWIRL}:0`]]
+  }
+
+  it('count once each from level 1, and never without it', () => {
+    expect(counts(0)).toEqual([undefined, undefined])
+    expect(counts(1)).toEqual([1, 1])
+    expect(counts(6, { 'vivian-plunge-potential': 2, 'vivian-twirl-potential': 0 })).toEqual([2, undefined])
+  })
+
+  it('have the game\'s multipliers and Daze, as EX Specials', () => {
+    const [plunge, twirl] = [PLUNGE, TWIRL].map((key) => agentHits('1331').find(({ skill }) => skill === key)!)
+    expect([hitMultiplier(plunge, 12), hitMultiplier(twirl, 12)].map((value) => Number(value.toFixed(1)))).toEqual([1057.5, 440])
+    expect([plunge, twirl].map((hit) => Number(dazeMultiplier('1331', hit, { skillLevel: 12 }).toFixed(1)))).toEqual([638.6, 213.4])
+    expect([plunge.kind, twirl.kind]).toEqual(['exSpecial', 'exSpecial'])
+    expect(kit(1, {}, 4).kindCritRate[PLUNGE]).toBe(100)
+  })
+})
+
+describe('Dialyn\'s Aftertone', () => {
+  const hits = (mindscape: number, settings = {}, rotation = defaultRotation('1481')) =>
+    withExtraHits(rotation, resolveZzzCombat('1481', mindscape, settings).extraHits).counts['Aftertone:0']
+
+  it('hits 12 times at Mindscape 6, for 480% as EX Special DMG', () => {
+    const hit = agentHits('1481').find(({ skill }) => skill === 'Aftertone')!
+    expect([hitMultiplier(hit, 1), hitMultiplier(hit, 16), hit.kind]).toEqual([480, 480, 'exSpecial'])
+    expect([hits(4), hits(6), hits(6, { 'dialyn-m6-more': 5 })]).toEqual([undefined, 12, 5])
+    // Only after she can hand someone an Ultimate
+    expect(hits(6, {}, { counts: { 'EXSpecialAttackRock:0': 3 }, skillLevel: 12 })).toBeUndefined()
   })
 })

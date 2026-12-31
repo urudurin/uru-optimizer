@@ -91,7 +91,16 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1261': [at('jane', 'her Assault\'s CRIT DMG +10-30%', {
     anomalies: ({ potential }) => ({ assault: { critDmg: [0, 0, 10, 15, 20, 25, 30][potential] } }),
   })],
+  // 20 Energy each. One of each by default: two Violet Requiems and both of these are about a rotation's Energy (our estimate)
   '1331': [
+    at('vivian-plunge', 'EX Special Attack: Fluttering Frock - Plunge after a Violet Requiem', {
+      toggle: { ...stacks('Plunges', 99), start: 1 },
+      extraHits: ({ setting }) => ({ key: 'EXSpecialAttackFlutteringFrockPlunge:0', count: Number(setting), needs: ['EXSpecialAttackVioletRequiem:0'] }),
+    }, 1),
+    at('vivian-twirl', 'EX Special Attack: Noblewoman - Twirl after a Plunge', {
+      toggle: { ...stacks('Twirls', 99), start: 1 },
+      extraHits: ({ setting }) => ({ key: 'EXSpecialAttackNoblewomanTwirl:0', count: Number(setting), needs: ['EXSpecialAttackVioletRequiem:0'] }),
+    }, 1),
     at('vivian-dmg', `the squad's DMG +${VIVIAN_TEAM_DMG}% per Featherbloom (up to 3)`, {
       toggle: stacks('Featherblooms', 3),
       stats: ({ setting }) => [{ stat: ZzzStats.ELEMENT_DMG, value: VIVIAN_TEAM_DMG * Number(setting) }],
