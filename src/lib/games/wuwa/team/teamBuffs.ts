@@ -3,6 +3,7 @@ import {
   teammateFourPieces,
   type TeammateOverrides,
 } from 'lib/games/shared/teammateOverrides'
+import { resolveWuwaCombat } from 'lib/games/wuwa/damage/combatEffects'
 import {
   type AmplifyKind,
   characterHits,
@@ -193,6 +194,36 @@ function onlyLastOutro(applied: WuwaAppliedBuff[], settings: Record<string, Wuwa
   }
 }
 
+// A teammate's echoes as the full set picked for them on their card, so the set's own stats (2 pieces' Energy Regen) count in
+// what they give and the replaced set's don't. Only the sets change, not main stats or substats
+export function wearingSet(worn: Echo[], setId: string | undefined): Echo[] {
+  const set = setId === undefined ? undefined : SONATA_SETS[setId]
+  if (!setId || !set) return worn
+  const needed = set.fullPieces ?? 5
+  const wears = (echo: Echo) => echo.setId === setId
+  const changed = new Set<string>()
+  let count = setPieceCounts(worn).get(setId) ?? 0
+  const names = new Set(worn.filter(wears).map((echo) => echo.defId))
+  for (const echo of worn) {
+    if (count >= needed) break
+    if (wears(echo) || names.has(echo.defId)) continue
+    names.add(echo.defId)
+    changed.add(echo.id)
+    count++
+  }
+  return changed.size === 0 ? worn : worn.map((echo) => (changed.has(echo.id) ? { ...echo, setId } : echo))
+}
+
+// A Resonator's stats as their team buffs read them: the overview screen's (Energy Regen 250 = 250%), plus the Energy Regen
+// their own kit adds in combat (Shorekeeper's Self Gravitation, Mornye's Blueprint)
+export function giverStatsOf(giver: CharacterState, worn: Echo[]): ReturnType<typeof toDisplayStats> {
+  return withCombatEnergy(giver, toDisplayStats(computeWuwaStats(giver, worn).stats))
+}
+
+export function withCombatEnergy<T extends { energyRegen: number }>(giver: CharacterState, stats: T): T {
+  return { ...stats, energyRegen: stats.energyRegen + (resolveWuwaCombat(giver.charId, giver.sequence, {}).bonus.energyRegen ?? 0) }
+}
+
 export function wuwaTeamBuffsFor(
   receiver: CharacterState,
   setup: WuwaTeamSetup,
@@ -207,8 +238,7 @@ export function wuwaTeamBuffsFor(
     const shown = resolveTeammate({ rank: saved.sequence, weaponId: saved.weaponId, refinement: saved.refinement }, setup.overrides?.[id])
     const giver: CharacterState = { ...saved, sequence: shown.rank, weaponId: shown.weaponId, refinement: shown.refinement }
     const worn = giver.echoIds.flatMap((echoId) => (echoId ? echoById.get(echoId) ?? [] : []))
-    // As the overview screen shows them (Energy Regen 250 = 250%)
-    const giverStats = toDisplayStats(computeWuwaStats(giver, worn).stats)
+    const giverStats = giverStatsOf(giver, wearingSet(worn, setup.overrides?.[id]?.fourPiece))
     const setBuffs = teammateFourPieces(fullSetsOf(worn), setup.overrides?.[id])
       .flatMap((setId) => (SET_TEAM_BUFFS[setId] ?? []).map((buff) => ({ buff, setId })))
     const own = [...(RESONATOR_BUFFS[id] ?? []), ...(OUTRO_BUFFS[id] ?? []), ...(STATUS_TEAM_BUFFS[id] ?? []), ...(SEQUENCE_TEAM_BUFFS[id] ?? [])].map((
@@ -217,6 +247,7 @@ export function wuwaTeamBuffsFor(
     const { weaponId = '' } = giver
     const weaponBuffs = (WEAPON_TEAM_BUFFS[weaponId] ?? []).map((buff) => ({ buff, weaponId }))
     for (const { buff, setId, weaponId } of [...own, ...weaponBuffs, ...setBuffs] as { buff: WuwaTeamBuff, setId?: string, weaponId?: string }[]) {
+      if (buff.onlyFor && !buff.onlyFor(receiver.charId)) continue
       const key = settingKey(buff, id)
       // A set or weapon whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
       const team = [receiver.charId, ...setup.teammates]

@@ -69,6 +69,8 @@ export type WuwaTeamBuff = {
   wearerToo?: boolean,
   // Only for "the incoming Resonator", so only the teammate who leaves right before can give it (teamBuffs.ts)
   incoming?: boolean,
+  // Names one Resonator (Rover): left out of everyone else's list
+  onlyFor?: (receiverId: string) => boolean,
   // Only counts for Resonators of this element
   element?: ElementDmgKey,
   // From the giver's Resonance Chain (damage/sequences.ts)
@@ -126,6 +128,16 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       stat: 'critDmg',
       toggle: { kind: 'switch', label: 'In the Supernal Stellarealm' },
       value: (c) => (on(c) ? Math.min(25, c.giverStats.energyRegen / 10) : 0),
+      confidence: 'sourced',
+    },
+    // Self Gravitation: in a Stellarealm "Rover's Energy Regen is also increased by 10% if Rover is on the team"
+    {
+      id: 'self-gravitation-rover',
+      label: 'Self Gravitation: Rover\'s Energy Regen +10%',
+      stat: 'energyRegen',
+      onlyFor: (receiver) => receiver.startsWith('rover-'),
+      toggle: { kind: 'switch', label: 'In a Stellarealm' },
+      value: (c) => (on(c) ? 10 : 0),
       confidence: 'sourced',
     },
   ],
@@ -622,6 +634,9 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Law of Harmony 3pc: Echo Skill DMG +4% for the team per different Echo Skill they cast, up to 4',
       stat: 'echoDmg',
       toggle: { kind: 'stacks', label: 'Stacks', max: 4, start: 1 },
+      // The main echo, and in Lucilla's Echo mode three Oblivions ("Each cast of Oblivion is considered as casting a different
+      // Echo Skill")
+      startWith: (others, giver) => (giver === 'lucilla' && others.some(dealsEchoSkillDmg) ? 4 : 1),
       value: (c) => 4 * Math.min(4, stacks(c)),
       confidence: 'sourced',
     },

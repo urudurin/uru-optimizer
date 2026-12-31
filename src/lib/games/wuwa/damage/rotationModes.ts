@@ -52,6 +52,7 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
           'lucilla-slow-motion-echo': false,
           'lucilla-zoom': 0,
           'lucilla-s2': false,
+          'set-law-of-harmony-echo': 1,
         },
       },
       {
@@ -67,6 +68,8 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
           'lucilla-slow-motion-echo': true,
           'lucilla-zoom': 3,
           'lucilla-s2': true,
+          // The main echo and three Oblivions, each a different Echo Skill
+          'set-law-of-harmony-echo': 4,
         },
       },
     ]

@@ -164,6 +164,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     toggle: { kind: 'switch', label: 'In a Stellarealm' },
     bonus: () => ({ energyRegen: 10 }),
     confidence: 'sourced',
+  }, {
+    // "This attack is guaranteed to be a Critical Hit"
+    id: 'shorekeeper-discernment',
+    label: 'Discernment always crits',
+    lineBuffs: () => [{ labelStart: 'Discernment', critRate: 100 }],
+    confidence: 'sourced',
   }],
   'jinhsi': [
     {

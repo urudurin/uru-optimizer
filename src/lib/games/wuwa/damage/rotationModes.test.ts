@@ -1,6 +1,7 @@
 import {
   KIT_EFFECTS,
   resolveWuwaCombat,
+  SET_FULL_EFFECTS,
 } from 'lib/games/wuwa/damage/combatEffects'
 import {
   characterHits,
@@ -74,7 +75,9 @@ describe('rotation modes', () => {
       const modes = rotationModes(charId)
       expect(modes.length, charId).toBe(2)
       const lines = new Set([...characterHits(charId), ...fixedLines(charId)].map((line) => line.key))
-      const effects = new Set(resolveWuwaCombat(charId, 6, {}).applied.map(({ effect }) => effect.id))
+      const effects = new Set(
+        [...resolveWuwaCombat(charId, 6, {}).applied.map(({ effect }) => effect), ...Object.values(SET_FULL_EFFECTS).flat()].map(({ id }) => id),
+      )
       for (const { id, rotation, combatSettings } of modes) {
         expect(Object.keys(rotation.counts).filter((key) => !lines.has(key)), `${charId} ${id}`).toEqual([])
         expect(Object.keys(combatSettings).filter((key) => !effects.has(key)), `${charId} ${id}`).toEqual([])

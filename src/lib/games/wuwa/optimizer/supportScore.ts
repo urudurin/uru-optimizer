@@ -34,6 +34,7 @@ import {
   RESONATOR_BUFFS,
 } from 'lib/games/wuwa/team/buffs'
 import { STATUS_TEAM_BUFFS } from 'lib/games/wuwa/team/statusBuffs'
+import { withCombatEnergy } from 'lib/games/wuwa/team/teamBuffs'
 import {
   type CharacterState,
   type Echo,
@@ -49,7 +50,7 @@ function supportParts(giver: CharacterState): SupportPart<WuwaStats>[] {
   const id = giver.charId
   const buffs = [RESONATOR_BUFFS, OUTRO_BUFFS, STATUS_TEAM_BUFFS, SEQUENCE_TEAM_BUFFS]
     .flatMap((table) => table[id] ?? [])
-    .filter((buff) => (buff.minSequence ?? 0) <= giver.sequence)
+    .filter((buff) => (buff.minSequence ?? 0) <= giver.sequence && !buff.onlyFor)
   const receivers = Object.keys(CHARACTER_INFO).filter((other) => other !== id).map((charId) => ({ ...giver, charId, sequence: 0 }))
   return [
     ...buffs.map((buff): SupportPart<WuwaStats> => {
@@ -58,7 +59,7 @@ function supportParts(giver: CharacterState): SupportPart<WuwaStats>[] {
       // Whoever it helps: some only reach a few Resonators
       const plenty = { ...toDisplayStats(computeWuwaStats(giver, []).stats), energyRegen: 300 }
       const receiver = receivers.find((r) => buff.value({ giver, giverStats: plenty, receiver: r, setting }) > 0) ?? receivers[0]
-      return { kind: 'buff', label: buff.label, value: (giverStats) => buff.value({ giver, giverStats, receiver, setting }) }
+      return { kind: 'buff', label: buff.label, value: (stats) => buff.value({ giver, giverStats: withCombatEnergy(giver, stats), receiver, setting }) }
     }),
     ...(SUPPORT_AMOUNTS[id] ?? []).map((amount): SupportPart<WuwaStats> => ({
       kind: amount.kind,

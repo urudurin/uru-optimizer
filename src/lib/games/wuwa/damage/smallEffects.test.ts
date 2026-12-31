@@ -1,7 +1,9 @@
+import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
   characterHits,
   rotationDamage,
 } from 'lib/games/wuwa/damage/damage'
+import { rotationModes } from 'lib/games/wuwa/damage/rotationModes'
 import {
   isSupport,
 } from 'lib/games/wuwa/data/statPriorities'
@@ -20,6 +22,10 @@ import {
   RESONATOR_BUFFS,
   type WuwaTeamBuff,
 } from 'lib/games/wuwa/team/buffs'
+import {
+  giverStatsOf,
+  wearingSet,
+} from 'lib/games/wuwa/team/teamBuffs'
 import type {
   CharacterState,
   Echo,
@@ -96,5 +102,59 @@ describe('Small WuWa effects', () => {
     const shared = own(true)
     expect(shared.teamResult.echoDmg).toBe(4)
     expect(shared.fullSetBonus?.['law-of-harmony']?.echoDmg).toBe(0)
+  })
+
+  it('Law of Harmony starts full from Lucilla for an Echo Skill dealer: her main echo and three Oblivions', () => {
+    const stacks = (charId: string, teammate: string) =>
+      setupOf(charId, teammate, [], { teammateOverrides: { [teammate]: { fourPiece: 'law-of-harmony' } } })
+        .teamResult.applied.find(({ buff }) => buff.id === 'set-law-of-harmony')!.setting
+    expect(stacks('galbrena', 'lucilla')).toBe(4)
+    expect(stacks('hiyuki', 'lucilla')).toBe(1)
+    expect(stacks('galbrena', 'qiuyuan')).toBe(1)
+    const modes = rotationModes('lucilla', [])
+    expect(modes.map(({ combatSettings }) => combatSettings['set-law-of-harmony-echo'])).toEqual([1, 4])
+  })
+
+  it('teammates\' Energy Regen buffs go by the set picked for them, not the saved one', () => {
+    const supernal = (saved: string, picked?: string) => {
+      const teammateOverrides: TeammateOverrides = picked ? { 'the-shorekeeper': { fourPiece: picked } } : {}
+      return setupOf('jinhsi', 'the-shorekeeper', echoes(8, saved), { teammateOverrides }).teamResult.bonus.critDmg!
+    }
+    // Moonlit Clouds' 2 pieces give Energy Regen +10%, Rejuvenating Glow's don't
+    expect(supernal('moonlit-clouds') - supernal('rejuvenating-glow')).toBeCloseTo(1, 6)
+    expect(supernal('rejuvenating-glow', 'moonlit-clouds')).toBe(supernal('moonlit-clouds'))
+    expect(supernal('moonlit-clouds', 'rejuvenating-glow')).toBe(supernal('rejuvenating-glow'))
+  })
+
+  it('changes only as many echoes as a smaller set needs', () => {
+    const sets = (setId?: string) => wearingSet(echoes(8, 'moonlit-clouds'), setId).map((echo) => echo.setId)
+    expect(sets('law-of-harmony').filter((id) => id === 'law-of-harmony')).toHaveLength(3)
+    expect(sets('law-of-harmony').filter((id) => id === 'moonlit-clouds')).toHaveLength(2)
+    expect(sets('none')).toEqual(sets())
+  })
+
+  it('Shorekeeper and Mornye count the Energy Regen their own kits add in what they give', () => {
+    const worn = echoes(8)
+    const { bonus } = setupOf('jinhsi', 'the-shorekeeper', worn).teamResult
+    expect(bonus.critDmg).toBeCloseTo((energyOf('the-shorekeeper', worn) + 10) / 10, 6)
+    expect(giverStatsOf(resonator('mornye', worn), worn).energyRegen).toBeCloseTo(energyOf('mornye', worn) + 10, 6)
+  })
+
+  it('Shorekeeper gives Rover Energy Regen +10%, and lists it for nobody else', () => {
+    const of = (charId: string) => setupOf(charId, 'the-shorekeeper', echoes(8)).teamResult
+    expect(of('rover-havoc').bonus.energyRegen).toBe(10)
+    expect(of('jinhsi').bonus.energyRegen).toBeUndefined()
+    expect(of('jinhsi').applied.some(({ buff }) => buff.id === 'self-gravitation-rover')).toBe(false)
+  })
+
+  it('Shorekeeper\'s Discernment always crits', () => {
+    const hit = characterHits('the-shorekeeper').find(({ label }) => label.startsWith('Discernment'))!
+    const damage = (critRate: number) => {
+      const { damageSetup } = setupOf('the-shorekeeper', 'verina', [], { rotation: { counts: { [hit.key]: 1 }, skillLevel: 10 } })
+      const { stats } = computeWuwaStats(resonator('the-shorekeeper'), [])
+      return rotationDamage({ ...stats, critRate }, damageSetup)
+    }
+    expect(damage(5)).toBeGreaterThan(0)
+    expect(damage(5)).toBeCloseTo(damage(100), 6)
   })
 })

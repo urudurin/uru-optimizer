@@ -26,7 +26,8 @@ const data = { characters: [hsin, resonator('the-shorekeeper'), resonator('verin
 describe('wuwaTeamBuffsFor', () => {
   it('gives Shorekeeper\'s Stellarealm Crit from her own Energy Regen', () => {
     const result = wuwaTeamBuffsFor(hsin, { teammates: ['the-shorekeeper'], settings: {} }, data)
-    const energyRegen = toDisplayStats(computeWuwaStats(resonator('the-shorekeeper'), []).stats).energyRegen
+    // Self Gravitation gives her 10% more in the Stellarealm
+    const energyRegen = toDisplayStats(computeWuwaStats(resonator('the-shorekeeper'), []).stats).energyRegen + 10
     expect(result.bonus.critRate).toBeCloseTo(Math.min(12.5, energyRegen / 20), 6)
     expect(result.bonus.critDmg).toBeCloseTo(Math.min(25, energyRegen / 10), 6)
   })
