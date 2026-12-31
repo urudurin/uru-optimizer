@@ -11,15 +11,14 @@ import {
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
-import {
-  type ZzzDamageSettings,
-  zzzDamageSetup,
-  type ZzzSetupGear,
+import type {
+  ZzzDamageSettings,
+  ZzzSetupGear,
 } from 'lib/games/zzz/optimizer/damageSetup'
-import { wornSets } from 'lib/games/zzz/optimizer/discWeights'
-import { computeStats } from 'lib/games/zzz/stats/computeStats'
-import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
-import { withOverride } from 'lib/games/zzz/team/teamBuffs'
+import {
+  TYPICAL_ATK,
+  zzzSquadMate,
+} from 'lib/games/zzz/optimizer/squadMate'
 import type { Disc } from 'lib/games/zzz/types'
 
 // Remielle's Luminize (damage/damage.ts Luminize): how strong her squadmates' anomalies are, from their own builds in the same
@@ -33,7 +32,7 @@ const ATK_SHARE_MAX = 1600
 const BONUS_PER_AP = [0.001, 0.0012, 0.0014, 0.0015, 0.0016, 0.0018, 0.002]
 
 // Without a squad, or while its data hasn't loaded: our own round numbers for an Anomaly squadmate with squad buffs, unverified
-const TYPICAL_MATE = { atk: 3200, dmgBonus: 1.8, def: 0.55, anomalyProficiency: 400 }
+const TYPICAL_MATE = { atk: TYPICAL_ATK, dmgBonus: 1.8, def: 0.55, anomalyProficiency: 400 }
 
 type Mate = Luminize['squad'][number]
 
@@ -55,34 +54,10 @@ export function remielleLuminize(
   const resIgnore = ((bonus.resIgnore ?? 0) + (mindscape >= 1 ? 50 : 0)) / 100
 
   const mateOf = (id: string): Mate | undefined => {
-    const saved = roster.builds.find((build) => build.agentId === id)
-    const agent = AGENTS[id]
-    if (!saved || !agent) return undefined
-    const build = withOverride(saved, settings.teammateOverrides[id])
-    const resolved = resolveBuild(build, roster.discs)
-    if (!resolved.ok || !build.wEngineId) return undefined
-    const { combatEffects, damageSetup } = zzzDamageSetup(
-      agent,
-      {
-        ...settings,
-        teammates: [REMIELLE_ID, ...settings.teammates.filter((mate) => mate !== id)],
-        // Her ATK share is added for each of her builds instead
-        teamSettings: { ...settings.teamSettings, [`${REMIELLE_ID}:${SQUAD_ATK}`]: false },
-        teammateOverrides: {
-          ...settings.teammateOverrides,
-          [REMIELLE_ID]: { weaponId: gear.wEngineId || undefined, refinement: gear.refinement, fourPiece: gear.fourPieceSet },
-        },
-        extraBuffs: {},
-        typicalSquad: false,
-        standardTeam: false,
-        rotation: { counts: {}, skillLevel: settings.rotation.skillLevel },
-        combatSettings: {},
-      },
-      { wEngineId: build.wEngineId, refinement: build.wEngineRefinement ?? 1, ...wornSets(resolved.build.discs) },
-      true,
-      { builds: roster.builds.map((other) => (other.agentId === id ? build : other)), discs: roster.discs },
-    )
-    const { stats } = computeStats({ ...resolved.build, conditions: settings.conditions, teamEffects: combatEffects })
+    // Her ATK share is added for each of her builds instead
+    const mate = zzzSquadMate(id, REMIELLE_ID, settings, gear, roster, { [`${REMIELLE_ID}:${SQUAD_ATK}`]: false })
+    if (!mate) return undefined
+    const { stats, damageSetup } = mate
     const f = damageFactors(stats, damageSetup)
     return {
       atk: stats.atk,

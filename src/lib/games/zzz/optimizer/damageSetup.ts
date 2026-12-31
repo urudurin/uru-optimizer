@@ -14,12 +14,14 @@ import {
   DEFAULT_ENEMY,
   defaultRotation,
   type EnemySettings,
+  type HitKind,
   REMIELLE_ID,
   type Rotation,
   rotationAnomaly,
   rotationAtLevels,
   rotationFlatHp,
   rotationSkills,
+  type TeamHit,
   teamHitGroups,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
@@ -35,6 +37,7 @@ import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { remielleLuminize } from 'lib/games/zzz/optimizer/luminize'
+import { mateHitDamage } from 'lib/games/zzz/optimizer/squadMate'
 import { fightingConditions } from 'lib/games/zzz/stats/computeStats'
 import type { ZzzBuffSetting } from 'lib/games/zzz/team/buffs'
 import {
@@ -152,6 +155,19 @@ export function zzzDamageSetup(
     teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
     countedPotential(agent.id, build?.potential, combatSettings[POTENTIAL_SETTING]),
   )
+  // At the agent's skill levels, with the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
+  const fullRotation = withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits)
+  // Additional DMG from the kit and gear that goes by other stats (Dialyn, Big Cylinder), ranking by damage only
+  const ownHits = byDamage
+    ? kit.ownHits.flatMap(({ key, label, group, count, percent, kind, critRate = 0 }): (TeamHit & { kind?: HitKind })[] => {
+      const times = typeof count === 'number' ? count : count.reduce((sum, hit) => sum + (fullRotation.counts[hit] ?? 0), 0)
+      if (times === 0) return []
+      const line = { key, label, group, count: times, kind, critRate, critDmg: 0 }
+      if ('def' in percent) return [{ ...line, multiplier: times * percent.def, base: 'def' }]
+      const damage = mateHitDamage(percent, agent.id, settings, gear, { builds, discs })
+      return damage > 0 ? [{ ...line, multiplier: times * 100, base: damage }] : []
+    })
+    : []
   // The squad's attributes: Vortex lines, Windswept and Frostbite need a Wind or Ice agent
   const teamElements = [agent.element, ...teammates.map((id) => AGENTS[id]?.element ?? '')]
   // The combat effects and damage setup for a squad's buffs; Teammate set upgrades try them with other teammate sets
@@ -166,6 +182,15 @@ export function zzzDamageSetup(
     for (const [kind, value] of Object.entries(teamResult.kindBonus) as [keyof typeof kindBonus, number][]) {
       kindBonus[kind] = (kindBonus[kind] ?? 0) + value
     }
+    const extraLines: TeamHit[] = [
+      ...teamResult.teamHits,
+      ...ownHits.map(({ kind, ...hit }) => ({
+        ...hit,
+        critRate: hit.critRate + (kind ? kit.kindCritRate[kind] ?? 0 : 0),
+        critDmg: kind ? kit.kindCritDmg[kind] ?? 0 : 0,
+        dmgBonus: kind ? kindBonus[kind] ?? 0 : 0,
+      })),
+    ]
     const combatEffects = [...teamResult.effects, ...assumedSquad, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
     // The rotation and enemy, for ranking by damage; the team's shred counts here
     const setupFor = (lines: Rotation): DamageSetup => {
@@ -191,7 +216,7 @@ export function zzzDamageSetup(
           critScale: kit.critScale,
         },
       )
-      const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(teamResult.teamHits, lines)]
+      const hitGroups = [...(skills.hitGroups ?? []), ...teamHitGroups(extraLines, lines)]
       return {
         ...skills,
         ...(hitGroups.length > 0 ? { hitGroups } : {}),
@@ -225,11 +250,9 @@ export function zzzDamageSetup(
         }, extraBuffs),
       }
     }
-    return { combatEffects, setupFor }
+    return { combatEffects, setupFor, extraLines }
   }
-  const { combatEffects, setupFor } = teamPartsFor(teamResult)
-  // At the agent's skill levels, with the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
-  const fullRotation = withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits)
+  const { combatEffects, setupFor, extraLines } = teamPartsFor(teamResult)
   const damageSetup = setupFor(fullRotation)
-  return { levels, fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
+  return { levels, fullRotation, extraLines, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
 }

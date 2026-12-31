@@ -485,7 +485,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The agent's own kit effects, counted only when ranking by rotation damage
   const byDamage = sortBy === 'damage'
   // What the squad gives this agent and the damage setup, the same for every build (optimizer/damageSetup.ts)
-  const { levels, fullRotation, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
+  const { levels, fullRotation, extraLines, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup } = zzzDamageSetup(
     agent,
     settings,
     {
@@ -730,7 +730,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const bestStats = pickedInput && computeStats(pickedInput).stats
   const breakdown = bestStats && byDamage
     ? splitDamage(
-      rotationLines(agent.id, agent.element, fullRotation, teamElements, teamResult.teamHits),
+      rotationLines(agent.id, agent.element, fullRotation, teamElements, extraLines),
       (line) => rotationDamage(bestStats, (pickedSetup ?? currentSetup).setupFor(singleLineRotation(fullRotation, line))),
     )
     : undefined

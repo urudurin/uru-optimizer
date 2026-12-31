@@ -141,6 +141,22 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
 const at = (values: number[], refinement: number) => values[Math.min(5, Math.max(1, refinement)) - 1]
 
 export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatEffect[]> = {
+  // Big Cylinder: ready every 7.5s, so up to 4 in a rotation of about 25; 2 is our own estimate of how often the agent gets hit
+  '13112': (r) => [{
+    id: 'big-cylinder',
+    label: `Big Cylinder: ${at([600, 690, 780, 870, 960], r)}% of DEF as additional DMG after being attacked, always a CRIT`,
+    specialty: 'Defense',
+    toggle: { kind: 'stacks', label: 'Times triggered in the rotation', max: 4, start: 2 },
+    ownHits: ({ setting }) => ({
+      key: 'own:big-cylinder',
+      label: 'Big Cylinder: additional DMG after being attacked',
+      group: 'W-Engine',
+      count: Number(setting),
+      percent: { def: at([600, 690, 780, 870, 960], r) },
+      critRate: 100,
+    }),
+    confidence: 'sourced',
+  }],
   // Gilded Blossom
   '13013': (r) => [{
     id: 'gilded-blossom-ex',
@@ -423,15 +439,9 @@ export const NO_DAMAGE_W_ENGINES: Record<string, string> = {
   '14003': 'Daze', // Six Shooter
 }
 
-// Passives with damage we can't count, in words
-const W_ENGINES_LEFT_OUT: Record<string, string> = {
-  '13112': 'Big Cylinder\'s extra hit of 600-960% DEF after being attacked',
-}
-
 // A W-Engine whose passive we have nothing for: the page says so
 export function wEngineLeftOut(engine: WEngineData | undefined): string[] {
   if (!engine || engine.id in NO_DAMAGE_W_ENGINES) return []
-  if (W_ENGINES_LEFT_OUT[engine.id]) return [W_ENGINES_LEFT_OUT[engine.id]]
   if (engine.passive(1).length > 0 || W_ENGINE_EFFECTS[engine.id] || W_ENGINE_TEAM_BUFFS[engine.id]) return []
   return [`${engine.name}'s passive`]
 }

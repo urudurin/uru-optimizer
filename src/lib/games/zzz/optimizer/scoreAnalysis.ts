@@ -132,7 +132,7 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
         basic: rows(computeStats({ ...input, teamEffects: undefined, conditions: statScreenConditions(), discs, extraStats }).stats),
         combat: rows(stats),
         parts: splitDamage(
-          rotationLines(agent.id, agent.element, own.fullRotation, own.teamElements, own.teamResult.teamHits),
+          rotationLines(agent.id, agent.element, own.fullRotation, own.teamElements, own.extraLines),
           (line) => rotationDamage(stats, own.setupFor(singleLineRotation(own.fullRotation, line))),
         ),
         critRate: stats.critRate,

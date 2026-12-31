@@ -73,8 +73,7 @@ describe('The smaller W-Engines\' passives', () => {
       expect(W_ENGINE_PASSIVES[id] ?? W_ENGINE_EFFECTS[id], id).toBeUndefined()
       expect(wEngineLeftOut(engine(id)), id).toEqual([])
     }
-    for (const id of ['12010', '13014', '13021', '13022', '13128']) expect(wEngineLeftOut(engine(id)), id).toEqual([])
-    expect(wEngineLeftOut(engine('13112'))).toEqual(['Big Cylinder\'s extra hit of 600-960% DEF after being attacked'])
+    for (const id of ['12010', '13014', '13021', '13022', '13112', '13128']) expect(wEngineLeftOut(engine(id)), id).toEqual([])
     expect(wEngineLeftOut(engine('99999'))).toEqual(['99999\'s passive'])
   })
 })

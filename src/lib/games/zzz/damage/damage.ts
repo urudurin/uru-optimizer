@@ -173,6 +173,9 @@ export type DamageSetup = {
     bonusFromStat?: BonusFromStat,
     // Percent on the multiplier once CRIT Rate reaches critScaleAt (Evelyn: 25 at 80%)
     critScale?: number,
+    // What multiplier is a percent of instead of the agent's scaling stat: their DEF (Big Cylinder), or damage worked out already
+    // (Dialyn's, from a squadmate's stats)
+    base?: 'def' | number,
   }[],
   critScaleAt?: number,
   // DEF ignore that grows with a stat, for every hit, in percent (Cissia's from Energy Regen): scale x (base + per x (stat - above)), the
@@ -304,12 +307,14 @@ function skillDamage(
   // PEN Ratio and Sheer DMG Bonus for these hits only, in percent
   penRatio = 0,
   sheerDmg = 0,
+  base?: 'def' | number,
 ): number {
   if (multiplier === 0 && bonusMultiplier === 0) return 0
   const hits = (multiplier * f.dmgBonus + bonusMultiplier) / 100
   const rate = critRate ? Math.min(100, Math.max(0, stats.critRate + critRate)) / 100 : f.critRate
   const crit = 1 + rate * (f.critDmg + (critDmgFromCritDmg * stats.critDmg + critDmg) / 100)
   const def = defIgnore || penRatio ? defMultiplier(stats, setup, defIgnore, penRatio) : f.def
+  if (base !== undefined) return (base === 'def' ? stats.def : base) * def * hits * crit
   // Rupture agents' skill hits are Sheer damage: Sheer Force instead of ATK, and no DEF multiplier
   if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + ((setup.sheerDmg ?? 0) + sheerDmg) / 100)
   if (setup.scaling === 'sharp') {
@@ -377,6 +382,7 @@ export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
             group.critRate,
             group.penRatio,
             group.sheerDmg,
+            group.base,
           )
           // RES ignore of these hits only, on top of the shared RES multiplier
           * (group.resIgnore && f.res > 0 ? (f.res + group.resIgnore / 100) / f.res : 1)
@@ -1395,15 +1401,48 @@ export function rotationSkills(
   }
 }
 
-// Additional DMG a teammate's kit makes this agent deal (Sunna's Cat's Gaze), which isn't in the rotation's counts: total percent of
-// ATK over the rotation, with its own CRIT Rate and CRIT DMG bonus in percent
-export type TeamHit = { key: string, label: string, count: number, multiplier: number, critRate: number, critDmg: number }
+// Additional DMG which isn't in the rotation's counts, from a teammate's kit (Sunna's Cat's Gaze) or the agent's own kit or gear
+// (OwnHit): total percent of ATK (or base) over the rotation, with its own CRIT Rate, CRIT DMG and DMG Bonus in percent
+export type TeamHit = {
+  key: string,
+  label: string,
+  count: number,
+  multiplier: number,
+  critRate: number,
+  critDmg: number,
+  dmgBonus?: number,
+  base?: 'def' | number,
+  // Where it's from in the damage breakdown, the squad when it doesn't say
+  group?: string,
+}
+
+// Additional DMG from the agent's own kit or gear that goes by another stat than their skills
+export type OwnHit = {
+  key: string,
+  label: string,
+  group: string,
+  // How often it lands: a number, or once for each of these hits in the rotation
+  count: number | string[],
+  // Percent of the agent's DEF, or of a squadmate's ATK (Attack agents) or Sheer Force (Rupture agents)
+  percent: { def: number } | { attack: number, rupture: number },
+  // The kind of attack it counts as, for DMG Bonuses; none when it doesn't say
+  kind?: HitKind,
+  critRate?: number,
+}
 
 // The squad's hits as hit groups for DamageSetup, none for another line's breakdown
 export function teamHitGroups(hits: TeamHit[], rotation: Rotation): NonNullable<DamageSetup['hitGroups']> {
   return hits
     .filter((hit) => !rotation.only || rotation.only === hit.key)
-    .map(({ multiplier, critRate, critDmg }) => ({ multiplier, bonusMultiplier: 0, defIgnore: 0, critDmg, critRate, resIgnore: 0 }))
+    .map(({ multiplier, critRate, critDmg, dmgBonus = 0, base }) => ({
+      multiplier,
+      bonusMultiplier: multiplier * dmgBonus / 100,
+      defIgnore: 0,
+      critDmg,
+      critRate,
+      resIgnore: 0,
+      ...(base !== undefined ? { base } : {}),
+    }))
 }
 
 // What a hit's skill category is called, for the Rotation card and the damage breakdown
@@ -1419,7 +1458,7 @@ export const HIT_CATEGORY_LABELS: Record<string, string> = {
 // The rotation's counted lines, for the damage breakdown (shared/damageBreakdown.ts)
 export function rotationLines(agentId: string, element: string, rotation: Rotation, teamElements: string[] = [], teamHits: TeamHit[] = []): DamageLine[] {
   return [
-    ...teamHits.map(({ key, label, count }) => ({ key, label, group: 'Squad', count })),
+    ...teamHits.map(({ key, label, count, group = 'Squad' }) => ({ key, label, group, count })),
     ...agentHits(agentId).map((hit) => ({
       key: hitKey(hit),
       label: hit.label,

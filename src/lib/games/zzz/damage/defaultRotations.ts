@@ -371,17 +371,20 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'ChainAttackStygianGuide': 1,
     'UltimateUnderworldRequiem': 1,
   },
-  // Ju Fufu: Hu Wei attacks and spends 100 Might on each Suppressing Tiger Cauldron while a squadmate is on the field. Her
-  // spinning state (Momentum) isn't counted
+  // Ju Fufu: Hu Wei attacks and spends 100 Might on each Suppressing Tiger Cauldron while a squadmate is on the field. Her two EX
+  // Specials and Ultimate give 12 Momentum (3 + 3 + 6), a hit each in her spinning state. Might: 20 per Hu Wei attack, 80 per EX Special,
+  // 100 for the Ultimate and 25 per Momentum hit make 720; six Cauldrons, since what's over 200 is lost
   '1391': {
     BasicAttackTigerSevenFormsFlamingClaw: 1,
     BasicAttackHuWei: 8,
+    DashAttackTigerSevenFormsMountainKingsGameMomentum: 12,
+    DashAttackTigerSevenFormsMountainKingsGameHuWei: 1,
     EXSpecialAttackTigerSevenFormsAltMountainDescendingSavageTiger: 2,
     ChainAttackTigerCauldronCollapse: 1,
-    ChainAttackSuppressingTigerCauldron: 3,
+    ChainAttackSuppressingTigerCauldron: 6,
     UltimateTigerSevenFormsRagingTigerExplosion: 1,
   },
-  // Dialyn: Rock, Scissors and Paper in turn. The extra damage from the previous agent's ATK or Sheer Force has no line
+  // Dialyn: Rock, Scissors and Paper in turn. The additional DMG from the agent before her is a kit effect (combatEffects.ts)
   '1481': {
     BasicAttackHappyToBeOfService: 1,
     BasicAttackRockPaperScissors: 1,

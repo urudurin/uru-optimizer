@@ -6,6 +6,7 @@ import {
   type DefIgnoreFromStat,
   type HitScoped,
   type KindBonus,
+  type OwnHit,
   type Rotation,
   SCREENSHOT_SKILL_KEYS,
 } from 'lib/games/zzz/damage/damage'
@@ -113,6 +114,8 @@ export type ZzzCombatEffect = {
   hitAdd?: (context: ZzzCombatContext) => HitScoped,
   // Hits it adds to the rotation (withExtraHits)
   extraHits?: (context: ZzzCombatContext) => ExtraHits,
+  // Additional DMG that goes by another stat than the agent's skills
+  ownHits?: (context: ZzzCombatContext) => OwnHit,
   // DEF ignore that grows with a stat (DamageSetup.defIgnoreFromStat); one per agent
   defIgnoreFromStat?: (context: ZzzCombatContext) => DefIgnoreFromStat,
   // The enemy takes more DMG, in percent (added to the team's)
@@ -1065,7 +1068,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
   ],
   // From here to Claret: genshin-optimizer's ZZZ sheets (MIT, Oct 26 2026), Core Skill F, read by hand. Not counted:
-  // Daze, Anomaly Buildup, Energy, shields, Dialyn's additional DMG from a teammate's stats, and stacks GO counts per hit
+  // Daze, Anomaly Buildup, Energy, shields, and stacks GO counts per hit
   // Anby
   '1011': [
     {
@@ -1390,6 +1393,21 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       toggle: { kind: 'switch', label: 'Squad qualifies, Overwhelmingly Positive' },
       kindCritDmg: () => ({ exSpecial: 50 }),
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 40 }],
+      confidence: 'sourced',
+    },
+    {
+      id: 'dialyn-additional',
+      label:
+        'Additional Ability: Rock, Scissors and Paper deal 320% of the ATK of the Attack agent before her, or 400% of a Rupture agent\'s Sheer Force, as additional DMG',
+      toggle: { kind: 'switch', label: 'An Attack or Rupture agent before her' },
+      ownHits: () => ({
+        key: 'own:dialyn-additional',
+        label: 'Rock, Scissors, Paper: additional DMG from the agent before her',
+        group: 'Additional Ability',
+        count: ['EXSpecialAttackRock:0', 'EXSpecialAttackScissors:0', 'EXSpecialAttackPaper:0'],
+        percent: { attack: 320, rupture: 400 },
+        kind: 'exSpecial',
+      }),
       confidence: 'sourced',
     },
     {
@@ -2556,6 +2574,7 @@ export type ZzzResolvedCombat = {
   kindSheerDmg: HitScoped,
   hitAdd: HitScoped,
   extraHits: ExtraHits[],
+  ownHits: OwnHit[],
   defIgnoreFromStat?: DefIgnoreFromStat,
   dmgTaken: number,
   veilVulnerabilityCap: number,
@@ -2647,6 +2666,7 @@ export function resolveZzzCombat(
     kindSheerDmg: {},
     hitAdd: {},
     extraHits: [],
+    ownHits: [],
     dmgTaken: 0,
     veilVulnerabilityCap: 0,
     sheerDmg: 0,
@@ -2712,6 +2732,7 @@ export function resolveZzzCombat(
     addScoped(resolved.hitAdd, effect.hitAdd?.(context))
     const extra = effect.extraHits?.(context)
     if (extra && extra.count > 0) resolved.extraHits.push(extra)
+    if (effect.ownHits) resolved.ownHits.push(effect.ownHits(context))
     resolved.defIgnoreFromStat = effect.defIgnoreFromStat?.(context) ?? resolved.defIgnoreFromStat
     resolved.dmgTaken += effect.dmgTaken?.(context) ?? 0
     resolved.veilVulnerabilityCap = Math.max(resolved.veilVulnerabilityCap, effect.veilVulnerabilityCap?.(context) ?? 0)
