@@ -6,6 +6,7 @@ import {
   MAIN_STAT_OPTIONS,
   MAX_MAIN_VALUE,
 } from 'lib/games/genshin/data/mainStatOptions'
+import { FOR_OWN_DAMAGE } from 'lib/games/genshin/data/recommendations'
 import {
   averageRoll,
   maxRoll,
@@ -21,6 +22,7 @@ import {
   computeGenshinStats,
   type TeamBuffTotals,
 } from 'lib/games/genshin/stats/computeStats'
+import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
 import {
   type Artifact,
   type GenshinCharacter,
@@ -54,6 +56,7 @@ import {
   type SimulationRolls,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 
 // What one more average 5-star roll of each substat would add to this build's score, best first
 export function genshinSubstatUpgrades(
@@ -160,7 +163,19 @@ const ELEMENT_SETS: Record<string, string> = {
 // is) or 2 + 2, with every choice of main stats at +20
 // plainSets: false leaves out the element's sets for characters without curated ones (support scores)
 export function genshinBenchmarkVariants(artifacts: Artifact[], metadata: CharacterMetadata<unknown>, plainSets = true): Artifact[][] {
-  return benchmarkVariants(artifacts, metadata, genshinPieceOps(metadata, plainSets))
+  const { simulation } = metadata
+  const team = wornTeamSet(metadata.characterId, artifacts, simulation?.sets)
+  const judged = team && simulation ? { ...metadata, simulation: { ...simulation, sets: [[team]] } } : metadata
+  return benchmarkVariants(artifacts, judged, genshinPieceOps(metadata, plainSets))
+}
+
+// The 4-piece these artifacts complete, when it's one of the character's listed sets and buffs the team: what it gives the
+// others isn't in their own damage, so a benchmark in a damage set would mark a good support build down (as in WuWa,
+// wuwa/optimizer/analysis.ts wornTeamSets)
+export function wornTeamSet(characterId: string, artifacts: Artifact[], listed: string[][] = []): string | undefined {
+  if (FOR_OWN_DAMAGE.has(characterId)) return undefined
+  const [worn] = fourPieceSetsOf(artifacts.map((artifact) => artifact.setId))
+  return worn && SET_4PC_BUFFS[worn]?.length > 0 && listed.some((option) => option.length === 1 && option[0] === worn) ? worn : undefined
 }
 
 export function genshinPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Artifact> {

@@ -128,6 +128,41 @@ describe('the line under a score that says what to change', () => {
     expect(analysisOf('MaidenBeloved').set?.sets[0].id).toBe('EpochalAdvent')
   })
 
+  it('does not tell a support to drop the set they wear for the team', () => {
+    const analysisOf = (id: string, element: GenshinCharacter['element'], setId: string) => {
+      const character: GenshinCharacter = {
+        ...defaultGenshinCharacter(id, IMAGES),
+        element,
+        weapon: { id: 'Silverdawn', name: 'Silverdawn', rarity: 5, level: 90, refinement: 1 },
+      }
+      const party = { characters: genshinRoster([character], IMAGES), artifacts: [] as Artifact[] }
+      const pieces = artifacts('critDmg').map((artifact) => ({ ...artifact, setId }))
+      return genshinScoreAnalysis(character, pieces, genshinScoringDefaults(id), party, IMAGES)!
+    }
+    const benchmarkSet = (analysis: ReturnType<typeof analysisOf>) => analysis.builds.find((build) => build.key === 'benchmark')!.sets[0].id
+    for (
+      const [id, element, set] of [
+        ['Vodyanitsa', 'Hydro', 'TenacityOfTheMillelith'],
+        ['Xingqiu', 'Hydro', 'NoblesseOblige'],
+        ['Mona', 'Hydro', 'NoblesseOblige'],
+        ['Durin', 'Pyro', 'NoblesseOblige'],
+      ] as const
+    ) {
+      const analysis = analysisOf(id, element, set)
+      expect(benchmarkSet(analysis), id).toBe(set)
+      expect(analysis.set, id).toBeUndefined()
+      expect(analysis.notes?.[0], id).toMatch(/^Compared with builds in /)
+    }
+    // Bennett wears it in both Default teams
+    expect(analysisOf('Xingqiu', 'Hydro', 'NoblesseOblige').notes?.[1]).toMatch(/only once/)
+    expect(analysisOf('Vodyanitsa', 'Hydro', 'TenacityOfTheMillelith').notes).toHaveLength(1)
+    // Not a listed set, or someone there for their own damage
+    expect(benchmarkSet(analysisOf('Vodyanitsa', 'Hydro', 'Instructor'))).not.toBe('Instructor')
+    const sandroneWearing = analysisOf('Sandrone', 'Cryo', 'HeartOfTheFurnace')
+    expect(benchmarkSet(sandroneWearing)).toBe('DisenchantmentInDeepShadow')
+    expect(sandroneWearing.notes).toBeUndefined()
+  })
+
   it('says nothing of a change that still leaves the score at 0%', () => {
     const bare = artifacts('critRate').map((artifact) => ({ ...artifact, setId: 'x', level: 0, main: { stat: 'def' as const, value: 1 }, substats: [] }))
     expect(genshinBiggestFix(sandrone, bare, settings, roster, IMAGES)?.change).toBeUndefined()

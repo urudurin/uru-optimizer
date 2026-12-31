@@ -12,6 +12,7 @@ import {
   genshinDamageScore,
   genshinPieceOps,
   genshinScoreInputs,
+  wornTeamSet,
 } from 'lib/games/genshin/optimizer/analysis'
 import {
   type GenshinDamageSettings,
@@ -128,12 +129,24 @@ function analysisInput(
   const { setup, setupFor, metadata, variants, target, score } = genshinPageScore(character, worn, settings, roster)
   if (!score) return undefined
   const fourPiece = fourPieceSetsOf(worn.map((a) => a.setId))[0]
+  const teamSet = wornTeamSet(character.id, worn, metadata.simulation?.sets)
+  const setName = teamSet && nameFromGoodKey(teamSet)
+  const notes = setName
+    ? [
+      `Compared with builds in ${setName} too: what it gives the team isn't in this score.`,
+      // Reactions with different elements can both count (Viridescent Venerer, Archaic Petra)
+      ...(genshinRole(settings, roster).teamSets.includes(teamSet) && !['ViridescentVenerer', 'ArchaicPetra'].includes(teamSet)
+        ? [`A teammate in this setup wears ${setName} too, and the team gets it only once.`]
+        : []),
+    ]
+    : undefined
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = genshinDamageSetup(character, { ...settings, teammateOverrides }, fourPiece, roster)
     return rotationDamage(computeGenshinStats(character, worn, {}, other.teamBuffs, other.combat).stats, other.damageSetup)
   }
   return {
     ...common,
+    ...(notes ? { notes } : {}),
     kind: 'dps',
     score,
     variants,

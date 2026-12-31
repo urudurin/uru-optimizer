@@ -87,7 +87,8 @@ const FIRST: Record<string, GenshinRecommendation> = {
   // Hydro
   Xingqiu: {
     parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['hydroDmg'], circlet: CRIT },
-    sets: [['EmblemOfSeveredFate']],
+    // Noblesse Oblige when nobody else wears it: KQM and others name it as the alternative (read Dec 31 2026)
+    sets: [['EmblemOfSeveredFate'], ['NoblesseOblige']],
     teammates: [{ id: 'Xiangling' }, bennett, sucrose],
   },
   Yelan: {
@@ -379,7 +380,8 @@ const REST: Record<string, GenshinRecommendation> = {
   Ororon: build(['atkPct', 'energyRecharge'], ['electroDmg'], CRIT, [['ThunderingFury', 'GladiatorsFinale'], ['NoblesseOblige'], [
     'ADayCarvedFromRisingWinds',
   ]]),
-  Iansan: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['NoblesseOblige']]),
+  // The same for her: Scroll first in guides, Noblesse Oblige when a teammate wears it
+  Iansan: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['NoblesseOblige'], ['ScrollOfTheHeroOfCinderCity']]),
   Alyosha: build(['energyRecharge', 'atkPct'], ['electroDmg', 'atkPct'], CRIT, [['NoblesseOblige'], ['EmblemOfSeveredFate'], ['DisenchantmentInDeepShadow']]),
   Ineffa: build(['atkPct'], ['atkPct', 'electroDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['GladiatorsFinale']]),
   Flins: build(
@@ -432,7 +434,10 @@ const REST: Record<string, GenshinRecommendation> = {
   Freminet: build(['atkPct'], ['physicalDmg', 'cryoDmg'], CRIT, [['PaleFlame'], ['BlizzardStrayer']]),
   Wriothesley: build(['atkPct', 'elementalMastery'], ['cryoDmg'], CRIT, [['MarechausseeHunter'], ['BlizzardStrayer']], shenhe, furina, kazuha),
   Charlotte: build(['atkPct', 'energyRecharge'], ['atkPct'], ['healingBonus', 'atkPct'], [['NoblesseOblige'], ['OceanHuedClam']]),
-  Citlali: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['Instructor'], ['TenacityOfTheMillelith']]),
+  // Guides put Scroll of the Hero of Cinder City first; Instructor stays the default here, since a teammate usually wears Scroll
+  Citlali: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['Instructor'], ['ScrollOfTheHeroOfCinderCity'], [
+    'TenacityOfTheMillelith',
+  ]]),
   Escoffier: build(['atkPct', 'energyRecharge'], ['atkPct', 'cryoDmg'], CRIT, [['GoldenTroupe'], ['NoblesseOblige']]),
   // Disenchantment is by far their best (the user, Dec 31 2026; public guides agree): our damage model has Epochal Advent 1% ahead, so it isn't listed
   Sandrone: build(['atkPct'], ['atkPct', 'cryoDmg'], CRIT, [['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
@@ -550,6 +555,11 @@ export const OFF_FIELD = new Set(
   ('Fischl YaeMiko Ororon Ineffa Alyosha Emilie Collei TravelerDendro TravelerPyro Durin Furina Columbina Vodyanitsa Escoffier Lynette Venti '
     + 'Albedo Chiori Zhongli Kachina Illuga Linnea').split(' '),
 )
+
+// Damage dealers who are there for their own damage: next to a better set of theirs, a team 4-piece from their list is no
+// reason to judge them in it (optimizer/analysis.ts wornTeamSet). Everyone else who lists one may wear it for the team.
+// Our own reading, unverified (Dec 31 2026)
+export const FOR_OWN_DAMAGE = new Set('Alhaitham Aloy Flins Nefer Ningguang Sandrone Tighnari TravelerCryo Vesna Zibai'.split(' '))
 
 // Teams for damage dealers who had none (Dec 30 and 31 2026), so Default doesn't score them alone
 const venti = member('Venti', 'ViridescentVenerer')

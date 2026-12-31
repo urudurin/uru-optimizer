@@ -21,6 +21,7 @@ import {
   type SimulationRolls,
   substatTotals,
 } from 'lib/games/shared/statSimulation'
+import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   type DamageSetup,
   rotationDamage,
@@ -41,6 +42,7 @@ import {
   type ComputeInput,
   computeStats,
 } from 'lib/games/zzz/stats/computeStats'
+import { SET_4PC_BUFFS } from 'lib/games/zzz/team/buffs'
 import {
   type Disc,
   type MainStatSlot,
@@ -133,7 +135,18 @@ const ELEMENT_SETS: Record<string, string> = {
 // choice of main stats on S-rank discs at +15. Without curated sets, two 4-pieces every fighting agent can keep up
 // (Woodpecker Electro, Hormone Punk) with their attribute's 2-piece; plainSets: false leaves those out (support scores)
 export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<unknown>, plainSets = true): Disc[][] {
-  return benchmarkVariants(discs, zzzBenchmarkMetadata(discs, metadata), zzzPieceOps(metadata, plainSets))
+  const judged = plainSets ? withTeamSets(discs, metadata) : metadata
+  return benchmarkVariants(discs, zzzBenchmarkMetadata(discs, judged), zzzPieceOps(metadata, plainSets))
+}
+
+// In a listed 4-piece that buffs the squad, only the listed ones that do: what they give the others isn't in the wearer's own
+// damage (as in Genshin, genshin/optimizer/analysis.ts wornTeamSet). A Stun agent's first one, King of the Summit, stays in.
+// Not for support scores, which count it
+function withTeamSets(discs: Disc[], metadata: CharacterMetadata<unknown>): CharacterMetadata<unknown> {
+  const { simulation } = metadata
+  const [worn] = fourPieceSetsOf(discs.map((disc) => disc.setId))
+  const team = simulation?.sets.filter(([fourPiece]) => SET_4PC_BUFFS[fourPiece]?.length > 0) ?? []
+  return simulation && team.some(([fourPiece]) => fourPiece === worn) ? { ...metadata, simulation: { ...simulation, sets: team } } : metadata
 }
 
 // The metadata with only the main stats the benchmark may have

@@ -1,4 +1,6 @@
+import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
 import { SCORE_VERSION } from 'lib/games/shared/damageScore'
+import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
@@ -62,8 +64,25 @@ describe('every ZZZ agent with stats of their own', () => {
         "1371": 25.9,
         "1381": 53.5,
         "1431": 30.4,
-        "version": 48,
+        "version": 49,
       }
     `)
+  })
+})
+
+describe('sets worn for the squad', () => {
+  const metadata: CharacterMetadata<unknown> = {
+    ...zzzMetadata(AGENTS['1091']),
+    simulation: { ...zzzMetadata(AGENTS['1091']).simulation!, sets: [['feathered-fate', 'chaos-jazz'], ['swing-jazz', 'feathered-fate']] },
+  }
+  const fourPieces = (worn: string, plainSets?: boolean) => {
+    const pieces = [1, 2, 3, 4, 5, 6].map((slot): Disc => ({ ...discs.find((d) => d.slot === slot)!, setId: slot <= 4 ? worn : 'chaos-jazz' }))
+    return new Set(zzzBenchmarkVariants(pieces, metadata, plainSets).map((variant) => fourPieceSetsOf(variant.map((disc) => disc.setId))[0]))
+  }
+
+  it('compares a listed squad set only with squad sets, except in support scores', () => {
+    expect([...fourPieces('swing-jazz')]).toEqual(['swing-jazz'])
+    expect(fourPieces('feathered-fate')).toContain('feathered-fate')
+    expect(fourPieces('swing-jazz', false)).toContain('feathered-fate')
   })
 })

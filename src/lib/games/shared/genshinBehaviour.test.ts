@@ -17,6 +17,7 @@ import {
   GENSHIN_ROSTER_IDS,
   genshinRoster,
 } from 'lib/games/genshin/state/roster'
+import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
 import type {
   Artifact,
   GenshinCharacter,
@@ -90,7 +91,9 @@ describe('every damage dealer', () => {
       const [worn, bare] = [genshinScore(id, listed), genshinScore(id, 'NoSet')]
       if (!(worn.damage > 0)) problems.push(`${id}: no damage`)
       else if (worn.damage <= bare.damage * 1.001) problems.push(`${id}: ${listed} adds nothing`)
-      if (Math.abs(worn.benchmark / bare.benchmark - 1) > 0.001) problems.push(`${id}: the benchmark follows the worn set`)
+      // A team set is judged against builds in the same set (wornTeamSet)
+      const forTeam = SET_4PC_BUFFS[listed]?.length > 0
+      if (!forTeam && Math.abs(worn.benchmark / bare.benchmark - 1) > 0.001) problems.push(`${id}: the benchmark follows the worn set`)
     }
     expect(problems).toEqual([])
   }, 60_000)
@@ -113,7 +116,7 @@ describe('pinned scores', () => {
         "HuTao": 73.7,
         "Neuvillette": 64.1,
         "Xiangling": 109.7,
-        "version": 48,
+        "version": 49,
       }
     `)
   })
