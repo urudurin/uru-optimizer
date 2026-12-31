@@ -1,4 +1,8 @@
-import type { DamageScoreInput } from 'lib/games/shared/damageScore'
+import {
+  bestBenchmark,
+  type DamageScoreInput,
+  type SimParams,
+} from 'lib/games/shared/damageScore'
 import type { GearScore } from 'lib/games/shared/gearScore'
 import { mergeSettings } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
@@ -8,15 +12,19 @@ import {
   scoringStore,
 } from 'lib/games/shared/scoringOverrides'
 
-// Gear score weights from what each substat adds to the character's rotation damage in the build they wear, so the piece
-// scores agree with the DPS score: CRIT Rate a set already covers is worth nothing, and stats behind reactions or
-// anomalies count. Each game's <game>BuildWeights (optimizer/) says when the answer can be trusted and keeps its fixed
+// Gear score weights from what each substat adds to the character's rotation damage in the DPS score's benchmark build:
+// CRIT Rate that build's set covers is worth less, and stats behind reactions or anomalies count. Like HSR's weights they
+// don't depend on the gear worn, so a piece keeps its grade when another one changes; its weapon, level and scoring
+// setup can change it. Each game's <game>BuildWeights (optimizer/) says when the answer can be trusted and keeps its fixed
 // table otherwise; the user's own weights always win.
 
-// Rolls added on top of the worn ones when measuring a stat, so stats the build has none of get a value too
+// Rolls added on top of the build's when measuring a stat, so stats the build has none of get a value too
 const EXTRA_ROLLS = 2
 // Below this share of the best stat a substat counts as unwanted, like gearScore.ts weightsFromUpgrades
 const MIN_WEIGHT = 0.05
+// Benchmark builds worked out in full, the most promising first: weights need a good one, not the very best (three of them
+// took twice as long and predicted a piece's damage no better, on real saves)
+const BENCHMARKS_TRIED = 1
 
 export type DamageWeightRules = {
   // CRIT can really be worth nothing (covered already), unlike the other stats a table wants
@@ -25,7 +33,7 @@ export type DamageWeightRules = {
   floors?: string[],
 }
 
-// Damage per max roll of each substat, averaged from none of it to the worn amount plus two rolls, against the best one.
+// Damage per max roll of each substat, averaged from none of it to the build's amount plus two rolls, against the best one.
 // The average, not just the next roll: CRIT Rate that ends up over 100% still counts for the part below it.
 // Any other stat the table wants that adds nothing here keeps the table's weight: the damage setup may just not count it
 // (Elemental Mastery in a rotation set up without Vaporize). If that is the table's best stat (an Anomaly agent's
@@ -53,6 +61,51 @@ export function weightsFromDamage(input: DamageScoreInput, table: Record<string,
   return weights
 }
 
+// The same for the best of the DPS score's benchmark builds. Placing its rolls takes a few hundred damage calculations and
+// the gear pages want every character's, so a result is kept while the candidates score the same (as damageScore's memo)
+const kept = new Map<string, Record<string, number>>()
+const MAX_KEPT = 300
+
+export function weightsFromBenchmark(
+  candidates: DamageScoreInput[],
+  params: SimParams,
+  table: Record<string, number>,
+  rules: DamageWeightRules,
+): Record<string, number> {
+  if (candidates.length === 0) return table
+  const evenly = (input: DamageScoreInput) =>
+    Object.fromEntries(input.stats.map((stat) => [stat, (params.goal / input.stats.length) * input.roll(stat, 'average')]))
+  const firstPerSets = [...new Map([...candidates].reverse().map((input) => [input.sets, input])).values()]
+  const key = JSON.stringify([
+    params,
+    table,
+    candidates.map((input) => [input.sets, input.mains, input.score(evenly(input))]),
+    firstPerSets.map((input) => {
+      const even = evenly(input)
+      return input.stats.map((stat) => input.score({ ...even, [stat]: 0 }))
+    }),
+  ])
+  const known = kept.get(key)
+  if (known) return known
+
+  const { index, extra } = bestBenchmark(candidates, params, BENCHMARKS_TRIED)!
+  const best = candidates[index]
+  // The benchmark's substats as if the build wore them
+  const worn: DamageScoreInput = {
+    ...best,
+    actual: Object.fromEntries(best.stats.map((stat) => [stat, (best.actual[stat] ?? 0) + (extra[stat] ?? 0)])),
+    score: (more) => {
+      const total = { ...extra }
+      for (const [stat, value] of Object.entries(more)) total[stat] = (total[stat] ?? 0) + value
+      return best.score(total)
+    },
+  }
+  const weights = weightsFromDamage(worn, table, rules)
+  kept.set(key, weights)
+  if (kept.size > MAX_KEPT) kept.delete(kept.keys().next().value!)
+  return weights
+}
+
 // Whether two weight tables say the same: an imported presets file can bring weights of its own, which are kept
 export function sameWeights(a: Record<string, number>, b: Record<string, number>): boolean {
   return Object.keys({ ...a, ...b }).every((stat) => a[stat] === b[stat])
@@ -65,10 +118,10 @@ export function currentScoringSettings<T extends object>(game: string, character
   return modes[characterId] === 'custom' ? mergeSettings(customDefaults(defaults), overrides.byCharacter[characterId]) : defaults
 }
 
-// For the clean-up lists: a piece at the better of its scores for the current build and for the character in general, so
-// it isn't called fodder just because today's build has enough of a stat
-export function betterScore(build: GearScore | undefined, general: GearScore | undefined): GearScore | undefined {
-  return (general?.percent ?? 0) > (build?.percent ?? 0) ? general : build
+// For the clean-up lists: a piece at the better of its scores by damage and by the character's stat table, so it isn't
+// called fodder just because the benchmark build has enough of a stat
+export function betterScore(byDamage: GearScore | undefined, general: GearScore | undefined): GearScore | undefined {
+  return (general?.percent ?? 0) > (byDamage?.percent ?? 0) ? general : byDamage
 }
 
 // Re-renders when anything outside the save changes the weights: the user's own weights, a DPS score setup or an imported

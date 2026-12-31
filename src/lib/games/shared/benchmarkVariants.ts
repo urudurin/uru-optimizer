@@ -24,6 +24,13 @@ export type PieceOps<Piece> = {
 // A build's sets as one key, whatever the order of its pieces
 export const setsKey = (pieces: { setId: string }[]) => pieces.map((piece) => piece.setId).sort().join('+')
 
+// The builds the benchmark may be, whatever the character wears (gear score weights, shared/damageWeights.ts): made from
+// blank pieces without a set, so the ones in "the wearer's own sets" are left out unless there are no others
+export function withoutWornSets<Piece extends { setId: string }>(variants: Piece[][]): Piece[][] {
+  const inSets = variants.filter((pieces) => pieces.some((piece) => piece.setId !== ''))
+  return inSets.length > 0 ? inSets : variants
+}
+
 // One damage setup per combination of sets: a set's own combat effects belong to the build that wears it, so a benchmark
 // in other sets mustn't keep the wearer's
 export function setupPerSets<Piece extends { setId: string }, Setup>(setupFor: (pieces: Piece[]) => Setup): (pieces: Piece[]) => Setup {

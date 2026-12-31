@@ -67,7 +67,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!score) return <>{fallback}</>
 
   const name = characterName(character.charId)
-  const gearScore = wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, { characters: roster, echoes }))
+  const gearScore = wuwaBuildScore(character, worn, wuwaBuildWeights(character, { characters: roster, echoes }))
   const teammateOptions = roster.filter((c) => c.charId !== character.charId).map((c) => ({ value: c.charId, label: characterName(c.charId) }))
 
   return (

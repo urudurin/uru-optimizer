@@ -202,14 +202,11 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   buildScoreLabel: 'Disc score',
   weaponNoun: 'W-Engine',
   hasWeapon: (build) => Boolean(build.wEngineId),
-  scoring: (build) => {
-    const worn = wornNow(build)
-    return {
-      stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: stat })),
-      current: zzzBuildWeights(build, worn, currentRoster()),
-      defaults: defaultBuildDiscWeights(build, worn, currentRoster()),
-    }
-  },
+  scoring: (build) => ({
+    stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: stat })),
+    current: zzzBuildWeights(build, currentRoster()),
+    defaults: defaultBuildDiscWeights(build, currentRoster()),
+  }),
   switchGear: (a, b) => useZzzStore.getState().switchGear(a, b),
   unequipOwner: (id) => useZzzStore.getState().unequipOwner(id),
   deleteOwner: (id) => useZzzStore.getState().deleteOwner(id),
@@ -248,8 +245,8 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const display = computed ? toDisplayStats(computed.stats) : undefined
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
   const worn = resolved.ok ? resolved.build.discs : []
-  // Scored for this agent in this build, see optimizer/discWeights.ts
-  const discWeights = agent ? zzzBuildWeights(build, worn, { builds: roster, discs }) : {}
+  // What each substat is worth to this agent, see optimizer/discWeights.ts
+  const discWeights = agent ? zzzBuildWeights(build, { builds: roster, discs }) : {}
 
   const form = editing && (
     <AgentForm

@@ -142,7 +142,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
       return artifact ? [artifact] : []
     }),
   setNameOf: (artifact) => artifact.setName,
-  buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, worn, currentRoster())),
+  buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, currentRoster())),
   buildScoreLabel: 'Artifact score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weapon !== undefined,
@@ -150,8 +150,8 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   supportScore: genshinSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
-    current: genshinBuildWeights(character, wornNow(character), currentRoster()),
-    defaults: defaultBuildWeights(character, wornNow(character), currentRoster()),
+    current: genshinBuildWeights(character, currentRoster()),
+    defaults: defaultBuildWeights(character, currentRoster()),
   }),
   switchGear: (a, b) => useGenshinStore.getState().switchGear(a, b),
   unequipOwner: (id) => useGenshinStore.getState().unequipOwner(id),
@@ -172,8 +172,8 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
   const worn = GENSHIN_CHARACTER_KIND.wornBy(character, artifactById)
   // Every character, for the DPS score's teammates
   const roster = useMemo(() => genshinRoster(characters, images), [characters, images])
-  // Scored for this character in this build, see optimizer/artifactWeights.ts
-  const artifactWeights = genshinBuildWeights(character, worn, { characters: roster, artifacts })
+  // What each substat is worth to this character, see optimizer/artifactWeights.ts
+  const artifactWeights = genshinBuildWeights(character, { characters: roster, artifacts })
   const weapon = character.weapon
   // The game's own numbers from Enka when there are some, otherwise worked out from base stats and gear
   const fromGame = Object.keys(character.stats).length > 0

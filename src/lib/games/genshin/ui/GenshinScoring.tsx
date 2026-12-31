@@ -68,7 +68,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
   const { setup, score } = genshinPageScore(character, worn, settings, { characters: roster, artifacts })
   if (!score) return <>{fallback}</>
 
-  const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, worn, { characters: roster, artifacts }))
+  const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, { characters: roster, artifacts }))
   const iconOf = (id: string) => images.characters[id.startsWith('Traveler') ? 'Traveler' : id]?.icon ?? images.characters[id]?.icon
 
   return (

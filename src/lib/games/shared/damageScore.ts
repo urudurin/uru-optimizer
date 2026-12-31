@@ -152,37 +152,43 @@ const NO_ROLLS: SimParams = { goal: 0, free: 0, maxPerSub: 0, deductionPerMain: 
 // ones that do the most damage with the benchmark's rolls spread evenly over every substat (one calculation each)
 export const MAX_BENCHMARKED = 12
 
-function shortlist(candidates: DamageScoreInput[], params: SimParams): number[] {
-  if (candidates.length <= MAX_BENCHMARKED) return candidates.map((_, index) => index)
+function shortlist(candidates: DamageScoreInput[], params: SimParams, limit: number): number[] {
+  if (candidates.length <= limit) return candidates.map((_, index) => index)
   return candidates
     .map((candidate, index) => {
       const even = Object.fromEntries(candidate.stats.map((stat) => [stat, params.goal / candidate.stats.length]))
       return { index, score: candidate.score(extraFor(candidate, even, 'average', params)) }
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, MAX_BENCHMARKED)
+    .slice(0, limit)
     .map(({ index }) => index)
+}
+
+// The candidate whose benchmark scores best, with that benchmark's rolls and the extra stats that make them
+export function bestBenchmark(candidates: DamageScoreInput[], params: SimParams, limit = MAX_BENCHMARKED) {
+  let best: { index: number, score: number, rolls: Record<string, number> } | undefined
+  for (const index of shortlist(candidates, params, limit)) {
+    const benchmark = simulateRolls(candidates[index], params, 'average')
+    if (!best || benchmark.score > best.score) best = { index, ...benchmark }
+  }
+  return best && { ...best, extra: extraFor(candidates[best.index], best.rolls, 'average', params) }
 }
 
 // The three simulated builds behind a DPS score, after HSR's Benchmarks tab: the baseline (0%), the benchmark (100%)
 // and the perfect build (200%), each with its rolls per substat and the extra stats that make them
 export function benchmarkBuilds(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[] = []): BenchmarkBuilds {
   const candidates = variants.length > 0 ? variants : [input]
-  let best: { index: number, benchmark: ReturnType<typeof simulateRolls> } | undefined
-  for (const index of shortlist(candidates, params.benchmark)) {
-    const benchmark = simulateRolls(candidates[index], params.benchmark, 'average')
-    if (!best || benchmark.score > best.benchmark.score) best = { index, benchmark }
-  }
-  const candidate = candidates[best!.index]
+  const { index, score, rolls } = bestBenchmark(candidates, params.benchmark)!
+  const candidate = candidates[index]
   const withExtra = (simulated: { score: number, rolls: Record<string, number> }, kind: 'average' | 'max', sim: SimParams): SimulatedBuild => {
     const extra = extraFor(candidate, simulated.rolls, kind, sim)
     return { ...simulated, damage: damageOf(candidate)(extra), extra }
   }
   return {
-    ...(variants.length > 0 ? { variant: best!.index } : {}),
+    ...(variants.length > 0 ? { variant: index } : {}),
     mains: candidate.mains,
     baseline: withExtra(simulateRolls(candidate, NO_ROLLS, 'average'), 'average', NO_ROLLS),
-    benchmark: withExtra(best!.benchmark, 'average', params.benchmark),
+    benchmark: withExtra({ score, rolls }, 'average', params.benchmark),
     perfect: withExtra(simulateRolls(candidate, params.perfect, 'max'), 'max', params.perfect),
   }
 }

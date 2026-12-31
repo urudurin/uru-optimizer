@@ -137,7 +137,7 @@ import {
   withFullSets,
   wuwaStatLabel,
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import { wuwaTargetWeights } from 'lib/games/wuwa/optimizer/echoWeights'
+import { wuwaBuildWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import { echoSearch } from 'lib/games/wuwa/optimizer/optimizerClient'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import {
@@ -564,10 +564,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const outcome = result?.outcome
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
-  // Substat weights for the picked loadout (optimizer/echoWeights.ts), with the target it was searched with
-  const pickedWeights = build && result
-    ? wuwaTargetWeights(character, build.echoes, result.target, withFullSets(combatBonus, build.echoes, fullSetBonus))
-    : {}
+  // The Resonator's substat weights, so an echo has the grade it has on the other pages (optimizer/echoWeights.ts)
+  const pickedWeights = build ? wuwaBuildWeights(character, { characters, echoes }) : {}
   // Supports are rated by their gear
   const pickedSupportScore = build && result ? wuwaSupportScore(character, build.echoes) : undefined
   const pickedDpsScore = build && result && !isSupport(character.charId)

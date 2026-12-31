@@ -68,7 +68,7 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
   images: GenshinImages,
   store?: EnkaGenshinStore,
   artifacts: Artifact[],
-  // The substat weights for a character's current build (optimizer/artifactWeights.ts)
+  // A character's substat weights (optimizer/artifactWeights.ts)
   weightsOf: (character: GenshinCharacter) => Record<string, number>,
 }): GearKind<Artifact> {
   const byId = new Map(characters.map((c) => [c.id, c]))

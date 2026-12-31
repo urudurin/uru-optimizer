@@ -50,31 +50,34 @@ const anastasya = character('Anastasya', 'Cryo', { weapon: { id: 'BreezeborneRef
 const roster = { characters: [anastasya, character('Danica', 'Electro'), character('Bennett', 'Pyro')], artifacts: worn }
 
 describe('artifact weights from rotation damage', () => {
-  it('Anastasya: CRIT Rate her set already covers is worth next to nothing, Elemental Mastery counts', () => {
-    const weights = defaultBuildWeights(anastasya, worn, roster)
+  it('Anastasya: Elemental Mastery counts, which the table leaves out', () => {
+    const weights = defaultBuildWeights(anastasya, roster)
     const table = defaultArtifactWeights(anastasya)
-    expect(table.critRate).toBe(1)
-    expect(weights.critRate ?? 0).toBeLessThan(0.15)
-    expect(weights.elementalMastery).toBeGreaterThan(0.8)
+    expect(table.elementalMastery ?? 0).toBe(0)
+    expect(weights.elementalMastery).toBeGreaterThan(0.6)
+    expect(weights.critRate).toBeGreaterThan(0.5)
     expect(weights.critDmg).toBeGreaterThan(0.3)
     expect(weights.atkPct).toBeGreaterThan(0.3)
     expect(weights.def ?? 0).toBe(0)
     // Rotation damage can't see Energy Recharge: the table's weight stays
     expect(weights.energyRecharge).toBe(table.energyRecharge)
-    // Her CRIT Rate goblet no longer rates near perfect
-    expect(scoreArtifact(worn[3], table, 'Anastasya')!.percent).toBeGreaterThan(75)
-    expect(scoreArtifact(worn[3], weights, 'Anastasya')!.percent).toBeLessThan(50)
+    expect(scoreArtifact(worn[4], weights, 'Anastasya')!.percent).not.toBe(scoreArtifact(worn[4], table, 'Anastasya')!.percent)
   })
 
-  it('CRIT Rate matters again with a CRIT DMG circlet and without the set', () => {
+  it('do not change with the artifacts worn, whatever they are', () => {
+    const wearing = (artifacts: Artifact[]) => {
+      const wearer = { ...anastasya, artifactIds: Object.fromEntries(artifacts.map((a) => [a.slot, a.id])) }
+      return defaultBuildWeights(wearer, { characters: [wearer, ...roster.characters.slice(1)], artifacts })
+    }
     const open = worn.map((a) => ({ ...a, setId: a.slot, ...(a.slot === 'circlet' ? { main: { stat: 'critDmg' as const, value: 62.2 } } : {}) }))
-    const weights = defaultBuildWeights(anastasya, open, roster)
-    expect(weights.critRate).toBeGreaterThan(0.5)
+    expect(wearing(open)).toEqual(wearing(worn))
+    expect(wearing([])).toEqual(wearing(worn))
   })
 
-  it('keeps the table for supports without crits and for unfinished builds', () => {
+  it('keeps the table for supports without crits and without a weapon', () => {
     const bennett = character('Bennett', 'Pyro')
-    expect(defaultBuildWeights(bennett, worn, roster)).toEqual(defaultArtifactWeights(bennett))
-    expect(defaultBuildWeights(anastasya, worn.slice(0, 4), roster)).toEqual(defaultArtifactWeights(anastasya))
+    expect(defaultBuildWeights(bennett, roster)).toEqual(defaultArtifactWeights(bennett))
+    const unarmed = character('Anastasya', 'Cryo')
+    expect(defaultBuildWeights(unarmed, roster)).toEqual(defaultArtifactWeights(unarmed))
   })
 })

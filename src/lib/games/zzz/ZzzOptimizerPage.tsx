@@ -180,7 +180,7 @@ import {
 import {
   isSupportAgent,
   wornSets,
-  zzzTargetWeights,
+  zzzBuildWeights,
 } from 'lib/games/zzz/optimizer/discWeights'
 import { discSearch } from 'lib/games/zzz/optimizer/optimizerClient'
 import type { DiscWorkerResponse } from 'lib/games/zzz/optimizer/optimizerWorker'
@@ -681,17 +681,17 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The picked build's own set bonuses count
   const pickedSetup = best && setupForSets(best.discs)
   const pickedInput = computeInput && best && { ...computeInput, teamEffects: pickedSetup?.combatEffects, discs: best.discs }
-  // Substat weights for the picked build (optimizer/discWeights.ts), with the damage setup when ranking by damage
-  const pickedWeights = pickedInput ? zzzTargetWeights(pickedInput, byDamage ? pickedSetup?.damageSetup : undefined) : {}
+  // The saved build with the Core Skill and W-Engine picked here
+  const ratedBuild = ownBuild && {
+    ...ownBuild,
+    coreSkillLevel,
+    ...(loadout.wEngineId === ownBuild.wEngineId ? {} : { wEngineId: loadout.wEngineId, wEngineLevel: undefined, wEngineModification: undefined }),
+    wEngineRefinement: Number(loadout.refinement),
+  }
+  // The agent's substat weights, so a disc has the grade it has on the other pages (optimizer/discWeights.ts)
+  const pickedWeights = ratedBuild && best ? zzzBuildWeights(ratedBuild, { builds, discs }) : {}
   // Supports are rated by what they give the squad, or their discs
-  const pickedSupportScore = ownBuild && best
-    ? zzzSupportScore({
-      ...ownBuild,
-      coreSkillLevel,
-      ...(loadout.wEngineId === ownBuild.wEngineId ? {} : { wEngineId: loadout.wEngineId, wEngineLevel: undefined, wEngineModification: undefined }),
-      wEngineRefinement: Number(loadout.refinement),
-    }, best.discs)
-    : undefined
+  const pickedSupportScore = ratedBuild && best ? zzzSupportScore(ratedBuild, best.discs) : undefined
   const pickedDpsScore = byDamage && computeInput && best && !isSupportAgent(agent)
     ? zzzDamageScore(
       pickedInput ?? { ...computeInput, discs: best.discs },

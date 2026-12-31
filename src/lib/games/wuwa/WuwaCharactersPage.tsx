@@ -160,7 +160,7 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   ownerLabel: (character) => characterName(character.charId),
   wornBy: (character, byId) => character.echoIds.flatMap((id) => (id ? byId.get(id) ?? [] : [])),
   setNameOf: (echo) => SONATA_SETS[echo.setId]?.name ?? echo.setId,
-  buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, worn, currentRoster())),
+  buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, currentRoster())),
   buildScoreLabel: 'Echo score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weaponId !== undefined,
@@ -168,8 +168,8 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   supportScore: wuwaSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_KEYS.map((stat) => ({ value: stat, label: statLabel(stat) })),
-    current: wuwaBuildWeights(character, wornNow(character), currentRoster()),
-    defaults: defaultBuildEchoWeights(character, wornNow(character), currentRoster()),
+    current: wuwaBuildWeights(character, currentRoster()),
+    defaults: defaultBuildEchoWeights(character, currentRoster()),
   }),
   switchGear: (a, b) => useWuwaStore.getState().switchGear(a, b),
   unequipOwner: (id) => useWuwaStore.getState().unequipOwner(id),
@@ -192,7 +192,7 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
   const echoById = useMemo(() => new Map(echoes.map((echo) => [echo.id, echo])), [echoes])
   const loadout = WUWA_CHARACTER_KIND.wornBy(character, echoById)
   // Scored for this Resonator in this loadout, see optimizer/echoWeights.ts
-  const echoWeights = wuwaBuildWeights(character, loadout, { characters: roster, echoes })
+  const echoWeights = wuwaBuildWeights(character, { characters: roster, echoes })
   const { stats, warnings } = computeWuwaStats(character, loadout)
   const shown = toDisplayStats(stats)
   const element = CHARACTER_INFO[character.charId]?.element

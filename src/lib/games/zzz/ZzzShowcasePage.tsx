@@ -75,7 +75,7 @@ export function ZzzShowcasePage() {
           const known = AGENTS[build.agentId]
           const agent = known && agentAtBuild(known, build)
           const worn = Object.values(build.discIds).flatMap((id) => parsed.discs.find((d) => d.id === id) ?? [])
-          const weights = agent ? zzzBuildWeights(build, worn, { builds: squad, discs }) : {}
+          const weights = agent ? zzzBuildWeights(build, { builds: squad, discs }) : {}
           const wEngine = wEngineAtBuild(build)
           return (
             <Panel

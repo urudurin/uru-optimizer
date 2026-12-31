@@ -39,21 +39,18 @@ export function ZzzDiscsPage({ onImport }: { onImport: () => void }) {
   const gameData = useZzzGameData()
 
   // gameData: scores need every agent's data, which arrives from Enka after the first render
-  // Scores go by what each substat adds in the (first saved) build its agent wears; saved weights and scoring setups
-  // change them
+  // Scores go by what each substat adds to its agent's damage (optimizer/discWeights.ts, with their first saved build's
+  // W-Engine); saved weights and scoring setups change them
   const weightsVersion = useBuildWeightsVersion('zzz')
   const weightsFor = useMemo(() => {
-    const byId = new Map(discs.map((disc) => [disc.id, disc]))
     const roster = { builds: zzzRoster(builds), discs }
     const first = new Map(builds.filter((b) => AGENTS[b.agentId]).reverse().map((b) => [b.agentId, b]))
-    const known = new Map(
-      [...first].map(([id, b]) => [id, zzzBuildWeights(b, Object.values(b.discIds).flatMap((discId) => (discId ? byId.get(discId) ?? [] : [])), roster)]),
-    )
+    const known = new Map([...first].map(([id, b]) => [id, zzzBuildWeights(b, roster)]))
     return (agentId: string) => known.get(agentId) ?? zzzDiscWeights(AGENTS[agentId])
   }, [builds, discs, gameData, weightsVersion])
   const kind = useMemo(() => zzzDiscKind({ builds, images, discs, weightsFor }), [builds, images, discs, weightsFor])
 
-  // Clean-up: every saved agent with data, each disc at the better of its scores for their build and in general
+  // Clean-up: every saved agent with data, each disc at the better of its scores by damage and by the preset's stats
   const candidates = useMemo(
     () => [...new Map(builds.filter((b) => AGENTS[b.agentId]).map((b) => [b.agentId, { id: b.agentId, name: AGENTS[b.agentId].name }])).values()],
     [builds, gameData],
@@ -61,8 +58,8 @@ export function ZzzDiscsPage({ onImport }: { onImport: () => void }) {
   const scoreAs = useMemo(() => {
     const weights = new Map(candidates.map((c) => [c.id, [weightsFor(c.id), zzzDiscWeights(AGENTS[c.id])]]))
     return (disc: Disc, agentId: string) => {
-      const [build, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w, AGENTS[agentId]))
-      return betterScore(build, general)
+      const [byDamage, general] = (weights.get(agentId) ?? []).map((w) => scoreDisc(disc, w, AGENTS[agentId]))
+      return betterScore(byDamage, general)
     }
   }, [candidates, weightsFor])
 

@@ -1,3 +1,8 @@
+import {
+  bestBenchmark,
+  type DamageScoreInput,
+} from 'lib/games/shared/damageScore'
+import { weightsFromBenchmark } from 'lib/games/shared/damageWeights'
 import { wuwaSampleData } from 'lib/games/wuwa/data/sampleData'
 import { defaultBuildEchoWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import { defaultEchoWeights } from 'lib/games/wuwa/stats/echoScore'
@@ -11,34 +16,37 @@ import {
   it,
 } from 'vitest'
 
-describe('gear score weights for a worn build', () => {
-  it('ZZZ: CRIT Rate already over 100% is worth less than on the same discs without it', () => {
+describe('gear score weights from the benchmark build', () => {
+  it('ZZZ: the same whatever discs are saved or worn; the preset without a W-Engine', () => {
     const { builds, discs } = zzzSampleData()
     const build = builds[0]
-    const worn = [1, 2, 3, 4, 5, 6].map((slot) => discs.find((d) => d.slot === slot)!)
-    const roll = (rolls: number) =>
-      worn.map((d) => ({ ...d, substats: [{ stat: 'CRIT Rate' as const, rolls }, { stat: 'CRIT DMG' as const, rolls: 2 }] })) as typeof worn
-    const few = defaultBuildDiscWeights(build, roll(1), { builds, discs })
-    const many = defaultBuildDiscWeights(build, roll(9), { builds, discs })
-    expect(many['CRIT Rate'] ?? 0).toBeLessThan(few['CRIT Rate'])
-    // Five discs aren't a build yet, and nor is one without a W-Engine
-    expect(defaultBuildDiscWeights({ ...build, wEngineId: undefined }, roll(1), { builds, discs })).toEqual(defaultDiscWeights(AGENTS[build.agentId]))
-    expect(defaultBuildDiscWeights(build, worn.slice(0, 5), { builds, discs })).toEqual(defaultDiscWeights(AGENTS[build.agentId]))
+    const weights = defaultBuildDiscWeights(build, { builds, discs })
+    expect(weights).not.toEqual(defaultDiscWeights(AGENTS[build.agentId]))
+    const bare = { ...build, discIds: {} }
+    expect(defaultBuildDiscWeights(bare, { builds: [bare], discs: [] })).toEqual(weights)
+    expect(defaultBuildDiscWeights({ ...build, wEngineId: undefined }, { builds, discs })).toEqual(defaultDiscWeights(AGENTS[build.agentId]))
   })
 
   it('WuWa: the same for echoes, and supports keep the table', () => {
     const { characters, echoes } = wuwaSampleData()
     const hsin = characters[0]
-    const cost = (c: number, n: number) => echoes.filter((e) => e.cost === c).slice(0, n)
-    const worn = [...cost(4, 1), ...cost(3, 2), ...cost(1, 2)]
-    expect(worn).toHaveLength(5)
-    const roll = (value: number) => worn.map((e) => ({ ...e, substats: [{ stat: 'critRate' as const, value }, { stat: 'critDmg' as const, value: 15 }] }))
-    const few = defaultBuildEchoWeights(hsin, roll(6.3), { characters, echoes })
-    const many = defaultBuildEchoWeights(hsin, roll(30), { characters, echoes })
-    expect(many.critRate ?? 0).toBeLessThan(few.critRate)
+    const weights = defaultBuildEchoWeights(hsin, { characters, echoes })
+    expect(weights).not.toEqual(defaultEchoWeights(hsin))
+    const bare = { ...hsin, echoIds: [] }
+    expect(defaultBuildEchoWeights(bare, { characters: [bare], echoes: [] })).toEqual(weights)
     const unarmed = { ...hsin, weaponId: undefined }
-    expect(defaultBuildEchoWeights(unarmed, roll(6.3), { characters, echoes })).toEqual(defaultEchoWeights(unarmed))
+    expect(defaultBuildEchoWeights(unarmed, { characters, echoes })).toEqual(defaultEchoWeights(unarmed))
     const verina = { ...hsin, charId: 'verina' }
-    expect(defaultBuildEchoWeights(verina, worn, { characters, echoes })).toEqual(defaultEchoWeights(verina))
+    expect(defaultBuildEchoWeights(verina, { characters, echoes })).toEqual(defaultEchoWeights(verina))
+  })
+
+  it('come from the candidate with the best benchmark, and none keeps the table', () => {
+    const params = { goal: 8, free: 0, maxPerSub: 6, deductionPerMain: 0, pieceSubstats: 2 }
+    const input = (score: DamageScoreInput['score']): DamageScoreInput => ({ stats: ['a', 'b'], roll: () => 1, actual: {}, mains: ['x'], sets: 's', score })
+    const candidates = [input((x) => 1 + (x.a ?? 0)), input((x) => 1 + 4 * (x.b ?? 0) + 2 * (x.a ?? 0))]
+    const table = { a: 1, b: 1 }
+    expect(bestBenchmark(candidates, params)?.index).toBe(1)
+    expect(weightsFromBenchmark(candidates, params, table, { crit: [] })).toEqual({ a: 0.5, b: 1 })
+    expect(weightsFromBenchmark([], params, table, { crit: [] })).toBe(table)
   })
 })

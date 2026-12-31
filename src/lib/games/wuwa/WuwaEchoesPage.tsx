@@ -36,22 +36,21 @@ export function WuwaEchoesPage({ onImport }: { onImport: () => void }) {
   const saveEcho = useWuwaStore((s) => s.saveGear)
   const deleteEchoes = useWuwaStore((s) => s.deleteGear)
 
-  // Scores go by what each substat adds in the loadout its Resonator wears; saved weights and scoring setups change them
+  // Scores go by what each substat adds to its Resonator's damage (optimizer/echoWeights.ts); saved weights and scoring setups change them
   const weightsVersion = useBuildWeightsVersion('wuwa')
   const weightsFor = useMemo(() => {
-    const byId = new Map(echoes.map((echo) => [echo.id, echo]))
     const roster = { characters: wuwaRoster(characters), echoes }
-    const known = new Map(characters.map((c) => [c.charId, wuwaBuildWeights(c, c.echoIds.flatMap((id) => (id ? byId.get(id) ?? [] : [])), roster)]))
+    const known = new Map(characters.map((c) => [c.charId, wuwaBuildWeights(c, roster)]))
     return (c: CharacterState) => known.get(c.charId) ?? wuwaEchoWeights(c)
   }, [characters, echoes, weightsVersion])
   const kind = useMemo(() => wuwaEchoKind({ characters, images, weightsFor }), [characters, images, weightsFor])
-  // Clean-up: every saved Resonator, each echo at the better of its scores for their loadout and in general
+  // Clean-up: every saved Resonator, each echo at the better of its scores by damage and by the stat table
   const candidates = useMemo(() => characters.map((c) => ({ id: c.charId, name: characterName(c.charId) })), [characters])
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.charId, [weightsFor(c), wuwaEchoWeights(c)]]))
     return (echo: Echo, charId: string) => {
-      const [build, general] = (weights.get(charId) ?? []).map((w) => scoreEcho(echo, w, charId))
-      return betterScore(build, general)
+      const [byDamage, general] = (weights.get(charId) ?? []).map((w) => scoreEcho(echo, w, charId))
+      return betterScore(byDamage, general)
     }
   }, [characters, weightsFor])
 

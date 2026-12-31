@@ -57,27 +57,23 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
     }
   }, [])
 
-  // Scores go by what each substat adds in the build its character wears; saved weights and scoring setups change them
+  // Scores go by what each substat adds to its character's damage (optimizer/artifactWeights.ts); saved weights and scoring setups change them
   const weightsVersion = useBuildWeightsVersion('genshin')
   const weightsOf = useMemo(() => {
-    const byId = new Map(artifacts.map((a) => [a.id, a]))
     const roster = genshinRoster(characters, images)
-    const known = new Map(characters.map((c) => {
-      const worn = ARTIFACT_SLOTS.flatMap((slot) => byId.get(c.artifactIds[slot] ?? '') ?? [])
-      return [c.id, genshinBuildWeights(c, worn, { characters: roster, artifacts })]
-    }))
+    const known = new Map(characters.map((c) => [c.id, genshinBuildWeights(c, { characters: roster, artifacts })]))
     return (c: GenshinCharacter) => known.get(c.id) ?? genshinArtifactWeights(c)
   }, [characters, images, artifacts, weightsVersion])
   const kind = useMemo(() => genshinArtifactKind({ characters, images, store, artifacts, weightsOf }), [characters, images, store, artifacts, weightsOf])
-  // Clean-up: every saved character, each artifact at the better of its scores for their current build and for the
-  // character in general, so a piece isn't called fodder just because today's build has enough of a stat. The 4th substat
+  // Clean-up: every saved character, each artifact at the better of its scores by damage and by the character's stat
+  // table (shared/damageWeights.ts betterScore). The 4th substat
   // it gets at +4 counts when it's known
   const candidates = useMemo(() => characters.map((c) => ({ id: c.id, name: c.name })), [characters])
   const scoreAs = useMemo(() => {
     const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
     return (artifact: Artifact, characterId: string) => {
-      const [build, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(withHiddenSubstat(artifact), w, characterId))
-      return betterScore(build, general)
+      const [byDamage, general] = (weights.get(characterId) ?? []).map((w) => scoreArtifact(withHiddenSubstat(artifact), w, characterId))
+      return betterScore(byDamage, general)
     }
   }, [characters, weightsOf])
 

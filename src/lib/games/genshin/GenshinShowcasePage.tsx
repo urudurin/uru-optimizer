@@ -65,7 +65,7 @@ export function GenshinShowcasePage() {
         const artifacts = [...parsed.artifacts, ...ownArtifacts]
         return parsed.characters.map((character) => {
           const worn = Object.values(character.artifactIds).flatMap((id) => parsed.artifacts.find((a) => a.id === id) ?? [])
-          const weights = genshinBuildWeights(character, worn, { characters, artifacts })
+          const weights = genshinBuildWeights(character, { characters, artifacts })
           return (
             <Panel
               key={character.id}

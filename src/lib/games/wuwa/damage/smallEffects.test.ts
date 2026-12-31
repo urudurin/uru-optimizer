@@ -3,7 +3,6 @@ import {
   rotationDamage,
 } from 'lib/games/wuwa/damage/damage'
 import {
-  ENERGY_REGEN_FULL,
   isSupport,
 } from 'lib/games/wuwa/data/statPriorities'
 import {
@@ -97,37 +96,5 @@ describe('Small WuWa effects', () => {
     const shared = own(true)
     expect(shared.teamResult.echoDmg).toBe(4)
     expect(shared.fullSetBonus?.['law-of-harmony']?.echoDmg).toBe(0)
-  })
-
-  it('knows where every support\'s buffs stop growing with Energy Regen', () => {
-    const valueAt = (buff: WuwaTeamBuff, charId: string, energyRegen: number) => {
-      const giver = resonator(charId)
-      const giverStats = { ...toDisplayStats(computeWuwaStats(giver, []).stats), energyRegen }
-      const setting = buff.toggle?.kind === 'stacks' ? buff.toggle.max : true
-      return buff.value({ giver, giverStats, receiver: resonator('hsin'), setting })
-    }
-    for (const [id, buffs] of Object.entries(RESONATOR_BUFFS)) {
-      const growing = buffs.filter((buff) => valueAt(buff, id, 300) > valueAt(buff, id, 101))
-      if (growing.length === 0 || !isSupport(id)) continue
-      const full = ENERGY_REGEN_FULL[id]
-      expect(full, id).toBeDefined()
-      for (const buff of growing) expect(valueAt(buff, id, full), buff.id).toBeCloseTo(valueAt(buff, id, 400), 6)
-      expect(growing.some((buff) => valueAt(buff, id, full - 5) < valueAt(buff, id, full)), id).toBe(true)
-    }
-  })
-
-  it('Energy Regen past that counts less in a support\'s echo scores', () => {
-    const weights = (charId: string, substat: number) => {
-      const worn = echoes(substat)
-      return defaultBuildEchoWeights(resonator(charId, worn), worn, { characters: [resonator(charId, worn)], echoes: worn })
-    }
-    const table = defaultEchoWeights(resonator('lily'))
-    expect(energyOf('lily', echoes(4))).toBeLessThan(260)
-    expect(weights('lily', 4)).toEqual(table)
-    const spare = energyOf('lily', echoes(20)) - 260
-    expect(spare).toBeGreaterThan(0)
-    expect(weights('lily', 20)).toEqual({ ...table, energyRegen: table.energyRegen * (1 - spare / 100) })
-    // Verina's buffs don't grow with it
-    expect(weights('verina', 20)).toEqual(defaultEchoWeights(resonator('verina')))
   })
 })

@@ -160,15 +160,6 @@ export function statPriority(charId: string): StatPriority {
   return STAT_PRIORITIES[charId] ?? DEFAULT_PRIORITY
 }
 
-// The Energy Regen past which it does nothing more for a support's buffs, on the overview screen (team/buffs.ts; Mornye's kit adds 10)
-export const ENERGY_REGEN_FULL: Record<string, number> = {
-  'the-shorekeeper': 250,
-  'mornye': 250,
-  'lucielle': 260,
-  'lily': 260,
-  'suisui': 260,
-}
-
 // Supports are rated by their gear, not their own damage, which isn't why they're played
 export function isSupport(charId: string): boolean {
   return !statPriority(charId).crit
