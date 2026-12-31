@@ -43,6 +43,7 @@ import {
   damageScore,
   type DamageScoreInput,
   type DamageScoreParams,
+  SET_MARGIN,
 } from 'lib/games/shared/damageScore'
 import {
   damageShare,
@@ -76,6 +77,7 @@ export function genshinSubstatUpgrades(
 // average rolls, 2 on every substat and 20 placed, at most 2 per artifact whose main stat isn't that substat (12 less 2
 // per matching main); perfect is 45 max rolls (9 per artifact), at most 6 per artifact on one substat
 export const GENSHIN_SCORE_PARAMS: DamageScoreParams = {
+  setMargin: SET_MARGIN,
   benchmark: { goal: 40, free: 2, maxPerSub: 12, deductionPerMain: 2, pieceSubstats: 4 },
   perfect: { goal: 45, free: 0, maxPerSub: 30, deductionPerMain: 6, pieceSubstats: 4 },
 }

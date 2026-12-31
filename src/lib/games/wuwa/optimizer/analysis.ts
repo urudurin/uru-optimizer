@@ -13,6 +13,7 @@ import {
   damageScore,
   type DamageScoreInput,
   type DamageScoreParams,
+  SET_MARGIN,
 } from 'lib/games/shared/damageScore'
 import {
   damageShare,
@@ -86,6 +87,7 @@ export function wuwaSubstatUpgrades(character: CharacterState, echoes: Echo[], t
 // echo: the benchmark is 25 average rolls, 1 on every substat and 12 placed (our WuWa standard build, echoScore.ts
 // standardBenchmark); perfect is the same 25 at their top tier
 export const WUWA_SCORE_PARAMS: DamageScoreParams = {
+  setMargin: SET_MARGIN,
   benchmark: { goal: 25, free: 1, maxPerSub: 5, deductionPerMain: 0, pieceSubstats: 5 },
   perfect: { goal: 25, free: 0, maxPerSub: 5, deductionPerMain: 0, pieceSubstats: 5 },
 }

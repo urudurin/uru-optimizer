@@ -42,7 +42,15 @@ export type SimParams = {
 export type DamageScoreParams = {
   benchmark: SimParams,
   perfect: SimParams,
+  // The benchmark keeps the first set option (the variants come in the recommended order) unless another one's does more
+  // than this much better, as a share of its score. Without it the best one wins, however close
+  setMargin?: number,
 }
+
+// How far ahead a set has to be to count as better. Our damage model is off by a few percent (rotations, stacks and
+// uptimes are estimates), so anything closer is no reason to overrule the recommended order (the user, on Sandrone's
+// Epochal Advent 1% ahead of Disenchantment in Deep Shadow)
+export const SET_MARGIN = 0.05
 
 export type DamageScoreInput = {
   // Every stat a substat can be
@@ -169,31 +177,54 @@ const NO_ROLLS: SimParams = { goal: 0, free: 0, maxPerSub: 0, deductionPerMain: 
 // ones that do the most damage with the benchmark's rolls spread evenly over every substat (one calculation each)
 export const MAX_BENCHMARKED = 12
 
-function shortlist(candidates: DamageScoreInput[], params: SimParams, limit: number): number[] {
+// With a set margin every set needs a fair try: the best few of each are in too, or one that does more damage could fill
+// the whole list
+const PER_SET = 3
+
+function shortlist(candidates: DamageScoreInput[], params: SimParams, limit: number, perSet: number): number[] {
   if (candidates.length <= limit) return candidates.map((_, index) => index)
+  const taken = new Map<string | undefined, number>()
   return candidates
     .map((candidate, index) => {
       const even = Object.fromEntries(candidate.stats.map((stat) => [stat, params.goal / candidate.stats.length]))
       return { index, score: candidate.score(extraFor(candidate, even, 'average', params)) }
     })
     .sort((a, b) => b.score - a.score || a.index - b.index)
-    .slice(0, limit)
+    .filter(({ index }, place) => {
+      const { sets } = candidates[index]
+      const before = taken.get(sets) ?? 0
+      taken.set(sets, before + 1)
+      return place < limit || before < perSet
+    })
     .map(({ index }) => index)
 }
 
 // The candidate whose benchmark scores best, with that benchmark's rolls and the extra stats that make them
-export function bestBenchmark(candidates: DamageScoreInput[], params: SimParams, limit = MAX_BENCHMARKED) {
-  return finish(bestBenchmarkSteps(candidates, params, limit))
+// setMargin: see DamageScoreParams
+export function bestBenchmark(candidates: DamageScoreInput[], params: SimParams, limit = MAX_BENCHMARKED, setMargin?: number) {
+  return finish(bestBenchmarkSteps(candidates, params, limit, setMargin))
 }
 
 type BestBenchmark = Rolled & { index: number, extra: Record<string, number> }
 
-function* bestBenchmarkSteps(candidates: DamageScoreInput[], params: SimParams, limit: number): Generator<void, BestBenchmark | undefined> {
-  let best: (Rolled & { index: number }) | undefined
-  for (const index of shortlist(candidates, params, limit)) {
+function* bestBenchmarkSteps(
+  candidates: DamageScoreInput[],
+  params: SimParams,
+  limit: number,
+  setMargin?: number,
+): Generator<void, BestBenchmark | undefined> {
+  // Each set option's best, in the order the options come
+  const bySet = new Map<string | undefined, (Rolled & { index: number }) | undefined>()
+  const keyOf = (index: number) => (setMargin === undefined ? undefined : candidates[index].sets)
+  candidates.forEach((_, index) => bySet.set(keyOf(index), undefined))
+  for (const index of shortlist(candidates, params, limit, setMargin === undefined ? 0 : PER_SET)) {
     const benchmark = yield* rollSteps(candidates[index], params, 'average')
-    if (!best || benchmark.score > best.score) best = { index, ...benchmark }
+    const best = bySet.get(keyOf(index))
+    if (!best || benchmark.score > best.score) bySet.set(keyOf(index), { index, ...benchmark })
   }
+  const options = [...bySet.values()].filter((option) => option !== undefined)
+  const enough = Math.max(...options.map((option) => option.score)) / (1 + (setMargin ?? 0))
+  const best = options.find((option) => option.score >= enough)
   return best && { ...best, extra: extraFor(candidates[best.index], best.rolls, 'average', params) }
 }
 
@@ -205,7 +236,7 @@ export function benchmarkBuilds(input: DamageScoreInput, params: DamageScorePara
 
 function* benchmarkSteps(input: DamageScoreInput, params: DamageScoreParams, variants: DamageScoreInput[]): Generator<void, BenchmarkBuilds> {
   const candidates = variants.length > 0 ? variants : [input]
-  const { index, score, rolls } = (yield* bestBenchmarkSteps(candidates, params.benchmark, MAX_BENCHMARKED))!
+  const { index, score, rolls } = (yield* bestBenchmarkSteps(candidates, params.benchmark, MAX_BENCHMARKED, params.setMargin))!
   const candidate = candidates[index]
   const perfect = yield* rollSteps(candidate, params.perfect, 'max')
   const withExtra = (simulated: Rolled, kind: 'average' | 'max', sim: SimParams): SimulatedBuild => {
@@ -294,7 +325,7 @@ function scoreFrom(input: DamageScoreInput, score: number, damage: number, build
 // once the gear changes it no longer shows. A cache only, so it isn't in backups.
 
 // Scores worked out with other rules than today's (no version: before Dec 29 2026) don't show either
-export const SCORE_VERSION = 47
+export const SCORE_VERSION = 48
 
 type RememberedScores = Record<string, { version?: number, gear: string, percent: number, rating: string, ofBenchmark?: number }>
 

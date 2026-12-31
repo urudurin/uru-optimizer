@@ -8,7 +8,10 @@ import {
   genshinDamageSetup,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
-import { genshinBiggestFix } from 'lib/games/genshin/optimizer/scoreAnalysis'
+import {
+  genshinBiggestFix,
+  genshinScoreAnalysis,
+} from 'lib/games/genshin/optimizer/scoreAnalysis'
 import {
   defaultGenshinCharacter,
   genshinRoster,
@@ -33,6 +36,8 @@ import {
 const info = (name: string, element: string) => ({ name, element })
 const IMAGES = {
   characters: {},
+  weapons: {},
+  weaponInfo: {},
   artifacts: {},
   characterInfo: {
     Sandrone: info('Sandrone', 'Cryo'),
@@ -101,6 +106,26 @@ describe('the line under a score that says what to change', () => {
     const three = artifacts('critDmg').map((artifact, i) => (i < 3 ? artifact : { ...artifact, setId: 'TenacityOfTheMillelith' }))
     expect(genshinBiggestFix(sandrone, three, settings, roster, IMAGES)?.change?.label).toBe('4pc Disenchantment In Deep Shadow (you wear 3)')
     expect(genshinBiggestFix(sandrone, artifacts('critDmg'), settings, roster, IMAGES)?.change?.label ?? '').not.toMatch(/4pc/)
+  })
+
+  it('keeps the recommended set when another is only a little ahead (Anastasya: Epochal Advent first, the user)', () => {
+    const anastasya: GenshinCharacter = {
+      ...defaultGenshinCharacter('Anastasya', IMAGES),
+      element: 'Cryo',
+      weapon: { id: 'Silverdawn', name: 'Silverdawn', rarity: 5, level: 90, refinement: 1 },
+    }
+    const party = { characters: genshinRoster([anastasya], IMAGES), artifacts: [] as Artifact[] }
+    const analysisOf = (setId: string) => {
+      const pieces = artifacts('critDmg').map((artifact) => ({ ...artifact, setId }))
+      return genshinScoreAnalysis(anastasya, pieces, genshinScoringDefaults('Anastasya'), party, IMAGES)!
+    }
+    for (const worn of ['EpochalAdvent', 'DisenchantmentInDeepShadow']) {
+      const analysis = analysisOf(worn)
+      expect(analysis.builds.find((build) => build.key === 'benchmark')!.sets[0].id, worn).toBe('EpochalAdvent')
+      expect(analysis.set, worn).toBeUndefined()
+    }
+    // A set that does nothing for them is still worth leaving
+    expect(analysisOf('MaidenBeloved').set?.sets[0].id).toBe('EpochalAdvent')
   })
 
   it('says nothing of a change that still leaves the score at 0%', () => {

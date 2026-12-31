@@ -4,9 +4,10 @@ import {
 } from 'lib/games/shared/benchmarkVariants'
 import type { DamagePart } from 'lib/games/shared/damageBreakdown'
 import { damageByGroup } from 'lib/games/shared/damageBreakdown'
-import type {
-  DamageScore,
-  DamageScoreInput,
+import {
+  type DamageScore,
+  type DamageScoreInput,
+  SET_MARGIN,
 } from 'lib/games/shared/damageScore'
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import { NO_SET } from 'lib/games/shared/teammateOverrides'
@@ -58,7 +59,7 @@ export type ScoreAnalysis = {
   value: number,
   substats: Upgrade[],
   mains: Upgrade[],
-  // The benchmark's sets on the worn build, when they're better
+  // The benchmark's sets on the worn build, when they're clearly better (SET_MARGIN)
   set?: Upgrade & { sets: BuildColumn['sets'] },
   teammates?: TeammateUpgrades,
   builds: BuildColumn[],
@@ -197,8 +198,11 @@ function compareScore<Piece extends { setId: string }>(input: ScoreAnalysisInput
   let set: ScoreAnalysis['set']
   if (setsKey(chosen) !== setsKey(pieces)) {
     const swapped = pieces.map((piece, index) => (chosen[index] ? ops.withSet(piece, chosen[index].setId) : piece))
-    const row = upgrade('set', '', inputsFor([swapped])[0])
-    if (row.scoreChange > 0.1) set = { ...row, sets: countSets(swapped, input.setPieces) }
+    const other = inputsFor([swapped])[0]
+    const row = upgrade('set', '', other)
+    // DPS scores: a set has to be clearly better on these pieces too, not by less than the model can tell
+    const clear = input.kind === 'support' || other.score({}) >= value * (1 + SET_MARGIN)
+    if (row.scoreChange > 0.1 && clear) set = { ...row, sets: countSets(swapped, input.setPieces) }
   }
   return { worn, value, damage, chosen, upgrade, best, mains, set }
 }

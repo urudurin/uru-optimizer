@@ -3,6 +3,7 @@ import {
   benchmarkBuilds,
   damageScore,
   type DamageScoreInput,
+  SET_MARGIN,
   simulateBuild,
   simulateRolls,
 } from 'lib/games/shared/damageScore'
@@ -130,6 +131,22 @@ describe('benchmark variants (sets and mains the benchmark may have)', () => {
     expect(builds.perfect.score).toBeCloseTo(withVariants.perfect, 6)
     expect(Object.values(builds.benchmark.rolls).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(params.benchmark.goal)
     expect(builds.baseline.rolls).toEqual({ atk: 0, cr: 0, cd: 0, hp: 0 })
+  })
+
+  it('keeps the first set option unless another one is clearly better', () => {
+    const build = toyInput({ atk: 4, cr: 4, cd: 4 })
+    // The same build with everything it does multiplied
+    const option = (sets: string, times: number): DamageScoreInput => ({ ...build, sets, score: (extra) => build.score(extra) * times })
+    const chosen = (variants: DamageScoreInput[], setMargin?: number) => benchmarkBuilds(build, { ...params, setMargin }, variants).variant
+    const close = [option('first', 1), option('second', 1 + SET_MARGIN * 0.8)]
+    expect(chosen(close)).toBe(1)
+    expect(chosen(close, SET_MARGIN)).toBe(0)
+    expect(chosen([option('first', 1), option('second', 1 + SET_MARGIN * 1.2)], SET_MARGIN)).toBe(1)
+    // Of the same set, the best main stats, however close
+    expect(chosen([option('first', 1), option('first', 1.01), option('second', 1.04)], SET_MARGIN)).toBe(1)
+    // A set with more ways to build it doesn't crowd out the first one
+    const many = Array.from({ length: 30 }, (_, i) => option('second', 1.02 + i / 10000))
+    expect(chosen([option('first', 1), ...many], SET_MARGIN)).toBe(0)
   })
 
   it('tries every set option, the wearer\'s own sets and every main stat, never just the wearer\'s', () => {

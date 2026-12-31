@@ -14,6 +14,7 @@ import {
   damageScore,
   type DamageScoreInput,
   type DamageScoreParams,
+  SET_MARGIN,
 } from 'lib/games/shared/damageScore'
 import {
   simulationExtra,
@@ -71,6 +72,7 @@ export function zzzSubstatUpgrades(input: ComputeInput, sortBy: RankKey, damage?
 // matching main, as in HSR
 export const BENCHMARK_QUALITY = 0.8
 export const ZZZ_SCORE_PARAMS: DamageScoreParams = {
+  setMargin: SET_MARGIN,
   benchmark: { goal: 48, free: 2, maxPerSub: 30, deductionPerMain: 5, pieceSubstats: 4, diminish: { limit: 12, perMain: 2 } },
   perfect: { goal: 54, free: 0, maxPerSub: 36, deductionPerMain: 6, pieceSubstats: 4 },
 }
