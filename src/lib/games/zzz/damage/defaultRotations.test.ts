@@ -13,6 +13,8 @@ import {
 
 // Attributes of the Anomaly agents with anomaly lines (Remielle's go by her squadmates'), written out since tests don't load Enka's data
 const ANOMALY_ELEMENTS: Record<string, string> = {
+  // A Stun agent with anomaly hits of her own: Nangong Yu
+  '1511': 'Ether',
   '1091': 'Ice',
   '1171': 'Fire',
   '1181': 'Electric',

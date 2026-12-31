@@ -403,7 +403,8 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     ChainAttackWelcomeMat: 1,
     UltimateServiceStoppedForNumberDialed: 1,
   },
-  // Nangong Yu: Adorable Explosive Impact, whose second and third hits follow her EX Specials. Its last line needs Aria
+  // Nangong Yu: Adorable Explosive Impact, whose second and third hits follow her EX Specials. Its last line needs Aria. One Vibrato
+  // Abloom (one stun) and 2 Polarity Disorders are a guess
   '1511': {
     'BasicAttackShootingStarStep': 1,
     'BasicAttackAdorableExplosiveImpact:0': 1,
@@ -412,6 +413,8 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'EXSpecialAttackTheUnbearableWeightOfLove': 2,
     'ChainAttackCometGravity': 1,
     'UltimateMeteorShower': 1,
+    'anomaly:abloom:vibrato:Ether': 1,
+    'anomaly:polarity': 2,
   },
   // Norma: one En-Nah Barrage before the stun, held for 2s, and one on the stunned enemy. How often her turrets fire is a guess
   '1571': {

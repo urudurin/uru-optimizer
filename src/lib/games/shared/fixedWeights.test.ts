@@ -63,6 +63,14 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     expect(weights('1191', 'Attack')).toMatchObject({ [ZzzStats.ATK_P]: 0.75, [ZzzStats.ATK]: 0.3 })
   })
 
+  it('ZZZ Stun agents: CRIT Rate before CRIT DMG, but anomaly stats for Nangong Yu and ATK for Ju Fufu', () => {
+    const stun = (id: string) => substatWeights({ id, specialty: 'Stun' })
+    expect(stun('1141')).toMatchObject({ [ZzzStats.CRIT_RATE]: 1, [ZzzStats.CRIT_DMG]: 0.5, [ZzzStats.ATK_P]: 0.75 })
+    expect(stun('1361')).toMatchObject({ [ZzzStats.CRIT_RATE]: 1, [ZzzStats.CRIT_DMG]: 0.75 })
+    expect(stun('1511')).toMatchObject({ [ZzzStats.ANOMALY_PROFICIENCY]: 1, [ZzzStats.ATK_P]: 1, [ZzzStats.CRIT_RATE]: 0.25 })
+    expect(stun('1391')).toMatchObject({ [ZzzStats.ATK_P]: 1, [ZzzStats.CRIT_RATE]: 0.75 })
+  })
+
   it('Sandrone is compared with Disenchantment, not Epochal Advent (the user)', () => {
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets[0]).toEqual(['DisenchantmentInDeepShadow'])
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets.flat()).not.toContain('EpochalAdvent')

@@ -9,6 +9,7 @@ import {
   REVIEW_INTERVAL_DAYS,
   withKitMains,
   withPenSlot5,
+  withStunKitMains,
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
@@ -98,6 +99,17 @@ describe('presets', () => {
     expect(withKitMains('1341', changed)).toBe(changed)
     expect(withKitMains('1121', { mainStats: old })).toEqual({ mainStats: old })
     expect(withKitMains('1341', {})).toEqual({})
+    // Nangong Yu and Ju Fufu, later
+    const stun = { 4: ['CRIT Rate', 'CRIT DMG'], 5: ['Element DMG%', 'PEN Ratio', 'ATK%'], 6: ['Impact'] }
+    expect(withStunKitMains('1511', { mainStats: stun })).toEqual({
+      mainStats: { 4: ['Anomaly Proficiency'], 5: ['Element DMG%', 'PEN Ratio', 'ATK%'], 6: ['Anomaly Mastery', 'Impact'] },
+    })
+    expect(withStunKitMains('1391', { mainStats: { ...stun, 5: ['Element DMG%', 'ATK%'] } })).toEqual({
+      mainStats: { 4: ['CRIT Rate', 'CRIT DMG'], 5: ['ATK%', 'Element DMG%'], 6: ['Impact'] },
+    })
+    const picked = { mainStats: { ...stun, 6: ['ATK%'] } }
+    expect(withStunKitMains('1511', picked)).toBe(picked)
+    expect(withStunKitMains('1341', { mainStats: old })).toEqual({ mainStats: old })
   })
 
   it('adds PEN Ratio to a saved slot 5 filter on the old default only', () => {

@@ -143,6 +143,7 @@ import {
   type SetChoice,
   withKitMains,
   withPenSlot5,
+  withStunKitMains,
 } from 'lib/games/zzz/data/presets'
 import { zzzSampleData } from 'lib/games/zzz/data/sampleData'
 import { SETS } from 'lib/games/zzz/data/sets'
@@ -328,6 +329,7 @@ function migrateSaves() {
   migrateOptimizerSettings(SETTINGS_KEY, ENEMY_DEF_MIGRATION, (id, saved) => withPenSlot5(id, withoutOldEnemyDef(saved)))
   // Main stat lists of agents whose kit grows with another stat than their specialty's
   migrateOptimizerSettings(SETTINGS_KEY, 'kit-main-stats', withKitMains)
+  migrateOptimizerSettings(SETTINGS_KEY, 'stun-kit-main-stats', withStunKitMains)
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)

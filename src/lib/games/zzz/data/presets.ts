@@ -562,12 +562,38 @@ const KIT_DEFAULTS: Record<'HP' | 'ATK', SpecialtyDefault> = {
 }
 const KIT_STAT: Record<string, 'HP' | 'ATK'> = { '1271': 'ATK', '1341': 'HP', '1421': 'ATK', '1451': 'HP' }
 
+// Stun agents whose kit wants other stats than the usual Stun agent's (Dec 31 2026, our own, unverified)
+const STUN_KITS: Record<string, SpecialtyDefault> = {
+  // Ju Fufu: the squad's CRIT DMG grows with her ATK from 2,800 to 3,400
+  '1391': {
+    ...SPECIALTY_DEFAULTS.Stun,
+    mainStats: { ...SPECIALTY_DEFAULTS.Stun.mainStats, 5: [ZzzStats.ATK_P, ZzzStats.ELEMENT_DMG] },
+    substatPriority: [ZzzStats.ATK_P, ...CRIT_SUBS],
+  },
+  // Nangong Yu: her anomaly hits grow with Anomaly Proficiency, and she gets 1 Impact per point of Anomaly Mastery above 110: about
+  // 54 from an Anomaly Mastery main stat, 22 from an Impact one
+  '1511': {
+    ...SPECIALTY_DEFAULTS.Stun,
+    mainStats: {
+      4: [ZzzStats.ANOMALY_PROFICIENCY],
+      5: [ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO, ZzzStats.ATK_P],
+      6: [ZzzStats.ANOMALY_MASTERY, ZzzStats.IMPACT],
+    },
+    substatPriority: [ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK_P, ZzzStats.PEN],
+    thenBy: ['anomalyProficiency', 'atk'],
+  },
+}
+
+// Agents with other defaults than their specialty's
+const kitDefaults = (agentId: string): SpecialtyDefault | undefined => STUN_KITS[agentId] ?? (KIT_STAT[agentId] && KIT_DEFAULTS[KIT_STAT[agentId]])
+
 // Her DMG and Anomaly Mastery grow with Energy Regen: 8-26% ahead of Anomaly Mastery in slot 6 with anomaly buildup and Energy
 // estimated, and within about 1% of ATK% without
 const VELINA_ID = '1561'
 
 function genericPreset(agent: AgentData): SpecialtyDefault {
-  if (KIT_STAT[agent.id]) return KIT_DEFAULTS[KIT_STAT[agent.id]]
+  const kit = kitDefaults(agent.id)
+  if (kit) return kit
 
   // Specialties newer than this list (Armorer) start from the Attack one
   const usual = SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack
@@ -644,6 +670,9 @@ const OLD_KIT_MAINS: Record<string, SpecialtyDefault['mainStats']> = {
   '1341': SPECIALTY_DEFAULTS.Defense.mainStats,
   '1421': SPECIALTY_DEFAULTS.Defense.mainStats,
   '1451': SPECIALTY_DEFAULTS.Support.mainStats,
+  '1391': SPECIALTY_DEFAULTS.Stun.mainStats,
+  // PEN Ratio: withPenSlot5 has added it by then
+  '1511': { ...SPECIALTY_DEFAULTS.Stun.mainStats, 5: [ZzzStats.ELEMENT_DMG, ZzzStats.PEN_RATIO, ZzzStats.ATK_P] },
 }
 
 // Moves a saved optimizer's main stat filter off those defaults; a changed one stays
@@ -655,7 +684,12 @@ export function withKitMains(agentId: string, saved: Record<string, unknown>): R
     const picked = now[slot]
     return Array.isArray(picked) && picked.length === stats.length && stats.every((stat) => picked.includes(stat))
   })
-  return untouched ? { ...saved, mainStats: { ...now, ...KIT_DEFAULTS[KIT_STAT[agentId]].mainStats } } : saved
+  return untouched ? { ...saved, mainStats: { ...now, ...kitDefaults(agentId)?.mainStats } } : saved
+}
+
+// The same for the Stun agents that got their own later (withKitMains had already run by then)
+export function withStunKitMains(agentId: string, saved: Record<string, unknown>): Record<string, unknown> {
+  return STUN_KITS[agentId] ? withKitMains(agentId, saved) : saved
 }
 
 const GENERIC_SOURCE = 'Generic default for the specialty'
@@ -671,10 +705,12 @@ export function getPreset(agent: AgentData): BuildPreset {
     sets: squadSets ?? damageSets ?? [],
     notes: squadSets
       ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. ${
-        agent.specialty === 'Stun' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
+        agent.specialty === 'Stun' && agent.id !== '1511' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
       }${
         KIT_STAT[agent.id]
           ? `The main stats follow the kit: what it gives the squad grows with ${KIT_STAT[agent.id]}`
+          : STUN_KITS[agent.id]
+          ? 'The main stats follow the kit'
           : `The main stats are a generic ${agent.specialty} starting point`
       }`
       : damageSets

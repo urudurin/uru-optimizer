@@ -23,7 +23,8 @@ const HP_SUPPORT: Weights = { [HP_P]: 1 }
 
 const BY_SPECIALTY: Record<Specialty, Weights> = {
   Attack: CRIT_ATK,
-  Stun: CRIT_ATK,
+  // CRIT Rate first: King of the Summit gives the squad twice as much from 50%
+  Stun: { ...CRIT_ATK, [CRIT_DMG]: 0.5 },
   // No CRIT: only Miyabi among them wants it (the user)
   Anomaly: { [ANOMALY_PROFICIENCY]: 1, [ATK_P]: 0.75, [PEN]: 0.3 },
   Support: { [ATK_P]: 1, [ANOMALY_PROFICIENCY]: 0.6, [PEN]: 0.25 },
@@ -38,6 +39,14 @@ const BY_AGENT: Record<string, Weights> = {
   '1091': { ...CRIT_ATK, [ANOMALY_PROFICIENCY]: 0.3 },
   // Caesar: her shield grows with Impact, which no substat gives, so what her own hits use
   '1071': CRIT_ATK,
+  // Trigger, Dialyn, Roxy: their W-Engines and kits bring CRIT Rate, so CRIT DMG is worth more to them
+  '1361': { ...CRIT_ATK, [CRIT_DMG]: 0.75 },
+  '1481': { ...CRIT_ATK, [CRIT_DMG]: 0.75 },
+  '1621': { ...CRIT_ATK, [CRIT_DMG]: 0.75 },
+  // Ju Fufu: she gives the squad CRIT DMG for her ATK from 2,800 to 3,400
+  '1391': { [ATK_P]: 1, [CRIT_RATE]: 0.75, [CRIT_DMG]: 0.5, [PEN]: 0.3 },
+  // Nangong Yu: most of her own damage is Vibrato Abloom and Polarity Disorder, without CRIT
+  '1511': { [ANOMALY_PROFICIENCY]: 1, [ATK_P]: 1, [PEN]: 0.3, [CRIT_RATE]: 0.25, [CRIT_DMG]: 0.25 },
   // Remielle: Luminize takes nothing from her PEN
   '1581': { [ANOMALY_PROFICIENCY]: 1, [ATK_P]: 0.75 },
   // Sigrid: her kit gives CRIT Rate
