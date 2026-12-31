@@ -55,7 +55,7 @@ export type WuwaBuffContext = {
 // DMG Amplified for every hit or one kind, and enemy DEF ignore / RES shred, in percent: rotation damage only
 export type AmplifyKey = `amplify:${Exclude<AmplifyKind, 'none'>}`
 // echoDmg: Echo Skill DMG Bonus, rotation damage only. elementDmg: DMG Bonus for whatever element the receiver is (the game's All-Attribute DMG Bonus and plain DMG Bonus)
-export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg' | 'echoCritDmg' | 'tuneBreakBoost'
+export type WuwaDamageKey = AmplifyKey | 'defIgnore' | 'resShred' | 'elementDmg' | 'echoDmg' | 'echoCrit' | 'echoCritDmg' | 'tuneBreakBoost'
 
 export type WuwaTeamBuff = {
   id: string,
@@ -417,7 +417,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
   ],
   // Into the Dream Cradle: "Each stack increases the ATK of all Resonators in the team by 0.1% for every 1% of Lily's
   // Energy Regen exceeding 190%, up to 7%". Dreamland of Flowers, Silvered Dream: the same per stack of Unison Boon, for a
-  // Resonator who can trigger Unison Response. Its Echo Skill Crit isn't counted
+  // Resonator who can trigger Unison Response. Its Echo Skill Crit is for whoever is on the field
   'lily': [
     {
       id: 'dream-aroma',
@@ -437,10 +437,27 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
       confidence: 'sourced',
     },
+    {
+      id: 'silvered-dream-echo-crit',
+      label: 'Silvered Dream: Echo Skill Crit Rate from her Energy Regen (10% at 260%)',
+      stat: 'echoCrit',
+      toggle: { kind: 'switch', label: 'After her Outro with Sillage' },
+      value: (c) => (on(c) ? erAbove(c, 190, 70, 10) : 0),
+      confidence: 'sourced',
+    },
+    {
+      id: 'silvered-dream-echo-crit-dmg',
+      label: 'Silvered Dream: Echo Skill Crit DMG from her Energy Regen (20% at 260%)',
+      stat: 'echoCritDmg',
+      toggle: { kind: 'switch', label: 'After her Outro with Sillage' },
+      value: (c) => (on(c) ? erAbove(c, 190, 70, 20) : 0),
+      confidence: 'sourced',
+    },
   ],
   // Critical Protocol: "Increases the DEF of all nearby Resonators in the team within the High Syntony Field by 20%".
   // Mass-Energy Equivalence, Interfered Marker: "For every 1% of Mornye's Energy Regen exceeding 100%, their DMG is
-  // increased by 0.25%, up to 40%" (Blueprint's 10% Energy Regen added to her screen; counted as DMG Amplified)
+  // increased by 0.25%, up to 40%" (counted from 90%, since her computed stats don't have
+  // Blueprint's own 10% Energy Regen; counted as DMG Amplified)
   'mornye': [
     {
       id: 'high-syntony-field',
@@ -453,12 +470,13 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     {
       // 8s after each Tune Break: about 40% of the damage, since a rotation saves its big hits for it (our own estimate)
       id: 'interfered-marker-uptime',
-      label: 'Interfered Marker: DMG from her Energy Regen (40% at 260%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
+      label:
+        'Interfered Marker: DMG from her Energy Regen (40% at 250%, plus Blueprint\'s 10%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
       stat: 'amplify:all',
       toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
       offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id, [receiver, ...team]) || shiftsTuneStrain(id)),
       // Sequence 1: it lasts 150% longer
-      value: (c) => erAbove(c, 100, 160, 40) * Math.min(100, stacks(c) * (c.giver.sequence >= 1 ? 2.5 : 1)) / 100,
+      value: (c) => erAbove(c, 90, 160, 40) * Math.min(100, stacks(c) * (c.giver.sequence >= 1 ? 2.5 : 1)) / 100,
       confidence: 'unverified',
     },
   ],
@@ -479,7 +497,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Undulating Mist: ATK from her Energy Regen (50% at 260%), 6s after consuming Negative Status or Electro Rage stacks',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'They consume Negative Status stacks' },
-      offByDefault: true,
+      // Xuanling spends Havoc Bane, which sets off Ceaseless Landscape below too
+      offByDefault: (receiver) => receiver !== 'yangyang-xuanling',
       value: (c) => (on(c) ? erAbove(c, 200, 60, 50) : 0),
       confidence: 'sourced',
     },
@@ -599,6 +618,7 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'law-of-harmony': [
     {
       id: 'set-law-of-harmony',
+      wearerToo: true,
       label: 'Law of Harmony 3pc: Echo Skill DMG +4% for the team per different Echo Skill they cast, up to 4',
       stat: 'echoDmg',
       toggle: { kind: 'stacks', label: 'Stacks', max: 4, start: 1 },

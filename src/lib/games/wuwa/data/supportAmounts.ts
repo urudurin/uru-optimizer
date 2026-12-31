@@ -9,6 +9,8 @@ const heal = (stat: 'hp' | 'atk' | 'def', percent: number, flat: number): Suppor
 export const SUPPORT_AMOUNTS: Record<string, SupportAmount<'hp' | 'atk' | 'def'>[]> = {
   'verina': heal('atk', 29.75, 1188),
   'baizhi': heal('hp', 5.77, 1144),
+  // Heavy Attack - Twin Mountains
+  'buling': heal('atk', 135.2, 716),
   'youhu': heal('atk', 81.9, 1767),
   'the-shorekeeper': heal('hp', 5.97, 1313),
   'mornye': heal('def', 113.4, 427),

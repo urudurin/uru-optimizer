@@ -1333,7 +1333,7 @@ export function resolveWuwaCombat(
 // Full-set (5-piece, or 3 / 1 for the smaller sets) Sonata effects for the wearer, from the datamine's 3.7
 // phantomfetter text (EffectDescription with its parameters, Oct 31 2026). Only stat bonuses for the wearer are
 // modelled: effects that buff the team or the incoming Resonator are in team/buffs.ts SET_TEAM_BUFFS; those that add hits
-// (Midnight Veil) or raise the wearer's own Echo Skill DMG (Law of Harmony) are left out. Like the kits, conditions start met unless the effect
+// (Midnight Veil) are left out. Like the kits, conditions start met unless the effect
 // is situational (offByDefault) or the wearer's kit can't trigger it (damage/setTriggers.ts). They count per loadout only
 // when its set is complete (different echoes), and only when ranking by rotation damage
 const stackOf = (setting: boolean | number) => stacks(setting)
@@ -1497,9 +1497,16 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'law-of-harmony': [{
     id: 'set-law-of-harmony',
-    label: 'Law of Harmony 3pc: Heavy Attack DMG +30% for 4s after Echo Skill (its team Echo Skill DMG isn\'t counted)',
+    label: 'Law of Harmony 3pc: Heavy Attack DMG +30% for 4s after Echo Skill',
     toggle: { kind: 'switch', label: 'After Echo Skill' },
     bonus: () => ({ heavyDmg: 30 }),
+    confidence: 'sourced',
+  }, {
+    // One stack to start with, the main echo's, like the team's (team/buffs.ts)
+    id: 'set-law-of-harmony-echo',
+    label: 'Law of Harmony 3pc: Echo Skill DMG +4% per different Echo Skill cast, up to 4 (their teammates get it too)',
+    toggle: { kind: 'stacks', label: 'Different Echo Skills', max: 4, start: 1 },
+    bonus: ({ setting }) => ({ echoDmg: 4 * stackOf(setting) }),
     confidence: 'sourced',
   }],
   'flamewings-shadow': [{

@@ -56,7 +56,7 @@ describe('default rotations', () => {
     for (const id of IDS) {
       const { counts } = defaultRotation(id)
       const keys = Object.keys(counts)
-      expect(keys.filter((key) => /Dodge Counter|Tune Concord|Cripple Movement|tune:break/.test(key)), id).toEqual([])
+      expect(keys.filter((key) => /Dodge Counter|Tune Concord|tune:break/.test(key)), id).toEqual([])
       const response = characterHits(id).find((hit) => /^(Tune Rupture|Hack) Response/.test(hit.label))
       if (response) expect(counts[response.key], id).toBe(1)
       const intros = keys.filter((key) => key.startsWith('intro:')).reduce((sum, key) => sum + counts[key], 0)

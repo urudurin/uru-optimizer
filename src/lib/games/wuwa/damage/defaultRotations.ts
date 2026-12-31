@@ -185,6 +185,8 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     liberation: { 'Mk. 31 HMG': 5, 'Mk. 31 HMG 1st Enhancement': 5, 'Mk. 31 HMG 2nd Enhancement': 10, 'BOOM! Fireworks!': 1 },
     intro: { 'Yo, It\'s Big Boomin\' Time!': 1 },
     forte: { 'Hack Response - Meltdown': 1, 'Rat-tat-tat!: Huntress': 1, 'Bang-bang-bang!: Guts': 1 },
+    // 14s at 10 hits a second: the text gives no rate, so this is a guess
+    outro: { 'Preem Choom turret, per hit': 140 },
   },
   // Overshock held for Apex Resonance: the ground string twice, each hit with a Thunder Bane
   'rover-electro': {
@@ -469,14 +471,15 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     intro: INTRO,
     forte: { Chaoscleave: 1, Scatterbloom: 1 },
   },
-  // Up to Scarlet Coda, then Hecate for 24s with an Enhanced Attack after every two
+  // Up to Scarlet Coda, then Hecate for 24s with an Enhanced Attack after every two, and two more from her Outro Skill in Maestro (one
+  // Strings, one Winds)
   'phrolova': {
     normal: { ...stages('Stage', 1, 3, 2), 'Scarlet Coda': 1 },
     skill: { Skill: 2 },
     liberation: {
       ...stages('Basic Attack - Hecate Stage', 1, 2, 8),
-      'Enhanced Attack - Hecate: Strings': 3,
-      'Enhanced Attack - Hecate: Winds': 3,
+      'Enhanced Attack - Hecate: Strings': 4,
+      'Enhanced Attack - Hecate: Winds': 4,
       'Enhanced Attack - Hecate: Cadenza': 2,
       'Curtain Call': 1,
     },
@@ -548,7 +551,8 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Moby Jr. Coordinated Attack': 8,
     },
   },
-  // Algorithm Compaction up to Multithreading, which turns Netrunner into Old Net Deep Dive
+  // Algorithm Compaction up to Multithreading, which turns Netrunner into Old Net Deep Dive. 21 of her 24 RAM: Ping (2), Cyberware
+  // Malfunction and Breach Protocol (4 each, combatEffects.ts), Synapse Burnout (5) and Cripple Movement (6)
   'lucy': {
     normal: {
       ...stages('Basic Attack Stage', 1, 4),
@@ -562,7 +566,12 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
       'Resonance Skill - Pulse Interference': 1,
       'Resonance Skill - Deadlock': 1,
     },
-    liberation: { 'Resonance Liberation - Old Net Deep Dive: Override': 1, 'Spoofing Program: Ping': 1, 'Spoofing Program: Synapse Burnout': 1 },
+    liberation: {
+      'Resonance Liberation - Old Net Deep Dive: Override': 1,
+      'Spoofing Program: Ping': 1,
+      'Spoofing Program: Synapse Burnout': 1,
+      'Spoofing Program: Cripple Movement': 1,
+    },
     intro: { 'Intro Skill - Outdated Hallucination': 1 },
     forte: { 'Hack Response - Data Crash': 1 },
   },
