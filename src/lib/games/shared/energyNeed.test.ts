@@ -126,8 +126,28 @@ describe('Genshin Energy Recharge', () => {
     expect(battery).toBeLessThan(alone)
     expect(battery).toBeGreaterThan(150)
     expect(estimatedEnergyRecharge('Xiao', { ...rotation('Xiao'), counts: { 'skill:Skill DMG': 2 } }, [], true)).toBeUndefined()
+    // Flins's Thunderous Symphony costs 30 a cast, his full Burst 80
+    const flins = (counts: Record<string, number>) =>
+      estimatedEnergyRecharge('Flins', { ...rotation('Flins'), counts }, ['Sucrose', 'Bennett', 'Xingqiu'], true)
+    expect(flins({ 'burst:Thunderous Symphony DMG': 2, 'burst:Thunderous Symphony Additional DMG': 2 })).toBeLessThan(flins({ 'burst:Initial Skill DMG': 1 })!)
+    expect(flins({ 'burst:Thunderous Symphony DMG': 1 })).toBeUndefined()
     // Not in our particle table: no need of their own
     expect(estimatedEnergyRecharge('Anastasya', rotation('Anastasya'), [], true)).toBeUndefined()
+  })
+})
+
+describe('Genshin Energy Recharge of newer characters', () => {
+  // Around what theorycrafters ask for in the same kind of team
+  it.each([
+    ['Chiori', ['AratakiItto', 'Gorou', 'Zhongli'], 120, 150],
+    ['Illuga', ['Zibai', 'Linnea', 'Columbina'], 150, 180],
+    ['Dahlia', ['Xingqiu', 'Bennett', 'Sucrose'], 170, 230],
+    ['Durin', ['Bennett', 'Xingqiu', 'Sucrose'], 100, 150],
+  ])('%s', (id, team, low, high) => {
+    const { counts } = genshinMetadata(id, 0).rotation
+    const need = estimatedEnergyRecharge(id, { counts } as never, team, false)!
+    expect(need).toBeGreaterThanOrEqual(low)
+    expect(need).toBeLessThanOrEqual(high)
   })
 })
 

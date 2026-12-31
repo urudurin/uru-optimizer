@@ -10,9 +10,12 @@ import {
 // the particles the team makes. Costs are genshin-optimizer's (kitScalings.ts). The game's rules: a particle gives 3
 // energy to its own element, 1 to others and 2 when it has none, and a party of four gets 60% of that off the field.
 
-// Elemental Particles a character's Skill makes in about 20 seconds, as our default rotation uses it. Written down by
-// hand from general game knowledge, rounded and unverified (reviewed 2026-12-29). Characters missing here have no
-// target of their own until you type one on the Rotation card, and count as an average teammate
+// Elemental Particles a character's Skill makes in about 20 seconds, as our default rotation uses it, rounded. Per cast
+// they follow the KQM community's tests (Elemental Skill Particles Database, updated for 3.4, and its character guides,
+// read 2026-12-30); 3.5 to 5.8 characters mostly aren't in either and are our own estimates.
+// Missing, so without a target of their own until you type one on the Rotation card, and counted as an average teammate:
+// Nefer, Mitya, Valeriy, Vesna, Danica, Anastasya and the Pyro and Cryo Traveler (no source yet), and Varka (KQM advises
+// against Energy Recharge on him, since his Burst is mostly skipped)
 const PARTICLES: Record<string, number> = {
   KamisatoAyaka: 9,
   Jean: 5,
@@ -21,7 +24,7 @@ const PARTICLES: Record<string, number> = {
   Lisa: 5,
   TravelerAnemo: 7,
   TravelerGeo: 7,
-  TravelerElectro: 3,
+  TravelerElectro: 1,
   TravelerDendro: 5,
   TravelerHydro: 7,
   Barbara: 0,
@@ -36,14 +39,14 @@ const PARTICLES: Record<string, number> = {
   Xiao: 6,
   Ningguang: 3.5,
   Klee: 8,
-  Zhongli: 4,
-  Fischl: 10,
+  Zhongli: 5,
+  Fischl: 6.7,
   Bennett: 4.5,
   Tartaglia: 5,
   Noelle: 0,
   Qiqi: 0,
   Chongyun: 4,
-  Ganyu: 4,
+  Ganyu: 8,
   Albedo: 7,
   Diona: 4,
   Mona: 3.5,
@@ -62,26 +65,26 @@ const PARTICLES: Record<string, number> = {
   Gorou: 2,
   KujouSara: 3,
   AratakiItto: 3.5,
-  YaeMiko: 9,
-  ShikanoinHeizou: 5,
+  YaeMiko: 7,
+  ShikanoinHeizou: 6,
   Yelan: 4,
   Kirara: 3,
   Aloy: 5,
   Shenhe: 3,
   KukiShinobu: 4,
   KamisatoAyato: 5,
-  Collei: 5,
+  Collei: 6,
   Dori: 2,
   Tighnari: 3.5,
   Nilou: 4.5,
-  Cyno: 9,
+  Cyno: 7,
   Candace: 2,
   Nahida: 8,
-  Layla: 3,
-  Wanderer: 8,
+  Layla: 4,
+  Wanderer: 6,
   Faruzan: 2,
   Yaoyao: 4,
-  Alhaitham: 5,
+  Alhaitham: 7,
   Dehya: 3,
   Mika: 4,
   Kaveh: 4,
@@ -97,7 +100,7 @@ const PARTICLES: Record<string, number> = {
   Navia: 7,
   Gaming: 4,
   Xianyun: 5,
-  Chiori: 4,
+  Chiori: 6,
   Sigewinne: 4,
   Arlecchino: 5,
   Sethos: 4,
@@ -114,11 +117,47 @@ const PARTICLES: Record<string, number> = {
   YumemizukiMizuki: 4,
   Iansan: 4,
   Escoffier: 4,
+  // Newer characters: from KQM's guides
+  Flins: 5,
+  Dahlia: 3,
+  Durin: 4,
+  Zibai: 4,
+  Illuga: 4.5,
+  Lohen: 5,
+  Linnea: 6,
+  Prune: 5,
+  Sandrone: 4,
+  Alyosha: 5,
+  // Not stated there: our own estimates, set so the need fits the Energy Recharge those guides ask for
+  Varesa: 5,
+  Ifa: 4,
+  Ineffa: 6.5,
+  Lauma: 5.5,
+  Aino: 3,
+  Jahoda: 4,
+  Columbina: 4.5,
+  Nicole: 5,
+  Vodyanitsa: 4,
+  Odette: 5,
 }
 
-// Energy a kit gives back as is: Venti's Burst to himself, Raiden Shogun's to the whole team
-const OWN_REFUND: Record<string, number> = { Venti: 15, RaidenShogun: 24 }
+// Energy a kit gives back as is: Venti's Burst to himself, Raiden Shogun's to the whole team, Durin's
+// Skill to himself (talent level 9)
+const OWN_REFUND: Record<string, number> = { Venti: 15, RaidenShogun: 24, Durin: 30 }
 const TEAM_REFUND: Record<string, number> = { RaidenShogun: 24 }
+
+// Cheaper special Bursts: the line that stands for one cast, and what a cast costs (genshin-optimizer skillParam).
+// Rotations with the full Burst instead cost that
+const SPECIAL_BURSTS: Record<string, { line: string, cost: number }> = {
+  Flins: { line: 'burst:Thunderous Symphony DMG', cost: 30 },
+  Varesa: { line: 'burst:Volcano Kablam DMG', cost: 30 },
+}
+
+function burstCost(characterId: string, bursts: string[], counts: Record<string, number>): number | undefined {
+  const special = SPECIAL_BURSTS[characterId]
+  const specialOnly = special && bursts.every((key) => key.startsWith(special.line.replace(/ DMG$/, '')))
+  return specialOnly ? special.cost * (counts[special.line] ?? 1) : BURST_ENERGY_COST[characterId]
+}
 
 const SAME_ELEMENT = 3
 const OTHER_ELEMENT = 1
@@ -134,10 +173,10 @@ const TEAMMATES = 3
 type Mate = { particles: number, same: boolean, refund: number }
 
 export function estimatedEnergyRecharge(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
-  const cost = BURST_ENERGY_COST[characterId]
+  const bursts = Object.keys(rotation.counts).filter((key) => key.startsWith('burst:') && rotation.counts[key] > 0)
+  const cost = burstCost(characterId, bursts, rotation.counts)
   const own = PARTICLES[characterId]
-  const bursts = Object.entries(rotation.counts).some(([key, count]) => key.startsWith('burst:') && count > 0)
-  if (cost === undefined || own === undefined || !bursts) return undefined
+  if (cost === undefined || own === undefined || bursts.length === 0) return undefined
   const element = elementOfCharacter(characterId)
   // Empty slots: a teammate of the same element, then others
   const mates = Array.from({ length: TEAMMATES }, (_, i): Mate => {
