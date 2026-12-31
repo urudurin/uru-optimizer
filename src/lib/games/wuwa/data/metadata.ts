@@ -100,6 +100,8 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
       ? 'Default for Resonators not in our table: an ATK crit damage dealer'
       : priority.confidence === 'guide'
       ? 'Our own table (data/statPriorities.ts), from Kuro\'s guide site (wuwaguide.kurogames.com), cited per entry'
+      : priority.confidence === 'checked'
+      ? 'Our own table (data/statPriorities.ts), from our default rotation, compared with public guides'
       : 'Our own table (data/statPriorities.ts), from the in-game skill descriptions')
       + (listed ? '; main stats per cost from our own rule (data/metadata.ts mainStatsFor)' : '')
       + (sets.length > 0 ? '; sets from our own table (data/recommendations.ts), unverified' : ''),

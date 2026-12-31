@@ -73,6 +73,7 @@ function baseGenshinMetadata(characterId: string, constellation: number): Genshi
       : {}),
     source: (listed
       ? 'Our own table (data/statPriorities.ts), from the in-game talent descriptions'
+        + (priority.confidence === 'checked' ? ', compared with KQM\'s guides' : '')
       : 'Default for characters not in our table: an ATK crit damage dealer')
       + (recommended ? '; main stats, sets and team from our own data/recommendations.ts (unverified)' : ''),
     confidence: recommended ? 'unverified' : priority.confidence,

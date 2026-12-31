@@ -8,8 +8,8 @@
 // From a guide's priority line: stats before ATK% outrank it; Energy Regen right after ATK% is 0.5, after the DMG
 // bonuses 0.25; a guide that puts Energy Regen first (up to a threshold) gets more than the scaling stat.
 //
-// confidence: 'guide' = from Kuro's guide site; 'sourced' = read from the skill descriptions; 'unverified' = not
-// checked yet, review it.
+// confidence: 'guide' = from Kuro's guide site; 'sourced' = read from the skill descriptions; 'checked' = from our
+// own rotation numbers, then compared with several public guides; 'unverified' = not checked yet, review it.
 // Reviewed: 2026-12-29 (the 4.0 entries; the rest 2026-10-26)
 
 import type { SubstatKey } from 'lib/games/wuwa/types'
@@ -25,7 +25,7 @@ export type StatPriority = {
   er?: number,
   // Skill types most of their damage comes from, weighted 0.5 each
   dmgTypes?: DmgType[],
-  confidence: 'guide' | 'sourced' | 'unverified',
+  confidence: 'guide' | 'sourced' | 'checked' | 'unverified',
   // When it was last checked, if later than STAT_REVIEWED
   reviewed?: string,
 }
@@ -33,6 +33,7 @@ export type StatPriority = {
 export const STAT_REVIEWED = '2026-10-26'
 const REVIEWED_4_0 = '2026-12-29'
 const REVIEWED_ROLLS = '2026-12-30'
+const REVIEWED_GUIDES = '2026-12-31'
 
 export const DEFAULT_PRIORITY: StatPriority = { scaling: 'atk', crit: true, confidence: 'unverified' }
 
@@ -44,7 +45,7 @@ const dps = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriori
   ...extra,
 })
 const rolls = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriority =>
-  dps(dmgTypes, { confidence: 'unverified', reviewed: REVIEWED_ROLLS, ...extra })
+  dps(dmgTypes, { confidence: 'checked', reviewed: REVIEWED_GUIDES, ...extra })
 // Supports whose heals, shields and buffs don't crit
 const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
 const guide = (dmgTypes: DmgType[], extra: Partial<StatPriority> = {}): StatPriority => ({ ...dps(dmgTypes, extra), confidence: 'guide' })
@@ -86,32 +87,38 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'mornye': support('def', { er: 1.25, reviewed: REVIEWED_4_0 }),
 
   // Skill types by what one roll adds to our default rotation with the Default team, against Crit at 1: listed from about 0.3 up
-  // (Dec 30 2026). Before that these had no entry and were scored without any skill-type DMG
-  'aemeath': rolls(['libDmg']),
-  'augusta': rolls(['heavyDmg']),
+  // (Dec 30 2026). Before that these had no entry and were scored without any skill-type DMG. Compared Dec 31 2026 with
+  // the substat orders of several public guides per Resonator (search summaries, DATA-SOURCES.md), which agree on the skill
+  // types. Energy Regen, where they differ: 0.75 when most want a target met before ATK%, 0.5 when they're split
+  'aemeath': rolls(['libDmg'], { er: 0.5 }),
+  'augusta': rolls(['heavyDmg'], { er: 0.5 }),
   // ATK from Energy Regen above 150%
   'brant': rolls(['basicDmg'], { er: 0.85 }),
-  'cantarella': rolls(['basicDmg']),
-  'chisa': rolls(['libDmg']),
+  'cantarella': rolls(['basicDmg'], { er: 0.5 }),
+  'chisa': rolls(['libDmg'], { er: 0.75 }),
   'ciaccona': rolls(['libDmg'], { er: 0.5 }),
-  'denia': rolls(['libDmg']),
-  'galbrena': rolls(['heavyDmg']),
-  'iuno': rolls(['libDmg']),
-  'lucilla': rolls(['basicDmg']),
-  'lucy': rolls(['heavyDmg']),
-  'lumi': rolls(['basicDmg', 'libDmg']),
-  'lupa': rolls(['libDmg']),
-  'luuk-herssen': rolls(['basicDmg']),
-  'lynae': rolls(['basicDmg']),
-  'phrolova': rolls(['skillDmg']),
-  'qingxiao': rolls(['basicDmg']),
-  'qiuyuan': rolls(['heavyDmg']),
-  'rebecca': rolls(['basicDmg']),
-  'rover-electro': rolls(['skillDmg']),
-  // Mostly Echo Skill DMG, which no substat gives; Energy Regen adds to it up to 150%
-  'sigrika': rolls([], { er: 0.5 }),
+  'denia': rolls(['libDmg'], { er: 0.75 }),
+  'galbrena': rolls(['heavyDmg'], { er: 0.5 }),
+  'iuno': rolls(['libDmg'], { er: 0.75 }),
+  // Her Liberation costs no energy
+  'lucilla': rolls(['basicDmg'], { er: 0 }),
+  'lucy': rolls(['heavyDmg'], { er: 0.5 }),
+  'lumi': rolls(['basicDmg', 'libDmg'], { er: 0.75 }),
+  'lupa': rolls(['libDmg'], { er: 0.5 }),
+  'luuk-herssen': rolls(['basicDmg'], { er: 0.5 }),
+  'lynae': rolls(['basicDmg'], { er: 0.5 }),
+  // Her energy is fixed at 0, so Energy Regen does nothing
+  'phrolova': rolls(['skillDmg'], { er: 0 }),
+  // One guide has Heavy Attack DMG instead (Heaven's Reckoning), but most of our rotation is Basic Attack
+  'qingxiao': rolls(['basicDmg'], { er: 0.5 }),
+  'qiuyuan': rolls(['heavyDmg'], { er: 0.75 }),
+  'rebecca': rolls(['basicDmg'], { er: 0.5 }),
+  'rover-electro': rolls(['skillDmg'], { er: 0.5 }),
+  // Mostly Echo Skill DMG, which no substat gives; Energy Regen adds to it up to 150%, which guides
+  // want before ATK%
+  'sigrika': rolls([], { er: 0.85 }),
   // Heals and buffs the team; her heals grow with ATK
-  'buling': support('atk', { er: 1, reviewed: REVIEWED_ROLLS }),
+  'buling': support('atk', { er: 1, confidence: 'checked', reviewed: REVIEWED_GUIDES }),
 
   // From Kuro's guide site, quoting each guide's substat priority
   // role_id=1312 Suoming (Void Enigma): "Energy Regen >= 118% > Crit DMG / Crit Rate > ATK > Basic Attack DMG Bonus"

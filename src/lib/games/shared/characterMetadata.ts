@@ -8,7 +8,8 @@
 //
 // See ../hsr-workflow-review.md for the plan; step 1 moves today's tables in without changing what anything does.
 
-export type MetadataConfidence = 'confirmed' | 'guide' | 'sourced' | 'unverified'
+// 'checked': our own, then compared with public guides
+export type MetadataConfidence = 'confirmed' | 'guide' | 'sourced' | 'checked' | 'unverified'
 
 // A teammate in a curated scoring team (HSR SimulationMetadata.teammates): rank = Constellation / Mindscape / Sequence
 export type SimulationTeammate = {

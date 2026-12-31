@@ -438,7 +438,7 @@ const REST: Record<string, GenshinRecommendation> = {
   Odette: build(['atkPct'], ['atkPct', 'elementalMastery', 'cryoDmg'], CRIT, [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
 
   // Anemo
-  TravelerAnemo: build(['energyRecharge', 'atkPct'], ['anemoDmg'], CRIT, [['ViridescentVenerer']]),
+  TravelerAnemo: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
   Jean: build(['atkPct', 'energyRecharge'], ['atkPct', 'anemoDmg'], ['healingBonus', ...CRIT], [['ViridescentVenerer']]),
   Venti: build(['elementalMastery', 'atkPct', 'energyRecharge'], ['elementalMastery', 'anemoDmg'], ['elementalMastery', ...CRIT], [['ViridescentVenerer']]),
   Xiao: build(

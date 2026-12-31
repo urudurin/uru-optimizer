@@ -3,7 +3,7 @@
 // and whether crits matter, from the in-game talent descriptions. Our own table, edited by hand: never copied from guide
 // sites. Characters not listed are scored as ATK crit damage dealers.
 //
-// confidence: 'sourced' = read from the talent descriptions; 'unverified' = not checked against the game yet, review it.
+// confidence: 'sourced' = read from the talent descriptions; 'checked' = ours, then compared with guides; 'unverified' = not checked against the game yet, review it.
 // Reviewed: 2026-10-26 (needs the user's review)
 
 import type { GenshinStatKey } from 'lib/games/genshin/types'
@@ -18,7 +18,7 @@ export type StatPriority = {
   er?: number,
   // Elemental Mastery's weight for characters who scale on something else but react a lot
   em?: number,
-  confidence: 'sourced' | 'unverified',
+  confidence: 'sourced' | 'checked' | 'unverified',
 }
 
 export const STAT_REVIEWED = '2026-10-26'
@@ -28,6 +28,7 @@ export const DEFAULT_PRIORITY: StatPriority = { scaling: 'atk', crit: true, conf
 const atkCrit = (extra: Partial<StatPriority> = {}): StatPriority => ({ scaling: 'atk', crit: true, confidence: 'sourced', ...extra })
 const hpCrit = (extra: Partial<StatPriority> = {}): StatPriority => ({ scaling: 'hp', crit: true, confidence: 'sourced', ...extra })
 const defCrit = (extra: Partial<StatPriority> = {}): StatPriority => ({ scaling: 'def', crit: true, confidence: 'sourced', ...extra })
+const checked = (extra: Partial<StatPriority> = {}): StatPriority => atkCrit({ confidence: 'checked', ...extra })
 // Supports whose buffs, heals or shields don't crit
 const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
 
@@ -105,7 +106,8 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Yanfei: atkCrit({ em: 0.5 }),
   Diluc: atkCrit({ em: 0.5 }),
   Arlecchino: atkCrit({ em: 0.5 }),
-  Mavuika: atkCrit({ em: 0.5 }),
+  // Uses no energy
+  Mavuika: atkCrit({ er: 0, em: 0.5 }),
   Tartaglia: atkCrit({ em: 0.25 }),
   KamisatoAyato: atkCrit({ em: 0.25 }),
   // Her Lunar-Charged hits grow with it (KQM: CRIT, then ATK%, then Elemental Mastery)
@@ -151,40 +153,53 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Alyosha: atkCrit(),
   Vesna: atkCrit({ em: 0.5 }),
 
-  // Dec 30 2026, from the talent multipliers: all ATK and CRIT (they had no entry and fell back to the same thing without
-  // saying so). EM where the usual team Vaporizes, Melts, Aggravates or Spreads (damage/defaultReactions.ts)
-  KamisatoAyaka: atkCrit(),
-  TravelerAnemo: atkCrit({ er: 0.5 }),
-  TravelerGeo: atkCrit({ er: 0.5 }),
-  TravelerElectro: atkCrit({ er: 0.5 }),
-  TravelerDendro: atkCrit({ er: 0.5, em: 0.25 }),
-  TravelerHydro: atkCrit({ er: 0.5 }),
-  TravelerPyro: atkCrit({ er: 0.5, em: 0.25 }),
-  TravelerCryo: atkCrit({ er: 0.5 }),
-  Kaeya: atkCrit({ er: 0.5 }),
-  Razor: atkCrit(),
-  Amber: atkCrit({ em: 0.5 }),
-  Xiao: atkCrit({ er: 0.5 }),
-  Ningguang: atkCrit(),
-  Klee: atkCrit({ em: 0.5 }),
-  Chongyun: atkCrit({ em: 0.25 }),
-  Ganyu: atkCrit({ em: 0.5 }),
+  // From the talent multipliers (Dec 30 2026), then compared with what KQM's guides (keqingmains.com) rank first (Dec 31
+  // 2026, from search summaries of them, so not every page was read in full). Energy Recharge: 0.5 where the guide wants a
+  // target met before anything else, 0.75 where that target is about 170% or more
+  KamisatoAyaka: checked({ er: 0.5 }),
+  // Swirls are most of their damage: EM, then Energy Recharge, well before CRIT
+  TravelerAnemo: support('em', { er: 0.75, confidence: 'checked' }),
+  TravelerGeo: checked({ er: 0.5 }),
+  // A battery: Energy Recharge far ahead of CRIT, then EM, then ATK%
+  TravelerElectro: checked({ er: 1, em: 0.75 }),
+  // EM ahead of ATK%, most of all in Bloom and Quicken teams
+  TravelerDendro: checked({ er: 0.75, em: 0.75 }),
+  // As a damage dealer: the guide advises against giving up damage for a Burst this clunky. EM only when Vaporizing
+  TravelerHydro: checked({ em: 0.25 }),
+  TravelerPyro: checked({ er: 0.5, em: 0.5 }),
+  // No KQM guide found: general build sites, which put EM beside ATK% (Stellar-Conduct)
+  TravelerCryo: checked({ er: 0.5, em: 0.5, confidence: 'unverified' }),
+  Kaeya: checked({ er: 0.75 }),
+  Razor: checked({ er: 0.5 }),
+  // Her Melted Charged Shots want EM more than ATK%
+  Amber: checked({ er: 0.5, em: 0.85 }),
+  Xiao: checked({ er: 0.5 }),
+  Ningguang: checked({ er: 0.5 }),
+  Klee: checked({ er: 0.5, em: 0.5 }),
+  Chongyun: checked({ er: 0.5, em: 0.25 }),
+  // Between her two builds: EM comes first for Melt and does nothing in Freeze
+  Ganyu: checked({ em: 0.5 }),
   // Shields and heals, but her Physical hits are why she's played
-  Xinyan: atkCrit(),
-  Eula: atkCrit({ er: 0.5 }),
-  Aloy: atkCrit(),
-  Wanderer: atkCrit(),
-  Lynette: atkCrit({ er: 0.5 }),
-  Lyney: atkCrit({ em: 0.25 }),
-  Freminet: atkCrit(),
-  Wriothesley: atkCrit({ em: 0.25 }),
-  Navia: atkCrit(),
-  Clorinde: atkCrit({ em: 0.25 }),
-  Emilie: atkCrit(),
-  Kinich: atkCrit({ em: 0.25 }),
-  Chasca: atkCrit(),
-  Varesa: atkCrit(),
-  Skirk: atkCrit(),
+  Xinyan: checked({ er: 0.5 }),
+  Eula: checked({ er: 0.5 }),
+  Aloy: checked({ er: 0.5 }),
+  // Energy Recharge only from C2 on
+  Wanderer: checked(),
+  Lynette: checked({ er: 0.5 }),
+  // The guides say not to build EM on Lyney, Emilie or Kinich
+  Lyney: checked(),
+  Freminet: checked({ er: 0.5, em: 0.5 }),
+  Wriothesley: checked({ em: 0.5 }),
+  // Often better without Energy Recharge at C0
+  Navia: checked(),
+  Clorinde: checked({ er: 0.5, em: 0.25 }),
+  Emilie: checked(),
+  Kinich: checked(),
+  // EM last, when her shots Melt or Vaporize
+  Chasca: checked({ em: 0.25 }),
+  Varesa: checked({ er: 0.5 }),
+  // Uses no energy
+  Skirk: checked({ er: 0 }),
 }
 
 export function statPriority(characterId: string): StatPriority {
