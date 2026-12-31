@@ -34,6 +34,7 @@ import {
   zzzBuildScore,
 } from 'lib/games/zzz/optimizer/discWeights'
 import {
+  zzzBiggestFix,
   zzzPageScore,
   zzzScoreAnalysis,
 } from 'lib/games/zzz/optimizer/scoreAnalysis'
@@ -64,6 +65,12 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
 }) {
   const scoring = useScoringSetup('zzz', agent.id, zzzScoringDefaults(agent.id), zzzDamageDefaults(agent.id))
   const later = useScoresLater()
+  const { parts, simulation } = zzzMetadata(agent)
+  const fix = useMemoLater(
+    build.id,
+    () => (worn.length >= 6 && build.wEngineId ? zzzBiggestFix({ agent, wEngine, build }, worn, scoring.settings, { builds: roster, discs }) : undefined),
+    [agent, wEngine?.id, build, worn.map((disc) => disc.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, discs],
+  )
   if (worn.length < 6) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -90,10 +97,11 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       gearRating={isSupportAgent(agent) && page.value ? { score: gearScore, label: 'Disc score' } : undefined}
       noWeapon={build.wEngineId ? undefined : { weapon: 'W-Engine', gear: gearScore, gearLabel: 'Disc score' }}
       supportRating={page.value?.support}
+      fix={fix.waiting ? undefined : fix.value}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}
-      defaultText={(zzzMetadata(agent).simulation?.teammates.length ?? 0) > 0
+      defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended squad and rotation, with a standard build on each squadmate (Mindscape 0, level 60). Custom uses your own squadmates.'
         : typical
         ? `Default: no picked squad, but typical squad buffs (${typical}, our estimate).`

@@ -95,7 +95,8 @@ export type ScoreAnalysisInput<Piece> = {
   },
   // The substat that is CRIT Rate
   critRateStat: string,
-  teammates?: TeammateUpgrades,
+  // Worked out only for the whole analysis
+  teammates?: () => TeammateUpgrades,
   notes?: string[],
 }
 
@@ -109,8 +110,9 @@ function countSets(pieces: { setId: string }[], most = Infinity): BuildColumn['s
   )
 }
 
-export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>): ScoreAnalysis {
-  const { score, pieces, ops, mainOf, statLabel, inputsFor, view } = input
+// The worn build against the simulated ones, with every single change to a main stat and the benchmark's sets
+function compareScore<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>) {
+  const { score, pieces, ops, mainOf, statLabel, inputsFor } = input
   const { builds } = score
   const [worn] = inputsFor([pieces])
   const damageOf = (of: DamageScoreInput, extra: Record<string, number> = {}) => (of.damage ?? of.score)(extra)
@@ -134,8 +136,6 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
   }
   const best = (a: Upgrade, b: Upgrade) => b.scoreChange - a.scoreChange || b.gain - a.gain
 
-  const substats = worn.stats.map((stat) => upgrade(stat, statLabel(stat), worn, { [stat]: worn.roll(stat, 'average') })).sort(best)
-
   // One piece at a time with another main stat, at max level
   const swaps = new Map<string, { label: string, pieces: Piece[] }>()
   pieces.forEach((piece, index) => {
@@ -147,7 +147,7 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
       const key = `${slot}:${from}:${stat}`
       if (stat === from || swaps.has(key)) continue
       const next = [...pieces]
-      next[index] = ops.withMain(piece, stat)!
+      next[index] = (ops.swapMain ?? ops.withMain)(piece, stat)!
       swaps.set(key, { label: `${input.slotLabel(slot)}: ${statLabel(from)} ➔ ${statLabel(stat)}`, pieces: next })
     }
   })
@@ -162,6 +162,48 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
     const row = upgrade('set', '', inputsFor([swapped])[0])
     if (row.scoreChange > 0.1) set = { ...row, sets: countSets(swapped, input.setPieces) }
   }
+  return { worn, value, damage, chosen, upgrade, best, mains, set }
+}
+
+// The line under a score that says what to change first
+export type ScoreFix = {
+  // 'CRIT Rate reaches 119% in combat: what's above 100% does nothing'
+  waste?: string,
+  // 'Circlet: CRIT Rate ➔ CRIT DMG'
+  change?: { label: string, score: number },
+}
+
+// What has to be at stake for a line under the score: points of the score, and of CRIT Rate past 100%
+const FIX_POINTS = 5
+const FIX_CRIT = 5
+
+// The one change that helps the score most, a main stat or the benchmark's sets, and CRIT Rate the build wastes. The
+// whole list is on the analysis; undefined when nothing stands out
+export function biggestFix<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>, setName: (setId: string) => string): ScoreFix | undefined {
+  const { worn, value, mains, set } = compareScore(input)
+  const { critRateStat } = input
+  const critRate = input.view(input.pieces, {}).critRate ?? 0
+  const more = worn.stats.includes(critRateStat) ? worn.score({ [critRateStat]: worn.roll(critRateStat, 'average') }) : Infinity
+  const wasted = critRate >= 100 + FIX_CRIT && more <= value * (1 + EPSILON)
+  const [change] = [
+    ...mains.slice(0, 1),
+    ...(set ? [{ ...set, label: set.sets.map(({ id, count }) => `${count}pc ${setName(id)}`).join(' + ') }] : []),
+  ]
+    // Against the score as shown: a change that still leaves it at 0% is no fix to name
+    .filter((option) => option.score - input.score.percent >= FIX_POINTS).sort((a, b) => b.scoreChange - a.scoreChange)
+  if (!wasted && !change) return undefined
+  return {
+    ...(wasted ? { waste: `${input.statLabel(critRateStat)} reaches ${critRate.toFixed(0)}% in combat: what's above 100% does nothing` } : {}),
+    ...(change ? { change: { label: change.label, score: change.score } } : {}),
+  }
+}
+
+export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>): ScoreAnalysis {
+  const { score, pieces, ops, mainOf, statLabel, view } = input
+  const { builds } = score
+  const { worn, value, damage, chosen, upgrade, best, mains, set } = compareScore(input)
+  const substats = worn.stats.map((stat) => upgrade(stat, statLabel(stat), worn, { [stat]: worn.roll(stat, 'average') })).sort(best)
+  const teammates = input.teammates?.()
 
   const ownRolls = Object.fromEntries(worn.stats.map((stat) => [stat, (worn.actual[stat] ?? 0) / worn.roll(stat, 'average')]))
   const views = new Map<BuildColumn['key'], ReturnType<typeof view>>()
@@ -195,7 +237,7 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
     substats,
     mains,
     ...(set ? { set } : {}),
-    ...(input.teammates && input.teammates.bySet.length > 0 ? { teammates: input.teammates } : {}),
+    ...(teammates && teammates.bySet.length > 0 ? { teammates } : {}),
     ...(input.notes ? { notes: input.notes } : {}),
     builds: columns,
     // Not the energy a rotation needs, nor CRIT Rate that filled up to 100%

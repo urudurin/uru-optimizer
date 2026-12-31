@@ -37,7 +37,10 @@ import { setupPerSets } from 'lib/games/shared/benchmarkVariants'
 import { splitDamage } from 'lib/games/shared/damageBreakdown'
 import {
   analyseScore,
+  biggestFix,
   type ScoreAnalysis,
+  type ScoreAnalysisInput,
+  type ScoreFix,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
 import { supportScoreInputs } from 'lib/games/shared/supportScore'
@@ -74,6 +77,29 @@ export function genshinScoreAnalysis(
   roster: Roster,
   images: GenshinImages,
 ): ScoreAnalysis | undefined {
+  const input = analysisInput(character, worn, settings, roster, images)
+  return input && analyseScore(input)
+}
+
+// The line under the score (shared/scoreAnalysis.ts)
+export function genshinBiggestFix(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  settings: GenshinDamageSettings,
+  roster: Roster,
+  images: GenshinImages,
+): ScoreFix | undefined {
+  const input = analysisInput(character, worn, settings, roster, images)
+  return input && biggestFix(input, nameFromGoodKey)
+}
+
+function analysisInput(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  settings: GenshinDamageSettings,
+  roster: Roster,
+  images: GenshinImages,
+): ScoreAnalysisInput<Artifact> | undefined {
   const common = {
     pieces: worn,
     mainOf: (artifact: Artifact) => artifact.main.stat as string,
@@ -86,7 +112,7 @@ export function genshinScoreAnalysis(
   const supportInput = support && genshinSupportInput(character, worn)
   if (support && supportInput) {
     const metadata = genshinMetadata(character.id)
-    return analyseScore({
+    return {
       ...common,
       kind: 'support',
       score: support,
@@ -96,19 +122,17 @@ export function genshinScoreAnalysis(
       setPieces: 4,
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
       view: (pieces, extra) => ({ basic: genshinStatRows(character, supportInput.statsWith(pieces, extra)) }),
-    })
+    }
   }
 
   const { setup, setupFor, metadata, variants, target, score } = genshinPageScore(character, worn, settings, roster)
   if (!score) return undefined
-  const team = withStandardTeam(settings, roster)
-  const members = genshinOverrideMembers(character.id, settings.teammates, { ...team, images, setName: nameFromGoodKey })
   const fourPiece = fourPieceSetsOf(worn.map((a) => a.setId))[0]
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = genshinDamageSetup(character, { ...settings, teammateOverrides }, fourPiece, roster)
     return rotationDamage(computeGenshinStats(character, worn, {}, other.teamBuffs, other.combat).stats, other.damageSetup)
   }
-  return analyseScore({
+  return {
     ...common,
     kind: 'dps',
     score,
@@ -127,6 +151,10 @@ export function genshinScoreAnalysis(
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, team)),
-  })
+    teammates: () => {
+      const team = withStandardTeam(settings, roster)
+      const members = genshinOverrideMembers(character.id, settings.teammates, { ...team, images, setName: nameFromGoodKey })
+      return teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, team))
+    },
+  }
 }

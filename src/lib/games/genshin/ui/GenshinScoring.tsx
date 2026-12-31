@@ -15,6 +15,7 @@ import {
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import {
+  genshinBiggestFix,
   genshinPageScore,
   genshinScoreAnalysis,
 } from 'lib/games/genshin/optimizer/scoreAnalysis'
@@ -63,6 +64,15 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
     genshinDamageDefaults(character.id, character.constellation),
   )
   const later = useScoresLater()
+  const { parts, simulation } = genshinMetadata(character.id)
+  const fix = useMemoLater(
+    character.id,
+    () =>
+      hasTalentData(character.id) && worn.length >= 5 && character.weapon
+        ? genshinBiggestFix(character, worn, scoring.settings, { characters: roster, artifacts }, images)
+        : undefined,
+    [character, worn.map((artifact) => artifact.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, artifacts, images],
+  )
   if (!hasTalentData(character.id) || worn.length < 5) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -86,10 +96,11 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       gearRating={isSupport(character.id) && page.value ? { score: gearScore, label: 'Artifact score' } : undefined}
       noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
       supportRating={page.value?.support}
+      fix={fix.waiting ? undefined : fix.value}
       scoring={scoring}
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}
-      defaultText={(genshinMetadata(character.id).simulation?.teammates.length ?? 0) > 0
+      defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended team and rotation, with a standard build on each teammate (C0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}
       setup={

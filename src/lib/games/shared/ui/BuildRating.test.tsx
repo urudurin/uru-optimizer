@@ -32,6 +32,14 @@ describe('BuildRating without a weapon', () => {
   })
 })
 
+describe('BuildRating', () => {
+  it('leads with the score and grade, with the share of the benchmark under it', () => {
+    const html = renderToStaticMarkup(<BuildRating score={{ percent: 130.1, rating: 'WTF', ofBenchmark: 108.4 }} label={DPS_SCORE_LABEL} />)
+    expect(html).toContain('130.1% · WTF')
+    expect(html.indexOf('130.1% · WTF')).toBeLessThan(html.indexOf('108.4% of the benchmark'))
+  })
+})
+
 describe('CharacterBuildRating', () => {
   const show = (hasWeapon: boolean, support: GearScore | undefined) => {
     const kind = {

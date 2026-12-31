@@ -24,6 +24,7 @@ import {
   optimizerSettingsStore,
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
+import type { ScoreFix } from 'lib/games/shared/scoreAnalysis'
 import {
   customDefaults,
   type ScoringMode,
@@ -109,9 +110,23 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   }
 }
 
+// Main stats and sets aren't in the scores of the pieces, so good pieces can add up to a low score: this says why
+function FixLine({ fix: { waste, change }, label }: { fix: ScoreFix, label: string }) {
+  return (
+    <Stack gap={0} align='center' title='The DPS Benchmark tab has the whole list'>
+      {waste && <Text size='xs' c='yellow' ta='center'>{waste}</Text>}
+      {change && (
+        <Text size='xs' ta='center'>
+          {`Biggest fix: ${change.label}, for a ${label} of ${change.score.toFixed(1)}%`}
+        </Text>
+      )}
+    </Stack>
+  )
+}
+
 export type ScoringTeammate = { id: string, name: string, icon?: string }
 
-export function CharacterScoringPanel({ name, score, waiting, gearRating, supportRating, noWeapon, scoring, teammates, slots, defaultText, setup }: {
+export function CharacterScoringPanel({ name, score, waiting, gearRating, supportRating, noWeapon, fix, scoring, teammates, slots, defaultText, setup }: {
   name: string,
   // Undefined while the first one is worked out
   score: DamageScore | undefined,
@@ -123,6 +138,8 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
   supportRating?: SupportScore,
   // Set while the character has no weapon: shown instead of the DPS or support score
   noWeapon?: NoWeapon,
+  // What to change first (shared/scoreAnalysis.ts biggestFix); not shown under a gear score, which it isn't about
+  fix?: ScoreFix,
   // useScoringSetup's result (the setup's type doesn't matter here)
   scoring: Omit<ScoringSetup<unknown>, 'settings' | 'custom' | 'edit'>,
   teammates: ScoringTeammate[],
@@ -165,6 +182,7 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
           </>
         )
         : <BuildRating score={score} label={DPS_SCORE_LABEL} noWeapon={noWeapon} waiting={waiting} />}
+      {fix && !noWeapon && !waiting && (supportRating || !rating) && <FixLine fix={fix} label={supportRating ? 'support score' : 'DPS score'} />}
       <Text size='xs' c='dimmed' ta='center'>
         {score
           ? `Rotation damage ${formatNumber(Math.round(score.damage))}${

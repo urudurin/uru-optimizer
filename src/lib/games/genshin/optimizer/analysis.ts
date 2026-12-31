@@ -165,6 +165,14 @@ export function genshinPieceOps(metadata: CharacterMetadata<unknown>, plainSets 
   const element = elementOfCharacter(metadata.characterId)
   const elementSet = element && ELEMENT_SETS[element]
   const elementDmg = element && `${element.toLowerCase()}Dmg`
+  const withMain: PieceOps<Artifact>['withMain'] = (artifact, stat) => {
+    const value = MAX_MAIN_VALUE[stat as GenshinStatKey]
+    const legal = FIXED_MAIN[artifact.slot]
+      ? FIXED_MAIN[artifact.slot] === stat
+      : MAIN_STAT_OPTIONS[artifact.slot as MainStatSlot]?.includes(stat as GenshinStatKey)
+    if (value === undefined || !legal) return undefined
+    return { ...artifact, rarity: 5, level: 20, main: { stat: stat as GenshinStatKey, value } }
+  }
   return {
     slotOf: (artifact) => artifact.slot,
     // Everything but other elements' DMG
@@ -173,13 +181,17 @@ export function genshinPieceOps(metadata: CharacterMetadata<unknown>, plainSets 
         ? [FIXED_MAIN[slot]]
         : (MAIN_STAT_OPTIONS[slot as MainStatSlot] ?? []).filter((stat) => !stat.endsWith('Dmg') || ['critDmg', 'physicalDmg', elementDmg].includes(stat)),
     fallbackSets: elementSet && plainSets ? [[elementSet, 'GladiatorsFinale']] : [],
-    withMain: (artifact, stat) => {
-      const value = MAX_MAIN_VALUE[stat as GenshinStatKey]
-      const legal = FIXED_MAIN[artifact.slot]
-        ? FIXED_MAIN[artifact.slot] === stat
-        : MAIN_STAT_OPTIONS[artifact.slot as MainStatSlot]?.includes(stat as GenshinStatKey)
-      if (value === undefined || !legal) return undefined
-      return { ...artifact, rarity: 5, level: 20, main: { stat: stat as GenshinStatKey, value } }
+    withMain,
+    swapMain: (artifact, stat) => {
+      const next = withMain(artifact, stat)
+      const old = artifact.main.stat
+      return next && {
+        ...next,
+        substats: next.substats.flatMap((sub) => {
+          if (sub.stat !== stat) return sub
+          return SUBSTAT_STATS.includes(old) ? { ...sub, stat: old, value: sub.value / averageRoll(sub.stat) * averageRoll(old) } : []
+        }),
+      }
     },
     withSet: (artifact, setId) => ({ ...artifact, setId, setName: nameFromGoodKey(setId) }),
     setPattern: (option) => (option.length === 1 ? [4] : option.map(() => 2)),

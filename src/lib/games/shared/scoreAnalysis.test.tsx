@@ -19,6 +19,7 @@ import {
 } from 'lib/games/wuwa/echoStats'
 import { wuwaScoringDefaults } from 'lib/games/wuwa/optimizer/damageSetup'
 import {
+  wuwaBiggestFix,
   wuwaPageScore,
   wuwaScoreAnalysis,
 } from 'lib/games/wuwa/optimizer/scoreAnalysis'
@@ -137,6 +138,11 @@ describe('why a score is what it is', () => {
     // The swap it names gives the score it says
     const swapped = wuwaPageScore(aemeath, echoes('trailblazing-star', ['critDmg', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)
     expect(swapped.score!.percent).toBeCloseTo(over.mains[0].score, 1)
+
+    // The line under the score says the same in short
+    const fix = wuwaBiggestFix(aemeath, echoes('trailblazing-star', ['critRate', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)!
+    expect(fix.waste).toMatch(/^Crit Rate reaches 1\d\d% in combat/)
+    expect(fix.change).toEqual({ label: over.mains[0].label, score: over.mains[0].score })
   })
 
   it('offers the benchmark\'s sets when they beat the worn ones', () => {

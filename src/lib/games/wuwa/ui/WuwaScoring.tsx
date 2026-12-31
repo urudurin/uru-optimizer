@@ -27,6 +27,7 @@ import {
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { wuwaBuildWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import {
+  wuwaBiggestFix,
   wuwaPageScore,
   wuwaScoreAnalysis,
 } from 'lib/games/wuwa/optimizer/scoreAnalysis'
@@ -62,6 +63,15 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
 }) {
   const scoring = useScoringSetup('wuwa', character.charId, wuwaScoringDefaults(character.charId), wuwaDamageDefaults(character.charId))
   const later = useScoresLater()
+  const { parts, simulation } = wuwaMetadata(character.charId)
+  const fix = useMemoLater(
+    character.charId,
+    () =>
+      hasSkillData(character.charId) && worn.length > 0 && character.weaponId
+        ? wuwaBiggestFix(character, worn, scoring.settings, { characters: roster, echoes })
+        : undefined,
+    [character, worn.map((echo) => echo.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, echoes],
+  )
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -85,10 +95,11 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
       gearRating={isSupport(character.charId) && page.value ? { score: gearScore, label: 'Echo score' } : undefined}
       noWeapon={character.weaponId === undefined ? { weapon: 'weapon', gear: gearScore, gearLabel: 'Echo score' } : undefined}
       supportRating={page.value?.support}
+      fix={fix.waiting ? undefined : fix.value}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}
-      defaultText={(wuwaMetadata(character.charId).simulation?.teammates.length ?? 0) > 0
+      defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended team and rotation, with a standard build on each teammate (Sequence 0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}
       setup={

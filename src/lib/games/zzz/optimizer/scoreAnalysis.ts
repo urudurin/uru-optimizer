@@ -2,7 +2,10 @@ import { setupPerSets } from 'lib/games/shared/benchmarkVariants'
 import { splitDamage } from 'lib/games/shared/damageBreakdown'
 import {
   analyseScore,
+  biggestFix,
   type ScoreAnalysis,
+  type ScoreAnalysisInput,
+  type ScoreFix,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
 import { supportScoreInputs } from 'lib/games/shared/supportScore'
@@ -18,6 +21,7 @@ import type {
   WEngineData,
 } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   zzzBenchmarkMetadata,
@@ -82,6 +86,17 @@ const zzzPageSetup = ({ agent, build }: ScoredAgent, worn: Disc[], settings: Zzz
 
 // Why an agent's score is what it is (shared/scoreAnalysis.ts): the support score's for supports who have one
 export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysis | undefined {
+  const input = analysisInput(scored, worn, settings, roster)
+  return input && analyseScore(input)
+}
+
+// The line under the score (shared/scoreAnalysis.ts)
+export function zzzBiggestFix(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreFix | undefined {
+  const input = analysisInput(scored, worn, settings, roster)
+  return input && biggestFix(input, (setId) => SETS[setId]?.name ?? setId)
+}
+
+function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysisInput<Disc> | undefined {
   const { agent, build } = scored
   const metadata = zzzBenchmarkMetadata(worn, zzzMetadata(agent))
   const rows = (stats: FinalStats) => zzzStatRows(toDisplayStats(stats), agent.specialty)
@@ -97,7 +112,7 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
   const support = zzzSupportScore(build, worn)
   const supportInput = support && zzzSupportInput(build, worn)
   if (support && supportInput) {
-    return analyseScore({
+    return {
       ...common,
       kind: 'support',
       score: support,
@@ -106,18 +121,16 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
       setPieces: 4,
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
       view: (discs, extra) => ({ basic: rows(supportInput.statsWith(discs, extra)) }),
-    })
+    }
   }
 
   const { setup, setupFor, input, variants, score } = zzzPageScore(scored, worn, settings, roster)
   if (!score) return undefined
-  const squad = withStandardSquad(settings, roster)
-  const members = zzzOverrideMembers(agent.id, settings.teammates, squad.builds, squad.discs)
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = zzzPageSetup(scored, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeStats({ ...input, teamEffects: other.combatEffects }).stats, other.damageSetup)
   }
-  return analyseScore({
+  return {
     ...common,
     kind: 'dps',
     score,
@@ -138,6 +151,10 @@ export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: Zz
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, zzzTeammateChange(agent.id, settings, roster)),
-  })
+    teammates: () => {
+      const squad = withStandardSquad(settings, roster)
+      const members = zzzOverrideMembers(agent.id, settings.teammates, squad.builds, squad.discs)
+      return teammateSetUpgrades(members, settings.teammateOverrides, damageWith, zzzTeammateChange(agent.id, settings, roster))
+    },
+  }
 }

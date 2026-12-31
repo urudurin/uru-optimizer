@@ -151,6 +151,12 @@ export function zzzBenchmarkMetadata(discs: Disc[], metadata: CharacterMetadata<
 
 export function zzzPieceOps(metadata: CharacterMetadata<unknown>, plainSets = true): PieceOps<Disc> {
   const elementSet = ELEMENT_SETS[AGENTS[metadata.characterId]?.element ?? '']
+  const withMain: PieceOps<Disc>['withMain'] = (disc, stat) => {
+    const value = sMainValue(stat as ZzzStatsValues, 15)
+    const legal = FIXED_MAIN[disc.slot] ? FIXED_MAIN[disc.slot] === stat : MAIN_STATS_BY_SLOT[disc.slot as MainStatSlot]?.includes(stat as ZzzStatsValues)
+    if (value === undefined || !legal) return undefined
+    return { ...disc, rarity: 'S', level: 15, main: { stat: stat as ZzzStatsValues, value } }
+  }
   return {
     slotOf: (disc) => String(disc.slot),
     legalMains: (slot) =>
@@ -158,11 +164,14 @@ export function zzzPieceOps(metadata: CharacterMetadata<unknown>, plainSets = tr
         ? [FIXED_MAIN[slot]]
         : (MAIN_STATS_BY_SLOT[Number(slot) as MainStatSlot] ?? []),
     fallbackSets: plainSets ? ['woodpecker-electro', 'hormone-punk'].map((four) => (elementSet ? [four, elementSet] : [four])) : [],
-    withMain: (disc, stat) => {
-      const value = sMainValue(stat as ZzzStatsValues, 15)
-      const legal = FIXED_MAIN[disc.slot] ? FIXED_MAIN[disc.slot] === stat : MAIN_STATS_BY_SLOT[disc.slot as MainStatSlot]?.includes(stat as ZzzStatsValues)
-      if (value === undefined || !legal) return undefined
-      return { ...disc, rarity: 'S', level: 15, main: { stat: stat as ZzzStatsValues, value } }
+    withMain,
+    swapMain: (disc, stat) => {
+      const next = withMain(disc, stat)
+      const old = disc.main.stat
+      return next && {
+        ...next,
+        substats: next.substats.flatMap((sub) => (sub.stat !== stat ? sub : SUBSTAT_STATS.includes(old) ? { ...sub, stat: old } : [])),
+      }
     },
     withSet: (disc, setId) => ({ ...disc, setId, setName: SETS[setId]?.name ?? setId }),
     setPattern: (option) => (option.length === 1 ? [4] : [4, 2]),

@@ -20,7 +20,7 @@ export function toGoodKey(name: string): string {
 
 // "CrimsonWitchOfFlames" -> "Crimson Witch Of Flames", for keys no store file names
 export function nameFromGoodKey(key: string): string {
-  return key.replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+  return key.replace(/([a-z0-9])([A-Z])|([A-Z])(?=[A-Z][a-z])/g, (_, before, after, single) => (single ? `${single} ` : `${before} ${after}`))
 }
 
 // The Traveler has one GOOD key per element

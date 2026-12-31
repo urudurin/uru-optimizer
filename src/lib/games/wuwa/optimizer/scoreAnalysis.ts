@@ -1,7 +1,10 @@
 import { splitDamage } from 'lib/games/shared/damageBreakdown'
 import {
   analyseScore,
+  biggestFix,
   type ScoreAnalysis,
+  type ScoreAnalysisInput,
+  type ScoreFix,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
 import { supportScoreInputs } from 'lib/games/shared/supportScore'
@@ -16,6 +19,7 @@ import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   ECHO_DEFINITIONS,
   setOptionPieces,
+  SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import {
@@ -84,6 +88,22 @@ function partsOf(setup: DamageSetup, stats: WuwaStats) {
 
 // Why a Resonator's score is what it is (shared/scoreAnalysis.ts): the support score's for supports who have one
 export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], settings: WuwaDamageSettings, roster: Roster): ScoreAnalysis | undefined {
+  const input = analysisInput(character, worn, settings, roster)
+  return input && analyseScore(input)
+}
+
+// The line under the score (shared/scoreAnalysis.ts)
+export function wuwaBiggestFix(character: CharacterState, worn: Echo[], settings: WuwaDamageSettings, roster: Roster): ScoreFix | undefined {
+  const input = analysisInput(character, worn, settings, roster)
+  return input && biggestFix(input, (setId) => SONATA_SETS[setId]?.name ?? setId)
+}
+
+function analysisInput(
+  character: CharacterState,
+  worn: Echo[],
+  settings: WuwaDamageSettings,
+  roster: Roster,
+): ScoreAnalysisInput<Echo> | undefined {
   // The benchmark's loadouts are in cost order (analysis.ts withCosts)
   const pieces = [...worn].sort((a, b) => b.cost - a.cost)
   const { charId } = character
@@ -102,7 +122,7 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
   const support = wuwaSupportScore(character, worn)
   const supportInput = support && wuwaSupportInput(character, worn)
   if (support && supportInput) {
-    return analyseScore({
+    return {
       ...common,
       kind: 'support',
       score: support,
@@ -110,20 +130,18 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
       ops: wuwaPieceOps(metadata, false),
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
       view: (list, extra) => ({ basic: rows(supportInput.statsWith(list, extra)) }),
-    })
+    }
   }
 
   const { setup, target, bonusFor, benchmarkFor, variants, score } = wuwaPageScore(character, worn, settings, roster)
   if (!score) return undefined
-  const team = withStandardTeam(settings, roster)
-  const members = wuwaOverrideMembers(charId, settings.teammates, team.characters, team.echoes)
   const damageWith = (teammateOverrides: TeammateOverrides) => {
     const other = wuwaPageSetup(character, worn, { ...settings, teammateOverrides }, roster)
     return rotationDamage(computeWuwaStats(character, worn, withFullSets(other.combatBonus, worn, other.fullSetBonus)).stats, other.damageSetup)
   }
   const benchmarkEcho = score.builds.variant === undefined ? undefined : benchmarkFor(variants[score.builds.variant]).mainEcho
   const echoName = benchmarkEcho && benchmarkEcho !== worn[0]?.defId ? ECHO_DEFINITIONS[benchmarkEcho]?.name : undefined
-  return analyseScore({
+  return {
     ...common,
     ...(echoName ? { notes: [`The benchmark has ${echoName} in the main slot.`] } : {}),
     kind: 'dps',
@@ -142,8 +160,12 @@ export function wuwaScoreAnalysis(character: CharacterState, worn: Echo[], setti
         critRate: stats.critRate,
       }
     },
-    teammates: teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, team)),
-  })
+    teammates: () => {
+      const team = withStandardTeam(settings, roster)
+      const members = wuwaOverrideMembers(charId, settings.teammates, team.characters, team.echoes)
+      return teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, team))
+    },
+  }
 }
 
 // What a teammate's own damage gains or loses in another full set: their worn echoes as if they were of that set, with their

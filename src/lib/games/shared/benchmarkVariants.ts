@@ -15,6 +15,9 @@ export type PieceOps<Piece> = {
   legalMains: (slot: string) => string[],
   // The piece at max level with this main stat, or undefined when the slot can't have it
   withMain: (piece: Piece, stat: string) => Piece | undefined,
+  // The same for a piece compared as it is, substats included, in games where a substat can't be the main stat: a substat
+  // the new main stat rules out trades places with the old main stat, roll for roll (gone when that can't be a substat)
+  swapMain?: (piece: Piece, stat: string) => Piece | undefined,
   withSet: (piece: Piece, setId: string) => Piece,
   // How many pieces each set of an option takes (Genshin 4 or 2 + 2, ZZZ 4 + 2, WuWa the whole loadout)
   setPattern: (option: string[], pieces: number) => number[],
