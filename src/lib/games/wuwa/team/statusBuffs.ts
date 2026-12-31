@@ -1,6 +1,8 @@
 import {
+  annaInConcord,
   isStrainTeam,
   offTuneRate,
+  shiftsTuneRupture,
   shiftsTuneStrain,
 } from 'lib/games/wuwa/damage/setTriggers'
 import {
@@ -108,7 +110,10 @@ export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
     id: 'bloodbathed-tune',
     label: 'Bloodbathed: Tune Break Boost, 8 per 10% of their Off-Tune Buildup Rate above 100%, after they inflict her mode\'s Shifting',
     stat: 'tuneBreakBoost',
-    toggle: { kind: 'stacks', label: 'Tune Break Boost (0-40)', max: 40, start: 0 },
+    toggle: { kind: 'stacks', label: 'Tune Break Boost (0-40)', max: 40 },
+    // Only in Tune Rupture mode does anyone but Anna inflict it
+    offByDefault: (receiver, _, team) => !shiftsTuneRupture(receiver) || annaInConcord([receiver, ...team]),
+    startWith: (others) => Math.min(40, 0.8 * (offTuneRate(others) - 100)),
     value: (c) => (typeof c.setting === 'number' ? Math.min(40, c.setting) : 0),
     confidence: 'sourced',
   }],

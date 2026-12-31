@@ -1,5 +1,6 @@
 import type { AmplifyKind } from 'lib/games/wuwa/damage/damage'
 import {
+  annaInConcord,
   answersUnison,
   dealsEchoSkillDmg,
   gainsShields,
@@ -7,6 +8,7 @@ import {
   inflictsFusionBurst,
   inflictsHavocBane,
   inflictsNegativeStatus,
+  isFlareTeam,
   isStrainTeam,
   offTuneRate,
   shiftsHack,
@@ -322,7 +324,18 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: (c) => 4 * Math.min(10, stacks(c)),
     confidence: 'sourced',
   }],
-  'hsin': [UNISON_BOON],
+  // Tides of Succession: "if Rover: Electro is in the same team, when Rover: Electro casts Intro Skill - Thunderous Fury, both
+  // Hsin and Rover: Electro gain 20% Electro DMG Bonus for 30s"
+  'hsin': [UNISON_BOON, {
+    id: 'tides-rover',
+    label: 'Tides of Succession: Electro DMG for Rover: Electro after their Intro Skill (Resonance Mode - Electro Flare)',
+    stat: 'electroDmg',
+    element: 'electroDmg',
+    toggle: { kind: 'switch', label: 'Electro Flare mode' },
+    offByDefault: (receiver, _, team) => receiver !== 'rover-electro' || !isFlareTeam([receiver, ...team]),
+    value: (c) => (on(c) && c.receiver.charId === 'rover-electro' ? 20 : 0),
+    confidence: 'sourced',
+  }],
   // Myriad Omens' Mandate: a tapped Overshock that clears Electric Surge gives the team ATK +10% for 20s
   'rover-electro': [{
     id: 'myriad-omens',
@@ -418,7 +431,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Interfered Marker: DMG from her Energy Regen (40% at 260%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
       stat: 'amplify:all',
       toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
-      offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id) || shiftsTuneStrain(id)),
+      offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id, [receiver, ...team]) || shiftsTuneStrain(id)),
       value: (c) => erAbove(c, 100, 160, 40) * stacks(c) / 100,
       confidence: 'unverified',
     },
@@ -764,6 +777,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
       amplify: 'amplify:basic',
       value: 25,
       toggle: { kind: 'switch', label: 'Tune Concord mode Outro' },
+      offByDefault: (receiver, _, team) => !annaInConcord([receiver, ...team]),
     },
     {
       id: 'outro-rupture',
@@ -771,7 +785,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
       amplify: 'amplify:all',
       value: 25,
       toggle: { kind: 'switch', label: 'Tune Rupture mode, after Shifting' },
-      offByDefault: true,
+      offByDefault: (receiver, _, team) => !shiftsTuneRupture(receiver) || annaInConcord([receiver, ...team]),
     },
   ]),
   'lynae': incoming([
@@ -904,7 +918,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     amplify: 'amplify:all',
     value: 20,
     toggle: { kind: 'switch', label: 'This Resonator gets Unison' },
-    offByDefault: (receiver) => !gainsUnison(receiver),
+    offByDefault: (receiver, _, team) => !gainsUnison(receiver) || isFlareTeam([receiver, ...team]),
   }, {
     id: 'outro-flare',
     label: 'Herself a Thousand Lanterns: Electro DMG Amplified 20% (Resonance Mode - Electro Flare, instead of Shared Light)',
@@ -912,7 +926,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
     value: 20,
     element: 'electroDmg',
     toggle: { kind: 'switch', label: 'Electro Flare mode Outro' },
-    offByDefault: true,
+    offByDefault: (receiver, _, team) => !isFlareTeam([receiver, ...team]),
   }]),
   // Confession Enhancement: "reducing the Spectro RES of nearby targets by 10%"
   'phoebe': [{

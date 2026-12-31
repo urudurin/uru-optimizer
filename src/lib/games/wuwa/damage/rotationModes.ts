@@ -1,11 +1,18 @@
+import { hsinFlareSettings } from 'lib/games/wuwa/damage/combatEffects'
 import {
+  ANNA_CONCORD_LINE,
+  ANNA_RUPTURE_LINE,
   characterHits,
+  CONCORD_STACKS,
   defaultRotation,
+  hsinFlareRotation,
   type Rotation,
   rotationFrom,
 } from 'lib/games/wuwa/damage/damage'
 import { DEFAULT_ROTATIONS } from 'lib/games/wuwa/damage/defaultRotations'
 import {
+  annaInConcord,
+  bloodthirstPerRotation,
   offTuneRate,
   strainLimit,
 } from 'lib/games/wuwa/damage/setTriggers'
@@ -104,7 +111,7 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
       },
     ]
   },
-  hsin: () => [
+  hsin: (teammates) => [
     {
       id: 'unison',
       label: 'Unison',
@@ -113,6 +120,7 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
       combatSettings: {
         'hsin-tides-atk': true,
         'hsin-tides-electro': 0,
+        'hsin-tides-rover': false,
         'hsin-heart-of-thunder': 0,
         'hsin-s1-2': 2,
         'hsin-s3-2': true,
@@ -124,23 +132,8 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
       id: 'electro-flare',
       label: 'Electro Flare',
       description: 'Resonance Mode - Electro Flare: her stacks stay on the target, and what goes over the limit feeds Heartward by Moon',
-      rotation: {
-        counts: {
-          ...rotationFrom('hsin', { ...DEFAULT_ROTATIONS.hsin, intro: { 'Intro Skill - Answering Form DMG in Resonance Mode - Electro Flare': 1 } }),
-          'status:flare': 5,
-        },
-        statusStacks: { flare: 10 },
-      },
-      // About 22 stacks a rotation, all over the limit once the target is at it. Tides of Succession: 1 for herself
-      combatSettings: {
-        'hsin-tides-atk': false,
-        'hsin-tides-electro': 1,
-        'hsin-heart-of-thunder': 20,
-        'hsin-s1-2': 0,
-        'hsin-s3-2': false,
-        'hsin-s3-3': 0,
-        'hsin-s3-flare': true,
-      },
+      rotation: hsinFlareRotation(teammates),
+      combatSettings: hsinFlareSettings(teammates),
     },
   ],
   aemeath: () => {
@@ -211,6 +204,34 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
           'denia-s2-2': 0,
           'denia-s6-burst': false,
         },
+      },
+    ]
+  },
+  anna: (teammates) => {
+    const { counts } = defaultRotation('anna')
+    // Every mode sets the same toggles; the stacks are what one rotation gives her
+    const settings = (others: string[]) => {
+      const stacks = bloodthirstPerRotation(others)
+      return { 'anna-bloodthirst': stacks, 'anna-s6-2': stacks }
+    }
+    const others = teammates.filter((id) => id !== 'anna')
+    return [
+      {
+        id: 'tune-rupture',
+        label: 'Tune Rupture',
+        description: 'Resonance Mode - Tune Rupture: one big Tune Rupture Response',
+        rotation: standard('anna'),
+        combatSettings: settings(annaInConcord(others) ? [] : others),
+      },
+      {
+        id: 'tune-concord',
+        label: 'Tune Concord',
+        description: 'Resonance Mode - Tune Concord: five smaller responses that ignore DEF, and a better Outro for Basic Attacks',
+        rotation: {
+          counts: { ...Object.fromEntries(Object.entries(counts).filter(([key]) => key !== ANNA_RUPTURE_LINE)), [ANNA_CONCORD_LINE]: CONCORD_STACKS },
+          statusStacks: undefined,
+        },
+        combatSettings: settings(annaInConcord(others) ? others : []),
       },
     ]
   },

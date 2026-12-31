@@ -11,7 +11,10 @@ import type {
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import {
+  bloodthirstPerRotation,
+  inflictsElectroFlare,
   inflictsHavocBane,
+  isFlareTeam,
   isStrainTeam,
   NOT_TRIGGERED,
   offTuneRate,
@@ -117,6 +120,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       toggle: { kind: 'stacks', label: 'Electro Flare stacks', max: 2 },
       offByDefault: true,
       bonus: ({ setting }) => ({ electroDmg: 25 * stacks(setting) }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'hsin-tides-rover',
+      label: 'Tides of Succession: Electro DMG +20% for 30s after Rover: Electro\'s Intro Skill (Resonance Mode - Electro Flare)',
+      toggle: { kind: 'switch', label: 'Rover: Electro came in' },
+      offByDefault: true,
+      bonus: () => ({ electroDmg: 20 }),
       confidence: 'sourced',
     },
   ],
@@ -1185,6 +1196,19 @@ const HAVOC_BANE: WuwaCombatEffect = {
 const baneLimit = (charId: string, sequence: number, teammates: string[]) =>
   charId === 'yangyang-xuanling' && sequence >= 3 ? 6 : havocBaneLimit([charId, ...teammates])
 
+// Hsin's toggles in Resonance Mode - Electro Flare. Heart of Thunder: about 20 of her own stacks a rotation go over the limit,
+// Rover: Electro's Overshock adds 10 and Buling's Array about 20 (our own estimates)
+export const hsinFlareSettings = (teammates: string[]): Record<string, boolean | number> => ({
+  'hsin-tides-atk': false,
+  'hsin-tides-electro': Math.min(2, 1 + teammates.filter((id) => id !== 'hsin' && inflictsElectroFlare(id)).length),
+  'hsin-tides-rover': teammates.includes('rover-electro'),
+  'hsin-heart-of-thunder': 20 + (teammates.includes('rover-electro') ? 10 : 0) + (teammates.includes('buling') ? 20 : 0),
+  'hsin-s1-2': 0,
+  'hsin-s3-2': false,
+  'hsin-s3-3': 0,
+  'hsin-s3-flare': true,
+})
+
 // Cartethyia's stacks go as far as the target's Aero Erosion limit, which some teammates raise. The damage she adds per stack
 // starts at the stacks her default rotation keeps up, the ones her Liberation removes at the most it can
 function kitStarts(charId: string, sequence: number, teammates: string[]): Record<string, boolean | number> {
@@ -1196,6 +1220,12 @@ function kitStarts(charId: string, sequence: number, teammates: string[]): Recor
   }
   // Her Forte needs the stacks on the target, so it goes as far as they do
   if (charId === 'yangyang-xuanling') return { ...bane, 'xuanling-unbroken-vow': bane['havoc-bane'] }
+  if (charId === 'hsin' && isFlareTeam(team)) return { ...bane, ...hsinFlareSettings(teammates) }
+  if (charId === 'anna') {
+    // Her Sequence 3 gives 20 more. What she holds after one rotation, not the most she can (our own estimate)
+    const thirst = Math.min(100, bloodthirstPerRotation(teammates) + (sequence >= 3 ? 20 : 0))
+    return { ...bane, 'anna-bloodthirst': thirst, 'anna-s6-2': thirst }
+  }
   if (isStrainTeam(team)) {
     return {
       ...bane,

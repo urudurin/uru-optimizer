@@ -4,7 +4,11 @@ import {
   type DefaultRotationSpec,
 } from 'lib/games/wuwa/damage/defaultRotations'
 import { OUTRO_HITS } from 'lib/games/wuwa/damage/outroHits'
-import { isStrainTeam } from 'lib/games/wuwa/damage/setTriggers'
+import {
+  annaInConcord,
+  isFlareTeam,
+  isStrainTeam,
+} from 'lib/games/wuwa/damage/setTriggers'
 import {
   baseTuneBreakBoost,
   countsAsStatus,
@@ -15,6 +19,7 @@ import {
   type FixedKind,
   fixedKindOfLine,
   fixedLines,
+  flareLimit,
   isFixed,
   isStatus,
   STATUSES,
@@ -357,15 +362,35 @@ export function defaultRotation(charId: string, teammates: string[] = []): Rotat
   } else {
     for (const hit of hits) if (hit.section === 'skill' || hit.section === 'liberation') counts[hit.key] = 1
   }
+  if (charId === 'anna' && annaInConcord(teammates)) {
+    delete counts[ANNA_RUPTURE_LINE]
+    counts[ANNA_CONCORD_LINE] = CONCORD_STACKS
+  }
+  if (charId === 'hsin' && isFlareTeam([charId, ...teammates])) return { ...hsinFlareRotation(teammates), skillLevel: DEFAULT_SKILL_LEVEL }
   const statusStacks: Rotation['statusStacks'] = {}
   // Denia is in Resonance Mode - Tune Strain there, without Fusion Burst
   const statusLines = charId === 'denia' && isStrainTeam(teammates) ? {} : DEFAULT_STATUS_LINES[charId] ?? {}
   for (const [kind, line] of Object.entries(statusLines) as [StatusKind, { count: number, stacks: number }][]) {
     counts[`status:${kind}`] = line.count
-    statusStacks[kind] = defaultStacks(kind, line.stacks, teammates)
+    statusStacks[kind] = defaultStacks(kind, line.stacks, [charId, ...teammates])
   }
   return { counts, skillLevel: DEFAULT_SKILL_LEVEL, ...(Object.keys(statusStacks).length > 0 ? { statusStacks } : {}) }
 }
+
+// Resonance Mode - Tune Concord: a Tune Break puts 5 stacks of Tune Concord - Interfered on the target, and Anna responds once
+// to each, instead of the one Tune Rupture Response
+export const ANNA_RUPTURE_LINE = 'forte:Tune Rupture Response - Bloom of Voracity DMG'
+export const ANNA_CONCORD_LINE = 'forte:Tune Concord Response - Bloom of Voracity DMG'
+export const CONCORD_STACKS = 5
+
+// Hsin in Resonance Mode - Electro Flare: no Manifold Unison, and a tick every few seconds with the stacks at the limit
+export const hsinFlareRotation = (teammates: string[] = []): Pick<Rotation, 'counts' | 'statusStacks'> => ({
+  counts: {
+    ...rotationFrom('hsin', { ...DEFAULT_ROTATIONS.hsin, intro: { 'Intro Skill - Answering Form DMG in Resonance Mode - Electro Flare': 1 } }),
+    'status:flare': 5,
+  },
+  statusStacks: { flare: flareLimit(teammates) },
+})
 
 export const statusStacksOf = (rotation: Rotation, kind: StatusKind) => rotation.statusStacks?.[kind] ?? STATUSES[kind].stacks
 

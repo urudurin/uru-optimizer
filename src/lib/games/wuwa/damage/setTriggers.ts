@@ -72,7 +72,11 @@ const inflictsAnyStatus = (id: string) => [FRAZZLE_STACKS, FRAZZLE, HAVOC_BANE, 
 
 // Rover: Aero turns the statuses teammates put on the target into Aero Erosion
 const inflictsErosion = (id: string, team: string[]) => EROSION.has(id) || (id === 'rover-aero' && team.some(inflictsAnyStatus))
-const inflictsTuneState = (id: string) => TUNE_RUPTURE.has(id) || TUNE_STRAIN.has(id)
+// Anna has two Resonance Modes. Tune Rupture for her own damage and next to someone else who inflicts it; Tune Concord for
+// anyone else's team, since that Outro also amplifies their Basic Attacks
+export const annaInConcord = (others: string[]) => others.some((id) => id !== 'anna') && !others.some((id) => id === 'aemeath' || id === 'lynae')
+const inflictsRupture = (id: string, team: string[]) => TUNE_RUPTURE.has(id) && !(id === 'anna' && annaInConcord(team))
+const inflictsTuneState = (id: string, team: string[]) => inflictsRupture(id, team) || TUNE_STRAIN.has(id)
 
 // team: the Resonator's teammates, without themselves
 type Trigger = (id: string, team: string[]) => boolean
@@ -91,7 +95,7 @@ export const SET_TRIGGERS: Record<string, Trigger> = {
   'set-law-of-harmony': oneOf(ECHO_SKILL_CASTS),
   'set-flamewings-shadow': oneOf(ECHO_AND_HEAVY),
   'set-thread-of-severed-fate': oneOf(HAVOC_BANE),
-  'set-trailblazing-star': oneOf(FUSION_BURST, TUNE_RUPTURE),
+  'set-trailblazing-star': (id, team) => FUSION_BURST.has(id) || inflictsRupture(id, team),
   'set-chromatic-foam': oneOf(FUSION_BURST),
   'set-sound-of-true-name': oneOf(ECHO_SKILL_DMG),
   'set-wishes-of-quiet-snowfall-glacio': oneOf(GLACIO_CHAFE),
@@ -162,7 +166,7 @@ export const inflictsNegativeStatus = (id: string, team: string[]) =>
 export const inflictsHavocBane = (id: string) => HAVOC_BANE.has(id)
 export const inflictsFusionBurst = (id: string) => FUSION_BURST.has(id)
 // Who inflicts each "- Shifting" themselves
-export const shiftsTuneRupture = (id: string) => TUNE_RUPTURE.has(id)
+export const shiftsTuneRupture = (id: string, team: string[] = []) => inflictsRupture(id, team.filter((other) => other !== id))
 export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
 // The two whose own kit always plays Tune Strain: in their teams Denia and Lynae pick that Resonance Mode too, and Mornye
 // has something to respond to
@@ -174,6 +178,16 @@ export const strainLimit = (team: string[]) => 1 + new Set(team.filter((id) => A
 // Everyone's Off-Tune Buildup Rate, in percent: Mornye's Syntony Field and Lucielle's Reel-In Ready each
 // give the team 50% more
 export const offTuneRate = (team: string[]) => 100 + 50 * ['mornye', 'lucielle'].filter((id) => team.includes(id)).length
+// Who responds to Tune Rupture or Tune Concord - Interfered next to Anna, each time for 10 of her Bloodthirst (Rupture: once
+// every 8s; Concord: 2 for each of the 5 stacks)
+const ANSWERS_ANNA = { rupture: who('lynae', 'aemeath', 'mornye', 'lucielle'), concord: who('lucielle') }
+export const bloodthirstPerRotation = (others: string[]) => {
+  const answers = annaInConcord(others) ? ANSWERS_ANNA.concord : ANSWERS_ANNA.rupture
+  return 40 + 10 * (1 + others.filter((id) => answers.has(id)).length)
+}
+// Hsin plays Resonance Mode - Electro Flare with the others who inflict it, Unison with Suoming (or nobody)
+export const isFlareTeam = (team: string[]) =>
+  team.includes('hsin') && !team.includes('suoming') && team.some((id) => id === 'rover-electro' || id === 'buling')
 export const shiftsHack = (id: string) => HACK.has(id)
 
 // More of the lists above, for weapons' conditions (damage/weaponEffects.ts)

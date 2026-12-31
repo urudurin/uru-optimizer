@@ -121,7 +121,8 @@ describe('WuWa 4.0', () => {
   it('raises the named lines of Suisui, Hiyuki, Anna and Yangyang: Xuanling', () => {
     expect(gain('suisui', 'Awakening Spring')).toBeCloseTo(crit(90, 150) / crit(10, 150) * 3.4, 6)
     expect(gain('hiyuki', 'Foreclaiming: Blade Liberation', { 'hiyuki-snowforged-blade': 1 })).toBeCloseTo((994.05 + 795.24) / 994.05, 4)
-    expect(gain('anna', 'Resonance Skill - Voracity: Eclipse')).toBeCloseTo(3, 6)
+    // 2% for each of the 50 Bloodthirst a rotation gives her
+    expect(gain('anna', 'Resonance Skill - Voracity: Eclipse')).toBeCloseTo(2, 6)
     expect(gain('anna', 'Resonance Skill - Voracity: Evernight')).toBeCloseTo(1, 6)
     expect(gain('yangyang-xuanling', 'Basic Attack - Havoc in Bloom Stage 3')).toBeCloseTo(crit(10, 460) / crit(10, 150), 6)
   })

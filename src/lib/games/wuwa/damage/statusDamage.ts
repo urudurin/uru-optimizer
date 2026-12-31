@@ -1,3 +1,5 @@
+import { isFlareTeam } from 'lib/games/wuwa/damage/setTriggers'
+
 // Damage that doesn't start from a Resonator's ATK, HP or DEF: Negative Statuses (Spectro Frazzle, Aero Erosion, Fusion
 // Burst, Glacio Chafe / Glacio Bite, Electro Flare), Tune damage (Tune Break, Tune Rupture and Tune Concord Responses) and
 // Hack damage. One hit is
@@ -238,8 +240,16 @@ export const erosionLimit = (team: string[]) => ['rover-aero', 'chisa', 'suisui'
 export const HAVOC_BANE_DEF = 2
 export const havocBaneLimit = (team: string[]) => (team.includes('chisa') ? 6 : 3)
 
-// A status line's stacks in a default rotation: the 3 more Rover: Aero allows are kept up too (our own estimate)
-export const defaultStacks = (kind: StatusKind, stacks: number, team: string[]) => (kind === 'erosion' ? stacks + erosionLimit(team) - EROSION_LIMIT : stacks)
+// "Electro Flare and Electro Rage stack up to 10 times by default"; Chisa and Suisui each add 3, 16 at most
+export const flareLimit = (team: string[]) => 10 + 3 * ['chisa', 'suisui'].filter((id) => team.includes(id)).length
+
+// A status line's stacks in a default rotation, for the whole team: the 3 more Rover: Aero allows are kept up too (our own
+// estimate). Electro Flare stays at its limit for Buling, and for everyone while Hsin stops it from running down
+export function defaultStacks(kind: StatusKind, stacks: number, team: string[]): number {
+  if (kind === 'erosion') return stacks + erosionLimit(team) - EROSION_LIMIT
+  if (kind === 'flare' && (stacks >= 10 || isFlareTeam(team))) return flareLimit(team)
+  return stacks
+}
 
 // Status lines in the default rotations: how often they hit and at how many stacks. Our own estimates, unverified, reviewed
 // 2026-12-29, for the Resonator alone in the mode their default rotation is in. Not here (add them by hand): Phoebe
