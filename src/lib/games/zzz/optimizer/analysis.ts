@@ -25,7 +25,10 @@ import {
   rotationDamage,
 } from 'lib/games/zzz/damage/damage'
 import { AGENTS } from 'lib/games/zzz/data/agents'
-import { curatedMainStats } from 'lib/games/zzz/data/presets'
+import {
+  curatedMainStats,
+  suitsSlot6,
+} from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import {
   getSubstatValue,
@@ -135,11 +138,13 @@ export function zzzBenchmarkVariants(discs: Disc[], metadata: CharacterMetadata<
 export function zzzBenchmarkMetadata(discs: Disc[], metadata: CharacterMetadata<unknown>): CharacterMetadata<unknown> {
   const parts = { ...curatedMainStats(metadata) }
   let { simulation } = metadata
-  const slot6 = simulation?.parts[6] ?? metadata.parts[6]
-  // HSR's Energy Regen rope: an agent who may want Energy Regen in slot 6 and wears it is compared with one who does too
-  if (discs.some((disc) => disc.slot === 6 && disc.main.stat === ZzzStats.ENERGY_REGEN) && slot6?.includes(ZzzStats.ENERGY_REGEN)) {
-    parts[6] = [ZzzStats.ENERGY_REGEN]
-    if (simulation) simulation = { ...simulation, parts: { ...simulation.parts, 6: [ZzzStats.ENERGY_REGEN] } }
+  const listed = simulation?.parts[6] ?? metadata.parts[6] ?? []
+  const worn = discs.find((disc) => disc.slot === 6)?.main.stat
+  // As HSR's Energy Regen rope: an agent who wears a slot 6 stat that suits them but the damage doesn't count (Energy Regen,
+  // Impact, Anomaly Mastery) is compared with one who wears it too
+  if (worn && suitsSlot6(metadata.characterId, AGENTS[metadata.characterId]?.specialty, worn, listed)) {
+    parts[6] = [worn]
+    if (simulation) simulation = { ...simulation, parts: { ...simulation.parts, 6: [worn] } }
   }
   return { ...metadata, parts, simulation }
 }

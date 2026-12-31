@@ -32,6 +32,7 @@ import type {
 } from 'lib/games/wuwa/types'
 import { MIYABI } from 'lib/games/zzz/data/agents'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
+import { suitsSlot6 } from 'lib/games/zzz/data/presets'
 import { zzzBenchmarkVariants } from 'lib/games/zzz/optimizer/analysis'
 import { ZzzStats } from 'lib/games/zzz/types'
 import type { Disc } from 'lib/games/zzz/types'
@@ -151,7 +152,7 @@ describe('Genshin Energy Recharge of newer characters', () => {
   })
 })
 
-describe('ZZZ Energy Regen in slot 6', () => {
+describe('ZZZ slot 6 stats the damage doesn\'t count', () => {
   it('keeps the benchmark on it only when the agent may want it and wears it', () => {
     const discs = (main: string) =>
       [1, 2, 3, 4, 5, 6].map((slot) => ({
@@ -171,6 +172,21 @@ describe('ZZZ Energy Regen in slot 6', () => {
     expect(slot6(both, ZzzStats.ENERGY_REGEN)).toEqual([ZzzStats.ENERGY_REGEN])
     expect(slot6(both, ZzzStats.ATK_P)).toEqual(both)
     expect(slot6([ZzzStats.ATK_P], ZzzStats.ENERGY_REGEN)).toEqual([ZzzStats.ATK_P])
+    expect(slot6([ZzzStats.ANOMALY_MASTERY, ZzzStats.ATK_P], ZzzStats.ANOMALY_MASTERY)).toEqual([ZzzStats.ANOMALY_MASTERY])
+    expect(slot6([ZzzStats.IMPACT], ZzzStats.IMPACT)).toEqual([ZzzStats.IMPACT])
+    expect(slot6([ZzzStats.ATK_P], ZzzStats.IMPACT)).toEqual([ZzzStats.ATK_P])
+  })
+
+  it('counts what suits the kit or role as well as what is listed', () => {
+    expect(suitsSlot6('1411', 'Support', ZzzStats.ANOMALY_MASTERY, [ZzzStats.ENERGY_REGEN])).toBe(true)
+    // Nicole's kit doesn't use it
+    expect(suitsSlot6('1031', 'Support', ZzzStats.ANOMALY_MASTERY, [ZzzStats.ENERGY_REGEN])).toBe(false)
+    // Damage counts ATK%, so it never needs this
+    expect(suitsSlot6('1411', 'Support', ZzzStats.ATK_P, [ZzzStats.ATK_P])).toBe(false)
+    expect(suitsSlot6(MIYABI.id, MIYABI.specialty, ZzzStats.ENERGY_REGEN, [ZzzStats.ATK_P])).toBe(false)
+    // Zhao is a Defense agent: Energy Regen suits her role
+    expect(suitsSlot6('1341', 'Defense', ZzzStats.ENERGY_REGEN, [ZzzStats.DEF_P])).toBe(true)
+    expect(suitsSlot6('1341', 'Defense', ZzzStats.ANOMALY_MASTERY, [ZzzStats.DEF_P])).toBe(false)
   })
 })
 

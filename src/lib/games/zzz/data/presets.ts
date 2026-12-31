@@ -517,6 +517,27 @@ function genericPreset(agent: AgentData): SpecialtyDefault {
   return { ...preset, mainStats: { ...preset.mainStats, 5: [first, ZzzStats.PEN_RATIO, ...others] } }
 }
 
+// Slot 6 stats the damage numbers miss: Daze (Impact), how fast anomalies build up (Anomaly Mastery) and how often EX Specials
+// come (Energy Regen). Kits that grow with one our lists don't have for them: Yuzuha's squad buff and Nangong Yu's anomalies with
+// Anomaly Mastery, Orphie & Magus's ATK for the squad and Velina's DMG and Anomaly Mastery with Energy Regen
+const UNCOUNTED_SLOT6: ZzzStatsValues[] = [ZzzStats.IMPACT, ZzzStats.ANOMALY_MASTERY, ZzzStats.ENERGY_REGEN]
+const KIT_SLOT6: Record<string, ZzzStatsValues> = {
+  '1301': ZzzStats.ENERGY_REGEN,
+  '1411': ZzzStats.ANOMALY_MASTERY,
+  '1511': ZzzStats.ANOMALY_MASTERY,
+  '1561': ZzzStats.ENERGY_REGEN,
+}
+// Agents played for what their EX Specials do for the squad
+const ENERGY_SPECIALTIES: ReadonlySet<string> = new Set(['Support', 'Stun', 'Defense'])
+
+// Whether an agent wearing this in slot 6 is compared with a build that wears it too (optimizer/analysis.ts): one of those
+// stats, and it suits them. listed: the slot 6 stats of their preset
+export function suitsSlot6(agentId: string, specialty: string | undefined, stat: ZzzStatsValues, listed: string[]): boolean {
+  if (!UNCOUNTED_SLOT6.includes(stat)) return false
+  return listed.includes(stat) || KIT_SLOT6[agentId] === stat
+    || (stat === ZzzStats.ENERGY_REGEN && ENERGY_SPECIALTIES.has(specialty ?? ''))
+}
+
 // Slot 5 defaults from before they listed PEN Ratio (Anomaly agents' and Soldier 0 - Anby's already did): Element DMG and one more
 const OLD_SLOT5: Record<string, ZzzStatsValues[]> = {
   ...Object.fromEntries(
