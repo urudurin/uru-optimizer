@@ -4,6 +4,7 @@ import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import { SET_4PC_BUFFS } from 'lib/games/zzz/team/buffs'
 import {
   type Disc,
   type DiscSlot,
@@ -134,10 +135,11 @@ const ROLLS = 2
 function standardBuild(saved: ImportedBuild, agent: AgentData, taken: Set<string>): { build: ImportedBuild, discs: Disc[] } {
   const metadata = zzzMetadata(agent)
   const listed = STANDARD_BUILDS[agent.id]
-  // Two squadmates in one squad set would waste a buff, so the second wears their next choice
+  // Two squadmates in one squad set would waste a buff, so the second wears their next choice. A set that only helps its wearer can
+  // be on both
   const options = metadata.simulation?.sets ?? []
   const sets = options.find(([fourPiece]) => !taken.has(fourPiece)) ?? options[0] ?? []
-  if (sets[0]) taken.add(sets[0])
+  if (SET_4PC_BUFFS[sets[0]]) taken.add(sets[0])
   const wanted = listed?.substats ?? metadata.preset.substatPriority
   const discs = SLOTS.map((slot, i): Disc => {
     const setId = (i < 4 ? sets[0] : sets[1] ?? sets[0]) ?? ''
@@ -180,7 +182,7 @@ type SquadSettings = { teammates: string[], teammateOverrides: TeammateOverrides
 export function withStandardSquad<T extends { builds: ImportedBuild[], discs: Disc[] }>(settings: SquadSettings, roster: T): T {
   const { teammates, teammateOverrides, standardTeam } = settings
   if (!standardTeam || teammates.length === 0) return roster
-  const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []))
+  const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []).filter((setId) => SET_4PC_BUFFS[setId]))
   const standard = new Map<string, ReturnType<typeof standardBuild>>()
   for (const id of teammates) {
     const saved = roster.builds.find((build) => build.agentId === id)

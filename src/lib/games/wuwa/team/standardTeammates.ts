@@ -9,6 +9,7 @@ import {
   maxRoll,
 } from 'lib/games/wuwa/echoStats'
 import { standardSubstats } from 'lib/games/wuwa/stats/echoScore'
+import { SET_TEAM_BUFFS } from 'lib/games/wuwa/team/buffs'
 import {
   type CharacterState,
   type Cost,
@@ -74,10 +75,11 @@ const COSTS: Cost[] = [4, 3, 3, 1, 1]
 function standardBuild(saved: CharacterState, taken: Set<string>): { character: CharacterState, echoes: Echo[] } {
   const { charId } = saved
   const { parts, stats, simulation } = wuwaMetadata(charId)
-  // Two teammates in one set would waste its buff, so the second wears their next choice
+  // Two teammates in one team set would waste its buff, so the second wears their next choice. A set that only helps its wearer can
+  // be on both
   const options = simulation?.sets ?? []
-  const option = options.find(([first]) => !taken.has(first)) ?? options[0] ?? ['']
-  taken.add(option[0])
+  const option = options.find((sets) => !sets.some((setId) => taken.has(setId))) ?? options[0] ?? ['']
+  for (const setId of option) if (SET_TEAM_BUFFS[setId]) taken.add(setId)
   const sets = setOptionPieces(option, COSTS.length).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
   const substats = standardSubstats(stats)
   const echoes = COSTS.map((cost, i): Echo => ({
@@ -111,7 +113,7 @@ type TeamSettings = { teammates: string[], teammateOverrides: TeammateOverrides,
 export function withStandardTeam<T extends { characters: CharacterState[], echoes: Echo[] }>(settings: TeamSettings, roster: T): T {
   const { teammates, teammateOverrides, standardTeam } = settings
   if (!standardTeam || teammates.length === 0) return roster
-  const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []))
+  const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []).filter((setId) => SET_TEAM_BUFFS[setId]))
   const builds = new Map<string, ReturnType<typeof standardBuild>>()
   for (const id of teammates) {
     const saved = roster.characters.find((c) => c.charId === id)

@@ -7,6 +7,7 @@ import {
   SONATA_SETS,
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
+import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import {
@@ -24,6 +25,7 @@ import {
   wuwaRoster,
 } from 'lib/games/wuwa/state/roster'
 import { computeWuwaStats } from 'lib/games/wuwa/stats/computeStats'
+import { SET_TEAM_BUFFS } from 'lib/games/wuwa/team/buffs'
 import {
   STANDARD_WEAPONS,
   withStandardTeam,
@@ -94,6 +96,17 @@ describe('standard builds for the Default team', () => {
     })
     expect(new Set(sets).size).toBe(2)
     expect(withStandardTeam({ teammates: healers, teammateOverrides: {}, standardTeam: false }, roster)).toBe(roster)
+  })
+
+  it('lets two teammates wear a set that only helps its wearer', () => {
+    const [first] = wuwaMetadata('carlotta').simulation!.sets
+    expect(first.some((setId) => SET_TEAM_BUFFS[setId])).toBe(false)
+    const { echoes } = withStandardTeam({
+      teammates: ['the-shorekeeper', 'carlotta'],
+      teammateOverrides: { 'the-shorekeeper': { fourPiece: first[0] } },
+      standardTeam: true,
+    }, { characters: wuwaRoster([]), echoes: noEchoes })
+    expect(echoes.filter((echo) => echo.id.startsWith('standard-carlotta-') && echo.setId === first[0]).length).toBeGreaterThan(0)
   })
 
   it('scores Rover (Aero) by their healing, with the user\'s team', () => {

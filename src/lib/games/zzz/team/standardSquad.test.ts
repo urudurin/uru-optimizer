@@ -114,6 +114,17 @@ describe('standard builds for the Default squad', () => {
     expect(withStandardSquad({ teammates: [ASTRA], teammateOverrides: {}, standardTeam: false }, roster)).toBe(roster)
   })
 
+  it('lets two squadmates wear a set that only helps its wearer', () => {
+    // Yanagi's first choice, which gives the squad nothing
+    const [first] = zzzMetadata(AGENTS[YANAGI]).simulation!.sets
+    const { discs } = withStandardSquad({
+      teammates: [ASTRA, YANAGI],
+      teammateOverrides: { [ASTRA]: { fourPiece: first[0] } },
+      standardTeam: true,
+    }, { builds: zzzRoster([]), discs: [] as Disc[] })
+    expect(discs.filter((disc) => disc.id.startsWith(`standard-${YANAGI}-`) && disc.setId === first[0])).toHaveLength(4)
+  })
+
   it('knows what another set changes for a standard squadmate', () => {
     const change = zzzTeammateChange(MIYABI.id, zzzScoringDefaults(MIYABI.id), { builds: zzzRoster([]), discs: [] })
     expect(change(ASTRA, 'astral-voice')).toBeTypeOf('number')
