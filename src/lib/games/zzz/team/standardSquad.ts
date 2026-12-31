@@ -138,7 +138,7 @@ function standardBuild(saved: ImportedBuild, agent: AgentData, taken: Set<string
   const options = metadata.simulation?.sets ?? []
   const sets = options.find(([fourPiece]) => !taken.has(fourPiece)) ?? options[0] ?? []
   if (sets[0]) taken.add(sets[0])
-  const wanted = listed?.substats ?? Object.keys(metadata.stats).sort((a, b) => metadata.stats[b] - metadata.stats[a]) as ZzzStatsValues[]
+  const wanted = listed?.substats ?? metadata.preset.substatPriority
   const discs = SLOTS.map((slot, i): Disc => {
     const setId = (i < 4 ? sets[0] : sets[1] ?? sets[0]) ?? ''
     const main = FIXED_MAIN[slot] ?? listed?.mains?.[slot as MainStatSlot] ?? (metadata.parts[slot]?.[0] as ZzzStatsValues | undefined) ?? ZzzStats.ATK_P

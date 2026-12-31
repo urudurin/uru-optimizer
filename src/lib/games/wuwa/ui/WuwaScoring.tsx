@@ -25,14 +25,16 @@ import {
   wuwaDamageDefaults,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
-import { wuwaBuildWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import {
   wuwaBiggestFix,
   wuwaPageScore,
   wuwaScoreAnalysis,
 } from 'lib/games/wuwa/optimizer/scoreAnalysis'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
-import { wuwaBuildScore } from 'lib/games/wuwa/stats/echoScore'
+import {
+  wuwaBuildScore,
+  wuwaEchoWeights,
+} from 'lib/games/wuwa/stats/echoScore'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
 import {
   type StatKey,
@@ -84,7 +86,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!score && !page.waiting) return <>{fallback}</>
 
   const name = characterName(character.charId)
-  const gearScore = wuwaBuildScore(character, worn, wuwaBuildWeights(character, { characters: roster, echoes }))
+  const gearScore = wuwaBuildScore(character, worn, wuwaEchoWeights(character))
   const teammateOptions = roster.filter((c) => c.charId !== character.charId).map((c) => ({ value: c.charId, label: characterName(c.charId) }))
 
   return (

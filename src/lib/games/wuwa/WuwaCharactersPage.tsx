@@ -4,11 +4,11 @@ import {
   Stack,
   Text,
 } from '@mantine/core'
+import { useBuildWeightsVersion } from 'lib/games/shared/buildWeights'
 import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
-import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
@@ -43,10 +43,6 @@ import {
   maxRoll,
   SUBSTAT_KEYS,
 } from 'lib/games/wuwa/echoStats'
-import {
-  defaultBuildEchoWeights,
-  wuwaBuildWeights,
-} from 'lib/games/wuwa/optimizer/echoWeights'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
@@ -56,9 +52,11 @@ import {
 } from 'lib/games/wuwa/stats/computeStats'
 import { echoEstimate } from 'lib/games/wuwa/stats/echoFarming'
 import {
+  defaultEchoWeights,
   echoPotential,
   scoreEcho,
   wuwaBuildScore,
+  wuwaEchoWeights,
 } from 'lib/games/wuwa/stats/echoScore'
 import {
   type CharacterState,
@@ -160,7 +158,7 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   ownerLabel: (character) => characterName(character.charId),
   wornBy: (character, byId) => character.echoIds.flatMap((id) => (id ? byId.get(id) ?? [] : [])),
   setNameOf: (echo) => SONATA_SETS[echo.setId]?.name ?? echo.setId,
-  buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaBuildWeights(character, currentRoster())),
+  buildScore: (character, worn) => wuwaBuildScore(character, worn, wuwaEchoWeights(character)),
   buildScoreLabel: 'Echo score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weaponId !== undefined,
@@ -168,8 +166,8 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   supportScore: wuwaSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_KEYS.map((stat) => ({ value: stat, label: statLabel(stat) })),
-    current: wuwaBuildWeights(character, currentRoster()),
-    defaults: defaultBuildEchoWeights(character, currentRoster()),
+    current: wuwaEchoWeights(character),
+    defaults: defaultEchoWeights(character),
   }),
   switchGear: (a, b) => useWuwaStore.getState().switchGear(a, b),
   unequipOwner: (id) => useWuwaStore.getState().unequipOwner(id),
@@ -191,8 +189,8 @@ function SavedResonator({ character, images }: { character: CharacterState, imag
 
   const echoById = useMemo(() => new Map(echoes.map((echo) => [echo.id, echo])), [echoes])
   const loadout = WUWA_CHARACTER_KIND.wornBy(character, echoById)
-  // Scored for this Resonator in this loadout, see optimizer/echoWeights.ts
-  const echoWeights = wuwaBuildWeights(character, { characters: roster, echoes })
+  // Scored for this Resonator in this loadout, see stats/echoScore.ts
+  const echoWeights = wuwaEchoWeights(character)
   const { stats, warnings } = computeWuwaStats(character, loadout)
   const shown = toDisplayStats(stats)
   const element = CHARACTER_INFO[character.charId]?.element

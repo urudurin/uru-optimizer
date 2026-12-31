@@ -14,16 +14,14 @@ import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
 import { maxRoll } from 'lib/games/genshin/goodKeys'
-import {
-  defaultBuildWeights,
-  genshinBuildWeights,
-} from 'lib/games/genshin/optimizer/artifactWeights'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import { farmingEstimate } from 'lib/games/genshin/stats/artifactFarming'
 import {
   artifactPotential,
+  defaultArtifactWeights,
+  genshinArtifactWeights,
   genshinBuildScore,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
@@ -49,11 +47,11 @@ import {
   GenshinScoreAnalysis,
   GenshinScoring,
 } from 'lib/games/genshin/ui/GenshinScoring'
+import { useBuildWeightsVersion } from 'lib/games/shared/buildWeights'
 import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
-import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
@@ -142,7 +140,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
       return artifact ? [artifact] : []
     }),
   setNameOf: (artifact) => artifact.setName,
-  buildScore: (character, worn) => genshinBuildScore(character, worn, genshinBuildWeights(character, currentRoster())),
+  buildScore: (character, worn) => genshinBuildScore(character, worn, genshinArtifactWeights(character)),
   buildScoreLabel: 'Artifact score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weapon !== undefined,
@@ -150,8 +148,8 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   supportScore: genshinSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
-    current: genshinBuildWeights(character, currentRoster()),
-    defaults: defaultBuildWeights(character, currentRoster()),
+    current: genshinArtifactWeights(character),
+    defaults: defaultArtifactWeights(character),
   }),
   switchGear: (a, b) => useGenshinStore.getState().switchGear(a, b),
   unequipOwner: (id) => useGenshinStore.getState().unequipOwner(id),
@@ -172,8 +170,8 @@ function SavedCharacter({ character, images }: { character: GenshinCharacter, im
   const worn = GENSHIN_CHARACTER_KIND.wornBy(character, artifactById)
   // Every character, for the DPS score's teammates
   const roster = useMemo(() => genshinRoster(characters, images), [characters, images])
-  // What each substat is worth to this character, see optimizer/artifactWeights.ts
-  const artifactWeights = genshinBuildWeights(character, { characters: roster, artifacts })
+  // What each substat is worth to this character, see stats/artifactScore.ts
+  const artifactWeights = genshinArtifactWeights(character)
   const weapon = character.weapon
   // The game's own numbers from Enka when there are some, otherwise worked out from base stats and gear
   const fromGame = Object.keys(character.stats).length > 0

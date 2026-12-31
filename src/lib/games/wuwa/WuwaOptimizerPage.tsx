@@ -138,7 +138,6 @@ import {
   withFullSets,
   wuwaStatLabel,
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import { wuwaBuildWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import { echoSearch } from 'lib/games/wuwa/optimizer/optimizerClient'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import {
@@ -159,6 +158,7 @@ import {
 import {
   scoreEcho,
   wuwaBuildScore,
+  wuwaEchoWeights,
 } from 'lib/games/wuwa/stats/echoScore'
 import { WUWA_EXTRA_BUFFS } from 'lib/games/wuwa/team/extraBuffs'
 import {
@@ -567,8 +567,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const outcome = result?.outcome
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
-  // The Resonator's substat weights, so an echo has the grade it has on the other pages (optimizer/echoWeights.ts)
-  const pickedWeights = build ? wuwaBuildWeights(character, { characters, echoes }) : {}
+  // The Resonator's substat weights, so an echo has the grade it has on the other pages (stats/echoScore.ts)
+  const pickedWeights = build ? wuwaEchoWeights(character) : {}
   // Supports are rated by their gear
   const pickedScore = later(`picked ${character.charId}`, () => ({
     support: build && result ? wuwaSupportScore(character, build.echoes) : undefined,

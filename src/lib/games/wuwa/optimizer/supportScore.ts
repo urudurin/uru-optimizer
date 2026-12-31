@@ -1,5 +1,5 @@
 import { setsKey } from 'lib/games/shared/benchmarkVariants'
-import { currentScoringSettings } from 'lib/games/shared/damageWeights'
+import { currentScoringSettings } from 'lib/games/shared/buildWeights'
 import { substatTotals } from 'lib/games/shared/statSimulation'
 import {
   amountOf,

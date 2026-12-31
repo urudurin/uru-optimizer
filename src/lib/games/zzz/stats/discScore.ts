@@ -12,11 +12,8 @@ import { curatedMainStats } from 'lib/games/zzz/data/presets'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { Disc } from 'lib/games/zzz/types'
 
-// The pages score discs for the build an agent wears, with weights from their rotation damage
-// (optimizer/discWeights.ts); the fixed weights here are what that falls back to.
-//
-// Disc scores (shared/gearScore.ts) for one agent, weighted by their build preset's substat priority (best first:
-// 1, 0.8, 0.6, 0.4, 0.2), like HSR's character weights. Only S-rank discs are scored, like HSR's 5-star relics.
+// Disc scores (shared/gearScore.ts) for one agent, with one fixed weight per substat (data/substatWeights.ts), like HSR's
+// character weights. Only S-rank discs are scored, like HSR's 5-star relics.
 
 // 4 substats, then 5 upgrades by +15; a substat is never the main stat
 export const DISC_RULES: PieceRules = { substats: 4, upgrades: 5, substatCanMatchMain: false }

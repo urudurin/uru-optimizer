@@ -5,10 +5,11 @@ import {
 } from '@mantine/core'
 import tableStyles from 'lib/characterPreview/summary/DpsScoreMainStatUpgradesTable.module.css'
 import { formatNumber } from 'lib/games/shared/format'
-import type {
-  BuildColumn,
-  ScoreAnalysis,
-  Upgrade,
+import {
+  type BuildColumn,
+  critCappedText,
+  type ScoreAnalysis,
+  type Upgrade,
 } from 'lib/games/shared/scoreAnalysis'
 import type { TeammateUpgrades } from 'lib/games/shared/teammateUpgrades'
 import { GradeRuler } from 'lib/games/shared/ui/GradeRuler'
@@ -254,6 +255,7 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
   if (critOver >= 0.1) {
     notes.push(`Crit Rate reaches ${(100 + critOver).toFixed(1)}% in combat. The ${critOver.toFixed(1)}% above 100% does nothing.`)
   }
+  if (analysis.critCapped) notes.push(`${critCappedText('CRIT Rate', analysis.critCapped)}.`)
   if (mains[0]?.scoreChange > 0.1) {
     notes.push(`Best main stat change: ${mains[0].label}, for a ${name} of ${mains[0].score.toFixed(1)}%.`)
   }

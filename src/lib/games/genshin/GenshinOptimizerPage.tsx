@@ -66,7 +66,6 @@ import {
   type SetSetup,
   targetLabel,
 } from 'lib/games/genshin/optimizer/artifactOptimizer'
-import { genshinBuildWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   genshinDamageDefaults,
   type GenshinDamageSettings,
@@ -85,6 +84,7 @@ import { genshinPiecesTaken } from 'lib/games/genshin/state/genshinState'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
 import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
+  genshinArtifactWeights,
   genshinBuildScore,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
@@ -592,8 +592,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const current = outcome?.ok ? outcome.current : undefined
   // What the picked build was worked out with: its own 4-piece set's setup when the search went over any sets
   const picked = (build && result?.setups[fourPieceSetsOf(build.artifacts.map((a) => a.setId))[0] ?? '']) ?? result?.setups['']
-  // The character's substat weights, so an artifact has the grade it has on the other pages (optimizer/artifactWeights.ts)
-  const pickedWeights = build ? genshinBuildWeights(character, { characters, artifacts }) : {}
+  // The character's substat weights, so an artifact has the grade it has on the other pages (stats/artifactScore.ts)
+  const pickedWeights = build ? genshinArtifactWeights(character) : {}
   // Supports are rated by what they give the team, or their gear
   const pickedScore = later(`picked ${character.id}`, () => ({
     support: build && result ? genshinSupportScore(character, build.artifacts) : undefined,

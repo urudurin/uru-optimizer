@@ -434,7 +434,8 @@ const REST: Record<string, GenshinRecommendation> = {
   Charlotte: build(['atkPct', 'energyRecharge'], ['atkPct'], ['healingBonus', 'atkPct'], [['NoblesseOblige'], ['OceanHuedClam']]),
   Citlali: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['Instructor'], ['TenacityOfTheMillelith']]),
   Escoffier: build(['atkPct', 'energyRecharge'], ['atkPct', 'cryoDmg'], CRIT, [['GoldenTroupe'], ['NoblesseOblige']]),
-  Sandrone: build(['atkPct'], ['atkPct', 'cryoDmg'], CRIT, [['DisenchantmentInDeepShadow'], ['EpochalAdvent'], ['HeartOfTheFurnace']]),
+  // Disenchantment is by far their best (the user, Dec 31 2026; public guides agree): our damage model has Epochal Advent 1% ahead, so it isn't listed
+  Sandrone: build(['atkPct'], ['atkPct', 'cryoDmg'], CRIT, [['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
   Odette: build(['atkPct'], ['atkPct', 'elementalMastery', 'cryoDmg'], CRIT, [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
 
   // Anemo

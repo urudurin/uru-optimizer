@@ -10,11 +10,11 @@ import {
   Table,
   Text,
 } from '@mantine/core'
+import { useBuildWeightsVersion } from 'lib/games/shared/buildWeights'
 import {
   orderByPriority,
   usePriority,
 } from 'lib/games/shared/characterPriority'
-import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
 import { formatNumber } from 'lib/games/shared/format'
 import {
   CharacterBuildRating,
@@ -49,10 +49,8 @@ import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
-  defaultBuildDiscWeights,
   isSupportAgent,
   zzzBuildScore,
-  zzzBuildWeights,
 } from 'lib/games/zzz/optimizer/discWeights'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
 import { defaultZzzBuild } from 'lib/games/zzz/state/roster'
@@ -73,8 +71,10 @@ import {
   discEstimate,
 } from 'lib/games/zzz/stats/discFarming'
 import {
+  defaultDiscWeights,
   discPotential,
   scoreDisc,
+  zzzDiscWeights,
 } from 'lib/games/zzz/stats/discScore'
 import { resolveBuild } from 'lib/games/zzz/stats/resolveBuild'
 import type { Disc } from 'lib/games/zzz/types'
@@ -196,7 +196,7 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   ownerLabel: (build) => build.name,
   wornBy: (build, byId) => Object.values(build.discIds).flatMap((id) => (id ? byId.get(id) ?? [] : [])),
   setNameOf: (disc) => disc.setName,
-  buildScore: (build, worn) => zzzBuildScore(build, worn, currentRoster()),
+  buildScore: (build, worn) => zzzBuildScore(build, worn),
   isSupport: (build) => AGENTS[build.agentId] !== undefined && isSupportAgent(AGENTS[build.agentId]),
   supportScore: zzzSupportScore,
   buildScoreLabel: 'Disc score',
@@ -204,8 +204,8 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   hasWeapon: (build) => Boolean(build.wEngineId),
   scoring: (build) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: stat })),
-    current: zzzBuildWeights(build, currentRoster()),
-    defaults: defaultBuildDiscWeights(build, currentRoster()),
+    current: AGENTS[build.agentId] ? zzzDiscWeights(AGENTS[build.agentId]) : {},
+    defaults: AGENTS[build.agentId] ? defaultDiscWeights(AGENTS[build.agentId]) : {},
   }),
   switchGear: (a, b) => useZzzStore.getState().switchGear(a, b),
   unequipOwner: (id) => useZzzStore.getState().unequipOwner(id),
@@ -245,8 +245,8 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const display = computed ? toDisplayStats(computed.stats) : undefined
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
   const worn = resolved.ok ? resolved.build.discs : []
-  // What each substat is worth to this agent, see optimizer/discWeights.ts
-  const discWeights = agent ? zzzBuildWeights(build, { builds: roster, discs }) : {}
+  // What each substat is worth to this agent, see stats/discScore.ts
+  const discWeights = agent ? zzzDiscWeights(agent) : {}
 
   const form = editing && (
     <AgentForm

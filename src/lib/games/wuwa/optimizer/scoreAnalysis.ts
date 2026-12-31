@@ -35,7 +35,6 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
-import { completeSonataSets } from 'lib/games/wuwa/optimizer/echoWeights'
 import {
   wuwaSupportInput,
   wuwaSupportScore,
@@ -43,6 +42,7 @@ import {
 import {
   type Bonus,
   computeWuwaStats,
+  setPieceCounts,
   toDisplayStats,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
@@ -208,3 +208,8 @@ function teammateChange(charId: string, id: string, setId: string, settings: Wuw
 
 const wuwaPageSetup = (character: CharacterState, worn: Echo[], settings: WuwaDamageSettings, roster: Roster) =>
   wuwaDamageSetup(character, settings, completeSonataSets(worn), settings.rotation.echo?.id ?? worn[0]?.defId, true, roster)
+
+// The Sonata sets these echoes complete
+function completeSonataSets(echoes: Echo[]): string[] {
+  return [...setPieceCounts(echoes)].filter(([id, count]) => count >= (SONATA_SETS[id]?.fullPieces ?? 5)).map(([id]) => id)
+}

@@ -66,6 +66,8 @@ export type ScoreAnalysis = {
   idle: { stat: string, rolls: number }[],
   // Crit Rate past 100% in combat, in points
   critOver: number,
+  // The same on hits with CRIT Rate of their own, which the stat doesn't show
+  critCapped?: CritCapped,
   // A game's own remarks about the benchmark
   notes?: string[],
 }
@@ -101,6 +103,42 @@ export type ScoreAnalysisInput<Piece> = {
 }
 
 const EPSILON = 1e-9
+
+// Hits whose CRIT Rate is past 100%: how far the biggest of them goes, and their share of the damage in percent
+export type CritCapped = { rate: number, share: number }
+
+// CRIT Rate in points past 100% for a hit to count as over it, and the share of the damage worth a remark
+const CRIT_SPARE = 5
+const CRIT_SHARE = 50
+const MOST_CRIT = 200
+
+// Some sets and weapons raise the CRIT Rate of some hits only (Epochal Advent: Stellar Glimmer), so the stat can say 80%
+// while most of the damage is past 100%. A hit is past it when taking CRIT Rate away changes nothing, unless it never crits
+function critCappedOf<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>): CritCapped | undefined {
+  const damagesWithout = (points: number) =>
+    new Map((input.view(input.pieces, { [input.critRateStat]: -points }).parts ?? []).map((part) => [part.key, part.damage]))
+  const now = damagesWithout(0)
+  const same = (key: string, damages: Map<string, number>) => Math.abs((damages.get(key) ?? 0) - now.get(key)!) <= now.get(key)! * EPSILON
+  const total = [...now.values()].reduce((sum, damage) => sum + damage, 0)
+  const less = damagesWithout(CRIT_SPARE)
+  const unchanged = [...now.keys()].filter((key) => same(key, less))
+  if (unchanged.length === 0) return undefined
+  const never = damagesWithout(MOST_CRIT)
+  const capped = unchanged.filter((key) => !same(key, never))
+  const share = capped.reduce((sum, key) => sum + now.get(key)!, 0) / total * 100
+  if (capped.length === 0 || share < CRIT_SHARE) return undefined
+  const biggest = capped.reduce((a, b) => (now.get(b)! > now.get(a)! ? b : a))
+  let [spare, tooMuch] = [CRIT_SPARE, MOST_CRIT]
+  while (tooMuch - spare > 0.1) {
+    const middle = (spare + tooMuch) / 2
+    if (same(biggest, damagesWithout(middle))) spare = middle
+    else tooMuch = middle
+  }
+  return { rate: 100 + spare, share }
+}
+
+export const critCappedText = (critRate: string, { rate, share }: CritCapped) =>
+  `${critRate} reaches ${rate.toFixed(0)}% on ${share.toFixed(0)}% of the damage, with bonuses only those hits get: what's above 100% does nothing`
 
 function countSets(pieces: { setId: string }[], most = Infinity): BuildColumn['sets'] {
   const counts = new Map<string, number>()
@@ -185,15 +223,22 @@ export function biggestFix<Piece extends { setId: string }>(input: ScoreAnalysis
   const critRate = input.view(input.pieces, {}).critRate ?? 0
   const more = worn.stats.includes(critRateStat) ? worn.score({ [critRateStat]: worn.roll(critRateStat, 'average') }) : Infinity
   const wasted = critRate >= 100 + FIX_CRIT && more <= value * (1 + EPSILON)
+  // A set started but not complete says so: without it, '4pc X' reads as wrong to someone wearing 3
+  const setLabel = (id: string, count: number) => {
+    const worn = input.pieces.filter((piece) => piece.setId === id).length
+    return `${count}pc ${setName(id)}${worn > 0 && worn < count ? ` (you wear ${worn})` : ''}`
+  }
   const [change] = [
     ...mains.slice(0, 1),
-    ...(set ? [{ ...set, label: set.sets.map(({ id, count }) => `${count}pc ${setName(id)}`).join(' + ') }] : []),
+    ...(set ? [{ ...set, label: set.sets.map(({ id, count }) => setLabel(id, count)).join(' + ') }] : []),
   ]
     // Against the score as shown: a change that still leaves it at 0% is no fix to name
     .filter((option) => option.score - input.score.percent >= FIX_POINTS).sort((a, b) => b.scoreChange - a.scoreChange)
-  if (!wasted && !change) return undefined
+  const capped = wasted ? undefined : critCappedOf(input)
+  if (!wasted && !capped && !change) return undefined
   return {
     ...(wasted ? { waste: `${input.statLabel(critRateStat)} reaches ${critRate.toFixed(0)}% in combat: what's above 100% does nothing` } : {}),
+    ...(capped ? { waste: critCappedText(input.statLabel(critRateStat), capped) } : {}),
     ...(change ? { change: { label: change.label, score: change.score } } : {}),
   }
 }
@@ -229,6 +274,7 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
   const columns = [simulated('baseline'), column('character', pieces, {}, ownRolls, damage), simulated('benchmark'), simulated('perfect')]
 
   const critOver = Math.max(0, (views.get('character')?.critRate ?? 0) - 100)
+  const critCapped = critOver > 0 ? undefined : critCappedOf(input)
   const adds = new Map(substats.map((row) => [row.key, row.gain > 0 || row.scoreChange > 0]))
   return {
     kind: input.kind,
@@ -246,6 +292,7 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
       .map((stat) => ({ stat, rolls: ownRolls[stat] }))
       .sort((a, b) => b.rolls - a.rolls),
     critOver: adds.get(input.critRateStat) ? 0 : critOver,
+    ...(critCapped ? { critCapped } : {}),
   }
 }
 

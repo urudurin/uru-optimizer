@@ -20,7 +20,7 @@ import type {
   Artifact,
   GenshinCharacter,
 } from 'lib/games/genshin/types'
-import { currentScoringSettings } from 'lib/games/shared/damageWeights'
+import { currentScoringSettings } from 'lib/games/shared/buildWeights'
 import {
   customDefaults,
   scoringStore,

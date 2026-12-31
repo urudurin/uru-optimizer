@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useState,
   useSyncExternalStore,
 } from 'react'
@@ -159,27 +158,4 @@ export function useMemoLater<T>(who: string, work: () => T, deps: unknown[]): La
   const ready = useScoresVersion()
   const [memo] = useState(createMemoLater)
   return memo(who, work, [who, ...deps, ready])
-}
-
-let nextList = 0
-
-// One result per id, a slice at a time (the gear pages want every character's substat weights). Undefined until the first
-// list is complete; when the inputs change the old list stays until the new one is
-export function useEachLater<T>(ids: () => string[], workOut: (id: string) => T, deps: unknown[]): Map<string, T> | undefined {
-  const [results, setResults] = useState<Map<string, T>>()
-  useEffect(() => {
-    const found = new Map<string, T>()
-    const key = `list-${nextList++}`
-    function* steps() {
-      for (const id of ids()) {
-        found.set(id, workOut(id))
-        yield
-      }
-    }
-    add(key, { steps: steps(), done: () => setResults(found) })
-    return () => {
-      jobs.delete(key)
-    }
-  }, deps)
-  return results
 }

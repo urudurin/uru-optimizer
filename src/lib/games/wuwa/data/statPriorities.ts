@@ -23,7 +23,7 @@ export type StatPriority = {
   crit: boolean,
   // Energy Regen's weight, against Crit at 1 (default 0.25 for crit Resonators, 0.5 otherwise)
   er?: number,
-  // Skill types most of their damage comes from, weighted 0.5 each
+  // Skill types most of their damage comes from, weighted 0.4 each
   dmgTypes?: DmgType[],
   confidence: 'guide' | 'sourced' | 'checked' | 'unverified',
   // When it was last checked, if later than STAT_REVIEWED
@@ -178,11 +178,12 @@ export function weightsFromPriority(priority: StatPriority): Record<string, numb
     weights.critRate = 1
     weights.critDmg = 1
   }
-  const main = priority.crit ? 0.75 : 1
+  const main = priority.crit ? 0.5 : 1
   const [percent, flat] = SCALING_STATS[priority.scaling]
   weights[percent] = main
-  weights[flat] = Math.round((main / 3) * 100) / 100
+  // A flat ATK roll is worth half an ATK% one, flat HP and DEF about a third
+  weights[flat] = Math.round(main * (priority.scaling === 'atk' ? 0.5 : 1 / 3) * 100) / 100
   weights.energyRegen = priority.er ?? (priority.crit ? 0.25 : 0.5)
-  for (const type of priority.dmgTypes ?? []) weights[type] = 0.5
+  for (const type of priority.dmgTypes ?? []) weights[type] = 0.4
   return weights
 }

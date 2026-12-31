@@ -3,6 +3,10 @@
 // and whether crits matter, from the in-game talent descriptions. Our own table, edited by hand: never copied from guide
 // sites. Characters not listed are scored as ATK crit damage dealers.
 //
+// These weights are the whole rating: a weapon, constellation, team or artifact set never changes them, only the user's own
+// weights do (shared/scoreWeights.ts). Checked Dec 31 2026 against two published weight tables and our own damage calculation
+// (DATA-SOURCES.md): where they agreed a weight was off, it moved to about the middle one, rounded to 0.05.
+//
 // confidence: 'sourced' = read from the talent descriptions; 'checked' = ours, then compared with guides; 'unverified' = not checked against the game yet, review it.
 // Reviewed: 2026-10-26 (needs the user's review)
 
@@ -18,6 +22,12 @@ export type StatPriority = {
   er?: number,
   // Elemental Mastery's weight for characters who scale on something else but react a lot
   em?: number,
+  // The stat they scale on (default 0.75 for crit characters, 1 otherwise)
+  main?: number,
+  // CRIT Rate's and CRIT DMG's own weight where it isn't 1 (a support who can crit) or 0
+  critWeight?: number,
+  // Other stats the kit uses: a second scaling stat
+  also?: Partial<Record<GenshinStatKey, number>>,
   confidence: 'sourced' | 'checked' | 'unverified',
 }
 
@@ -34,124 +44,125 @@ const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatP
 
 export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // HP scalers
-  HuTao: hpCrit({ em: 0.5 }),
-  Yelan: hpCrit({ er: 0.5, em: 0.25 }),
-  Neuvillette: hpCrit(),
-  Furina: hpCrit({ er: 0.5 }),
-  Zhongli: hpCrit(),
-  Mualani: hpCrit({ em: 0.5 }),
-  Sigewinne: hpCrit(),
-  Nilou: support('hp'),
-  SangonomiyaKokomi: support('hp'),
-  Baizhu: support('hp'),
-  Candace: support('hp'),
-  Dori: support('hp'),
-  Layla: support('hp'),
+  HuTao: hpCrit({ er: 0, em: 0.75, main: 0.8, also: { atkPct: 0.35 } }),
+  Yelan: hpCrit({ er: 1, em: 0.2, main: 0.8 }),
+  Neuvillette: hpCrit({ er: 0.7, main: 0.9 }),
+  Furina: hpCrit({ er: 0.9, main: 0.8 }),
+  Zhongli: hpCrit({ er: 0.55, main: 1, critWeight: 0.5 }),
+  Mualani: hpCrit({ er: 0.3, em: 1, main: 0.95 }),
+  Sigewinne: hpCrit({ er: 0.5, main: 1, critWeight: 0.5 }),
+  Nilou: support('hp', { er: 0.3, em: 0.8 }),
+  SangonomiyaKokomi: support('hp', { er: 0.6, em: 0.3 }),
+  Baizhu: support('hp', { er: 1 }),
+  Candace: support('hp', { er: 0.85 }),
+  Dori: support('hp', { er: 0.95 }),
+  Layla: support('hp', { er: 0.7 }),
   Kirara: support('hp'),
-  Barbara: support('hp'),
+  Barbara: support('hp', { er: 0.7 }),
   Diona: support('hp', { er: 0.75 }),
-  Yaoyao: support('hp'),
+  Yaoyao: support('hp', { er: 0.95, em: 0.5 }),
   Chevreuse: support('hp'),
   Bennett: support('hp', { er: 1 }),
-  Columbina: { scaling: 'hp', crit: true, confidence: 'unverified' },
+  Columbina: { scaling: 'hp', crit: true, confidence: 'unverified', er: 1, em: 0.5, main: 1 },
 
   // DEF scalers
-  Noelle: defCrit(),
-  AratakiItto: defCrit(),
+  Noelle: defCrit({ main: 1, critWeight: 0.9, also: { atkPct: 0.25 } }),
+  AratakiItto: defCrit({ er: 0.4, main: 0.8, also: { atkPct: 0.3 } }),
   Albedo: defCrit(),
-  Chiori: defCrit(),
-  Gorou: support('def', { er: 0.75 }),
+  Chiori: defCrit({ er: 0.45, main: 0.8, also: { atkPct: 0.25 } }),
+  Gorou: support('def', { er: 0.9 }),
   YunJin: support('def', { er: 0.75 }),
-  Xilonen: support('def', { er: 0.5 }),
+  Xilonen: support('def', { er: 1 }),
 
   // Elemental Mastery
-  Nahida: { scaling: 'em', crit: true, confidence: 'sourced' },
-  KaedeharaKazuha: support('em', { er: 0.5 }),
-  Sucrose: support('em', { er: 0.5 }),
-  KukiShinobu: support('em'),
+  Nahida: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.5, main: 1, also: { atkPct: 0.35 } },
+  KaedeharaKazuha: support('em', { er: 0.8 }),
+  Sucrose: support('em', { er: 0.85 }),
+  KukiShinobu: support('em', { also: { hpPct: 0.7 } }),
   Sayu: support('em', { er: 0.5 }),
-  YumemizukiMizuki: { scaling: 'em', crit: true, confidence: 'sourced' },
-  Citlali: support('em', { er: 0.5 }),
-  Lauma: { scaling: 'em', crit: false, confidence: 'unverified' },
+  YumemizukiMizuki: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.55, main: 1, critWeight: 0.2 },
+  Citlali: support('em', { er: 0.9 }),
+  Lauma: { scaling: 'em', crit: false, confidence: 'unverified', er: 0.9 },
   Nefer: { scaling: 'em', crit: true, confidence: 'unverified' },
 
   // ATK supports: buffs, heals and shields from ATK that don't crit
   Shenhe: support('atk', { er: 0.75 }),
-  Faruzan: support('atk', { er: 1 }),
-  KujouSara: support('atk', { er: 0.75 }),
+  Faruzan: support('atk', { er: 1, main: 0.75, critWeight: 0.6 }),
+  KujouSara: support('atk', { er: 1, main: 0.75, critWeight: 0.5 }),
   Xianyun: support('atk', { er: 0.75 }),
   Qiqi: support('atk'),
-  LanYan: support('atk', { er: 0.5 }),
-  Iansan: support('atk', { er: 0.75 }),
+  LanYan: support('atk', { er: 0.8, em: 0.35, main: 0.75 }),
+  Iansan: support('atk', { er: 1 }),
 
   // ATK damage dealers who also want ER or EM
-  RaidenShogun: atkCrit({ er: 0.75, em: 0.25 }),
-  Xingqiu: atkCrit({ er: 0.5, em: 0.25 }),
-  Xiangling: atkCrit({ er: 0.5, em: 0.5 }),
-  Mona: atkCrit({ er: 0.5 }),
-  Beidou: atkCrit({ er: 0.5 }),
-  Fischl: atkCrit({ em: 0.25 }),
-  Cyno: atkCrit({ em: 0.5 }),
-  Tighnari: atkCrit({ em: 0.5 }),
-  Gaming: atkCrit({ em: 0.5 }),
-  ShikanoinHeizou: atkCrit({ em: 0.5 }),
-  Jean: atkCrit({ er: 0.5 }),
-  Rosaria: atkCrit({ er: 0.5, em: 0.25 }),
-  Venti: atkCrit({ er: 0.5, em: 0.5 }),
-  Lisa: atkCrit({ em: 0.5 }),
-  Collei: atkCrit({ em: 0.5 }),
-  Dehya: atkCrit({ em: 0.5 }),
+  RaidenShogun: atkCrit({ er: 0.85, em: 0.25, main: 0.6 }),
+  Xingqiu: atkCrit({ er: 1, em: 0.25 }),
+  Xiangling: atkCrit({ er: 1, em: 0.75 }),
+  Mona: atkCrit({ er: 0.85, em: 0.3, main: 0.6 }),
+  Beidou: atkCrit({ er: 0.8, em: 0.2, main: 0.6 }),
+  Fischl: atkCrit({ er: 0.4, em: 0.4 }),
+  Cyno: atkCrit({ er: 0.55, em: 0.75, main: 0.6 }),
+  Tighnari: atkCrit({ er: 0.3, em: 0.9, main: 0.5 }),
+  Gaming: atkCrit({ er: 0.45, em: 0.75, main: 0.6 }),
+  ShikanoinHeizou: atkCrit({ er: 0.3, em: 0.4 }),
+  Jean: atkCrit({ er: 0.7, main: 0.8, critWeight: 0.6 }),
+  Rosaria: atkCrit({ er: 0.75, em: 0.25 }),
+  Venti: atkCrit({ er: 0.5, em: 0.45, main: 0.85 }),
+  Lisa: atkCrit({ er: 0.85, em: 0.5, main: 0.55, critWeight: 0.25 }),
+  Collei: atkCrit({ er: 0.95, em: 0.3, main: 0.2, critWeight: 0.25 }),
+  Dehya: atkCrit({ er: 0.55, em: 0.7, main: 0.5, also: { hpPct: 0.75 } }),
   // They Vaporize or Melt in their usual team (damage/defaultReactions.ts), so EM counts
   Yoimiya: atkCrit({ em: 0.5 }),
   Yanfei: atkCrit({ em: 0.5 }),
   Diluc: atkCrit({ em: 0.5 }),
-  Arlecchino: atkCrit({ em: 0.5 }),
+  Arlecchino: atkCrit({ er: 0.15, em: 0.75 }),
   // Uses no energy
-  Mavuika: atkCrit({ er: 0, em: 0.5 }),
-  Tartaglia: atkCrit({ em: 0.25 }),
-  KamisatoAyato: atkCrit({ em: 0.25 }),
+  Mavuika: atkCrit({ er: 0, em: 0.8 }),
+  Tartaglia: atkCrit({ em: 0.5 }),
+  KamisatoAyato: atkCrit({ er: 0.3, em: 0.1, also: { hpPct: 0.35 } }),
   // Her Lunar-Charged hits grow with it (KQM: CRIT, then ATK%, then Elemental Mastery)
   Ineffa: atkCrit({ em: 0.5 }),
-  Flins: atkCrit(),
+  Flins: atkCrit({ er: 0.5, em: 0.5 }),
 
   // Dec 29 2026, from their talent text (every hit scales on ATK; Danica's shield and team ATK too)
-  Anastasya: atkCrit(),
-  Danica: atkCrit({ er: 0.5 }),
+  Anastasya: atkCrit({ er: 0.5, em: 0.9, main: 0.8 }),
+  Danica: atkCrit({ er: 1, em: 0.2, main: 0.9, critWeight: 0.5 }),
 
   // Dec 29 2026, from their talent text: Mitya's Stellar-Conduct hits, passive and team buff scale on EM and crit; Nicole's,
   // Valeriy's and Prune's team buffs grow with their ATK and don't crit; Jahoda heals from ATK
-  Mitya: { scaling: 'em', crit: true, er: 0.5, confidence: 'sourced' },
+  Mitya: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.5, main: 1 },
   Varka: atkCrit(),
-  Lohen: atkCrit({ em: 0.5 }),
+  // Neither published table has EM; his default team Melts
+  Lohen: atkCrit({ er: 0.4, em: 0.3 }),
   Nicole: support('atk'),
-  Valeriy: support('atk'),
-  Prune: support('atk'),
-  Jahoda: support('atk', { er: 0.75 }),
+  Valeriy: support('atk', { er: 1 }),
+  Prune: support('atk', { er: 0.95 }),
+  Jahoda: support('atk', { er: 0.95 }),
 
   // Dec 29 2026, from the talent multipliers (data/generated/talents.json) and what their heals, shields and buffs use
-  Zibai: defCrit(),
-  Linnea: defCrit(),
-  Kachina: defCrit(),
-  Illuga: { scaling: 'em', crit: true, er: 0.5, confidence: 'sourced' },
-  Vodyanitsa: hpCrit({ er: 0.5 }),
-  Aino: support('em', { er: 0.75 }),
-  Ifa: support('em', { er: 0.5 }),
-  Kaveh: support('em'),
-  Mika: support('hp', { er: 0.75 }),
-  Thoma: support('hp', { er: 0.75 }),
-  Dahlia: support('hp', { er: 0.75 }),
-  Charlotte: support('atk', { er: 0.75 }),
-  Alhaitham: atkCrit({ em: 0.75 }),
-  Sethos: atkCrit({ em: 0.75 }),
-  Keqing: atkCrit({ em: 0.5 }),
-  YaeMiko: atkCrit({ em: 0.5 }),
-  Ororon: atkCrit({ er: 0.5 }),
+  Zibai: defCrit({ er: 0.4, em: 0.55 }),
+  Linnea: defCrit({ er: 0.45, em: 0.45, main: 1 }),
+  Kachina: defCrit({ er: 0.7, main: 0.8, critWeight: 0.75 }),
+  Illuga: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.85, main: 1, critWeight: 0, also: { defPct: 0.4 } },
+  Vodyanitsa: hpCrit({ er: 0.5, main: 1, critWeight: 0 }),
+  Aino: support('em', { er: 1 }),
+  Ifa: support('em', { er: 0.55, also: { atkPct: 0.4 } }),
+  Kaveh: support('em', { er: 0.7, main: 0.9, critWeight: 0.75, also: { atkPct: 0.4 } }),
+  Mika: support('hp', { er: 1 }),
+  Thoma: support('hp', { er: 1 }),
+  Dahlia: support('hp', { er: 0.9 }),
+  Charlotte: support('atk', { er: 1 }),
+  Alhaitham: atkCrit({ er: 0.3, em: 0.95, main: 0.5 }),
+  Sethos: atkCrit({ er: 0.5, em: 1, main: 0.35 }),
+  Keqing: atkCrit({ er: 0.1, em: 0.3 }),
+  YaeMiko: atkCrit({ er: 0.5, em: 0.7 }),
+  Ororon: atkCrit({ er: 0.8, em: 0.5, main: 0.6 }),
   Escoffier: atkCrit({ er: 0.5 }),
-  Durin: atkCrit({ em: 0.25 }),
-  Sandrone: atkCrit(),
-  Odette: atkCrit(),
-  Alyosha: atkCrit(),
-  Vesna: atkCrit({ em: 0.5 }),
+  Durin: atkCrit({ er: 0.4, em: 0.45 }),
+  Sandrone: atkCrit({ er: 0.5, em: 0.6, main: 0.85 }),
+  Odette: atkCrit({ em: 0.75, main: 0.85 }),
+  Alyosha: atkCrit({ er: 1, critWeight: 0.5 }),
+  Vesna: atkCrit({ er: 0.35, em: 0.55 }),
 
   // From the talent multipliers (Dec 30 2026), then compared with what KQM's guides (keqingmains.com) rank first (Dec 31
   // 2026, from search summaries of them, so not every page was read in full). Energy Recharge: 0.5 where the guide wants a
@@ -169,30 +180,30 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   TravelerPyro: checked({ er: 0.5, em: 0.5 }),
   // No KQM guide found: general build sites, which put EM beside ATK% (Stellar-Conduct)
   TravelerCryo: checked({ er: 0.5, em: 0.5, confidence: 'unverified' }),
-  Kaeya: checked({ er: 0.75 }),
-  Razor: checked({ er: 0.5 }),
+  Kaeya: checked({ er: 0.75, critWeight: 0.8 }),
+  Razor: checked({ er: 0.15 }),
   // Her Melted Charged Shots want EM more than ATK%
-  Amber: checked({ er: 0.5, em: 0.85 }),
+  Amber: checked({ er: 0.15, em: 0.75 }),
   Xiao: checked({ er: 0.5 }),
-  Ningguang: checked({ er: 0.5 }),
-  Klee: checked({ er: 0.5, em: 0.5 }),
+  Ningguang: checked({ er: 0.3 }),
+  Klee: checked({ er: 0.25, em: 0.6 }),
   Chongyun: checked({ er: 0.5, em: 0.25 }),
   // Between her two builds: EM comes first for Melt and does nothing in Freeze
   Ganyu: checked({ em: 0.5 }),
   // Shields and heals, but her Physical hits are why she's played
-  Xinyan: checked({ er: 0.5 }),
+  Xinyan: checked({ er: 0.15 }),
   Eula: checked({ er: 0.5 }),
-  Aloy: checked({ er: 0.5 }),
+  Aloy: checked({ er: 0.15 }),
   // Energy Recharge only from C2 on
   Wanderer: checked(),
-  Lynette: checked({ er: 0.5 }),
+  Lynette: checked({ er: 0.85, main: 0.7, critWeight: 0.4 }),
   // The guides say not to build EM on Lyney, Emilie or Kinich
   Lyney: checked(),
-  Freminet: checked({ er: 0.5, em: 0.5 }),
-  Wriothesley: checked({ em: 0.5 }),
+  Freminet: checked({ er: 0.45 }),
+  Wriothesley: checked({ er: 0.4, em: 0.5 }),
   // Often better without Energy Recharge at C0
-  Navia: checked(),
-  Clorinde: checked({ er: 0.5, em: 0.25 }),
+  Navia: checked({ er: 0.5 }),
+  Clorinde: checked({ er: 0.3, em: 0.3 }),
   Emilie: checked(),
   Kinich: checked(),
   // EM last, when her shots Melt or Vaporize
@@ -211,6 +222,7 @@ export function isSupport(characterId: string): boolean {
   return !statPriority(characterId).crit
 }
 
+// The flat version of a stat is 0.4 of the % one, like Fribbels'
 // The substat weights an entry gives (moved from stats/*Score.ts; data/metadata.ts uses them)
 const SCALING_STATS: Record<'atk' | 'hp' | 'def', [GenshinStatKey, GenshinStatKey]> = {
   atk: ['atkPct', 'atk'],
@@ -220,19 +232,21 @@ const SCALING_STATS: Record<'atk' | 'hp' | 'def', [GenshinStatKey, GenshinStatKe
 
 export function weightsFromPriority(priority: StatPriority): Record<string, number> {
   const weights: Record<string, number> = {}
-  if (priority.crit) {
-    weights.critRate = 1
-    weights.critDmg = 1
+  const crit = priority.critWeight ?? (priority.crit ? 1 : 0)
+  if (crit > 0) {
+    weights.critRate = crit
+    weights.critDmg = crit
   }
-  const main = priority.crit ? 0.75 : 1
+  const main = priority.main ?? (priority.crit ? 0.75 : 1)
   if (priority.scaling === 'em') {
     weights.elementalMastery = main
   } else {
     const [percent, flat] = SCALING_STATS[priority.scaling]
     weights[percent] = main
-    weights[flat] = Math.round((main / 3) * 100) / 100
+    weights[flat] = Math.round(main * 40) / 100
   }
   weights.energyRecharge = priority.er ?? (priority.crit ? 0.25 : 0.5)
   if (priority.em) weights.elementalMastery = Math.max(weights.elementalMastery ?? 0, priority.em)
+  Object.assign(weights, priority.also)
   return weights
 }

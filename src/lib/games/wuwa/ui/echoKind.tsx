@@ -82,8 +82,7 @@ const echoesFor = (cost: string, setId: string) =>
 export function wuwaEchoKind({ characters, images, weightsFor }: {
   characters: CharacterState[],
   images: WuwaImages,
-  // The substat weights for a Resonator's current loadout (optimizer/echoWeights.ts); undefined while they're worked out:
-  // no score yet
+  // A Resonator's substat weights (stats/echoScore.ts); undefined: no score
   weightsFor: (character: CharacterState) => Record<string, number> | undefined,
 }): GearKind<Echo> {
   const wearer = new Map<string, CharacterState>()

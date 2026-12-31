@@ -34,7 +34,7 @@ import {
 } from 'vitest'
 
 describe('gear scores per game', () => {
-  it('ZZZ: discs follow the agent\'s preset substat priority, S-rank only', () => {
+  it('ZZZ: discs follow the agent\'s fixed weights, S-rank only', () => {
     const weights = zzzDiscWeights(MIYABI)
     const disc = (substats: Disc['substats'], rarity: Disc['rarity'] = 'S'): Disc => ({
       id: 'd',
@@ -74,15 +74,15 @@ describe('gear scores per game', () => {
     const venti = genshinArtifactWeights(character('Venti'))
     const crit = scoreArtifact(artifact([{ stat: 'critRate', value: 3.89 * 4, rolls: 4 }, { stat: 'critDmg', value: 7.77 * 3, rolls: 3 }]), venti, 'Venti')
     const def = scoreArtifact(artifact([{ stat: 'def', value: 23.15 * 4, rolls: 4 }, { stat: 'defPct', value: 7.29 * 3, rolls: 3 }]), venti, 'Venti')
-    expect(venti).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.75, atk: 0.25 })
+    expect(venti).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.85, atk: 0.34 })
     expect(crit!.percent).toBeGreaterThan(80)
     expect(def?.rating ?? '?').toBe('?')
 
     const furina = genshinArtifactWeights(character('Furina'))
-    expect(furina).toMatchObject({ critRate: 1, critDmg: 1, hpPct: 0.75, hp: 0.25 })
+    expect(furina).toMatchObject({ critRate: 1, critDmg: 1, hpPct: 0.8, hp: 0.32, energyRecharge: 0.9 })
     expect(furina.atkPct).toBeUndefined()
     // Supports without crits: their scaling stat is the top weight
-    expect(genshinArtifactWeights(character('KaedeharaKazuha'))).toEqual({ elementalMastery: 1, energyRecharge: 0.5 })
+    expect(genshinArtifactWeights(character('KaedeharaKazuha'))).toEqual({ elementalMastery: 1, energyRecharge: 0.8 })
   })
 
   it('Genshin: a KQM Standards build rates 100%, a perfect one 200%', () => {
@@ -108,7 +108,7 @@ describe('gear scores per game', () => {
       echoIds: [],
     }
     const weights = wuwaEchoWeights({ ...hsin, charId: 'jiyan' })
-    expect(weights).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.75, heavyDmg: 0.5, energyRegen: 0.5 })
+    expect(weights).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.5, heavyDmg: 0.4, energyRegen: 0.5 })
     expect(wuwaEchoWeights({ ...hsin, charId: 'the-shorekeeper' })).toEqual({ hpPct: 1, hpFlat: 0.33, energyRegen: 1.25 })
     const echo: Echo = {
       id: 'e',

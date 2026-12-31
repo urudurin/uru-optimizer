@@ -183,7 +183,6 @@ import {
 import {
   isSupportAgent,
   wornSets,
-  zzzBuildWeights,
 } from 'lib/games/zzz/optimizer/discWeights'
 import { discSearch } from 'lib/games/zzz/optimizer/optimizerClient'
 import type { DiscWorkerResponse } from 'lib/games/zzz/optimizer/optimizerWorker'
@@ -206,6 +205,7 @@ import {
 } from 'lib/games/zzz/stats/computeStats'
 import {
   scoreDisc,
+  zzzDiscWeights,
 } from 'lib/games/zzz/stats/discScore'
 import {
   AGENT_BUFFS,
@@ -705,8 +705,8 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     ...(loadout.wEngineId === ownBuild.wEngineId ? {} : { wEngineId: loadout.wEngineId, wEngineLevel: undefined, wEngineModification: undefined }),
     wEngineRefinement: Number(loadout.refinement),
   }
-  // The agent's substat weights, so a disc has the grade it has on the other pages (optimizer/discWeights.ts)
-  const pickedWeights = ratedBuild && best ? zzzBuildWeights(ratedBuild, { builds, discs }) : {}
+  // The agent's substat weights, so a disc has the grade it has on the other pages (stats/discScore.ts)
+  const pickedWeights = ratedBuild && best ? zzzDiscWeights(AGENTS[ratedBuild.agentId]) : {}
   // Supports are rated by what they give the squad, or their discs
   const pickedScore = later(`picked ${agent.id}`, () => ({
     support: ratedBuild && best ? zzzSupportScore(ratedBuild, best.discs) : undefined,

@@ -1,0 +1,74 @@
+import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
+import { genshinArtifactWeights } from 'lib/games/genshin/stats/artifactScore'
+import type { GenshinCharacter } from 'lib/games/genshin/types'
+import { scoringStore } from 'lib/games/shared/scoringOverrides'
+import { wuwaEchoWeights } from 'lib/games/wuwa/stats/echoScore'
+import type { CharacterState } from 'lib/games/wuwa/types'
+import type { Specialty } from 'lib/games/zzz/data/dataTypes'
+import { substatWeights } from 'lib/games/zzz/data/substatWeights'
+import { ZzzStats } from 'lib/games/zzz/types'
+import {
+  describe,
+  expect,
+  it,
+} from 'vitest'
+
+const genshin = (id: string, more: Partial<GenshinCharacter> = {}): GenshinCharacter => ({
+  id,
+  name: id,
+  level: 90,
+  constellation: 0,
+  artifactIds: {},
+  stats: {},
+  statsDate: '',
+  ...more,
+})
+const wuwa = (charId: string, more: Partial<CharacterState> = {}): CharacterState => ({
+  charId,
+  level: 90,
+  sequence: 0,
+  weaponLevel: 90,
+  refinement: 1,
+  minorFortes: true,
+  echoIds: [],
+  ...more,
+})
+
+describe('gear score weights are fixed per character, like Fribbels\'', () => {
+  it('a weapon, constellation or scoring setup does not change them', () => {
+    const bare = genshinArtifactWeights(genshin('Anastasya'))
+    const weapon = { id: 'BreezeborneRefrain', name: 'Breezeborne Refrain', rarity: 4, level: 90, refinement: 1 }
+    scoringStore('genshin').setState({ modes: { Anastasya: 'custom' } })
+    expect(genshinArtifactWeights(genshin('Anastasya', { constellation: 6, weapon }))).toEqual(bare)
+    scoringStore('genshin').setState({ modes: {} })
+    expect(wuwaEchoWeights(wuwa('hsin', { sequence: 6, weaponId: 'blooming-jadehaven' }))).toEqual(wuwaEchoWeights(wuwa('hsin')))
+  })
+
+  it('Genshin: Elemental Mastery counts for Stellar characters, and supports can go without CRIT', () => {
+    expect(bareWeights('Anastasya')).toEqual({ critRate: 1, critDmg: 1, atkPct: 0.8, atk: 0.32, energyRecharge: 0.5, elementalMastery: 0.9 })
+    expect(bareWeights('Sandrone').elementalMastery).toBe(0.6)
+    for (const id of ['Illuga', 'Vodyanitsa']) expect(bareWeights(id).critRate, id).toBeUndefined()
+    expect(bareWeights('Danica')).toMatchObject({ critRate: 0.5, critDmg: 0.5, energyRecharge: 1 })
+  })
+
+  it('ZZZ: only Miyabi among Anomaly agents wants CRIT, and PEN does nothing for Rupture', () => {
+    const weights = (id: string, specialty: Specialty) => substatWeights({ id, specialty })
+    expect(weights('1091', 'Anomaly')).toMatchObject({ [ZzzStats.CRIT_RATE]: 1, [ZzzStats.CRIT_DMG]: 1, [ZzzStats.ANOMALY_PROFICIENCY]: 0.3 })
+    for (const id of ['1581', '1261', '1221']) {
+      expect(weights(id, 'Anomaly')[ZzzStats.CRIT_RATE], id).toBeUndefined()
+      expect(weights(id, 'Anomaly')[ZzzStats.ANOMALY_PROFICIENCY], id).toBe(1)
+    }
+    expect(weights('1371', 'Rupture')[ZzzStats.PEN]).toBeUndefined()
+    // A flat stat is 0.4 of its % version
+    expect(weights('1191', 'Attack')).toMatchObject({ [ZzzStats.ATK_P]: 0.75, [ZzzStats.ATK]: 0.3 })
+  })
+
+  it('Sandrone is compared with Disenchantment, not Epochal Advent (the user)', () => {
+    expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets[0]).toEqual(['DisenchantmentInDeepShadow'])
+    expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets.flat()).not.toContain('EpochalAdvent')
+  })
+})
+
+function bareWeights(id: string) {
+  return genshinArtifactWeights(genshin(id))
+}

@@ -12,12 +12,10 @@ import {
   type WuwaDamageSettings,
   wuwaDamageSetup,
 } from 'lib/games/wuwa/optimizer/damageSetup'
-import { defaultBuildEchoWeights } from 'lib/games/wuwa/optimizer/echoWeights'
 import {
   computeWuwaStats,
   toDisplayStats,
 } from 'lib/games/wuwa/stats/computeStats'
-import { defaultEchoWeights } from 'lib/games/wuwa/stats/echoScore'
 import {
   RESONATOR_BUFFS,
   type WuwaTeamBuff,

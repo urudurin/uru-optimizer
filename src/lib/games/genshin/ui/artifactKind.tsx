@@ -68,7 +68,7 @@ export function genshinArtifactKind({ characters, images, store, artifacts, weig
   images: GenshinImages,
   store?: EnkaGenshinStore,
   artifacts: Artifact[],
-  // A character's substat weights (optimizer/artifactWeights.ts); undefined while they're worked out: no score yet
+  // A character's substat weights (stats/artifactScore.ts); undefined: no score
   weightsOf: (character: GenshinCharacter) => Record<string, number> | undefined,
 }): GearKind<Artifact> {
   const byId = new Map(characters.map((c) => [c.id, c]))

@@ -33,7 +33,6 @@ import type {
   GenshinStatKey,
 } from 'lib/games/genshin/types'
 import { metadataProblems } from 'lib/games/shared/characterMetadata'
-import { weightsFromPriority } from 'lib/games/shared/gearScore'
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import { hasSkillData } from 'lib/games/wuwa/damage/damage'
 import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
@@ -52,6 +51,7 @@ import {
   PRESETS,
 } from 'lib/games/zzz/data/presets'
 import { SQUADS } from 'lib/games/zzz/data/squads'
+import { substatWeights } from 'lib/games/zzz/data/substatWeights'
 import {
   describe,
   expect,
@@ -86,7 +86,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
       expect(wuwaMetadata(id).sortOption).toBe(hasSkillData(id) ? 'damage' : 'avg:atk')
     }
     for (const agent of agents) {
-      expect(zzzMetadata(agent).stats).toEqual(weightsFromPriority(getPreset(agent).substatPriority))
+      expect(zzzMetadata(agent).stats).toEqual(substatWeights(agent))
       expect(zzzMetadata(agent).parts).toEqual(getPreset(agent).mainStats)
       expect(zzzMetadata(agent).sortOption).toBe(agentHits(agent.id).length > 0 ? 'damage' : 'critDmg')
     }

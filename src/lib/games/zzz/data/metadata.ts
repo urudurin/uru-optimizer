@@ -1,5 +1,4 @@
 import type { CharacterMetadata } from 'lib/games/shared/characterMetadata'
-import { weightsFromPriority } from 'lib/games/shared/gearScore'
 import {
   importedPresets,
   presetImportStore,
@@ -22,6 +21,7 @@ import {
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
 import { SQUADS } from 'lib/games/zzz/data/squads'
+import { substatWeights } from 'lib/games/zzz/data/substatWeights'
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { MAIN_STATS_BY_SLOT } from 'lib/games/zzz/discStats'
 import {
@@ -37,7 +37,7 @@ import {
 } from 'lib/games/zzz/types'
 
 // Each agent's metadata (shared/characterMetadata.ts, after HSR's ScoringMetadata), built from our build presets
-// (data/presets.ts): substat weights from the preset's substat priority (1, 0.8, 0.6, 0.4, 0.2), ideal main stats from
+// (data/presets.ts): substat weights from data/substatWeights.ts, ideal main stats from
 // its main stats, the optimizer's default rank (rotation damage when the agent has skill data, CRIT DMG otherwise) and
 // the default rotation (damage/damage.ts). The preset itself rides along for the optimizer's preset picker. A preset
 // with sets (our hand-written ones) also gives the DPS score's benchmark its sets and mains (the simulation), with the squad
@@ -52,7 +52,7 @@ function baseZzzMetadata(agent: AgentData): ZzzMetadata {
   if (cached) return cached
   const preset = getPreset(agent)
   const rotation = defaultRotation(agent.id)
-  const weights = weightsFromPriority(preset.substatPriority)
+  const weights = substatWeights(agent)
   // Only the ones picked for this agent: a specialty's usual ones mustn't limit the benchmark
   const parts = Object.fromEntries(Object.entries(curatedMainStats({ source: preset.source, parts: preset.mainStats })).filter(([, stats]) => stats.length > 0))
   const metadata: ZzzMetadata = {

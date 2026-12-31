@@ -1,5 +1,5 @@
 import { SimpleGrid } from '@mantine/core'
-import { useBuildWeightsVersion } from 'lib/games/shared/damageWeights'
+import { useBuildWeightsVersion } from 'lib/games/shared/buildWeights'
 import { CharacterBuildRating } from 'lib/games/shared/ui/CharacterKind'
 import { Panel } from 'lib/games/shared/ui/GameLayout'
 import {
@@ -29,10 +29,12 @@ import {
   type ParsedEnkaZzz,
   parseEnkaZzz,
 } from 'lib/games/zzz/importer/enkaParser'
-import { zzzBuildWeights } from 'lib/games/zzz/optimizer/discWeights'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
-import { scoreDisc } from 'lib/games/zzz/stats/discScore'
+import {
+  scoreDisc,
+  zzzDiscWeights,
+} from 'lib/games/zzz/stats/discScore'
 import { DiscCard } from 'lib/games/zzz/ui/DiscCard'
 import { ZzzScoring } from 'lib/games/zzz/ui/ZzzScoring'
 import { ZZZ_CHARACTER_KIND } from 'lib/games/zzz/ZzzCharactersPage'
@@ -75,7 +77,7 @@ export function ZzzShowcasePage() {
           const known = AGENTS[build.agentId]
           const agent = known && agentAtBuild(known, build)
           const worn = Object.values(build.discIds).flatMap((id) => parsed.discs.find((d) => d.id === id) ?? [])
-          const weights = agent ? zzzBuildWeights(build, { builds: squad, discs }) : {}
+          const weights = agent ? zzzDiscWeights(agent) : {}
           const wEngine = wEngineAtBuild(build)
           return (
             <Panel

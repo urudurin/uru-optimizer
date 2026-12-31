@@ -9,7 +9,6 @@ import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { GenshinTeamCards } from 'lib/games/genshin/GenshinTeamCards'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
-import { genshinBuildWeights } from 'lib/games/genshin/optimizer/artifactWeights'
 import {
   genshinDamageDefaults,
   genshinScoringDefaults,
@@ -20,7 +19,10 @@ import {
   genshinScoreAnalysis,
 } from 'lib/games/genshin/optimizer/scoreAnalysis'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
-import { genshinBuildScore } from 'lib/games/genshin/stats/artifactScore'
+import {
+  genshinArtifactWeights,
+  genshinBuildScore,
+} from 'lib/games/genshin/stats/artifactScore'
 import {
   type GenshinStatKey,
   statLabel,
@@ -85,7 +87,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
   const score = page.value?.score
   if (!score && !page.waiting) return <>{fallback}</>
 
-  const gearScore = genshinBuildScore(character, worn, genshinBuildWeights(character, { characters: roster, artifacts }))
+  const gearScore = genshinBuildScore(character, worn, genshinArtifactWeights(character))
   const iconOf = (id: string) => images.characters[id.startsWith('Traveler') ? 'Traveler' : id]?.icon ?? images.characters[id]?.icon
 
   return (

@@ -5,7 +5,6 @@ import {
 } from 'lib/games/shared/damageScore'
 import {
   scoresLater,
-  useEachLater,
   useScoresLater,
 } from 'lib/games/shared/scoreQueue'
 import { supportScore } from 'lib/games/shared/supportScore'
@@ -167,20 +166,5 @@ describe('the hooks', () => {
     await until((shown) => !shown.includes('waiting'))
     expect(seen[0]).toBe('none waiting')
     watch.disconnect()
-  })
-
-  it('gives a list only once every entry is there', async () => {
-    const seen: (string | undefined)[] = []
-    function List({ add }: { add: number }) {
-      const all = useEachLater(() => ['1', '2', '3'], (id) => Number(id) + add, [add])
-      const text = all && [...all.values()].join()
-      seen.push(text)
-      return <>{text ?? 'none'}</>
-    }
-    await show(<List add={0} />)
-    await until((shown) => shown === '1,2,3')
-    await show(<List add={10} />)
-    await until((shown) => shown === '11,12,13')
-    expect([...new Set(seen)]).toEqual([undefined, '1,2,3', '11,12,13'])
   })
 })

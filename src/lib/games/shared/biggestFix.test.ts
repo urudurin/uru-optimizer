@@ -76,6 +76,33 @@ describe('the line under a score that says what to change', () => {
     expect(genshinBiggestFix(sandrone, artifacts('critDmg'), settings, roster, IMAGES)?.waste).toBeUndefined()
   })
 
+  it('sees CRIT Rate past 100% on the hits a set raises, which the stat does not show', () => {
+    const anastasya: GenshinCharacter = {
+      ...defaultGenshinCharacter('Anastasya', IMAGES),
+      element: 'Cryo',
+      weapon: { id: 'Silverdawn', name: 'Silverdawn', rarity: 5, level: 90, refinement: 1 },
+    }
+    const party = { characters: genshinRoster([anastasya], IMAGES), artifacts: [] as Artifact[] }
+    const wearing = (pieces: Artifact[]) =>
+      genshinBiggestFix(
+        anastasya,
+        pieces.map((artifact) => ({ ...artifact, setId: 'EpochalAdvent' })),
+        genshinScoringDefaults('Anastasya'),
+        party,
+        IMAGES,
+      )
+    expect(wearing(artifacts('critRate'))?.waste).toMatch(/^CRIT Rate reaches 1[1-9]\d% on \d+% of the damage/)
+    // Without the circlet and substats nothing is past 100%
+    const without = artifacts('critDmg').map((artifact) => ({ ...artifact, substats: artifact.substats.filter((sub) => sub.stat !== 'critRate') }))
+    expect(wearing(without)?.waste).toBeUndefined()
+  })
+
+  it('says how many pieces of a set are worn when it is one short', () => {
+    const three = artifacts('critDmg').map((artifact, i) => (i < 3 ? artifact : { ...artifact, setId: 'TenacityOfTheMillelith' }))
+    expect(genshinBiggestFix(sandrone, three, settings, roster, IMAGES)?.change?.label).toBe('4pc Disenchantment In Deep Shadow (you wear 3)')
+    expect(genshinBiggestFix(sandrone, artifacts('critDmg'), settings, roster, IMAGES)?.change?.label ?? '').not.toMatch(/4pc/)
+  })
+
   it('says nothing of a change that still leaves the score at 0%', () => {
     const bare = artifacts('critRate').map((artifact) => ({ ...artifact, setId: 'x', level: 0, main: { stat: 'def' as const, value: 1 }, substats: [] }))
     expect(genshinBiggestFix(sandrone, bare, settings, roster, IMAGES)?.change).toBeUndefined()

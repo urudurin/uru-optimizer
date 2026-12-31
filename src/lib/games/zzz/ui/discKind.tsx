@@ -98,7 +98,7 @@ export function zzzDiscKind({ builds, images, discs, weightsFor }: {
   builds: ImportedBuild[],
   images: ZzzImages,
   discs: Disc[],
-  // An agent's substat weights (optimizer/discWeights.ts), by agent id; undefined while they're worked out: no score yet
+  // An agent's substat weights (stats/discScore.ts), by agent id; undefined: no score
   weightsFor: (agentId: string) => Record<string, number> | undefined,
 }): GearKind<Disc> {
   const ownerNames = new Map(builds.map((b) => [b.agentId, b.name]))

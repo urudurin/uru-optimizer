@@ -81,7 +81,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   const { setup } = page.now
   const score = page.value?.score
   if (!score && !page.waiting) return <>{fallback}</>
-  const gearScore = zzzBuildScore(build, worn, { builds: roster, discs })
+  const gearScore = zzzBuildScore(build, worn)
 
   const teammateOptions = [...new Map(roster.filter((b) => b.agentId !== agent.id && AGENTS[b.agentId]).map((b) => [b.agentId, b.name]))]
     .map(([value, label]) => ({ value, label }))

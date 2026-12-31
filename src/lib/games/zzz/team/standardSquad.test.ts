@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { currentScoringSettings } from 'lib/games/shared/damageWeights'
+import { currentScoringSettings } from 'lib/games/shared/buildWeights'
 import { scoringStore } from 'lib/games/shared/scoringOverrides'
 import { resolveZzzCombat } from 'lib/games/zzz/damage/combatEffects'
 import {

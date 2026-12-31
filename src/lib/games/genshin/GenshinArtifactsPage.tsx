@@ -5,11 +5,7 @@ import {
 import { useGenshinImages } from 'lib/games/genshin/data/images'
 import { loadEnkaGenshinStore } from 'lib/games/genshin/importer/enkaClient'
 import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
-import {
-  genshinBuildWeights,
-} from 'lib/games/genshin/optimizer/artifactWeights'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
-import { genshinRoster } from 'lib/games/genshin/state/roster'
 import {
   genshinArtifactWeights,
   scoreArtifact,
@@ -21,11 +17,7 @@ import {
   type GenshinCharacter,
 } from 'lib/games/genshin/types'
 import { genshinArtifactKind } from 'lib/games/genshin/ui/artifactKind'
-import {
-  betterScore,
-  useBuildWeightsVersion,
-} from 'lib/games/shared/damageWeights'
-import { useEachLater } from 'lib/games/shared/scoreQueue'
+import { useBuildWeightsVersion } from 'lib/games/shared/buildWeights'
 import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { GearCleanup } from 'lib/games/shared/ui/gear/GearCleanup'
 import { GearInventory } from 'lib/games/shared/ui/gear/GearInventory'
@@ -59,26 +51,17 @@ export function GenshinArtifactsPage({ onImport }: { onImport: () => void }) {
     }
   }, [])
 
-  // Scores go by what each substat adds to its character's damage (optimizer/artifactWeights.ts); saved weights and scoring setups change them
+  // Each character's fixed weights (stats/artifactScore.ts); the user's own weights and an imported presets file change them
   const weightsVersion = useBuildWeightsVersion('genshin')
-  // Everyone's take up to a second the first time, so they're worked out after the page has drawn; no scores until then
-  const roster = useMemo(() => ({ characters: genshinRoster(characters, images), artifacts }), [characters, images, artifacts])
-  const known = useEachLater(
-    () => characters.map((c) => c.id),
-    (id) => genshinBuildWeights(characters.find((c) => c.id === id)!, roster),
-    [characters, roster, weightsVersion],
-  )
-  const weightsOf = useCallback((c: GenshinCharacter) => known && (known.get(c.id) ?? genshinArtifactWeights(c)), [known])
+  const weightsOf = useCallback((c: GenshinCharacter) => genshinArtifactWeights(c), [weightsVersion])
   const kind = useMemo(() => genshinArtifactKind({ characters, images, store, artifacts, weightsOf }), [characters, images, store, artifacts, weightsOf])
-  // Clean-up: every saved character, each artifact at the better of its scores by damage and by the character's stat
-  // table (shared/damageWeights.ts betterScore). The 4th substat
-  // it gets at +4 counts when it's known
-  const candidates = useMemo(() => (known ? characters.map((c) => ({ id: c.id, name: c.name })) : []), [characters, known])
+  // Clean-up: every saved character. The 4th substat an artifact gets at +4 counts when it's known
+  const candidates = useMemo(() => characters.map((c) => ({ id: c.id, name: c.name })), [characters])
   const scoreAs = useMemo(() => {
-    const weights = new Map(characters.map((c) => [c.id, [weightsOf(c), genshinArtifactWeights(c)]]))
+    const weights = new Map(characters.map((c) => [c.id, weightsOf(c)]))
     return (artifact: Artifact, characterId: string) => {
-      const [byDamage, general] = (weights.get(characterId) ?? []).map((w) => w && scoreArtifact(withHiddenSubstat(artifact), w, characterId))
-      return betterScore(byDamage, general)
+      const own = weights.get(characterId)
+      return own && scoreArtifact(withHiddenSubstat(artifact), own, characterId)
     }
   }, [characters, weightsOf])
 
