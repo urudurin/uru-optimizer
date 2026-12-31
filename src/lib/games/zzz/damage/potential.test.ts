@@ -34,7 +34,7 @@ describe('Awakened Potential', () => {
     expect(countedPotential('1021', 0, true)).toBe(6)
     expect(countedPotential('1021', 4, 2)).toBe(2)
     expect(countedPotential('1021', 99, undefined)).toBe(6)
-    expect(countedPotential('1391', 6, true)).toBe(0)
+    expect(countedPotential('1431', 6, true)).toBe(0)
   })
 
   it('counts nothing at level 0', () => {

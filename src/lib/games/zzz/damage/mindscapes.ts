@@ -138,9 +138,9 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       toggle: sw('Passion'),
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 0, fromStat: { stat: 'anomalyProficiency', above: 0, per: 0.1, max: 30 } }],
     }),
-    at('jane', 4, 'attribute anomaly DMG +18% after Assault or Disorder', {
+    at('jane', 4, 'attribute anomaly DMG +18% after Assault or Disorder (a multiplier of its own)', {
       toggle: sw('After Assault or Disorder'),
-      anomalies: () => ({ anomaly: { dmg: 18 } }),
+      anomalies: () => ({ anomaly: { buff: 18 } }),
     }),
     at('jane', 6, 'CRIT Rate +20% and CRIT DMG +40% in Passion', {
       toggle: sw('Passion'),

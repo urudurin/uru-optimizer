@@ -200,6 +200,11 @@ function sunbringerEmbermark(mindscape: number): HitScoped {
 // Burnice's and Rina's 3 more seconds of Burn (two 50% ticks a second) and Shock (one 125% tick), in percent of ATK
 export const BURNICE_BURN_TICKS = 6 * 50
 export const RINA_SHOCK_TICKS = 3 * 125
+// Aria's 3 more seconds of Corruption (two 62.5% ticks a second), and Promeia's of Frostbite, which only Disorder counts (one 7.5% tick)
+export const ARIA_CORRUPTION_TICKS = 6 * 62.5
+export const PROMEIA_FROSTBITE_TICKS = 3 * 7.5
+// Soldier 0 - Anby's Aftershock CRIT DMG against marked enemies as a share of her CRIT DMG, by Core Skill level
+export const ANBY0_AFTERSHOCK_CRIT = [0.15, 0.175, 0.2, 0.225, 0.25, 0.275, 0.3].map((share) => share + 0.05)
 // Jane's 5 more seconds of Flinch, which only Disorder counts (one 7.5% tick a second)
 export const JANE_FLINCH_SECONDS = 5
 export const JANE_FLINCH_TICKS = JANE_FLINCH_SECONDS * 7.5
@@ -373,7 +378,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'anby0-core-aftershock-crit',
       label: 'Core Skill: Aftershock CRIT DMG +35% of her CRIT DMG against marked enemies',
       toggle: { kind: 'switch', label: 'Marked with Silver Star' },
-      aftershockCritDmg: ({ core }) => [0.15, 0.175, 0.2, 0.225, 0.25, 0.275, 0.3][core] + 0.05,
+      aftershockCritDmg: ({ core }) => ANBY0_AFTERSHOCK_CRIT[core],
       confidence: 'sourced',
     },
     {
@@ -613,10 +618,18 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'confirmed',
     },
     {
+      id: 'aria-veil-atk',
+      label: 'Ultimate: squad ATK +50 in Ether Veil: Delusion Reprise',
+      toggle: { kind: 'switch', label: 'Delusion Reprise' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 50 }],
+      confidence: 'sourced',
+    },
+    {
       id: 'aria-ability-corruption',
-      label: 'Additional Ability: Corruption lasts 3s longer (6 more ticks of 62.5%), with a Stun, Support or Anomaly agent or her faction in the squad',
+      label:
+        'Additional Ability: Corruption lasts 3s longer (6 more ticks of 62.5%, also in Disorder), with a Stun, Support or Anomaly agent or her faction in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
-      anomalies: () => ({ corruption: { add: 6 * 62.5 } }),
+      anomalies: () => ({ corruption: { add: ARIA_CORRUPTION_TICKS }, disorder: { add: ARIA_CORRUPTION_TICKS } }),
       confidence: 'confirmed',
     },
   ],
@@ -656,6 +669,13 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Core Skill: Anomaly Proficiency +120',
       stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [60, 70, 80, 90, 100, 110, 120][core] }],
       confidence: 'confirmed',
+    },
+    {
+      id: 'nangong-veil-atk',
+      label: 'Ultimate: squad ATK +50 in Ether Veil: Delusion Reprise',
+      toggle: { kind: 'switch', label: 'Delusion Reprise' },
+      stats: () => [{ stat: ZzzStats.ATK, value: 50 }],
+      confidence: 'sourced',
     },
     {
       id: 'nangong-core-squad-dmg',
@@ -1082,7 +1102,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'promeia-ability-frostbite',
       label: 'Additional Ability: Frostbite lasts 3s longer (3 more ticks of 7.5% in Disorder), with another Anomaly or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
-      anomalies: () => ({ disorder: { add: 3 * 7.5 } }),
+      anomalies: () => ({ disorder: { add: PROMEIA_FROSTBITE_TICKS } }),
       confidence: 'sourced',
     },
     {
@@ -1410,9 +1430,10 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     confidence: 'sourced',
   }, {
     id: 'burnice-ability-burn',
-    label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%), with another Anomaly agent or Sons of Calydon member in the squad',
+    label:
+      'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%, also in Disorder), with another Anomaly agent or Sons of Calydon member in the squad',
     toggle: { kind: 'switch', label: 'Squad qualifies' },
-    anomalies: () => ({ burn: { add: BURNICE_BURN_TICKS } }),
+    anomalies: () => ({ burn: { add: BURNICE_BURN_TICKS }, disorder: { add: BURNICE_BURN_TICKS } }),
     confidence: 'sourced',
   }, {
     id: 'burnice-toss-abloom',
@@ -1866,11 +1887,11 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'lighter-ability',
       label:
-        'Additional Ability: Fire and Ice DMG +25% at 20 Elation stacks, +0.5% per Impact above 170 (up to 75% in all), with another Attack or Sons of Calydon agent',
+        'Additional Ability: Fire and Ice DMG +25% at 20 Elation stacks, +0.5% per Impact above 170 (up to 75% in all; 20% more of it at Mindscape 2), with another Attack or Sons of Calydon agent',
       toggle: { kind: 'switch', label: '20 Elation, squad qualifies' },
       stats: ({ mindscape }) => [
-        { stat: ZzzStats.ELEMENT_DMG, value: mindscape >= 2 ? 31.25 : 25 },
-        { stat: ZzzStats.ELEMENT_DMG, value: 0, fromStat: { stat: 'impact', above: 170, per: mindscape >= 2 ? 0.625 : 0.5, max: mindscape >= 2 ? 62.5 : 50 } },
+        { stat: ZzzStats.ELEMENT_DMG, value: mindscape >= 2 ? 30 : 25 },
+        { stat: ZzzStats.ELEMENT_DMG, value: 0, fromStat: { stat: 'impact', above: 170, per: mindscape >= 2 ? 0.6 : 0.5, max: mindscape >= 2 ? 60 : 50 } },
       ],
       confidence: 'sourced',
     },

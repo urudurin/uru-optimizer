@@ -1,15 +1,23 @@
 import {
+  ANBY0_AFTERSHOCK_CRIT,
+  ARIA_CORRUPTION_TICKS,
   BURNICE_BURN_TICKS,
   JANE_FLINCH_SECONDS,
   JANE_FLINCH_TICKS,
   lucyCheerOn,
+  PROMEIA_FROSTBITE_TICKS,
   RINA_SHOCK_TICKS,
 } from 'lib/games/zzz/damage/combatEffects'
 import {
   AFTERSHOCK_HITS,
   type AnomalyBonuses,
+  MIYABI_ID,
 } from 'lib/games/zzz/damage/damage'
 import {
+  ANBY0_AFTERSHOCK_DMG,
+  JUFUFU_CHAIN_DMG,
+  JUFUFU_STUN,
+  JUFUFU_ULT_DMG,
   KOLEDA_CRIT_DMG,
   KOLEDA_FURNACE_DMG,
   KOLEDA_LACERATION_DMG,
@@ -91,7 +99,8 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // disorderBuff / abloomBuff: multipliers of their own on Disorder (Kafka) and Abloom (Promeia); disorderStun: Disorder's special
 // stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only. catsGaze: Sunna's Cat's Gaze hits the
 // receiver triggers, percent of ATK over the whole rotation (damage.ts TeamHit). aftershockDefIgnore: DEF ignore for Aftershock hits
-// (Orphie & Magus). daze / dazeImpact: Daze (of ZzzTeamBuff.dazeHits) and Impact for the stun buildup only. anomalies: any other bonus to the receiver's anomalies, given by ZzzTeamBuff.anomalies
+// (Orphie & Magus). aftershockCritDmg: CRIT DMG for Aftershock hits (Soldier 0 - Anby). chainFinal / ultFinal: Chain Attack and Ultimate final
+// DMG, a multiplier of its own (Ju Fufu's Awakened Potential). daze / dazeImpact: Daze (of ZzzTeamBuff.dazeHits) and Impact for the stun buildup only. anomalies: any other bonus to the receiver's anomalies, given by ZzzTeamBuff.anomalies
 export type HitBonusKey =
   | 'aftershockDmg'
   | 'sheerDmg'
@@ -106,6 +115,9 @@ export type HitBonusKey =
   | 'abloomDefIgnore'
   | 'catsGaze'
   | 'aftershockDefIgnore'
+  | 'aftershockCritDmg'
+  | 'chainFinal'
+  | 'ultFinal'
   | 'anomalies'
   | 'daze'
   | 'dazeImpact'
@@ -124,6 +136,9 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   abloomDefIgnore: 'Abloom DEF ignore',
   catsGaze: 'of ATK as Cat\'s Gaze DMG',
   aftershockDefIgnore: 'Aftershock DEF ignore',
+  aftershockCritDmg: 'Aftershock CRIT DMG',
+  chainFinal: 'Chain Attack final DMG',
+  ultFinal: 'Ultimate final DMG',
   anomalies: 'anomaly DMG',
   daze: 'Daze',
   dazeImpact: 'Impact, for Daze',
@@ -216,6 +231,33 @@ const WELLSPRING: ZzzTeamBuff = {
   nonStacking: 'wellspring',
   confidence: 'sourced',
 }
+
+// Sunna's, Nangong Yu's and Aria's Ether Veil: the same one, so it counts once, and not for those who open it themselves
+// (it's in their own kits, damage/combatEffects.ts)
+const DELUSION_REPRISE_AGENTS = ['1491', '1501', '1511']
+const delusionReprise = (id: string, move: string): ZzzTeamBuff => ({
+  id,
+  label: `${move}: ATK +50 in Ether Veil: Delusion Reprise`,
+  stat: ZzzStats.ATK,
+  toggle: { kind: 'switch', label: 'Delusion Reprise' },
+  value: (c) => (switchOn(c) && !DELUSION_REPRISE_AGENTS.includes(c.receiver.agentId) ? 50 : 0),
+  blockedBy: () => 'Their own Ether Veil gives the same',
+  nonStacking: 'delusion-reprise',
+  confidence: 'sourced',
+})
+
+// Additional Abilities that need a squadmate of these specialties or of the giver's faction
+const needsMate = (specialties: string[], who: string, orFaction = true) => (c: ZzzBuffContext) =>
+  others(c).some((m) => specialties.includes(m.specialty) || (orFaction && c.giver.faction !== undefined && m.faction === c.giver.faction))
+    ? undefined
+    : `Needs another ${who}`
+const needsNangongMate = needsMate(['Anomaly'], 'Anomaly agent or Angels of Delusion member')
+const needsNormaMate = needsMate(['Attack', 'Rupture'], 'Attack or Rupture agent or member of her faction')
+const needsZhaoMate = needsMate(['Attack', 'Anomaly', 'Support'], 'Attack, Anomaly or Support agent', false)
+const needsAnby0Mate = needsMate(['Stun', 'Support'], 'Stun or Support agent', false)
+const needsAriaMate = needsMate(['Stun', 'Support', 'Anomaly'], 'Stun, Support or Anomaly agent or Angels of Delusion member')
+const needsPromeiaMate = needsMate(['Anomaly', 'Support'], 'Anomaly or Support agent', false)
+const needsJufufuMate = needsMate(['Attack', 'Rupture'], 'Attack or Rupture agent', false)
 
 // By agent id
 // Robin's Guardian Aria: (44 + 3 x Special Attack level) DEF per 1,000 initial HP above 16,000, up to 440 + 30 x level
@@ -362,13 +404,13 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'ability-shock-longer',
-      label: 'Additional Ability: Shock lasts 3s longer (3 more ticks of 125%)',
+      label: 'Additional Ability: Shock lasts 3s longer (3 more ticks of 125%, also in Disorder)',
       stat: 'anomalies',
       element: 'Electric',
       valueLabel: 'of ATK per Shock',
       value: (c) => (abilityCount(c.squad, 'Electric', 'VictoriaHousekeepingCo') >= 3 ? RINA_SHOCK_TICKS : 0),
       blockedBy: needsSquad('Electric', 'VictoriaHousekeepingCo', 'Electric agent or Victoria Housekeeping member'),
-      anomalies: (add) => ({ shock: { add } }),
+      anomalies: (add) => ({ shock: { add }, disorder: { add } }),
       confidence: 'sourced',
     },
   ],
@@ -434,8 +476,61 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       confidence: 'sourced',
     },
   ],
+  // Soldier 0 - Anby: enemies marked with Silver Star (in-game text). Her CRIT DMG is her stat screen's, so what the fight adds to it
+  // isn't counted
+  '1381': [
+    {
+      id: 'anby0-aftershock-crit',
+      label: 'Core Skill: Aftershock CRIT DMG +35% of her CRIT DMG against enemies marked with Silver Star',
+      stat: 'aftershockCritDmg',
+      toggle: { kind: 'switch', label: 'Marked with Silver Star' },
+      value: (c) => (switchOn(c) && AFTERSHOCK_HITS[c.receiver.agentId] ? ANBY0_AFTERSHOCK_CRIT[c.giver.levels.core] * c.giverStats.critDmg : 0),
+      blockedBy: () => 'Only for agents with Aftershocks',
+      confidence: 'sourced',
+    },
+    {
+      id: 'anby0-aftershock-dmg',
+      label: 'Additional Ability: Aftershock DMG +25% (up to 50% with Awakened Potential) against marked enemies while she is on the field, '
+        + 'with another Stun or Support agent',
+      stat: 'aftershockDmg',
+      toggle: { kind: 'switch', label: 'Marked, she is on the field' },
+      value: (c) => (switchOn(c) && AFTERSHOCK_HITS[c.receiver.agentId] && !needsAnby0Mate(c) ? ANBY0_AFTERSHOCK_DMG[potentialOf(c)] : 0),
+      blockedBy: (c) => (AFTERSHOCK_HITS[c.receiver.agentId] ? needsAnby0Mate(c) : 'Only for agents with Aftershocks'),
+      confidence: 'sourced',
+    },
+  ],
+  // Grace: the next Shock on an enemy her EX Special hit, whoever sets it off. An addition to DMG Bonus like in her own kit
+  // (genshin-optimizer's sheet; zzz_calculator has it as a multiplier of its own)
+  '1181': [{
+    id: 'grace-shock',
+    label: 'Additional Ability: the next Shock deals 18% more per EX Special hit (up to 2), with another Electric, Belobog or Anomaly agent',
+    stat: 'anomalies',
+    element: 'Electric',
+    valueLabel: 'Shock DMG',
+    toggle: { kind: 'stacks', label: 'EX Special hits (max 2)', max: () => 2 },
+    value: (c) => (abilityCount(c.squad, 'Electric', 'BelebogHeavyIndustries', ['Anomaly']) >= 4 ? 18 * Number(c.setting) : 0),
+    blockedBy: () => 'Needs another Electric or Anomaly agent or Belobog member',
+    anomalies: (dmg) => ({ shock: { dmg } }),
+    confidence: 'sourced',
+  }],
+  // Aria
+  '1501': [
+    delusionReprise('aria-veil-atk', 'Ultimate'),
+    {
+      id: 'aria-corruption',
+      label: 'Additional Ability: Corruption lasts 3s longer (6 more ticks of 62.5%, also in Disorder), with a Stun, Support or Anomaly agent or her faction',
+      stat: 'anomalies',
+      element: 'Ether',
+      valueLabel: 'of ATK per Corruption',
+      value: (c) => (needsAriaMate(c) ? 0 : ARIA_CORRUPTION_TICKS),
+      blockedBy: needsAriaMate,
+      anomalies: (add) => ({ corruption: { add }, disorder: { add } }),
+      confidence: 'sourced',
+    },
+  ],
   // Nangong Yu: in-game text at Core Skill level 7 (the user's screenshots); GO's sheet is a placeholder
   '1511': [
+    delusionReprise('nangong-veil-atk', 'Ultimate'),
     {
       id: 'nangong-squad-dmg',
       label: 'Core Skill: squad DMG +25% for 30s after her Basic Attack: Adorable Explosive Impact or EX Special hits',
@@ -446,10 +541,12 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'nangong-misstep',
-      label: 'Additional Ability: Misstep, the enemy\'s stun multiplier +30%, +60% at Mindscape 2 (after her Basic Attack\'s third hit or Ultimate)',
+      label: 'Additional Ability: Misstep, the enemy\'s stun multiplier +30%, +60% at Mindscape 2 (after her Basic Attack\'s third hit or Ultimate), '
+        + 'with another Anomaly agent or member of her faction',
       stat: 'stunBonus',
       toggle: { kind: 'switch', label: 'Misstep' },
-      value: (c) => (switchOn(c) ? (c.giver.mindscape >= 2 ? 60 : 30) : 0),
+      value: (c) => (switchOn(c) && !needsNangongMate(c) ? (c.giver.mindscape >= 2 ? 60 : 30) : 0),
+      blockedBy: needsNangongMate,
       confidence: 'confirmed',
     },
   ],
@@ -461,7 +558,8 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Additional Ability: Tech Divide, the enemy\'s stun multiplier +3% per stack (up to 10; +6% at Mindscape 2)',
       stat: 'stunBonus',
       toggle: { kind: 'stacks', label: 'Tech Divide stacks (max 10)', max: () => 10 },
-      value: (c) => (typeof c.setting === 'number' ? (c.giver.mindscape >= 2 ? 6 : 3) * c.setting : 0),
+      value: (c) => (typeof c.setting === 'number' && !needsNormaMate(c) ? (c.giver.mindscape >= 2 ? 6 : 3) * c.setting : 0),
+      blockedBy: needsNormaMate,
       confidence: 'confirmed',
     },
     {
@@ -469,7 +567,8 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Additional Ability: squad DMG +20% during her En-Nah Barrage',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'En-Nah Barrage' },
-      value: (c) => (switchOn(c) ? 20 : 0),
+      value: (c) => (switchOn(c) && !needsNormaMate(c) ? 20 : 0),
+      blockedBy: needsNormaMate,
       confidence: 'confirmed',
     },
   ],
@@ -638,12 +737,12 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     {
       id: 'lighter-elation',
       label:
-        'Additional Ability: Fire and Ice DMG +1.25% per Elation stack (20), +0.25% per stack per 10 of his Impact above 170 (up to 75%), with another Attack or Sons of Calydon agent',
+        'Additional Ability: Fire and Ice DMG +1.25% per Elation stack (20), +0.25% per stack per 10 of his Impact above 170 (up to 75%; 20% more of it at Mindscape 2), with another Attack or Sons of Calydon agent',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: '20 Elation stacks' },
       value: (c) => {
         if (!switchOn(c) || !fireOrIce(c) || abilityCount(c.squad, '', 'SonsOfCalydon', ['Attack']) < 2) return 0
-        const m2 = c.giver.mindscape >= 2 ? 1.25 : 1
+        const m2 = c.giver.mindscape >= 2 ? 1.2 : 1
         return Math.min(75 * m2, 20 * (1.25 + Math.max(0, c.giverStats.impact - 170) / 10 * 0.25) * m2)
       },
       blockedBy: (c) =>
@@ -899,14 +998,7 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       value: (c) => (switchOn(c) ? Math.min([525, 615, 705, 795, 885, 975, 1050][c.giver.levels.core], 0.3 * c.giverStats.atk) : 0),
       confidence: 'sourced',
     },
-    {
-      id: 'sunna-veil-atk',
-      label: 'EX Special: ATK +50 in Ether Veil: Delusion Reprise',
-      stat: ZzzStats.ATK,
-      toggle: { kind: 'switch', label: 'Delusion Reprise' },
-      value: (c) => (switchOn(c) ? 50 : 0),
-      confidence: 'sourced',
-    },
+    delusionReprise('sunna-veil-atk', 'EX Special'),
     {
       id: 'sunna-stun',
       label: 'Additional Ability: the enemy\'s stun multiplier +30%, with another Attack agent or member of her faction',
@@ -1009,6 +1101,18 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   ],
   // Promeia
   '1541': [
+    {
+      id: 'promeia-frostbite',
+      label: 'Additional Ability: Frostbite lasts 3s longer (3 more ticks of 7.5% in Ice Disorder), with another Anomaly or Support agent',
+      stat: 'anomalies',
+      element: 'Ice',
+      valueLabel: 'of ATK per Disorder',
+      // Miyabi's Disorder ends her own Frostburn instead
+      value: (c) => (needsPromeiaMate(c) || c.receiver.agentId === MIYABI_ID ? 0 : PROMEIA_FROSTBITE_TICKS),
+      blockedBy: (c) => (c.receiver.agentId === MIYABI_ID ? 'Miyabi inflicts Frostburn, not Frostbite' : needsPromeiaMate(c)),
+      anomalies: (add) => ({ disorder: { add } }),
+      confidence: 'sourced',
+    },
     {
       id: 'promeia-abloom',
       label: 'Core Skill: Abloom DMG +0.35% per point of her Anomaly Mastery above 150 (a multiplier of its own)',
@@ -1143,13 +1247,13 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
   // Burnice
   '1171': [{
     id: 'burnice-burn',
-    label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%), with another Anomaly agent or Sons of Calydon member',
+    label: 'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%, also in Disorder), with another Anomaly agent or Sons of Calydon member',
     stat: 'anomalies',
     element: 'Fire',
     valueLabel: 'of ATK per Burn',
     value: (c) => (others(c).some((m) => m.specialty === 'Anomaly' || m.faction === 'SonsOfCalydon') ? BURNICE_BURN_TICKS : 0),
     blockedBy: () => 'Needs another Anomaly agent or Sons of Calydon member',
-    anomalies: (add) => ({ burn: { add } }),
+    anomalies: (add) => ({ burn: { add }, disorder: { add } }),
     confidence: 'sourced',
   }],
   // Jane
@@ -1316,10 +1420,12 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     WELLSPRING,
     {
       id: 'zhao-dmg',
-      label: 'Additional Ability: DMG +10% in an Ether Veil, +1% per 400 of her HP above 15,000 (up to 40%)',
+      label: 'Additional Ability: DMG +10% in an Ether Veil, +1% per 400 of her HP above 15,000 (up to 40%), with another Attack, Anomaly '
+        + 'or Support agent',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'In an Ether Veil' },
-      value: (c) => (switchOn(c) ? Math.min(40, 10 + Math.max(0, c.giverStats.hp - 15000) / 400) : 0),
+      blockedBy: needsZhaoMate,
+      value: (c) => (switchOn(c) && !needsZhaoMate(c) ? Math.min(40, 10 + Math.max(0, c.giverStats.hp - 15000) / 400) : 0),
       confidence: 'sourced',
     },
     {
@@ -1409,10 +1515,17 @@ const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
       anomalies: (critRate, giver) => ({ assault: { critRate, critDmg: giver.mindscape >= 2 ? 100 : 50 } }),
       confidence: 'sourced',
     },
-    mindscapeBuff('jane', 4, 'attribute anomaly DMG +18% after an Assault or Disorder', 'After Assault or Disorder', 18, {
+    mindscapeBuff('jane', 2, 'Assault on Gnawed enemies ignores 15% DEF', 'Gnawed', 15, {
+      stat: 'anomalies',
+      element: 'Physical',
+      valueLabel: 'Assault DEF ignore',
+      onlyFor: onlyAnomaly,
+      anomalies: (defIgnore) => ({ assault: { defIgnore } }),
+    }),
+    mindscapeBuff('jane', 4, 'attribute anomaly DMG +18% after an Assault or Disorder (a multiplier of its own)', 'After Assault or Disorder', 18, {
       stat: 'anomalies',
       onlyFor: onlyAnomaly,
-      anomalies: (dmg) => ({ anomaly: { dmg } }),
+      anomalies: (buff) => ({ anomaly: { buff } }),
     }),
   ],
   '1351': [mindscapeBuff('pulchra', 6, 'her Binding Trap\'s 30% counts for every hit', 'Binding Trap', 30, { stat: ZzzStats.ELEMENT_DMG })],
@@ -1482,6 +1595,35 @@ const rinaFlat = (id: string, stat: 'ATK' | 'DEF', { perPen, max }: { perPen: nu
 
 // What Awakened Potential gives the squad (damage/potentialEffects.ts has the sources, and the agents' own part)
 const POTENTIAL_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '1391': [
+    {
+      id: 'jufufu-potential-stun',
+      label: `Awakened Potential: the enemy's stun multiplier +${JUFUFU_STUN}% in Tiger's Roar, with another Attack or Rupture agent`,
+      stat: 'stunBonus',
+      toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
+      value: (c) => (switchOn(c) && potentialOf(c) >= 1 && !needsJufufuMate(c) ? JUFUFU_STUN : 0),
+      blockedBy: (c) => needsPotential(1)(c) ?? needsJufufuMate(c),
+      confidence: 'sourced',
+    },
+    {
+      id: 'jufufu-potential-chain',
+      label: 'Awakened Potential: Chain Attack final DMG +3-10% in Tiger\'s Roar (a multiplier of its own)',
+      stat: 'chainFinal',
+      toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
+      value: (c) => (switchOn(c) ? JUFUFU_CHAIN_DMG[potentialOf(c)] : 0),
+      blockedBy: needsPotential(2),
+      confidence: 'sourced',
+    },
+    {
+      id: 'jufufu-potential-ult',
+      label: 'Awakened Potential: Ultimate final DMG +8-25% in Tiger\'s Roar (a multiplier of its own)',
+      stat: 'ultFinal',
+      toggle: { kind: 'switch', label: 'Tiger\'s Roar' },
+      value: (c) => (switchOn(c) ? JUFUFU_ULT_DMG[potentialOf(c)] : 0),
+      blockedBy: needsPotential(2),
+      confidence: 'sourced',
+    },
+  ],
   '1101': [
     {
       id: 'koleda-potential-dmg',
@@ -1672,6 +1814,25 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       stat: ZzzStats.ANOMALY_MASTERY_FLAT,
       toggle: after('After EX Special or Chain'),
       values: [10, 12, 13, 15, 16],
+    },
+  ]),
+  // Against the enemy whose weakness the wearer hit, for 12s
+  '14002': engineBuffs('Unfettered Game Ball', 'Support', [
+    {
+      id: 'crit-rate',
+      label: 'CRIT Rate after hitting an elemental weakness',
+      stat: ZzzStats.CRIT_RATE,
+      toggle: after('Weakness hit'),
+      values: [12, 13.5, 15.5, 17.5, 20],
+    },
+  ]),
+  '14121': engineBuffs('Weeping Cradle', 'Support', [
+    {
+      id: 'dmg',
+      label: 'DMG Bonus while the wearer keeps hitting (at full strength)',
+      stat: ZzzStats.ELEMENT_DMG,
+      toggle: after('Wearer keeps hitting'),
+      values: [20.2, 24.5, 30, 35.5, 39.8],
     },
   ]),
   '12006': engineBuffs('Reverb Mark III', 'Support', [

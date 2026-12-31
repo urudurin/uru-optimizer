@@ -28,6 +28,7 @@ import {
   stunnedCount,
   type TeamHit,
   teamHitGroups,
+  withFinalDmg,
 } from 'lib/games/zzz/damage/damage'
 import {
   type DazeEffect,
@@ -240,6 +241,7 @@ export function zzzDamageSetup(
           {
             critDmgFromCritDmg: kit.aftershockCritDmg,
             defIgnore: kit.aftershockDefIgnore + teamResult.aftershockDefIgnore,
+            critDmg: teamResult.aftershockCritDmg,
           },
           {
             defIgnore: kit.kindDefIgnore,
@@ -248,7 +250,7 @@ export function zzzDamageSetup(
             resIgnore: kit.kindResIgnore,
             penRatio: kit.kindPenRatio,
             sheerDmg: kit.kindSheerDmg,
-            scale: kit.hitScale,
+            scale: withFinalDmg(agent.id, kit.hitScale, teamResult.finalDmg),
             add: kit.hitAdd,
             bonusFromStat: kit.skillsFromStat,
             critScale: kit.critScale,

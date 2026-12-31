@@ -4,7 +4,7 @@ import { ZzzStats } from 'lib/games/zzz/types'
 // What Awakened Potential does for the agent themselves, joined to KIT_EFFECTS in combatEffects.ts; what teammates get is in
 // team/buffs.ts (POTENTIAL_BUFFS). Lists go by the Potential level (0-6). Text and values from genshin-optimizer's locale files and
 // stat data (MIT); Vivian's (new in 3.4) from ZztIsolation/zzz_calculator's data (MIT), which credits the official wiki.
-// Lycaon's only adds Impact, so it has no entry
+// Ju Fufu's (3.4 too) from the Chinese game text in the same project's sources. Lycaon's only adds Impact, so it has no entry
 
 type Effect = Omit<ZzzCombatEffect, 'id' | 'label' | 'minPotential' | 'confidence'>
 
@@ -26,6 +26,12 @@ export const KOLEDA_FURNACE_DMG = 35
 export const RINA_ATK = { perPen: [0, 0, 3, 4.2, 5.5, 6.7, 8], max: 576 }
 export const RINA_DEF = { perPen: [0, 0, 2.5, 3.5, 4.5, 5.5, 6.5], max: 468 }
 export const RINA_PEN_RATIO = 1.6
+// Soldier 0 - Anby's Additional Ability, for her and the squad
+export const ANBY0_AFTERSHOCK_DMG = [25, 25, 34, 38, 42, 46, 50]
+// Ju Fufu's in Tiger's Roar, for her and the squad: stun multiplier, and Chain Attack and Ultimate final DMG
+export const JUFUFU_STUN = 20
+export const JUFUFU_CHAIN_DMG = [0, 0, 3, 4.7, 6.4, 8.1, 10]
+export const JUFUFU_ULT_DMG = [0, 0, 8, 12, 16, 20, 25]
 // Vivian's, for her and the squad: DMG per Featherbloom (up to 3), and Disorder DMG
 export const VIVIAN_TEAM_DMG = 7
 export const VIVIAN_DISORDER_DMG = 15
@@ -109,9 +115,19 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       anomalies: ({ potential }) => ({ abloom: { buff: [0, 0, 20, 31, 42, 53, 65][potential] }, disorder: { buff: VIVIAN_DISORDER_DMG } }),
     }),
   ],
+  '1391': [
+    at('jufufu-stun', `the enemy's stun multiplier +${JUFUFU_STUN}% in Tiger's Roar, with another Attack or Rupture agent`, {
+      toggle: sw('Tiger\'s Roar, squad qualifies'),
+      stunBonus: () => JUFUFU_STUN,
+    }, 1),
+    at('jufufu', 'Chain Attack final DMG +3-10% and Ultimate final DMG +8-25% in Tiger\'s Roar (multipliers of their own)', {
+      toggle: sw('Tiger\'s Roar'),
+      hitScale: ({ potential }) => ({ chain: 1 + JUFUFU_CHAIN_DMG[potential] / 100, ult: 1 + JUFUFU_ULT_DMG[potential] / 100 }),
+    }),
+  ],
   // Raises the Additional Ability's 25% to 34-50%
   '1381': [at('anby0', 'Aftershock DMG against marked enemies +34-50% instead of 25%', {
     toggle: sw('Squad qualifies'),
-    kinds: ({ potential }) => ({ aftershock: [25, 25, 34, 38, 42, 46, 50][potential] - 25 }),
+    kinds: ({ potential }) => ({ aftershock: ANBY0_AFTERSHOCK_DMG[potential] - 25 }),
   })],
 }

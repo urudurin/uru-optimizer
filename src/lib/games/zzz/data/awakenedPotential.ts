@@ -13,6 +13,7 @@ export const AWAKENED_AGENTS: ReadonlySet<string> = new Set([
   '1261',
   '1331',
   '1381',
+  '1391',
 ])
 
 export const MAX_POTENTIAL = 6

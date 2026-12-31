@@ -230,20 +230,20 @@ describe('zzzTeamBuffsFor', () => {
     }
   })
 
-  it('adds up stun multiplier bonuses from different teammates (Nangong Yu\'s Misstep, Norma\'s Tech Divide)', () => {
+  it('adds up stun multiplier bonuses from different teammates (Nangong Yu\'s Misstep, Sunna\'s), and their Ether Veil once', () => {
     const NANGONG = '1511'
-    const NORMA = '1571'
+    const SUNNA = '1491'
     AGENTS[NANGONG] = { ...MIYABI, id: NANGONG, name: 'Nangong Yu', element: 'Ether', specialty: 'Stun' }
-    AGENTS[NORMA] = { ...MIYABI, id: NORMA, name: 'Norma', element: 'Fire', specialty: 'Stun' }
+    AGENTS[SUNNA] = { ...MIYABI, id: SUNNA, name: 'Sunna', element: 'Physical', specialty: 'Support' }
     try {
-      const both = [...builds, build(NANGONG, 'Nangong Yu'), build(NORMA, 'Norma')]
-      const result = zzzTeamBuffsFor(MIYABI.id, { teammates: [NANGONG, NORMA], settings: {} }, { builds: both, discs })
+      const both = [...builds, build(NANGONG, 'Nangong Yu'), build(SUNNA, 'Sunna')]
+      const result = zzzTeamBuffsFor(MIYABI.id, { teammates: [NANGONG, SUNNA], settings: {} }, { builds: both, discs })
       expect(result.debuffs.stunBonus).toBe(60)
-      // Squad DMG from both: Nangong Yu +25%, Norma +20%
-      expect(result.effects.filter((e) => e.stat === ZzzStats.ELEMENT_DMG).map((e) => e.value).sort()).toEqual([20, 25])
+      // Delusion Reprise from either: the same Ether Veil
+      expect(result.applied.filter((a) => a.buff.nonStacking === 'delusion-reprise').map((a) => a.counted)).toEqual([true, false])
     } finally {
       delete AGENTS[NANGONG]
-      delete AGENTS[NORMA]
+      delete AGENTS[SUNNA]
     }
   })
 

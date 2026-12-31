@@ -8,6 +8,7 @@ import {
   addAnomalyBonuses,
   type AnomalyBonuses,
   type EnemyDebuffs,
+  type HitScoped,
   type KindBonus,
   NO_DEBUFFS,
   type TeamHit,
@@ -78,6 +79,10 @@ export type ZzzTeamResult = {
   lacerationDmg: number,
   // DEF ignore for Aftershock hits (Orphie & Magus), in percent
   aftershockDefIgnore: number,
+  // CRIT DMG for Aftershock hits (Soldier 0 - Anby), in percent
+  aftershockCritDmg: number,
+  // Final DMG by kind of hit (Ju Fufu's Awakened Potential), in percent, a multiplier of its own
+  finalDmg: HitScoped,
   // Sharp DMG Bonus from the squad (Robin's Mindscape 6), in percent
   sharpDmg: number,
   // Bonuses to the receiver's anomalies (Remielle's Refringe)
@@ -98,6 +103,8 @@ export const NO_TEAM: ZzzTeamResult = {
   sheerDmg: 0,
   lacerationDmg: 0,
   aftershockDefIgnore: 0,
+  aftershockCritDmg: 0,
+  finalDmg: {},
   sharpDmg: 0,
   anomalyBonus: {},
   daze: [],
@@ -130,6 +137,7 @@ function isHitBonus(stat: string): stat is HitBonusKey {
   return stat === 'aftershockDmg' || stat === 'sheerDmg' || stat === 'anomalyBuff' || stat === 'chainDmg' || stat === 'ultDmg' || stat === 'lacerationDmg'
     || stat === 'sharpDmg' || stat === 'disorderBuff' || stat === 'disorderStun' || stat === 'abloomBuff' || stat === 'abloomDefIgnore' || stat === 'catsGaze'
     || stat === 'aftershockDefIgnore' || stat === 'anomalies' || stat === 'daze' || stat === 'dazeImpact'
+    || stat === 'aftershockCritDmg' || stat === 'chainFinal' || stat === 'ultFinal'
 }
 
 function fourPieceSets(discs: Disc[]): string[] {
@@ -268,10 +276,27 @@ export function zzzTeamBuffsFor(
   }
   for (const a of applied) if (a.counted && a.buff.anomalies) addAnomalyBonuses(anomalyBonus, a.buff.anomalies(a.value, a.giver, squad))
   const aftershockDefIgnore = total('aftershockDefIgnore')
+  const aftershockCritDmg = total('aftershockCritDmg')
+  const finalDmg: HitScoped = { chain: total('chainFinal'), ult: total('ultFinal') }
   const daze = applied.flatMap(({ buff, value, counted }): DazeEffect[] => {
     if (!counted) return []
     if (buff.stat === 'dazeImpact') return [{ impact: { all: value } }]
     return buff.stat === 'daze' ? [{ bonus: Object.fromEntries((buff.dazeHits ?? ['all']).map((key) => [key, value])) }] : []
   })
-  return { effects, debuffs, kindBonus, sheerDmg, lacerationDmg, aftershockDefIgnore, sharpDmg, anomalyBonus, daze, teamHits, applied, missing }
+  return {
+    effects,
+    debuffs,
+    kindBonus,
+    sheerDmg,
+    lacerationDmg,
+    aftershockDefIgnore,
+    aftershockCritDmg,
+    finalDmg,
+    sharpDmg,
+    anomalyBonus,
+    daze,
+    teamHits,
+    applied,
+    missing,
+  }
 }

@@ -397,8 +397,8 @@ describe('ZZZ damage', () => {
       * (stats.anomalyProficiency / 100) * 2
     expect(rotationDamage(stats, setup)).toBeCloseTo(expected, 4)
 
-    // The stunned bonus follows the Enemy card; the Additional Ability adds 6 Corruption ticks
-    expect(resolveZzzCombat(ARIA, 0, {}, undefined, false).anomalyBonus).toEqual({ corruption: { add: 375 } })
+    // The stunned bonus follows the Enemy card; the Additional Ability adds 6 Corruption ticks, also in Disorder
+    expect(resolveZzzCombat(ARIA, 0, {}, undefined, false).anomalyBonus).toEqual({ corruption: { add: 375 }, disorder: { add: 375 } })
     const stunned = resolveZzzCombat(ARIA, 0, {}, undefined, true).anomalyBonus
     expect(rotationAnomaly(ARIA, 'Ether', rotation, [], stunned).anomalyPerAm?.atk).toBeCloseTo(2 * ariaAbloomPerAm() * 1.5, 9)
     expect(rotationAnomaly(ARIA, 'Ether', { counts: { 'anomaly:corruption': 1 }, skillLevel: 12 }, [], stunned).anomalyMultiplier).toBe(1250 + 375)

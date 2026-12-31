@@ -128,6 +128,14 @@ export const DAZE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       toggle: sw('Tiger\'s Roar'),
       daze: ({ core }) => ({ impactFlat: [25, 29.2, 33.3, 37.5, 41.7, 45.8, 50][core] }),
     }),
+    at('jufufu-potential-impact', 'Awakened Potential: Impact +3.4 per 100 initial ATK above 2,800 (up to 20)', {
+      minPotential: 1,
+      daze: () => ({ impactFromStat: { stat: 'atk', initial: true, above: 2800, per: 0.034, max: 20 } }),
+    }),
+    at('jufufu-potential-huwei', 'Awakened Potential: Hu Wei\'s Basic and Dash Attack Daze +16-50%', {
+      minPotential: 2,
+      daze: ({ potential }) => on(['BasicAttackHuWei', 'DashAttackTigerSevenFormsMountainKingsGameHuWei'], [0, 0, 16, 24, 32, 40, 50][potential]),
+    }),
   ],
   '1481': [
     at('dialyn-core', 'Core Skill: Impact +2 per 1% initial CRIT Rate above 50% (up to 100)', {

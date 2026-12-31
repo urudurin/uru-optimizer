@@ -207,7 +207,11 @@ import {
 import {
   scoreDisc,
 } from 'lib/games/zzz/stats/discScore'
-import { SET_4PC_BUFFS } from 'lib/games/zzz/team/buffs'
+import {
+  AGENT_BUFFS,
+  SET_4PC_BUFFS,
+  W_ENGINE_TEAM_BUFFS,
+} from 'lib/games/zzz/team/buffs'
 import { ZZZ_EXTRA_BUFFS } from 'lib/games/zzz/team/extraBuffs'
 import { zzzTeamBuffsFor } from 'lib/games/zzz/team/teamBuffs'
 import {
@@ -1033,7 +1037,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               entries={zzzTeamEntries(teamResult.applied)}
               notice={teamResult.missing.length > 0 ? `No stat screen for ${teamResult.missing.join(', ')}: save a build for them first` : undefined}
               description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
-              emptyText='Pick teammates to see what they give. Covers the squad buffs of 33 agents (Astra Yao, Caesar, Ju Fufu, Lighter, Lucia, Yuzuha, Zhao and more), squad 4-pieces (Swing Jazz, Astral Voice, Moonlight Lullaby, King of the Summit, Bunny in Wonderland) and 20 squad-buffing W-Engines.'
+              emptyText={`Pick teammates to see what they give. Covers the squad buffs of ${
+                Object.keys(AGENT_BUFFS).length
+              } agents (Astra Yao, Caesar, Ju Fufu, Lighter, Lucia, Yuzuha, Zhao and more), squad 4-pieces (Swing Jazz, Astral Voice, Moonlight Lullaby, King of the Summit, Bunny in Wonderland) and ${
+                Object.keys(W_ENGINE_TEAM_BUFFS).length
+              } squad-buffing W-Engines.`}
               footnote="Givers use their own level, skill levels and Core Skill (12 and F when their saved build has none). W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage, Daze only in the Rotation card's Daze estimate."
               onTeammates={(ids) => setTeammates(ids)}
               onSetting={(key, value) => setTeamSettings((prev) => ({ ...prev, [key]: value }))}

@@ -160,7 +160,7 @@ export type DamageSetup = {
   sharpDmg?: number,
   // Aftershock hits, when kits give them CRIT DMG (a fraction of the agent's CRIT DMG) or DEF ignore (percent) of their
   // own; these hits are left out of multiplier and bonusMultiplier then
-  aftershock?: { multiplier: number, bonusMultiplier: number, critDmgFromCritDmg: number, defIgnore: number },
+  aftershock?: { multiplier: number, bonusMultiplier: number, critDmgFromCritDmg: number, defIgnore: number, critDmg?: number },
   // Hits with DEF ignore (Ye Shunguang's Mindscape 2: EX Special and Ultimate), CRIT DMG (Pyrois' Mirage: Ultimate) or
   // CRIT Rate (Harumasa: Ultimate) of their own, in percent, one group per set of values; these hits are left out of
   // multiplier and bonusMultiplier too
@@ -418,7 +418,7 @@ function damageOfHits(stats: FinalStats, setup: DamageSetup): number {
   const aftershock = setup.aftershock
   const standard = skillDamage(stats, setup, f, setup.multiplier, setup.bonusMultiplier ?? 0)
     + (aftershock
-      ? skillDamage(stats, setup, f, aftershock.multiplier, aftershock.bonusMultiplier, aftershock.critDmgFromCritDmg, aftershock.defIgnore)
+      ? skillDamage(stats, setup, f, aftershock.multiplier, aftershock.bonusMultiplier, aftershock.critDmgFromCritDmg, aftershock.defIgnore, aftershock.critDmg)
       : 0)
     + (setup.hitGroups ?? []).reduce(
       (sum, group) =>
@@ -502,7 +502,7 @@ const VORTEX: Record<string, { base: number, perSecond: number }> = {
 }
 const VORTEX_SECONDS = 30
 
-const MIYABI_ID = '1091'
+export const MIYABI_ID = '1091'
 const VIVIAN_ID = '1331'
 const YANAGI_ID = '1221'
 const ARIA_ID = '1501'
@@ -1444,6 +1444,12 @@ function scaledMultiplier(hit: SkillHit, rotation: Rotation, scale: HitScoped, a
   return (hitMultiplierIn(hit, rotation) + scopedValue(add, hit)) * (scopedValue(scale, hit) || 1)
 }
 
+// The hits' scales with the squad's final DMG by kind of hit (percent, a multiplier of its own), by hit key
+export function withFinalDmg(agentId: string, scale: HitScoped, final: HitScoped): HitScoped {
+  if (!Object.values(final).some(Boolean)) return scale
+  return Object.fromEntries(agentHits(agentId).map((hit) => [hitKey(hit), (scopedValue(scale, hit) || 1) * (1 + scopedValue(final, hit) / 100)]))
+}
+
 // Sum of count x percent of HP over the rotation, for DamageSetup.flatHp
 export function rotationFlatHp(agentId: string, rotation: Rotation, flatHp: HitScoped): number {
   return agentHits(agentId).reduce((sum, hit) => sum + (rotation.counts[hitKey(hit)] ?? 0) * scopedValue(flatHp, hit), 0)
@@ -1482,7 +1488,8 @@ export function rotationSkills(
   rotation: Rotation,
   kindBonus: KindBonus,
   skillBonus: Record<string, number>,
-  aftershock: { critDmgFromCritDmg: number, defIgnore: number } = { critDmgFromCritDmg: 0, defIgnore: 0 },
+  // critDmg: from the squad (Soldier 0 - Anby), so these hits don't need a group of their own for it
+  aftershock: { critDmgFromCritDmg: number, defIgnore: number, critDmg?: number } = { critDmgFromCritDmg: 0, defIgnore: 0 },
   // DEF ignore (Ye Shunguang's Mindscape 2), CRIT DMG (Pyrois' Mirage) and CRIT Rate for some hits only, in percent
   // and RES ignore and multiplier scale (GO mv_mult_) for some hits only
   // penRatio, sheerDmg: PEN Ratio and Sheer DMG Bonus for some hits only; add: points on their multiplier
@@ -1509,7 +1516,7 @@ export function rotationSkills(
       ? { defIgnore: 0, critDmg: 0, critRate: 0, resIgnore: 0, penRatio: 0, sheerDmg: 0, critScale: 0 }
       : {
         defIgnore: scopedValue(scoped.defIgnore ?? {}, hit),
-        critDmg: scopedValue(scoped.critDmg ?? {}, hit),
+        critDmg: scopedValue(scoped.critDmg ?? {}, hit) + (hit.aftershock ? aftershock.critDmg ?? 0 : 0),
         critRate: scopedValue(scoped.critRate ?? {}, hit),
         resIgnore: scopedValue(scoped.resIgnore ?? {}, hit),
         penRatio: scopedValue(scoped.penRatio ?? {}, hit),
