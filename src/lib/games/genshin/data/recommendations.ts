@@ -542,8 +542,9 @@ const REST: Record<string, GenshinRecommendation> = {
 
 // Teams for main damage dealers who had none (Dec 30 2026), so Default doesn't score them alone. Off-field characters
 // stay without one: a team's buffs for whoever is on the field would count for them too
-const anastasya = member('Anastasya', 'HeartOfTheFurnace')
 const venti = member('Venti', 'ViridescentVenerer')
+const odette = member('Odette', 'HeartOfTheFurnace')
+const qiqi = member('Qiqi', 'TenacityOfTheMillelith')
 const TEAMS: Record<string, SimulationTeammate[]> = {
   // Well-known teams, from general game knowledge
   Skirk: [member('Escoffier', 'GoldenTroupe'), shenhe, furina],
@@ -557,12 +558,13 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   ShikanoinHeizou: [member('Xiangling'), bennett, member('Xingqiu')],
   Dehya: [bennett, member('Xingqiu'), kazuha],
   Freminet: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
-  // Too new for one: the most damage in our own model out of every trio of 20 likely teammates with standard builds
-  Sandrone: [member('Vodyanitsa'), member('Nicole'), venti],
-  Odette: [anastasya, member('Nicole'), venti],
-  Lohen: [member('Vodyanitsa'), member('Nicole'), venti],
-  Vesna: [anastasya, member('Nicole'), member('Durin')],
-  TravelerCryo: [member('Danica', 'TenacityOfTheMillelith'), member('Nicole'), venti],
+  // The newest characters: the team most public guides name (read Dec 30 2026, listed in DATA-SOURCES.md), not our model's
+  // pick. Tsaritsa is left out, as we have no data for her. Odette is mostly played off the field for Sandrone
+  Sandrone: [odette, member('YaeMiko'), qiqi],
+  Odette: [member('Sandrone'), member('YaeMiko'), qiqi],
+  Lohen: [member('Durin'), member('Nicole'), member('Citlali')],
+  Vesna: [odette, member('Vodyanitsa', 'TenacityOfTheMillelith'), member('TravelerCryo', 'NoblesseOblige')],
+  TravelerCryo: [odette, member('YaeMiko'), member('Alyosha', 'NoblesseOblige')],
 }
 
 const LISTED: Record<string, GenshinRecommendation> = { ...FIRST, ...REST }

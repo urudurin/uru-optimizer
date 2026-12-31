@@ -127,7 +127,14 @@ export function zzzDamageSetup(
     specialty: agent.specialty,
     element: agent.element,
   }
-  const kit = resolveZzzCombat(agent.id, builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0, combatSettings, combatGear, enemy.stunned)
+  const kit = resolveZzzCombat(
+    agent.id,
+    builds.find((b) => b.agentId === agent.id)?.mindscapeLevel ?? 0,
+    combatSettings,
+    combatGear,
+    enemy.stunned,
+    teammates.flatMap((id) => AGENTS[id]?.element ?? []),
+  )
   // The squad's attributes: Vortex lines, Windswept and Frostbite need a Wind or Ice agent
   const teamElements = [agent.element, ...teammates.map((id) => AGENTS[id]?.element ?? '')]
   // The combat effects and damage setup for a squad's buffs; Teammate set upgrades try them with other teammate sets

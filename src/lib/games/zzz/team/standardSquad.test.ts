@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { currentScoringSettings } from 'lib/games/shared/damageWeights'
 import { scoringStore } from 'lib/games/shared/scoringOverrides'
+import { resolveZzzCombat } from 'lib/games/zzz/damage/combatEffects'
 import {
   AGENTS,
   MIYABI,
@@ -116,6 +117,16 @@ describe('standard builds for the Default squad', () => {
   it('knows what another set changes for a standard squadmate', () => {
     const change = zzzTeammateChange(MIYABI.id, zzzScoringDefaults(MIYABI.id), { builds: zzzRoster([]), discs: [] })
     expect(change(ASTRA, 'astral-voice')).toBeTypeOf('number')
+  })
+
+  it('counts Severian\'s bonus for another Wind agent only with one in the squad', () => {
+    const wind = (squad: string[], settings = {}) =>
+      resolveZzzCombat('1631', 0, settings, undefined, false, squad).applied.find(({ effect }) => effect.id === 'severian-core-wind')!.setting
+    expect(wind(['Fire', 'Ether'])).toBe(false)
+    expect(wind(['Wind', 'Ether'])).toBe(true)
+    // No squad picked yet, or the user's own switch
+    expect(wind([])).toBe(true)
+    expect(wind(['Fire', 'Ether'], { 'severian-core-wind': true })).toBe(true)
   })
 
   it('counts typical squad buffs while the squad\'s data hasn\'t loaded', () => {

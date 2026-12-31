@@ -110,7 +110,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
         for (const set of option) if (!sets.has(set)) problems.push(`${id}: set ${set}`)
       }
       for (const mate of rec.teammates ?? []) {
-        if (!genshinIds.includes(mate.id) || mate.id === id) problems.push(`${id}: teammate ${mate.id}`)
+        if ((!genshinIds.includes(mate.id) && !hasTalentData(mate.id)) || mate.id === id) problems.push(`${id}: teammate ${mate.id}`)
         if (mate.fourPiece && !sets.has(mate.fourPiece)) problems.push(`${id}: teammate set ${mate.fourPiece}`)
       }
       const metadata = genshinMetadata(id)

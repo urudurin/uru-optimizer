@@ -233,7 +233,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     UltimateUnboundSwordstorm: 1,
     UltimateEternalImprisonment: 1,
   },
-  // Velina: Vortex needs a teammate of another attribute (Electric here: change it to your squad's)
+  // Velina: Vortex needs a teammate of another attribute (Fire here, from Phoenix in her Default squad: change it to your squad's)
   '1561': {
     'EXSpecialAttackWindShearPurifyingRise': 1,
     'EXSpecialAttackWindShearTripleDeathblow': 1,
@@ -243,7 +243,7 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'ChainAttackThousandfoldSpiral': 1,
     'UltimateHeedTheTempest': 1,
     'anomaly:wind': 1,
-    'anomaly:vortex:Electric': 3,
+    'anomaly:vortex:Fire': 3,
     'anomaly:abloom:condensed': 2,
     'anomaly:abloom:sweeping': 1,
     'anomaly:abloom:ultimate': 1,

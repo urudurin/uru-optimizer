@@ -1,5 +1,5 @@
 // The squad each damage dealer's Default DPS score counts (team/standardSquad.ts gives the squadmates standard builds), after
-// HSR's default teams. Our own picks, unverified (Dec 30 2026). Every squad meets the agent's own Additional Ability, which
+// HSR's default teams. Unverified (Dec 30 2026): our own picks, and the guides' for the newest agents. Every squad meets the agent's own Additional Ability, which
 // the score counts as met. Remielle has none: most of her damage isn't modelled, so her score keeps the typical squad buffs
 export const SQUADS: Record<string, [string, string]> = {
   // Well-known squads, from general game knowledge
@@ -58,29 +58,28 @@ export const SQUADS: Record<string, [string, string]> = {
   // Aria: Nangong Yu, Sunna
   '1501': ['1511', '1491'],
 
-  // Too new for one: the most damage in our own model, half of it on a stunned enemy, out of every Stun agent (for Anomaly
-  // agents: another attribute's Anomaly agent, for their Disorder) with every Support or Defense agent. Two buffers would come
-  // out ahead of both, since Daze and Anomaly Buildup aren't modelled
-  // Cissia: Dialyn, Sunna
-  '1521': ['1481', '1491'],
-  // Starlight - Billy: Qingyi, Lucia
-  '1531': ['1251', '1451'],
-  // Promeia: Velina, Sunna
-  '1541': ['1561', '1491'],
+  // The newest agents: the squad most public team guides name (read Dec 30 2026, listed in DATA-SOURCES.md), not our model's pick.
+  // Agents we have no data for (Cecilia) are left out
+  // Cissia: Seed (her Direct Strike partner), Astra Yao
+  '1521': ['1461', '1311'],
+  // Starlight - Billy: Dialyn, Lucia
+  '1531': ['1481', '1451'],
+  // Promeia: Velina, Remielle
+  '1541': ['1561', '1581'],
   // Pyrois: Dialyn, Sunna
   '1551': ['1481', '1491'],
-  // Velina: Yanagi (Electric, like the Vortex in her rotation), Yuzuha
-  '1561': ['1221', '1411'],
-  // Sigrid: Dialyn, Sunna
-  '1591': ['1481', '1491'],
-  // Sunbringer: Roxy (within 1% of Qingyi, and her buffs are for Armorers and don't wait for a stun), Robin
+  // Velina: Remielle, Phoenix (Fire, like the Vortex in her rotation)
+  '1561': ['1581', '1641'],
+  // Sigrid: Norma, Sunna
+  '1591': ['1571', '1491'],
+  // Sunbringer: Roxy, Robin
   '1601': ['1621', '1661'],
-  // Claret: Roxy (within 1% of Qingyi, and her buffs are for Armorers and don't wait for a stun), Robin
-  '1611': ['1621', '1661'],
-  // Severian: Roxy (his Core Skill wants another Wind agent), Sunna
-  '1631': ['1621', '1491'],
-  // Phoenix: Promeia, Caesar
-  '1641': ['1541', '1071'],
-  // Kafka: Velina, Caesar
-  '1651': ['1561', '1071'],
+  // Claret: Roxy, Rina
+  '1611': ['1621', '1211'],
+  // Severian: Norma, Astra Yao
+  '1631': ['1571', '1311'],
+  // Phoenix: Remielle, Velina
+  '1641': ['1581', '1561'],
+  // Kafka: Vivian, Yuzuha (guides from before her release)
+  '1651': ['1331', '1411'],
 }

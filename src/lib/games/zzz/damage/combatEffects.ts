@@ -53,6 +53,8 @@ export type ZzzCombatEffect = {
   toggle?: ZzzEffectToggle,
   // A switch that starts off, for states the squad has to bring (Contamination)
   offByDefault?: boolean,
+  // Starts on only with a squadmate of this attribute (or no squad picked yet)
+  onWithElement?: string,
   // Mindscape it needs
   minMindscape?: number,
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
@@ -2036,6 +2038,7 @@ export const KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'severian-core-wind',
       label: 'Core Skill: DMG +30% more with another Wind agent in the squad',
       toggle: { kind: 'switch', label: 'Another Wind agent' },
+      onWithElement: 'Wind',
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 30 }],
       confidence: 'sourced',
     },
@@ -2474,6 +2477,8 @@ export function resolveZzzCombat(
   settings: Record<string, boolean | number>,
   gear?: ZzzCombatGear,
   enemyStunned = false,
+  // The squadmates' attributes
+  squadElements: string[] = [],
 ): ZzzResolvedCombat {
   const resolved: ZzzResolvedCombat = {
     applied: [],
@@ -2506,7 +2511,8 @@ export function resolveZzzCombat(
     sharpDmg: 0,
   }
   for (const { effect, source } of effectSources(agentId, gear)) {
-    const setting = settings[effect.id] ?? defaultEffectSetting(effect)
+    const lacksElement = effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement)
+    const setting = settings[effect.id] ?? (lacksElement ? false : defaultEffectSetting(effect))
     if ((effect.minMindscape ?? 0) > mindscape) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Mindscape ${effect.minMindscape}` })
       continue

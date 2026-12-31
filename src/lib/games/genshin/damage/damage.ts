@@ -3,6 +3,7 @@ import {
   DEFAULT_ROTATIONS,
   DEFAULT_SWIRLS,
   type DefaultRotationSpec,
+  elementOfCharacter,
   type RotationContext,
   stellarKindOf,
 } from 'lib/games/genshin/damage/defaultRotations'
@@ -796,6 +797,10 @@ function specCounts(characterId: string, spec: DefaultRotationSpec, teamElements
   return counts
 }
 
+// A team with Cryo, Electro and a Stellar-Conduct enabler fights in a Polestar Field: Stellar-Conduct hits only exist inside one.
+// It records Cryo and Electro hits (0-12, starting over every 4s); about half is our estimate, KQM gives no usual number
+const DEFAULT_POLESTAR_HITS = 6
+
 // A character's default rotation: DEFAULT_COUNTS or DEFAULT_ROTATIONS (every Elemental Skill and Burst hit once for
 // anyone in neither), plus default reactions. Swirl takes the first teammate element it can swirl (teamElements), Pyro
 // without a team; Stellar Swirl instead when the team can trigger it (teamKinds). Hand-written lines (EXTRA_HITS) come in
@@ -822,7 +827,15 @@ export function defaultRotation(characterId: string, teamElements: Element[] = [
     if (reaction === 'swirl' && !variant && teamElements.length > 0) continue
     counts[variants.length > 1 ? `reaction:${reaction}:${variant ?? variants[0]}` : `reaction:${reaction}`] = count
   }
-  return { counts, infusion: spec?.infusion ?? false, reaction: 'none', reactionShare: 100 }
+  const party = [elementOfCharacter(characterId), ...teamElements]
+  const field = teamKinds.includes('stellarconduct') && party.includes('Cryo') && party.includes('Electro')
+  return {
+    counts,
+    infusion: spec?.infusion ?? false,
+    reaction: 'none',
+    reactionShare: 100,
+    ...(field ? { polestar: { active: true, hits: DEFAULT_POLESTAR_HITS } } : {}),
+  }
 }
 
 // Ways of playing a character that change more than the hit counts: the Rotation card shows a button for each instead of

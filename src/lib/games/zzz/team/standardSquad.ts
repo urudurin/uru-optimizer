@@ -80,6 +80,8 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
   '1421': { wEngineId: '13142', ...ATK },
   // Lucia: Dreamlit Hearth; her Sheer Force buff grows with HP
   '1451': { wEngineId: '14145', ...HP },
+  // Seed: Cordis Germina
+  '1461': { wEngineId: '14146' },
   // Dialyn: Yesterday Calls
   '1481': { wEngineId: '14148' },
   // Sunna: Thoughtbop
@@ -90,8 +92,18 @@ export const STANDARD_BUILDS: Record<string, StandardBuild> = {
   '1541': { wEngineId: '14154' },
   // Velina: Joyau Dore
   '1561': { wEngineId: '14156' },
+  // Norma: Chief Sidekick
+  '1571': { wEngineId: '14157' },
+  // Remielle: Ode of Resurrected Wings; she shares her ATK, and her anomaly buff grows with Anomaly Proficiency
+  '1581': {
+    wEngineId: '14158',
+    mains: { 4: ZzzStats.ANOMALY_PROFICIENCY, 5: ZzzStats.ATK_P, 6: ZzzStats.ATK_P },
+    substats: [ZzzStats.ATK_P, ZzzStats.ANOMALY_PROFICIENCY, ZzzStats.ATK],
+  },
   // Roxy: Crimson Moon Casket
   '1621': { wEngineId: '14162' },
+  // Phoenix: Plume of Rebirth; her Sear's CRIT Rate grows with Anomaly Mastery
+  '1641': { wEngineId: '14164', mains: { 6: ZzzStats.ANOMALY_MASTERY } },
   // Robin: Iridescent Starsong
   '1661': { wEngineId: '14166' },
 }

@@ -71,6 +71,10 @@ describe('default rotations', () => {
   it('count repeating hits, and Normal Attacks of the ones who fight with them', () => {
     expect(count('Xiao', 'auto:High Plunge DMG')).toBe(11)
     expect(defaultRotation('Xiao').infusion).toBe(true)
+    // Stellar-Conduct hits only exist in a Polestar Field, which takes Cryo, Electro and someone who enables it
+    expect(defaultRotation('Sandrone', ['Cryo', 'Electro', 'Cryo'], ['stellarconduct', 'stellarswirl']).polestar).toEqual({ active: true, hits: 6 })
+    expect(defaultRotation('Sandrone', ['Hydro', 'Anemo'], ['stellarconduct', 'stellarswirl']).polestar).toBeUndefined()
+    expect(defaultRotation('Sandrone', ['Cryo', 'Electro']).polestar).toBeUndefined()
     expect(count('Yoimiya', 'auto:5-Hit DMG')).toBe(4)
     expect(count('Furina', 'skill:Surintendante Chevalmarin DMG')).toBe(12)
     // Four more seconds of Pyronado at C4, a third more Sword Rain at C6
