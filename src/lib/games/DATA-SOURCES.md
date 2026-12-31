@@ -214,3 +214,5 @@ ZZZ Awakened Potential (Dec 31 2026, `zzz/data/awakenedPotential.ts`, `zzz/damag
 ZZZ default enemy DEF 953 (Dec 31 2026, `DEFAULT_ENEMY` in `zzz/damage/damage.ts`): ZztIsolation/zzz_calculator's boss list (MIT, read and not committed) gives 25 of 29 bosses DEF 952.8 and the other 4 476.4; genshin-optimizer and zenless-optimizer-0delay also use 953. The old 635 was a test enemy's. Which agents list PEN Ratio in slot 5 (`PEN_SLOT5` in `zzz/data/presets.ts`, plus Ye Shunguang and Sigrid) is our own measurement against that DEF.
 
 ZZZ slot 6 in the score benchmarks (Dec 31 2026, `suitsSlot6` in `zzz/data/presets.ts`): which agents Impact, Anomaly Mastery or Energy Regen suits is our own reading of their role and of the kit effects already in `zzz/team/buffs.ts` and `zzz/damage/combatEffects.ts`. The method is HSR's for its Energy Regen rope.
+
+ZZZ main stats and substats of Seth, Zhao, Pan Yinhu and Lucia (Dec 31 2026, `KIT_DEFAULTS` in `zzz/data/presets.ts`): our own, from the stat their squad buff, heal or shield grows with in genshin-optimizer's in-game text (MIT, `zzz/team/buffs.ts` and `zzz/data/supportAmounts.ts`).

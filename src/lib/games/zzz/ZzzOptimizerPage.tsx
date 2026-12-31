@@ -139,6 +139,7 @@ import {
   needsReview,
   REVIEW_INTERVAL_DAYS,
   type SetChoice,
+  withKitMains,
   withPenSlot5,
 } from 'lib/games/zzz/data/presets'
 import { zzzSampleData } from 'lib/games/zzz/data/sampleData'
@@ -318,6 +319,8 @@ function migrateSaves() {
   migrateOptimizerSettings(SETTINGS_KEY, COMBAT_CONDITIONS_MIGRATION, (_id, saved) => withoutIdleConditions(saved))
   // The default enemy's DEF, and slot 5 lists still on the default from before it had PEN Ratio
   migrateOptimizerSettings(SETTINGS_KEY, ENEMY_DEF_MIGRATION, (id, saved) => withPenSlot5(id, withoutOldEnemyDef(saved)))
+  // Main stat lists of agents whose kit grows with another stat than their specialty's
+  migrateOptimizerSettings(SETTINGS_KEY, 'kit-main-stats', withKitMains)
 }
 
 // What the shared optimizer parts need to know about this game's gear (shared/ui/optimizer/useBuildActions.ts)

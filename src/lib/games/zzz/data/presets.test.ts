@@ -7,6 +7,7 @@ import {
   PEN_SLOT5,
   PRESETS,
   REVIEW_INTERVAL_DAYS,
+  withKitMains,
   withPenSlot5,
 } from 'lib/games/zzz/data/presets'
 import { SETS } from 'lib/games/zzz/data/sets'
@@ -74,6 +75,29 @@ describe('presets', () => {
     expect(getPreset(agent('1171', 'Anomaly')).mainStats[5]).toEqual(['Element DMG%', 'PEN Ratio', 'ATK%'])
     expect(getPreset(agent('1241', 'Attack')).mainStats[5]).toEqual(['Element DMG%', 'ATK%'])
     for (const id of PEN_SLOT5) expect(PRESETS[id], `${id} has its own list`).toBeUndefined()
+  })
+
+  it('gives supports the stat their kit grows with, and their discs its weights', () => {
+    const agent = (id: string, specialty: 'Support' | 'Defense') => ({ ...AGENTS['1381'], id, specialty })
+    for (
+      const [id, specialty, stat] of [['1341', 'Defense', 'HP'], ['1451', 'Support', 'HP'], ['1271', 'Defense', 'ATK'], ['1421', 'Defense', 'ATK']] as const
+    ) {
+      const preset = getPreset(agent(id, specialty))
+      expect(preset.mainStats, id).toEqual({ 4: [`${stat}%`], 5: [`${stat}%`], 6: [`${stat}%`, 'Energy Regen'] })
+      expect(preset.substatPriority, id).toEqual([`${stat}%`, stat])
+      expect(preset.notes, id).toContain(`grows with ${stat}`)
+    }
+    // Ben's shield does grow with DEF
+    expect(getPreset(agent('1121', 'Defense')).mainStats[4]).toEqual(['DEF%'])
+  })
+
+  it('moves a saved main stat filter off the old default only', () => {
+    const old = { 4: ['DEF%'], 5: ['DEF%'], 6: ['Impact', 'DEF%'] }
+    expect(withKitMains('1341', { mainStats: old, sortBy: 'hp' })).toEqual({ mainStats: { 4: ['HP%'], 5: ['HP%'], 6: ['HP%', 'Energy Regen'] }, sortBy: 'hp' })
+    const changed = { mainStats: { ...old, 6: ['Impact'] } }
+    expect(withKitMains('1341', changed)).toBe(changed)
+    expect(withKitMains('1121', { mainStats: old })).toEqual({ mainStats: old })
+    expect(withKitMains('1341', {})).toEqual({})
   })
 
   it('adds PEN Ratio to a saved slot 5 filter on the old default only', () => {

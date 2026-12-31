@@ -509,7 +509,28 @@ export const PEN_SLOT5: ReadonlySet<string> = new Set([
   '1641',
 ])
 
+// Support and Defense agents whose squad buff, heal or shield grows with another stat than their specialty's usual one
+// (team/buffs.ts, data/supportAmounts.ts): Seth's shield and Pan Yinhu's Sheer Force with ATK, Zhao's DMG buff and heal and
+// Lucia's Sheer Force and heal with HP
+const KIT_DEFAULTS: Record<'HP' | 'ATK', SpecialtyDefault> = {
+  HP: {
+    mainStats: { 4: [ZzzStats.HP_P], 5: [ZzzStats.HP_P], 6: [ZzzStats.HP_P, ZzzStats.ENERGY_REGEN] },
+    substatPriority: [ZzzStats.HP_P, ZzzStats.HP],
+    rankBy: 'hp',
+    thenBy: ['energyRegen'],
+  },
+  ATK: {
+    mainStats: { 4: [ZzzStats.ATK_P], 5: [ZzzStats.ATK_P], 6: [ZzzStats.ATK_P, ZzzStats.ENERGY_REGEN] },
+    substatPriority: [ZzzStats.ATK_P, ZzzStats.ATK],
+    rankBy: 'atk',
+    thenBy: ['energyRegen'],
+  },
+}
+const KIT_STAT: Record<string, 'HP' | 'ATK'> = { '1271': 'ATK', '1341': 'HP', '1421': 'ATK', '1451': 'HP' }
+
 function genericPreset(agent: AgentData): SpecialtyDefault {
+  if (KIT_STAT[agent.id]) return KIT_DEFAULTS[KIT_STAT[agent.id]]
+
   // Specialties newer than this list (Armorer) start from the Attack one
   const preset = SPECIALTY_DEFAULTS[agent.specialty] ?? SPECIALTY_DEFAULTS.Attack
   if (!PEN_SLOT5.has(agent.id)) return preset
@@ -557,6 +578,26 @@ export function withPenSlot5(agentId: string, saved: Record<string, unknown>): R
   return { ...saved, mainStats: { ...mainStats, 5: [...now, ZzzStats.PEN_RATIO] } }
 }
 
+// The specialty defaults these agents had until Dec 31 2026
+const OLD_KIT_MAINS: Record<string, SpecialtyDefault['mainStats']> = {
+  '1271': SPECIALTY_DEFAULTS.Defense.mainStats,
+  '1341': SPECIALTY_DEFAULTS.Defense.mainStats,
+  '1421': SPECIALTY_DEFAULTS.Defense.mainStats,
+  '1451': SPECIALTY_DEFAULTS.Support.mainStats,
+}
+
+// Moves a saved optimizer's main stat filter off those defaults; a changed one stays
+export function withKitMains(agentId: string, saved: Record<string, unknown>): Record<string, unknown> {
+  const before = OLD_KIT_MAINS[agentId]
+  const now = saved.mainStats as Record<string, unknown> | null | undefined
+  if (!before || !now || typeof now !== 'object') return saved
+  const untouched = Object.entries(before).every(([slot, stats]) => {
+    const picked = now[slot]
+    return Array.isArray(picked) && picked.length === stats.length && stats.every((stat) => picked.includes(stat))
+  })
+  return untouched ? { ...saved, mainStats: { ...now, ...KIT_DEFAULTS[KIT_STAT[agentId]].mainStats } } : saved
+}
+
 const GENERIC_SOURCE = 'Generic default for the specialty'
 
 // The agent's own preset, or a generic one for its specialty
@@ -571,7 +612,11 @@ export function getPreset(agent: AgentData): BuildPreset {
     notes: squadSets
       ? `Sets picked for what they give the squad, best first. Don't wear the 4-piece a squadmate already has. ${
         agent.specialty === 'Stun' ? 'King of the Summit needs 50% CRIT Rate; below that the others give more. ' : ''
-      }The main stats are a generic ${agent.specialty} starting point`
+      }${
+        KIT_STAT[agent.id]
+          ? `The main stats follow the kit: what it gives the squad grows with ${KIT_STAT[agent.id]}`
+          : `The main stats are a generic ${agent.specialty} starting point`
+      }`
       : damageSets
       ? `Sets picked by ${agent.name}'s own damage with squad buffs, best first. The same 4-piece with other 2-pieces is close, so use your better discs. The main stats are a generic ${agent.specialty} starting point`
       : `No preset for ${agent.name} yet, this is a generic ${agent.specialty} starting point`,
