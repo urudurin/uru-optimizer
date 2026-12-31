@@ -7,6 +7,8 @@ import {
 import {
   resolveZzzCombat,
   withExtraHits,
+  withStunnedExtraHits,
+  type ZzzResolvedCombat,
 } from 'lib/games/zzz/damage/combatEffects'
 import {
   addAnomalyBonuses,
@@ -22,6 +24,8 @@ import {
   rotationAtLevels,
   rotationFlatHp,
   rotationSkills,
+  splitStunned,
+  stunnedCount,
   type TeamHit,
   teamHitGroups,
 } from 'lib/games/zzz/damage/damage'
@@ -51,7 +55,10 @@ import {
   type ZzzTeamResult,
 } from 'lib/games/zzz/team/teamBuffs'
 import { typicalSquadEffects } from 'lib/games/zzz/team/typicalSquad'
-import type { Disc } from 'lib/games/zzz/types'
+import {
+  type Disc,
+  ZzzStats,
+} from 'lib/games/zzz/types'
 
 // The part of an agent's optimizer settings that sets up rotation damage: the squad, the enemy, the rotation, the kit
 // toggles and the combat conditions. Shared by the optimizer page and the Agents page's DPS score.
@@ -75,6 +82,9 @@ export type ZzzDamageSettings = {
   // Toggles of the agent's own kit effects (damage/combatEffects.ts)
   combatSettings: Record<string, boolean | number>,
 }
+
+// The DMG Bonus a kit and gear give in combat
+const elementDmgOf = ({ statEffects }: ZzzResolvedCombat) => statEffects.reduce((sum, { stat, value }) => sum + (stat === ZzzStats.ELEMENT_DMG ? value : 0), 0)
 
 const conditionsFor = (ids: string[]) => fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element })))
 
@@ -145,25 +155,31 @@ export function zzzDamageSetup(
   }
   const build = builds.find((b) => b.agentId === agent.id)
   const levels = { ...buildSkillLevels(build), ...(gear.coreSkill !== undefined ? { core: gear.coreSkill } : {}) }
-  const kit = resolveZzzCombat(
-    agent.id,
-    build?.mindscapeLevel ?? 0,
-    combatSettings,
-    combatGear,
-    enemy.stunned,
-    teammates.flatMap((id) => AGENTS[id]?.element ?? []),
-    levels,
-    teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
-    countedPotential(agent.id, build?.potential, combatSettings[POTENTIAL_SETTING]),
-  )
+  const kitAgainst = (stunned: boolean) =>
+    resolveZzzCombat(
+      agent.id,
+      build?.mindscapeLevel ?? 0,
+      combatSettings,
+      combatGear,
+      stunned,
+      teammates.flatMap((id) => AGENTS[id]?.element ?? []),
+      levels,
+      teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
+      countedPotential(agent.id, build?.potential, combatSettings[POTENTIAL_SETTING]),
+    )
+  const kit = kitAgainst(enemy.stunned)
+  // Some hits on a stunned enemy (Rotation.stunned): they count what the kit and gear only do against one
+  const stunnedKit = !enemy.stunned && splitStunned(rotation).any ? kitAgainst(true) : undefined
   // At the agent's skill levels, with the hits the kit's Mindscapes add; what the breakdown and other squads' setups go by
-  const fullRotation = withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits)
+  const usualRotation = withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits)
+  const fullRotation = stunnedKit ? withStunnedExtraHits(usualRotation, kit.extraHits, stunnedKit.extraHits) : usualRotation
   // Additional DMG from the kit and gear that goes by other stats (Dialyn, Big Cylinder), ranking by damage only
   const ownHits = byDamage
     ? kit.ownHits.flatMap(({ key, label, group, count, percent, kind, critRate = 0 }): (TeamHit & { kind?: HitKind })[] => {
       const times = typeof count === 'number' ? count : count.reduce((sum, hit) => sum + (fullRotation.counts[hit] ?? 0), 0)
       if (times === 0) return []
-      const line = { key, label, group, count: times, kind, critRate, critDmg: 0 }
+      const onStunned = stunnedKit && typeof count !== 'number' ? count.reduce((sum, hit) => sum + stunnedCount(fullRotation, hit), 0) : 0
+      const line = { key, label, group, count: times, kind, critRate, critDmg: 0, ...(onStunned > 0 ? { stunnedShare: onStunned / times } : {}) }
       if ('def' in percent) return [{ ...line, multiplier: times * percent.def, base: 'def' }]
       const damage = mateHitDamage(percent, agent.id, settings, gear, { builds, discs })
       return damage > 0 ? [{ ...line, multiplier: times * 100, base: damage }] : []
@@ -175,85 +191,99 @@ export function zzzDamageSetup(
   const teamPartsFor = (teamResult: ZzzTeamResult) => {
     // The agent's kit and gear plus what teammates give some hits only (Pulchra's Aftershock DMG)
     // The kit's anomaly bonuses plus the squad's (Remielle's Refringe)
-    const anomalyBonus = addAnomalyBonuses(addAnomalyBonuses({}, kit.anomalyBonus), teamResult.anomalyBonus)
-    const luminizeFor = agent.id === REMIELLE_ID && byDamage
-      ? remielleLuminize(settings, gear, { builds, discs }, anomalyBonus.anomaly)
-      : undefined
-    const kindBonus = { ...kit.kindBonus }
-    for (const [kind, value] of Object.entries(teamResult.kindBonus) as [keyof typeof kindBonus, number][]) {
-      kindBonus[kind] = (kindBonus[kind] ?? 0) + value
-    }
-    const extraLines: TeamHit[] = [
-      ...teamResult.teamHits,
-      ...ownHits.map(({ kind, ...hit }) => ({
-        ...hit,
-        critRate: hit.critRate + (kind ? kit.kindCritRate[kind] ?? 0 : 0),
-        critDmg: kind ? kit.kindCritDmg[kind] ?? 0 : 0,
-        dmgBonus: kind ? kindBonus[kind] ?? 0 : 0,
-      })),
-    ]
-    const combatEffects = [...teamResult.effects, ...assumedSquad, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
-    // The rotation and enemy, for ranking by damage; the team's shred counts here
-    const setupFor = (lines: Rotation): DamageSetup => {
-      const skills = rotationSkills(
-        agent.id,
-        lines,
-        kindBonus,
-        kit.skillBonus,
-        {
-          critDmgFromCritDmg: kit.aftershockCritDmg,
-          defIgnore: kit.aftershockDefIgnore + teamResult.aftershockDefIgnore,
-        },
-        {
-          defIgnore: kit.kindDefIgnore,
-          critDmg: kit.kindCritDmg,
-          critRate: kit.kindCritRate,
-          resIgnore: kit.kindResIgnore,
-          penRatio: kit.kindPenRatio,
-          sheerDmg: kit.kindSheerDmg,
-          scale: kit.hitScale,
-          add: kit.hitAdd,
-          bonusFromStat: kit.skillsFromStat,
-          critScale: kit.critScale,
-        },
-      )
-      const hitGroups = [
-        ...(skills.hitGroups ?? []),
-        ...teamHitGroups(extraLines, lines),
-        ...(kit.atkShareTwice ? [atkShareGroup(agent.id, lines, kindBonus, kit.skillBonus, kit.atkShareTwice)] : []),
-      ]
-      return {
-        ...skills,
-        ...(hitGroups.length > 0 ? { hitGroups } : {}),
-        ...(kit.critScaleAt ? { critScaleAt: kit.critScaleAt } : {}),
-        ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
-        scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
-        lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
-        ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
-        flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
-        critRateFromCritDmg: kit.critRateFromCritDmg,
-        sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
-        sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
-        ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
-        ...(luminizeFor ? { luminize: luminizeFor(lines) } : {}),
-        agentLevel: agent.level,
-        enemy: {
-          ...enemy,
-          windswept: !!enemy.windswept && teamElements.includes('Wind'),
-          frostbite: !!enemy.frostbite && teamElements.includes('Ice'),
-        },
-        // The kit and gear's own RES and DEF ignore add to the team's shred
-        debuffs: withZzzExtraDebuffs({
-          ...teamResult.debuffs,
-          defShred: teamResult.debuffs.defShred + kit.defIgnore,
-          resShred: teamResult.debuffs.resShred + kit.resIgnore,
-          dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
-          // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
-          stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
-          stunAlways: (teamResult.debuffs.stunAlways ?? 0) + kit.stunAlways,
-          directDmg: (teamResult.debuffs.directDmg ?? 0) + kit.directDmg,
-        }, extraBuffs),
+    const partsAgainst = (kit: ZzzResolvedCombat, enemy: EnemySettings) => {
+      const anomalyBonus = addAnomalyBonuses(addAnomalyBonuses({}, kit.anomalyBonus), teamResult.anomalyBonus)
+      const luminizeFor = agent.id === REMIELLE_ID && byDamage
+        ? remielleLuminize({ ...settings, enemy }, gear, { builds, discs }, anomalyBonus.anomaly)
+        : undefined
+      const kindBonus = { ...kit.kindBonus }
+      for (const [kind, value] of Object.entries(teamResult.kindBonus) as [keyof typeof kindBonus, number][]) {
+        kindBonus[kind] = (kindBonus[kind] ?? 0) + value
       }
+      const extraLines: TeamHit[] = [
+        ...teamResult.teamHits,
+        ...ownHits.map(({ kind, ...hit }) => ({
+          ...hit,
+          critRate: hit.critRate + (kind ? kit.kindCritRate[kind] ?? 0 : 0),
+          critDmg: kind ? kit.kindCritDmg[kind] ?? 0 : 0,
+          dmgBonus: kind ? kindBonus[kind] ?? 0 : 0,
+        })),
+      ]
+      // The rotation and enemy, for ranking by damage; the team's shred counts here
+      const setupFor = (lines: Rotation, part: 'all' | 'stunned' | 'rest'): DamageSetup => {
+        const skills = rotationSkills(
+          agent.id,
+          lines,
+          kindBonus,
+          kit.skillBonus,
+          {
+            critDmgFromCritDmg: kit.aftershockCritDmg,
+            defIgnore: kit.aftershockDefIgnore + teamResult.aftershockDefIgnore,
+          },
+          {
+            defIgnore: kit.kindDefIgnore,
+            critDmg: kit.kindCritDmg,
+            critRate: kit.kindCritRate,
+            resIgnore: kit.kindResIgnore,
+            penRatio: kit.kindPenRatio,
+            sheerDmg: kit.kindSheerDmg,
+            scale: kit.hitScale,
+            add: kit.hitAdd,
+            bonusFromStat: kit.skillsFromStat,
+            critScale: kit.critScale,
+          },
+        )
+        const hitGroups = [
+          ...(skills.hitGroups ?? []),
+          ...teamHitGroups(extraLines, lines, part),
+          ...(kit.atkShareTwice ? [atkShareGroup(agent.id, lines, kindBonus, kit.skillBonus, kit.atkShareTwice)] : []),
+        ]
+        return {
+          ...skills,
+          ...(hitGroups.length > 0 ? { hitGroups } : {}),
+          ...(kit.critScaleAt ? { critScaleAt: kit.critScaleAt } : {}),
+          ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
+          scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
+          lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
+          ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
+          flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
+          critRateFromCritDmg: kit.critRateFromCritDmg,
+          sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
+          sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
+          ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),
+          ...(luminizeFor ? { luminize: luminizeFor(lines) } : {}),
+          agentLevel: agent.level,
+          enemy: {
+            ...enemy,
+            windswept: !!enemy.windswept && teamElements.includes('Wind'),
+            frostbite: !!enemy.frostbite && teamElements.includes('Ice'),
+          },
+          // The kit and gear's own RES and DEF ignore add to the team's shred
+          debuffs: withZzzExtraDebuffs({
+            ...teamResult.debuffs,
+            defShred: teamResult.debuffs.defShred + kit.defIgnore,
+            resShred: teamResult.debuffs.resShred + kit.resIgnore,
+            dmgTaken: teamResult.debuffs.dmgTaken + kit.dmgTaken,
+            // Stun multiplier bonuses from different agents add up (Nangong Yu's Misstep, Norma's Tech Divide)
+            stunBonus: teamResult.debuffs.stunBonus + kit.stunBonus,
+            stunAlways: (teamResult.debuffs.stunAlways ?? 0) + kit.stunAlways,
+            directDmg: (teamResult.debuffs.directDmg ?? 0) + kit.directDmg,
+          }, extraBuffs),
+        }
+      }
+      return { setupFor, extraLines }
+    }
+    const combatEffects = [...teamResult.effects, ...assumedSquad, ...zzzExtraEffects(extraBuffs), ...(byDamage ? kit.statEffects : [])]
+    const usual = partsAgainst(kit, enemy)
+    const { extraLines } = usual
+    if (!stunnedKit) return { combatEffects, setupFor: (lines: Rotation) => usual.setupFor(lines, 'all'), extraLines }
+    // The hits on a stunned enemy get a setup of their own. Of the stats only DMG Bonus differs against one (tested)
+    const onStunned = partsAgainst(stunnedKit, { ...enemy, stunned: true })
+    const elementDmg = elementDmgOf(stunnedKit) - elementDmgOf(kit)
+    const setupFor = (lines: Rotation): DamageSetup => {
+      const { rest, stunned, any } = splitStunned(lines)
+      if (!any && !extraLines.some((line) => line.stunnedShare && (!lines.only || lines.only === line.key))) return usual.setupFor(lines, 'all')
+      return { ...usual.setupFor(rest, 'rest'), stunnedHits: { setup: onStunned.setupFor(stunned, 'stunned'), elementDmg } }
     }
     return { combatEffects, setupFor, extraLines }
   }

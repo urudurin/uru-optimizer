@@ -675,6 +675,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   // The stat screen of some discs: no combat conditions or squad buffs (Basic stats view)
   const screenDisplay = (list: Disc[]) =>
     computeInput ? toDisplayStats(computeStats({ ...computeInput, discs: list, conditions: statScreenConditions(), teamEffects: [] }).stats) : undefined
+  // The rotation's multipliers, with the hits on a stunned enemy
+  const setupParts = [damageSetup, ...(damageSetup.stunnedHits ? [damageSetup.stunnedHits.setup] : [])]
+  const directTotal = setupParts.reduce((sum, part) => sum + part.multiplier + (part.aftershock?.multiplier ?? 0), 0)
+  const anomalyTotal = setupParts.reduce((sum, part) => sum + (part.anomalyMultiplier ?? 0), 0)
   const currentDamage = currentStats && rotationDamage(currentStats, currentSetup.damageSetup)
   // DPS scores when ranking by damage (shared/damageScore.ts): the current discs' is kept for the Agents page
   const currentScore = later(`current ${agent.id}`, () =>
@@ -1041,9 +1045,9 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
           <FormRow
             id='zzz-damage'
             title='Damage'
-            summary={`${formatNumber(Math.round(damageSetup.multiplier + (damageSetup.aftershock?.multiplier ?? 0)))}% of ATK per rotation${
-              damageSetup.anomalyMultiplier ? ` + ${formatNumber(Math.round(damageSetup.anomalyMultiplier))}% anomaly` : ''
-            } · enemy DEF ${enemy.def}${enemy.stunned ? ', stunned' : ''}`}
+            summary={`${formatNumber(Math.round(directTotal))}% of ATK per rotation${
+              anomalyTotal ? ` + ${formatNumber(Math.round(anomalyTotal))}% anomaly` : ''
+            } · enemy DEF ${enemy.def}${enemy.stunned ? ', stunned' : damageSetup.stunnedHits ? ', stunned for some hits' : ''}`}
           >
             <EnemyCard enemy={enemy} debuffs={teamResult.debuffs} teamElements={teamElements} onChange={(next) => setEnemy(next)} />
             <RotationCard
@@ -1054,6 +1058,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               levels={levels}
               rotation={rotation}
               damage={currentDamage}
+              impact={currentStats?.impact ?? agent.base.impact}
               enemy={enemy}
               onEnemy={(next) => setEnemy(next)}
               onChange={(next) => setRotation(next)}

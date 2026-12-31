@@ -12,6 +12,7 @@ import {
   type OwnHit,
   type Rotation,
   SCREENSHOT_SKILL_KEYS,
+  stunnedCount,
 } from 'lib/games/zzz/damage/damage'
 import {
   SET_EFFECTS,
@@ -2639,13 +2640,36 @@ export function defaultEffectSetting(effect: ZzzCombatEffect): boolean | number 
   return effect.toggle?.kind === 'stacks' ? effect.toggle.start ?? effect.toggle.max : !effect.offByDefault
 }
 
-// The rotation with the hits the kit adds
+// The rotation with the hits the kit adds. They land on a stunned enemy as often as the line's own hits do,
+// or as the hits that set them off when it has none
 export function withExtraHits(rotation: Rotation, extraHits: ExtraHits[]): Rotation {
   const added = extraHits.filter(({ needs }) => needs.some((key) => (rotation.counts[key] ?? 0) > 0))
   if (added.length === 0) return rotation
   const counts = { ...rotation.counts }
-  for (const { key, count } of added) counts[key] = (counts[key] ?? 0) + count
-  return { ...rotation, counts }
+  const stunned = { ...rotation.stunned }
+  const total = (keys: string[], of: (key: string) => number) => keys.reduce((sum, key) => sum + of(key), 0)
+  for (const { key, count, needs } of added) {
+    const from = counts[key] > 0 ? [key] : needs
+    const share = total(from, (hit) => stunnedCount({ counts, stunned }, hit)) / (total(from, (hit) => counts[hit] ?? 0) || 1)
+    counts[key] = (counts[key] ?? 0) + count
+    if (share > 0) stunned[key] = share * counts[key]
+  }
+  return { ...rotation, counts, ...(rotation.stunned ? { stunned } : {}) }
+}
+
+// The hits a kit only adds on a stunned enemy (Cissia's Mindscape 2), for a rotation with some hits on one: what the kit
+// resolved for a stunned enemy has more than the usual one. They land on the stunned enemy too
+export function withStunnedExtraHits(rotation: Rotation, usual: ExtraHits[], stunned: ExtraHits[]): Rotation {
+  const left = usual.map((extra) => JSON.stringify(extra))
+  const added = stunned.filter((extra) => {
+    const index = left.indexOf(JSON.stringify(extra))
+    if (index < 0) return extra.needs.some((key) => (rotation.counts[key] ?? 0) > 0)
+    left.splice(index, 1)
+    return false
+  })
+  const marked = { ...rotation.stunned }
+  for (const { key, count } of added) marked[key] = stunnedCount(rotation, key) + count
+  return added.length > 0 ? { ...withExtraHits(rotation, added), stunned: marked } : rotation
 }
 
 // The gear the rotation is worked out with: the W-Engine picked for the search and the sets the set filter picks

@@ -122,6 +122,9 @@ export type EnemySettings = {
   stunned: boolean,
   // The Stun DMG multiplier while stunned, in percent (150 for most enemies)
   stunMultiplier: number,
+  // For the stun buildup only (damage/daze.ts): the Daze that stuns it, and the agent's Daze bonus in percent
+  dazeToStun?: number,
+  dazeBonus?: number,
   // Enemy states that need a Wind or Ice agent in the squad: Windswept (direct DMG +10%), Frostbite (CRIT DMG +10%)
   windswept?: boolean,
   frostbite?: boolean,
@@ -203,6 +206,9 @@ export type DamageSetup = {
   anomalyGroups?: (AnomalyPart & { defIgnore: number, resIgnore: number, stun: number })[],
   // Remielle's Luminize, from her squadmates' anomalies
   luminize?: Luminize,
+  // The hits that land while the enemy is stunned (Rotation.stunned), as a setup of their own: the rest of this one leaves
+  // them out. elementDmg: DMG Bonus in percent the build only has against a stunned enemy
+  stunnedHits?: { setup: DamageSetup, elementDmg: number },
   agentLevel: number,
   enemy: EnemySettings,
   debuffs: EnemyDebuffs,
@@ -388,6 +394,12 @@ export function luminizeDamage(stats: FinalStats, luminize: Luminize): number {
 
 // Average damage of the whole rotation (crits counted at their rate; anomalies crit only with a kit that says so)
 export function rotationDamage(stats: FinalStats, setup: DamageSetup): number {
+  const { stunnedHits } = setup
+  return damageOfHits(stats, setup)
+    + (stunnedHits ? damageOfHits({ ...stats, elementDmg: stats.elementDmg + stunnedHits.elementDmg }, stunnedHits.setup) : 0)
+}
+
+function damageOfHits(stats: FinalStats, setup: DamageSetup): number {
   const f = damageFactors(stats, setup)
   const shared = f.res * f.dmgTaken * f.stun
   const aftershock = setup.aftershock
@@ -1245,10 +1257,41 @@ export type Rotation = {
   skillLevel: number,
   // Levels picked by hand, by skill. The rest are the agent's own: optimizer/damageSetup.ts fills them in (rotationAtLevels)
   levels?: Partial<SkillLevels>,
+  // How many of them land while the enemy is stunned, by the same keys (at most the count); none when missing. Without effect
+  // while the Enemy card has it stunned for the whole rotation
+  stunned?: Record<string, number>,
   // Seconds of the anomaly that had passed when Disorder ends it (0: right away, the most damage)
   disorderAfter?: number,
   // Only this line, for the damage breakdown (singleLineRotation): keeps the squad's hits (TeamHit) out of the other lines
   only?: string,
+}
+
+// How many of a line's hits land on a stunned enemy
+export function stunnedCount(rotation: Pick<Rotation, 'counts' | 'stunned'>, key: string): number {
+  return Math.min(rotation.counts[key] ?? 0, rotation.stunned?.[key] ?? 0)
+}
+
+// The rotation in two: the hits on a stunned enemy and the rest
+export function splitStunned(rotation: Rotation): { rest: Rotation, stunned: Rotation, any: boolean } {
+  const { stunned: _, ...shared } = rotation
+  const rest: Record<string, number> = {}
+  const stunned: Record<string, number> = {}
+  for (const [key, count] of Object.entries(rotation.counts)) {
+    const hits = stunnedCount(rotation, key)
+    if (hits > 0) stunned[key] = hits
+    if (count > hits) rest[key] = count - hits
+  }
+  return { rest: { ...shared, counts: rest }, stunned: { ...shared, counts: stunned }, any: Object.keys(stunned).length > 0 }
+}
+
+// A starting point for Rotation.stunned: every Chain Attack and Ultimate, since a stun is what sets off Chain Attacks and
+// Ultimates are usually kept for it
+export function usualStunnedHits(agentId: string, counts: Rotation['counts']): Record<string, number> {
+  return Object.fromEntries(
+    agentHits(agentId).filter((hit) => (hit.kind === 'chain' || hit.kind === 'ult') && counts[hitKey(hit)] > 0).map((
+      hit,
+    ) => [hitKey(hit), counts[hitKey(hit)]]),
+  )
 }
 
 export const DEFAULT_SKILL_LEVEL = 12
@@ -1448,6 +1491,8 @@ export type TeamHit = {
   critDmg: number,
   dmgBonus?: number,
   base?: 'def' | number,
+  // The share of it on a stunned enemy (Rotation.stunned), 0 to 1. The squad's hits count as landing on one that isn't
+  stunnedShare?: number,
   // Where it's from in the damage breakdown, the squad when it doesn't say
   group?: string,
 }
@@ -1467,9 +1512,12 @@ export type OwnHit = {
 }
 
 // The squad's hits as hit groups for DamageSetup, none for another line's breakdown
-export function teamHitGroups(hits: TeamHit[], rotation: Rotation): NonNullable<DamageSetup['hitGroups']> {
+// part: only their share on a stunned enemy, or on one that isn't
+export function teamHitGroups(hits: TeamHit[], rotation: Rotation, part: 'all' | 'stunned' | 'rest' = 'all'): NonNullable<DamageSetup['hitGroups']> {
+  const shareOf = ({ stunnedShare = 0 }: TeamHit) => (part === 'all' ? 1 : part === 'stunned' ? stunnedShare : 1 - stunnedShare)
   return hits
-    .filter((hit) => !rotation.only || rotation.only === hit.key)
+    .filter((hit) => (!rotation.only || rotation.only === hit.key) && shareOf(hit) > 0)
+    .map((hit) => ({ ...hit, multiplier: hit.multiplier * shareOf(hit) }))
     .map(({ multiplier, critRate, critDmg, dmgBonus = 0, base }) => ({
       multiplier,
       bonusMultiplier: multiplier * dmgBonus / 100,

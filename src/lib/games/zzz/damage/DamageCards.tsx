@@ -1,6 +1,7 @@
 import {
   Button,
   Group,
+  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -37,7 +38,14 @@ import {
   rotationAtLevels,
   rotationMultiplier,
   skillLevelOf,
+  stunnedCount,
+  usualStunnedHits,
 } from 'lib/games/zzz/damage/damage'
+import {
+  hitDaze,
+  rotationDaze,
+  TYPICAL_DAZE_TO_STUN,
+} from 'lib/games/zzz/damage/daze'
 import {
   CORE_SKILL_NAMES,
   MAX_CORE_SKILL,
@@ -54,26 +62,45 @@ import {
   type SkillCategory,
   type SkillLevels,
 } from 'lib/games/zzz/data/skillLevels'
+import { useState } from 'react'
 
 // The Damage row of the ZZZ optimizer, after HSR's enemy settings and combo drawer: who the enemy is, and how many times
 // each skill hit lands in a rotation. The optimizer can then rank builds by the rotation's damage (damage/damage.ts).
 
-// The stunned switch and its multiplier: one setting, on the Enemy card and by the rotation
-function StunnedFields({ enemy, label, onChange }: { enemy: EnemySettings, label: string, onChange: (enemy: EnemySettings) => void }) {
+// How much more a stunned enemy takes: one setting, on the Enemy card and by the rotation
+function StunMultiplierField({ enemy, onChange }: { enemy: EnemySettings, onChange: (enemy: EnemySettings) => void }) {
   return (
-    <>
-      <Switch size='xs' label={label} checked={enemy.stunned} onChange={(event) => onChange({ ...enemy, stunned: event.currentTarget.checked })} />
-      {enemy.stunned && (
-        <CommittedNumberInput
-          size='xs'
-          label='Stun DMG multiplier %'
-          min={100}
-          value={enemy.stunMultiplier}
-          onChange={(value) => onChange({ ...enemy, stunMultiplier: Number(value) || 100 })}
-        />
-      )}
-    </>
+    <CommittedNumberInput
+      size='xs'
+      label='Stun DMG multiplier %'
+      min={100}
+      value={enemy.stunMultiplier}
+      onChange={(value) => onChange({ ...enemy, stunMultiplier: Number(value) || 100 })}
+    />
   )
+}
+
+// How many of a line's hits land on a stunned enemy, next to its count
+function StunnedCount({ label, rotation, hit, onChange }: { label: string, rotation: Rotation, hit: string, onChange: (key: string, count: number) => void }) {
+  const count = rotation.counts[hit] ?? 0
+  return (
+    <CommittedNumberInput
+      size='xs'
+      min={0}
+      max={count}
+      hideControls
+      disabled={count === 0}
+      aria-label={`${label} on a stunned enemy`}
+      placeholder='0'
+      value={stunnedCount(rotation, hit) || ''}
+      onChange={(value) => onChange(hit, Math.min(count, Number(value) || 0))}
+    />
+  )
+}
+
+// "fills 45% of the bar" or "2.3 stuns"
+function stunText(share: number): string {
+  return share < 1 ? `${Math.round(share * 100)}% of a stun, so one every ${(1 / share).toFixed(1)} rotations` : `enough for ${share.toFixed(1)} stuns`
 }
 
 // An anomaly line's multiplier as the card shows it; Abloom's grows with Anomaly Proficiency (Anomaly Mastery for Aria),
@@ -116,7 +143,8 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
         <CommittedNumberInput size='xs' label='DEF' min={0} value={enemy.def} onChange={(value) => set({ def: Number(value) || 0 })} />
         <CommittedNumberInput size='xs' label='RES %' value={enemy.res} onChange={(value) => set({ res: Number(value) || 0 })} />
       </Group>
-      <StunnedFields enemy={enemy} label='Stunned' onChange={onChange} />
+      <Switch size='xs' label='Stunned' checked={enemy.stunned} onChange={(event) => set({ stunned: event.currentTarget.checked })} />
+      {enemy.stunned && <StunMultiplierField enemy={enemy} onChange={onChange} />}
       {teamElements.includes('Wind') && (
         <Switch
           size='xs'
@@ -138,7 +166,7 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
   )
 }
 
-export function RotationCard({ agentId, element, teamElements = [], scaling = 'ATK', levels, rotation: picked, damage, enemy, onEnemy, onChange }: {
+export function RotationCard({ agentId, element, teamElements = [], scaling = 'ATK', levels, rotation: picked, damage, impact, enemy, onEnemy, onChange }: {
   agentId: string,
   // The agent's attribute, for the anomaly it triggers
   element: string,
@@ -151,12 +179,16 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
   rotation: Rotation,
   // The current build's rotation damage, when known
   damage?: number,
-  // The Enemy card's settings, for the stunned switch
+  // The agent's Impact, for the stun buildup
+  impact: number,
+  // The Enemy card's settings, for what's stunned
   enemy: EnemySettings,
   onEnemy: (enemy: EnemySettings) => void,
   onChange: (rotation: Rotation) => void,
 }) {
+  const [shown, setShown] = useState<'damage' | 'daze'>('damage')
   const hits = agentHits(agentId)
+  const someStunned = !enemy.stunned && picked.stunned !== undefined
   const rotation = rotationAtLevels(picked, levels)
   const categories = [...new Set(hits.map((hit) => hit.category))]
   const setCount = (key: string, count: number) => {
@@ -165,6 +197,18 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
     else delete counts[key]
     onChange({ ...picked, counts })
   }
+  const setStunnedCount = (key: string, count: number) => onChange({ ...picked, stunned: { ...picked.stunned, [key]: count } })
+  // Another rotation, with its usual hits on a stunned enemy while only some land on one
+  const setRotation = (next: Rotation) => onChange(someStunned && !next.stunned ? { ...next, stunned: usualStunnedHits(agentId, next.counts) } : next)
+  const setStunned = (value: string) => {
+    const { stunned: _, ...others } = picked
+    if (enemy.stunned !== (value === 'all')) onEnemy({ ...enemy, stunned: value === 'all' })
+    onChange(value === 'some' ? { ...others, stunned: usualStunnedHits(agentId, picked.counts) } : others)
+  }
+  const rowClass = someStunned ? `${classes.hitRow} ${classes.hitRowTwo}` : classes.hitRow
+  const dazeBonus = enemy.dazeBonus ?? 0
+  const dazeToStun = enemy.dazeToStun ?? TYPICAL_DAZE_TO_STUN
+  const daze = rotationDaze(agentId, enemy.stunned ? { ...rotation, counts: {} } : rotation, impact, dazeBonus)
   // The agent's own level isn't saved, so it follows the agent
   const setLevel = (category: SkillCategory, level: number) => {
     const { [category]: _, ...others } = picked.levels ?? {}
@@ -204,8 +248,8 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
             data={Array.from({ length: MAX_SKILL_LEVEL }, (_, i) => ({ value: String(i + 1), label: `Lv ${i + 1}` }))}
           />
         ))}
-        <Button size='xs' variant='light' onClick={() => onChange(defaultRotation(agentId, element, teamElements))}>Default</Button>
-        <Button size='xs' variant='subtle' onClick={() => onChange({ ...picked, counts: {} })}>Clear</Button>
+        <Button size='xs' variant='light' onClick={() => setRotation(defaultRotation(agentId, element, teamElements))}>Default</Button>
+        <Button size='xs' variant='subtle' onClick={() => setRotation({ ...picked, counts: {}, stunned: undefined })}>Clear</Button>
         <SavedRotations game='zzz' characterId={agentId} rotation={picked} onLoad={onChange} />
         <Text size='xs' ml='auto'>
           {`${formatNumber(Math.round(total))}% of ${scaling}${anomalyTotal ? ` + ${formatNumber(Math.round(anomalyTotal))}% anomaly` : ''} in total${
@@ -214,16 +258,75 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
         </Text>
       </Group>
       <Group gap='md' align='flex-end'>
-        <StunnedFields enemy={enemy} label='Enemy stunned for the whole rotation' onChange={onEnemy} />
+        <Stack gap={4}>
+          <Text size='xs'>Enemy stunned</Text>
+          <SegmentedControl
+            size='xs'
+            aria-label='Enemy stunned'
+            value={enemy.stunned ? 'all' : someStunned ? 'some' : 'off'}
+            onChange={setStunned}
+            data={[{ value: 'off', label: 'Off' }, { value: 'some', label: 'Some hits' }, { value: 'all', label: 'Whole rotation' }]}
+          />
+        </Stack>
+        {(enemy.stunned || someStunned) && <StunMultiplierField enemy={enemy} onChange={onEnemy} />}
+        <Stack gap={4}>
+          <Text size='xs'>Show per hit</Text>
+          <SegmentedControl
+            size='xs'
+            aria-label='Show per hit'
+            value={shown}
+            onChange={(value) => setShown(value as typeof shown)}
+            data={[{ value: 'damage', label: 'Damage' }, { value: 'daze', label: 'Daze' }]}
+          />
+        </Stack>
+        {shown === 'daze' && (
+          <>
+            <CommittedNumberInput
+              size='xs'
+              w={130}
+              label='Daze bonus %'
+              value={dazeBonus}
+              onChange={(value) => onEnemy({ ...enemy, dazeBonus: Math.max(-100, Number(value) || 0) })}
+            />
+            <CommittedNumberInput
+              size='xs'
+              w={130}
+              label='Daze to stun'
+              min={1}
+              value={dazeToStun}
+              onChange={(value) => onEnemy({ ...enemy, dazeToStun: Number(value) || TYPICAL_DAZE_TO_STUN })}
+            />
+          </>
+        )}
       </Group>
+      {someStunned && (
+        <Text size='xs' c='dimmed'>
+          The second number is how many of those hits land while the enemy is stunned. Chain Attacks and Ultimates start marked.
+        </Text>
+      )}
+      {shown === 'daze' && (
+        <Text size='xs'>
+          {enemy.stunned
+            ? 'The enemy is stunned for the whole rotation, so no Daze builds up.'
+            : `${formatNumber(Math.round(daze))} Daze per rotation at ${Math.round(impact)} Impact${daze > 0 ? `: ${stunText(daze / dazeToStun)}` : ''}.`}{' '}
+          <Text span size='xs' c='dimmed'>
+            From this agent's own skill hits. Kit, W-Engine and set bonuses to Daze go in the bonus field, and enemies differ: 16,647 is one boss' value.
+            Parries, Daze RES and squadmates aren't counted, and none of this changes damage.
+          </Text>
+        </Text>
+      )}
       <div className={classes.hitList}>
         {categories.map((category) => (
           <Stack key={category} gap={4}>
             <Text size='xs' fw={600}>{HIT_CATEGORY_LABELS[category] ?? category}</Text>
             {hits.filter((hit) => hit.category === category).map((hit) => (
-              <div key={hitKey(hit)} className={classes.hitRow}>
+              <div key={hitKey(hit)} className={rowClass}>
                 <Text size='xs' className={classes.hitLabel} title={hit.label}>{hit.aftershock ? `${hit.label} (Aftershock)` : hit.label}</Text>
-                <Text size='xs' c='dimmed' ta='right'>{`${hitMultiplierIn(hit, rotation).toFixed(1)}%`}</Text>
+                <Text size='xs' c='dimmed' ta='right'>
+                  {shown === 'daze'
+                    ? formatNumber(Math.round(hitDaze(agentId, hit, rotation, impact, dazeBonus)))
+                    : `${hitMultiplierIn(hit, rotation).toFixed(1)}%`}
+                </Text>
                 <CommittedNumberInput
                   size='xs'
                   min={0}
@@ -234,6 +337,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
                   value={rotation.counts[hitKey(hit)] ?? ''}
                   onChange={(value) => setCount(hitKey(hit), Number(value) || 0)}
                 />
+                {someStunned && <StunnedCount label={hit.label} rotation={picked} hit={hitKey(hit)} onChange={setStunnedCount} />}
               </div>
             ))}
           </Stack>
@@ -242,10 +346,10 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
           <Stack gap={4}>
             <Text size='xs' fw={600}>Attribute Anomaly</Text>
             {anomalies.map((hit) => (
-              <div key={hit.key} className={classes.hitRow}>
+              <div key={hit.key} className={rowClass}>
                 <Text size='xs' className={classes.hitLabel} title={hit.label}>{hit.label}</Text>
                 <Text size='xs' c='dimmed' ta='right'>
-                  {anomalyText(agentId, element, hit, rotation)}
+                  {shown === 'daze' ? '' : anomalyText(agentId, element, hit, rotation)}
                 </Text>
                 <CommittedNumberInput
                   size='xs'
@@ -257,6 +361,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
                   value={rotation.counts[hit.key] ?? ''}
                   onChange={(value) => setCount(hit.key, Number(value) || 0)}
                 />
+                {someStunned && <StunnedCount label={hit.label} rotation={picked} hit={hit.key} onChange={setStunnedCount} />}
               </div>
             ))}
             <CommittedNumberInput
