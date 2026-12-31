@@ -129,7 +129,8 @@ const FIRST: Record<string, GenshinRecommendation> = {
   },
   Varesa: {
     parts: { sands: ['atkPct'], goblet: ['electroDmg'], circlet: CRIT },
-    sets: [['LongNightsOath']],
+    // Obsidian Codex is the user's choice (Dec 31 2026)
+    sets: [['ObsidianCodex'], ['LongNightsOath']],
   },
 
   // Geo
@@ -377,7 +378,10 @@ const REST: Record<string, GenshinRecommendation> = {
     member('Fischl', 'GoldenTroupe'),
     bennett,
   ),
-  Ororon: build(['atkPct', 'energyRecharge'], ['electroDmg'], CRIT, [['ThunderingFury', 'GladiatorsFinale'], ['NoblesseOblige'], [
+  // Public guides name Scroll as his best support set, Noblesse Oblige after it (read Dec 31 2026)
+  Ororon: build(['atkPct', 'energyRecharge'], ['electroDmg'], CRIT, [['ThunderingFury', 'GladiatorsFinale'], ['ScrollOfTheHeroOfCinderCity'], [
+    'NoblesseOblige',
+  ], [
     'ADayCarvedFromRisingWinds',
   ]]),
   // The same for her: Scroll first in guides, Noblesse Oblige when a teammate wears it
@@ -570,7 +574,8 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   // Well-known teams, from general game knowledge
   Skirk: [member('Escoffier', 'GoldenTroupe'), shenhe, furina],
   Kinich: [member('Emilie'), bennett, zhongli],
-  Varesa: [member('Iansan'), member('Chevreuse', 'NoblesseOblige'), member('Mavuika', 'ScrollOfTheHeroOfCinderCity')],
+  // The user's sets (Dec 31 2026): Iansan on Scroll, Mavuika and Varesa on Obsidian Codex
+  Varesa: [member('Iansan', 'ScrollOfTheHeroOfCinderCity'), member('Chevreuse', 'NoblesseOblige'), member('Mavuika', 'ObsidianCodex')],
   Nahida: [member('KukiShinobu'), member('Xingqiu'), member('Yelan')],
   YumemizukiMizuki: [member('Xiangling'), bennett, furina],
   Razor: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
@@ -607,7 +612,7 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   Zhongli: [member('Keqing'), member('Fischl', 'GoldenTroupe'), member('TravelerDendro', 'DeepwoodMemories')],
   Rosaria: [member('HuTao'), member('Xingqiu'), zhongli],
   Kaeya: [member('HuTao'), member('Xingqiu'), zhongli],
-  Lisa: [member('RaidenShogun'), member('KujouSara', 'NoblesseOblige'), bennett],
+  Lisa: [member('RaidenShogun'), member('KujouSara'), bennett],
   Collei: [member('SangonomiyaKokomi', 'TenacityOfTheMillelith'), member('RaidenShogun'), member('TravelerDendro', 'DeepwoodMemories')],
   Chongyun: [member('KamisatoAyaka'), member('Xingqiu'), member('Jean', 'ViridescentVenerer')],
   Xinyan: [member('Eula'), member('Beidou'), bennett],
@@ -623,7 +628,7 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   // No guide we read has these, so they are our own picks: the teams of characters played like them
   TravelerAnemo: [member('Xiangling'), bennett, member('Xingqiu')],
   TravelerGeo: [member('AratakiItto'), member('Gorou'), zhongli],
-  TravelerElectro: [member('RaidenShogun'), member('KujouSara', 'NoblesseOblige'), bennett],
+  TravelerElectro: [member('RaidenShogun'), member('KujouSara'), bennett],
   TravelerDendro: [member('Keqing'), member('Fischl', 'GoldenTroupe'), zhongli],
   TravelerHydro: [member('Xiangling'), bennett, kazuha],
   TravelerPyro: [member('Mualani'), member('Citlali'), member('Xilonen')],

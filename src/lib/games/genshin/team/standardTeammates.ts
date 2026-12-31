@@ -11,6 +11,7 @@ import {
   nameFromGoodKey,
 } from 'lib/games/genshin/goodKeys'
 import { kqmsRolls } from 'lib/games/genshin/stats/artifactScore'
+import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
 import {
   type Artifact,
   ARTIFACT_SLOTS,
@@ -18,12 +19,16 @@ import {
   type GenshinStatKey,
   type GenshinWeapon,
 } from 'lib/games/genshin/types'
-import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
+import {
+  NO_SET,
+  type TeammateOverrides,
+} from 'lib/games/shared/teammateOverrides'
 
 // The build the DPS score's Default gives each teammate, after HSR's default teams (every teammate E0 with their own
 // light cone at S1, whatever the user has): level 90, C0, the weapon below at level 90 R1, and KQM Standards artifacts
-// (40 average rolls) with their recommended main stats and first recommended 4-piece. What a team names (a set, a
-// constellation, a weapon: data/recommendations.ts or the user's presets) still wins, as a teammate override.
+// (40 average rolls) with their recommended main stats and first recommended 4-piece that isn't a team set a
+// teammate already wears. What a team names (a set, a constellation, a weapon: data/recommendations.ts or the user's
+// presets) still wins, as a teammate override.
 
 // Their signature, or a weapon they're commonly given. Our own picks from general game knowledge, unverified
 // (Dec 30 2026). [GOOD weapon key, rarity]. A teammate who isn't listed keeps their saved weapon
@@ -111,9 +116,12 @@ export type StandardTeamSettings = {
 
 type Roster = { characters: GenshinCharacter[], artifacts: Artifact[] }
 
-function standardBuild(saved: GenshinCharacter, onField: boolean, teamSets: string[]): { character: GenshinCharacter, artifacts: Artifact[] } {
+function standardBuild(saved: GenshinCharacter, onField: boolean, teamSets: string[], named?: string): { character: GenshinCharacter, artifacts: Artifact[] } {
   const metadata = genshinMetadata(saved.id, 0, { onField, teamSets })
-  const setId = metadata.simulation?.sets.find((option) => option.length === 1)?.[0] ?? ''
+  // Two teammates in one team set would waste its buff, so the second wears their next choice. A set that only helps its wearer can be
+  // on both
+  const options = (metadata.simulation?.sets ?? []).flatMap((option) => option.length === 1 ? option : [])
+  const setId = named ?? options.find((id) => !teamSets.includes(id) || !SET_4PC_BUFFS[id]) ?? options[0] ?? ''
   const mains: GenshinStatKey[] = ['hp', 'atk', ...MAIN_STAT_SLOTS.map((slot) => (metadata.parts[slot]?.[0] ?? 'atkPct') as GenshinStatKey)]
   const artifacts = kqmsRolls(metadata.stats, mains).map(({ main, rolls }, i): Artifact => ({
     id: `standard-${saved.id}-${ARTIFACT_SLOTS[i]}`,
@@ -153,12 +161,18 @@ function standardBuild(saved: GenshinCharacter, onField: boolean, teamSets: stri
 export function withStandardTeam<T extends Roster>(settings: StandardTeamSettings, roster: T): T {
   const { teammates, teammateOverrides, onField, standardTeam } = settings
   if (!standardTeam || teammates.length === 0) return roster
-  const teamSets = Object.values(teammateOverrides).flatMap(({ fourPiece }) => fourPiece ?? [])
+  // The sets the team names, then each teammate's as they get one
+  const teamSets = teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? [])
   // One character is on the field: teammates are off it while the scored character is on
-  const builds = new Map(
-    roster.characters.filter((c) => teammates.includes(c.id))
-      .map((c) => [c.id, standardBuild(c, onField ? false : usuallyOnField(c.id), teamSets)]),
-  )
+  const builds = new Map<string, ReturnType<typeof standardBuild>>()
+  for (const id of teammates) {
+    const saved = roster.characters.find((c) => c.id === id)
+    if (!saved) continue
+    const named = teammateOverrides[id]?.fourPiece
+    const build = standardBuild(saved, onField ? false : usuallyOnField(id), teamSets, named === NO_SET ? undefined : named)
+    builds.set(id, build)
+    if (!named) teamSets.push(build.artifacts[0].setId)
+  }
   return {
     ...roster,
     characters: roster.characters.map((c) => builds.get(c.id)?.character ?? c),

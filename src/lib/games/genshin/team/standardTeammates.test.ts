@@ -12,6 +12,7 @@ import {
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
+import { SET_4PC_BUFFS } from 'lib/games/genshin/team/buffs'
 import {
   STANDARD_WEAPONS,
   withStandardTeam,
@@ -64,6 +65,17 @@ describe('standard builds for the Default team', () => {
       for (const { id } of teammates) expect(STANDARD_WEAPONS[id], id).toBeDefined()
     }
     for (const [id, [weapon, rarity]] of Object.entries(STANDARD_WEAPONS)) expect(weapons[weapon]?.rarity, id).toBe(rarity)
+  })
+
+  it('has no two default teammates in the same team set', () => {
+    // The user's own Zibai team keeps its sets
+    const problems = Object.keys(GENSHIN_RECOMMENDATIONS).filter((id) => id !== 'Zibai').flatMap((id) => {
+      const settings = genshinScoringDefaults(id)
+      const roster = { characters: settings.teammates.map((mate) => character(mate, { element: elementOfCharacter(mate) })), artifacts: [] }
+      const buffs = genshinRole(settings, roster).teamSets.filter((set) => SET_4PC_BUFFS[set])
+      return new Set(buffs).size === buffs.length ? [] : [`${id}: ${buffs.join(', ')}`]
+    })
+    expect(problems).toEqual([])
   })
 
   it('gives the same buffs whatever the save has', () => {
