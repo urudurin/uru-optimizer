@@ -18,6 +18,7 @@ import {
 import {
   dazeMultiplier,
   hitDaze,
+  plainDaze,
   rotationDaze,
 } from 'lib/games/zzz/damage/daze'
 import {
@@ -127,18 +128,20 @@ describe('hits on a stunned enemy', () => {
 })
 
 describe('Daze', () => {
+  const flat = plainDaze
+
   // Anby: genshin-optimizer's StunRatio 0.156 + 0.008 a level
   it('is Impact times the hit\'s multiplier at the skill level, times the bonus', () => {
     const anby = agentHits('1011')[0]
     expect(dazeMultiplier('1011', anby, { skillLevel: 12 })).toBeCloseTo(24.4, 5)
-    expect(hitDaze('1011', anby, { counts: {}, skillLevel: 12 }, 100, 50)).toBeCloseTo(36.6, 5)
+    expect(hitDaze('1011', anby, { counts: {}, skillLevel: 12 }, flat(100, 50))).toBeCloseTo(36.6, 5)
   })
 
   it('leaves out hits on an enemy that is stunned already', () => {
     const key = hitKey(agentHits('1011')[0])
     const rotation = { counts: { [key]: 4 }, skillLevel: 12 }
-    expect(rotationDaze('1011', rotation, 100)).toBeCloseTo(97.6, 5)
-    expect(rotationDaze('1011', { ...rotation, stunned: { [key]: 3 } }, 100)).toBeCloseTo(24.4, 5)
+    expect(rotationDaze('1011', rotation, flat(100))).toBeCloseTo(97.6, 5)
+    expect(rotationDaze('1011', { ...rotation, stunned: { [key]: 3 } }, flat(100))).toBeCloseTo(24.4, 5)
   })
 
   it('has values for every agent\'s Basic Attacks, Chain Attacks and Ultimates', () => {

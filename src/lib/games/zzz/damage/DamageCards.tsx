@@ -42,6 +42,7 @@ import {
   usualStunnedHits,
 } from 'lib/games/zzz/damage/damage'
 import {
+  type DazeSetup,
   hitDaze,
   rotationDaze,
   TYPICAL_DAZE_TO_STUN,
@@ -166,26 +167,29 @@ export function EnemyCard({ enemy, debuffs, teamElements = [], onChange }: {
   )
 }
 
-export function RotationCard({ agentId, element, teamElements = [], scaling = 'ATK', levels, rotation: picked, damage, impact, enemy, onEnemy, onChange }: {
-  agentId: string,
-  // The agent's attribute, for the anomaly it triggers
-  element: string,
-  // The squad's attributes: a Wind agent lets the others set off Vortex
-  teamElements?: string[],
-  // What skill hits scale on: ATK, or Sheer Force for Rupture agents
-  scaling?: string,
-  // The agent's own skill levels, which count unless others are picked here
-  levels: SkillLevels,
-  rotation: Rotation,
-  // The current build's rotation damage, when known
-  damage?: number,
-  // The agent's Impact, for the stun buildup
-  impact: number,
-  // The Enemy card's settings, for what's stunned
-  enemy: EnemySettings,
-  onEnemy: (enemy: EnemySettings) => void,
-  onChange: (rotation: Rotation) => void,
-}) {
+export function RotationCard(
+  { agentId, element, teamElements = [], scaling = 'ATK', levels, rotation: picked, damage, daze: dazeOf, dazeRotation, enemy, onEnemy, onChange }: {
+    agentId: string,
+    // The agent's attribute, for the anomaly it triggers
+    element: string,
+    // The squad's attributes: a Wind agent lets the others set off Vortex
+    teamElements?: string[],
+    // What skill hits scale on: ATK, or Sheer Force for Rupture agents
+    scaling?: string,
+    // The agent's own skill levels, which count unless others are picked here
+    levels: SkillLevels,
+    rotation: Rotation,
+    // The current build's rotation damage, when known
+    damage?: number,
+    // The stun buildup: Impact and Daze bonuses, and the rotation with the hits the kit adds
+    daze: DazeSetup,
+    dazeRotation: Rotation,
+    // The Enemy card's settings, for what's stunned
+    enemy: EnemySettings,
+    onEnemy: (enemy: EnemySettings) => void,
+    onChange: (rotation: Rotation) => void,
+  },
+) {
   const [shown, setShown] = useState<'damage' | 'daze'>('damage')
   const hits = agentHits(agentId)
   const someStunned = !enemy.stunned && picked.stunned !== undefined
@@ -206,9 +210,8 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
     onChange(value === 'some' ? { ...others, stunned: usualStunnedHits(agentId, picked.counts) } : others)
   }
   const rowClass = someStunned ? `${classes.hitRow} ${classes.hitRowTwo}` : classes.hitRow
-  const dazeBonus = enemy.dazeBonus ?? 0
   const dazeToStun = enemy.dazeToStun ?? TYPICAL_DAZE_TO_STUN
-  const daze = rotationDaze(agentId, enemy.stunned ? { ...rotation, counts: {} } : rotation, impact, dazeBonus)
+  const daze = rotationDaze(agentId, enemy.stunned ? { ...rotation, counts: {} } : dazeRotation, dazeOf)
   // The agent's own level isn't saved, so it follows the agent
   const setLevel = (category: SkillCategory, level: number) => {
     const { [category]: _, ...others } = picked.levels ?? {}
@@ -284,8 +287,8 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
             <CommittedNumberInput
               size='xs'
               w={130}
-              label='Daze bonus %'
-              value={dazeBonus}
+              label='Extra Daze bonus %'
+              value={enemy.dazeBonus ?? 0}
               onChange={(value) => onEnemy({ ...enemy, dazeBonus: Math.max(-100, Number(value) || 0) })}
             />
             <CommittedNumberInput
@@ -308,10 +311,13 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
         <Text size='xs'>
           {enemy.stunned
             ? 'The enemy is stunned for the whole rotation, so no Daze builds up.'
-            : `${formatNumber(Math.round(daze))} Daze per rotation at ${Math.round(impact)} Impact${daze > 0 ? `: ${stunText(daze / dazeToStun)}` : ''}.`}{' '}
+            : `${formatNumber(Math.round(daze))} Daze per rotation at ${Math.round(dazeOf.impact)} Impact${
+              daze > 0 ? `: ${stunText(daze / dazeToStun)}` : ''
+            }.`}{' '}
           <Text span size='xs' c='dimmed'>
-            From this agent's own skill hits. Kit, W-Engine and set bonuses to Daze go in the bonus field, and enemies differ: 16,647 is one boss' value.
-            Parries, Daze RES and squadmates aren't counted, and none of this changes damage.
+            From this agent's own skill hits, with the Daze bonuses of their kit, W-Engine, sets and squadmates (turn them on or off under Own effects and
+            Teammates). Enemies differ: 16,647 is one boss' value. Parries, Daze RES and the Daze squadmates deal aren't counted, and none of this changes
+            damage.
           </Text>
         </Text>
       )}
@@ -324,7 +330,7 @@ export function RotationCard({ agentId, element, teamElements = [], scaling = 'A
                 <Text size='xs' className={classes.hitLabel} title={hit.label}>{hit.aftershock ? `${hit.label} (Aftershock)` : hit.label}</Text>
                 <Text size='xs' c='dimmed' ta='right'>
                   {shown === 'daze'
-                    ? formatNumber(Math.round(hitDaze(agentId, hit, rotation, impact, dazeBonus)))
+                    ? formatNumber(Math.round(hitDaze(agentId, hit, rotation, dazeOf)))
                     : `${hitMultiplierIn(hit, rotation).toFixed(1)}%`}
                 </Text>
                 <CommittedNumberInput
@@ -396,7 +402,7 @@ export function KitEffectsCard({ agentId, name, core, potential, applied, onSett
     <FormCard
       title='Own effects'
       size='wide'
-      description={`What ${name}'s kit, W-Engine and the set filter's sets do in combat, counted only when ranking by rotation damage.${
+      description={`What ${name}'s kit, W-Engine and the set filter's sets do in combat, counted only when ranking by rotation damage. Daze and Impact lines only change the Rotation card's Daze estimate.${
         core < MAX_CORE_SKILL ? ` The text gives Core Skill F's numbers; the damage uses ${name}'s own (Core Skill ${CORE_SKILL_NAMES[core]}).` : ''
       }`}
     >
@@ -450,7 +456,7 @@ export function KitEffectsCard({ agentId, name, core, potential, applied, onSett
                     onChange={(value) => onSetting(effect.id, Math.max(0, Number(value) || 0))}
                   />
                 )}
-                {!effect.toggle && <Text size='xs' c='dimmed'>Always on</Text>}
+                {!effect.toggle && <Text size='xs' c='dimmed'>{effect.follows ? 'Same setting as its damage' : 'Always on'}</Text>}
               </Group>
             ))}
           </Stack>

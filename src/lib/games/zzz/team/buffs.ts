@@ -35,7 +35,7 @@ import {
 // Covered: ATK, CRIT, PEN Ratio, Anomaly Proficiency and DMG Bonus on the agent, and DEF shred, RES shred and DMG taken
 // on the enemy (they count in rotation damage, damage/damage.ts). All-type DMG Bonus is counted as Element DMG, the same
 // multiplier in ZZZ. Teammates' W-Engines (W_ENGINE_TEAM_BUFFS) count at the refinement in their saved build, and
-// Aftershock DMG goes to rotation damage only. Not yet: Daze, Anomaly buildup,
+// Aftershock DMG goes to rotation damage only, Daze and squad Impact to the stun buildup (damage/daze.ts). Not yet: Anomaly buildup,
 // buffs a character gives only themselves, and agents whose genshin-optimizer sheets are still templates
 // (Velina). Mindscape, skill levels and Core Skill come from the giver's saved build (data/skillLevels.ts); Core Skill values
 // are lists by its level, not enhanced to F, and labels say what F gives.
@@ -91,7 +91,7 @@ export const DEBUFF_LABELS: Record<EnemyDebuffKey, string> = {
 // disorderBuff / abloomBuff: multipliers of their own on Disorder (Kafka) and Abloom (Promeia); disorderStun: Disorder's special
 // stun multiplier (damage.ts AnomalyBonus.stun); abloomDefIgnore: DEF ignore for Abloom only. catsGaze: Sunna's Cat's Gaze hits the
 // receiver triggers, percent of ATK over the whole rotation (damage.ts TeamHit). aftershockDefIgnore: DEF ignore for Aftershock hits
-// (Orphie & Magus). anomalies: any other bonus to the receiver's anomalies, given by ZzzTeamBuff.anomalies
+// (Orphie & Magus). daze / dazeImpact: Daze (of ZzzTeamBuff.dazeHits) and Impact for the stun buildup only. anomalies: any other bonus to the receiver's anomalies, given by ZzzTeamBuff.anomalies
 export type HitBonusKey =
   | 'aftershockDmg'
   | 'sheerDmg'
@@ -107,6 +107,8 @@ export type HitBonusKey =
   | 'catsGaze'
   | 'aftershockDefIgnore'
   | 'anomalies'
+  | 'daze'
+  | 'dazeImpact'
 
 export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   aftershockDmg: 'Aftershock DMG',
@@ -123,6 +125,8 @@ export const HIT_BONUS_LABELS: Record<HitBonusKey, string> = {
   catsGaze: 'of ATK as Cat\'s Gaze DMG',
   aftershockDefIgnore: 'Aftershock DEF ignore',
   anomalies: 'anomaly DMG',
+  daze: 'Daze',
+  dazeImpact: 'Impact, for Daze',
 }
 
 export type ZzzTeamBuff = {
@@ -137,6 +141,8 @@ export type ZzzTeamBuff = {
   // With stat 'anomalies': what the value does to the receiver's anomalies (damage.ts AnomalyBonus), and what the card calls it
   anomalies?: (value: number, giver: SquadMember, squad: SquadMember[]) => AnomalyBonuses,
   valueLabel?: string,
+  // With stat 'daze': the hits it counts for, all of them when left out (daze.ts DazeEffect)
+  dazeHits?: string[],
   toggle?: ZzzBuffToggle,
   // Buffs in one group don't stack, only the biggest counts (two Swing Jazz wearers)
   nonStacking?: string,
@@ -1366,6 +1372,11 @@ const mindscapeBuff = (id: string, level: number, label: string, toggle: string 
 }
 
 const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '1311': [mindscapeBuff('astra-daze', 4, 'a Stun agent\'s Quick Assist Daze +50% in Idyllic Cadenza', 'Idyllic Cadenza', 50, {
+    stat: 'daze',
+    dazeHits: ['quickAssist'],
+    onlyFor: (c) => (c.receiver.specialty === 'Stun' ? undefined : 'Only for Stun agents'),
+  })],
   '1071': [mindscapeBuff('caesar', 1, 'the enemy\'s RES -15% around whoever has her shield', 'Shielded by Caesar', 15, { stat: 'resShred' })],
   '1211': [mindscapeBuff('rina', 6, 'Electric DMG +15% after her EX Special, Chain Attack or Ultimate', 'After her EX Special', 15, {
     stat: ZzzStats.ELEMENT_DMG,
@@ -1642,6 +1653,9 @@ const stacks = (label: string, max: number): ZzzBuffToggle => ({ kind: 'stacks',
 const after = (label: string): ZzzBuffToggle => ({ kind: 'switch', label })
 
 export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '12004': engineBuffs('Reverb Mark I', 'Support', [
+    { id: 'impact', label: 'Impact after an EX Special', stat: 'dazeImpact', toggle: after('After EX Special'), values: [8, 9, 10, 11, 12] },
+  ]),
   '12005': engineBuffs('Reverb Mark II', 'Support', [
     {
       id: 'ap',
@@ -1670,6 +1684,13 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       stat: ZzzStats.ELEMENT_DMG,
       toggle: after('After Interrupt or Perfect Dodge'),
       values: [18, 22.5, 27, 31.5, 36],
+    },
+    {
+      id: 'daze',
+      label: 'Daze after an Interrupt or Perfect Dodge',
+      stat: 'daze',
+      toggle: after('After Interrupt or Perfect Dodge'),
+      values: [12, 15, 18, 21, 24],
     },
   ]),
   '14116': engineBuffs('Blazing Laurel', 'Stun', [

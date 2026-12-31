@@ -29,6 +29,11 @@ import {
   type TeamHit,
   teamHitGroups,
 } from 'lib/games/zzz/damage/damage'
+import {
+  type DazeEffect,
+  type DazeSetup,
+  dazeSetup,
+} from 'lib/games/zzz/damage/daze'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import {
   countedPotential,
@@ -43,7 +48,12 @@ import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import { remielleLuminize } from 'lib/games/zzz/optimizer/luminize'
 import { mateHitDamage } from 'lib/games/zzz/optimizer/squadMate'
-import { fightingConditions } from 'lib/games/zzz/stats/computeStats'
+import {
+  type ComputeInput,
+  computeStats,
+  fightingConditions,
+  statScreenConditions,
+} from 'lib/games/zzz/stats/computeStats'
 import type { ZzzBuffSetting } from 'lib/games/zzz/team/buffs'
 import {
   withZzzExtraDebuffs,
@@ -119,6 +129,12 @@ export function zzzScoringDefaults(agentId: string): ZzzDamageSettings {
 
 // coreSkill: another Core Skill level than the build's (the optimizer's setting)
 export type ZzzSetupGear = { wEngineId: string, refinement: number, fourPieceSet?: string, twoPieceSet?: string, coreSkill?: number }
+
+// The stun buildup of a build (damage/daze.ts): input in combat, its stat screen for what goes by initial stats
+export function zzzDazeOf(input: ComputeInput, effects: DazeEffect[], typedIn?: number): DazeSetup {
+  const screen = computeStats({ ...input, conditions: statScreenConditions(), teamEffects: [] }).stats
+  return dazeSetup(effects, computeStats(input).stats, screen, input.agent.base.impact, typedIn)
+}
 
 // The squad buffs, kit effects and damage setup for an agent with these settings. byDamage: the kit's stat effects
 // count (ranking by rotation damage)
@@ -289,5 +305,10 @@ export function zzzDamageSetup(
   }
   const { combatEffects, setupFor, extraLines } = teamPartsFor(teamResult)
   const damageSetup = setupFor(fullRotation)
-  return { levels, fullRotation, extraLines, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup }
+  // For the stun buildup (damage/daze.ts): what adds Daze or Impact, and the rotation without the added hits that build none
+  const daze = {
+    effects: [...kit.daze, ...teamResult.daze],
+    rotation: withExtraHits(rotationAtLevels(rotation, levels), kit.extraHits.filter((extra) => !extra.noDaze)),
+  }
+  return { levels, fullRotation, extraLines, team, teamResult, kit, teamElements, teamPartsFor, combatEffects, setupFor, damageSetup, daze }
 }

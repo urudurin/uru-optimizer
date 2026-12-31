@@ -108,6 +108,7 @@ import {
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/zzz/damage/DamageCards'
+import { plainDaze } from 'lib/games/zzz/damage/daze'
 import {
   SET_EFFECTS,
   wEngineLeftOut,
@@ -167,6 +168,7 @@ import {
   zzzDamageDefaults,
   type ZzzDamageSettings,
   zzzDamageSetup,
+  zzzDazeOf,
   type ZzzSetupGear,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import {
@@ -671,6 +673,10 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const currentStats = computeInput && currentDiscs.length > 0
     ? computeStats({ ...computeInput, teamEffects: currentSetup.combatEffects, discs: currentDiscs }).stats
     : undefined
+  // The stun buildup of the current discs
+  const currentDaze = computeInput
+    ? zzzDazeOf({ ...computeInput, teamEffects: currentSetup.combatEffects, discs: currentDiscs }, currentSetup.daze.effects, enemy.dazeBonus)
+    : plainDaze(agent.base.impact, enemy.dazeBonus)
   const currentDisplay = currentStats && toDisplayStats(currentStats)
   // The stat screen of some discs: no combat conditions or squad buffs (Basic stats view)
   const screenDisplay = (list: Disc[]) =>
@@ -1028,7 +1034,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               notice={teamResult.missing.length > 0 ? `No stat screen for ${teamResult.missing.join(', ')}: save a build for them first` : undefined}
               description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
               emptyText='Pick teammates to see what they give. Covers the squad buffs of 33 agents (Astra Yao, Caesar, Ju Fufu, Lighter, Lucia, Yuzuha, Zhao and more), squad 4-pieces (Swing Jazz, Astral Voice, Moonlight Lullaby, King of the Summit, Bunny in Wonderland) and 20 squad-buffing W-Engines.'
-              footnote="Givers use their own level, skill levels and Core Skill (12 and F when their saved build has none). W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage; Daze isn't counted."
+              footnote="Givers use their own level, skill levels and Core Skill (12 and F when their saved build has none). W-Engines count at the refinement in their build. Enemy shred and Aftershock DMG count only in rotation damage, Daze only in the Rotation card's Daze estimate."
               onTeammates={(ids) => setTeammates(ids)}
               onSetting={(key, value) => setTeamSettings((prev) => ({ ...prev, [key]: value }))}
             />
@@ -1058,7 +1064,8 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               levels={levels}
               rotation={rotation}
               damage={currentDamage}
-              impact={currentStats?.impact ?? agent.base.impact}
+              daze={currentDaze}
+              dazeRotation={currentSetup.daze.rotation}
               enemy={enemy}
               onEnemy={(next) => setEnemy(next)}
               onChange={(next) => setRotation(next)}

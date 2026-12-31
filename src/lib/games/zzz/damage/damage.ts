@@ -122,7 +122,7 @@ export type EnemySettings = {
   stunned: boolean,
   // The Stun DMG multiplier while stunned, in percent (150 for most enemies)
   stunMultiplier: number,
-  // For the stun buildup only (damage/daze.ts): the Daze that stuns it, and the agent's Daze bonus in percent
+  // For the stun buildup only (damage/daze.ts): the Daze that stuns it, and a Daze bonus typed in on top of the counted ones, in percent
   dazeToStun?: number,
   dazeBonus?: number,
   // Enemy states that need a Wind or Ice agent in the squad: Windswept (direct DMG +10%), Frostbite (CRIT DMG +10%)

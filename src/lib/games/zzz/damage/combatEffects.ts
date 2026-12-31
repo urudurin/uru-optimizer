@@ -14,6 +14,12 @@ import {
   SCREENSHOT_SKILL_KEYS,
   stunnedCount,
 } from 'lib/games/zzz/damage/damage'
+import type { DazeEffect } from 'lib/games/zzz/damage/daze'
+import {
+  DAZE_KIT_EFFECTS,
+  DAZE_SET_EFFECTS,
+  DAZE_W_ENGINE_EFFECTS,
+} from 'lib/games/zzz/damage/dazeEffects'
 import {
   SET_EFFECTS,
   W_ENGINE_EFFECTS,
@@ -50,7 +56,8 @@ import {
 export type ZzzEffectToggle = { kind: 'switch', label: string } | { kind: 'stacks', label: string, max: number, start?: number }
 
 // Hits a Mindscape adds to the rotation, by hit key, while the rotation has the hit that sets them off
-export type ExtraHits = { key: string, count: number, needs: string[] }
+// (noDaze: they don't build up any)
+export type ExtraHits = { key: string, count: number, needs: string[], noDaze?: boolean }
 
 export type ZzzCombatContext = {
   mindscape: number,
@@ -130,6 +137,10 @@ export type ZzzCombatEffect = {
   veilVulnerabilityCap?: (context: ZzzCombatContext) => number,
   sheerDmg?: (context: ZzzCombatContext) => number,
   sharpDmg?: (context: ZzzCombatContext) => number,
+  // Daze and Impact for the stun buildup only (damage/dazeEffects.ts)
+  daze?: (context: ZzzCombatContext) => DazeEffect,
+  // Goes by another effect's setting (its id) instead of a toggle of its own
+  follows?: string,
   // Gear effects for agents of one specialty or attribute only
   specialty?: string,
   element?: string,
@@ -627,7 +638,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
   ],
   // Norma: in-game text at Core Skill level 7 (the user's screenshots, Oct 30 2026); GO's sheet is a placeholder. Not
-  // counted: her ATK from Sheer Force (she's a Stun agent, our stats give her none), Daze and Preheated Chamber
+  // counted: her ATK from Sheer Force (she's a Stun agent, our stats give her none) and Preheated Chamber
   '1571': [
     {
       id: 'norma-core-crit-dmg',
@@ -658,7 +669,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Pyrois: in-game text at Core Skill level 7 and Mindscapes 1-4 (the user's screenshots, Oct 30 2026); GO's sheet is
   // a placeholder, its skill multipliers are used. Her Contaminated and Totalize hits are rotation lines (damage.ts
-  // EXTRA_SKILLS). Not counted: Solar Prominence, Decibels, Energy, shields, Daze, Mindscape 3's skill levels (set the
+  // EXTRA_SKILLS). Not counted: Solar Prominence, Decibels, Energy, shields, Mindscape 3's skill levels (set the
   // Rotation card's skill level)
   '1551': [
     {
@@ -922,7 +933,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  // Cissia: squad buffs in team/buffs.ts too. Not counted: Daze. The extra Corrode Bones of her Mindscapes are counted per
+  // Cissia: squad buffs in team/buffs.ts too. The extra Corrode Bones of her Mindscapes are counted per
   // rotation, on top of the Rotation card's; how many is our estimate for the default rotation
   '1521': [
     {
@@ -995,7 +1006,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Mindscape 4: Serpent\'s Kiss triggers a Corrode Bone for each EX Special, Chain Attack or Ultimate before it, up to 3 a time',
       minMindscape: 4,
       toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 99, start: 4 },
-      extraHits: ({ setting }) => corrodeBones(setting),
+      extraHits: ({ setting }) => ({ ...corrodeBones(setting), noDaze: true }),
       confidence: 'sourced',
     },
     {
@@ -1003,7 +1014,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Mindscape 6: one more Corrode Bone every 3s at most, after earlier ones. Starts at our estimate of 6 in about 20s',
       minMindscape: 6,
       toggle: { kind: 'stacks', label: 'Extra Corrode Bones', max: 99, start: 6 },
-      extraHits: ({ setting }) => corrodeBones(setting),
+      extraHits: ({ setting }) => ({ ...corrodeBones(setting), noDaze: true }),
       confidence: 'unverified',
     },
     {
@@ -2634,6 +2645,7 @@ export type ZzzResolvedCombat = {
   veilVulnerabilityCap: number,
   sheerDmg: number,
   sharpDmg: number,
+  daze: DazeEffect[],
 }
 
 export function defaultEffectSetting(effect: ZzzCombatEffect): boolean | number {
@@ -2686,10 +2698,14 @@ export type ZzzCombatGear = {
 
 // Each source's effects, with the prefix that keeps their settings apart
 function effectSources(agentId: string, gear: ZzzCombatGear | undefined): { effect: ZzzCombatEffect, source: string }[] {
-  const kit = (KIT_EFFECTS[agentId] ?? []).map((effect) => ({ effect, source: 'Kit' }))
+  const kit = [...(KIT_EFFECTS[agentId] ?? []), ...(DAZE_KIT_EFFECTS[agentId] ?? [])].map((effect) => ({ effect, source: 'Kit' }))
   if (!gear) return kit
-  const engine = gear.wEngineId ? (W_ENGINE_EFFECTS[gear.wEngineId]?.(gear.refinement) ?? []) : []
-  const sets = gear.sets.flatMap(({ setId, pieces }) => (SET_EFFECTS[setId] ?? []).filter((entry) => entry.pieces <= pieces).flatMap((entry) => entry.effects))
+  const engine = gear.wEngineId
+    ? [...(W_ENGINE_EFFECTS[gear.wEngineId]?.(gear.refinement) ?? []), ...(DAZE_W_ENGINE_EFFECTS[gear.wEngineId]?.(gear.refinement) ?? [])]
+    : []
+  const sets = gear.sets.flatMap(({ setId, pieces }) =>
+    [...(SET_EFFECTS[setId] ?? []), ...(DAZE_SET_EFFECTS[setId] ?? [])].filter((entry) => entry.pieces <= pieces).flatMap((entry) => entry.effects)
+  )
   return [
     ...kit,
     ...engine.map((effect) => ({ effect, source: 'W-Engine' })),
@@ -2748,11 +2764,18 @@ export function resolveZzzCombat(
     veilVulnerabilityCap: 0,
     sheerDmg: 0,
     sharpDmg: 0,
+    daze: [],
   }
-  for (const { effect, source } of effectSources(agentId, gear)) {
+  const sources = effectSources(agentId, gear)
+  const settingOf = (effect: ZzzCombatEffect): boolean | number => {
+    const followed = effect.follows && sources.find((other) => other.effect.id === effect.follows)
+    if (followed) return settingOf(followed.effect)
     const lacksElement = effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement)
-    const setting = settings[effect.id]
+    return settings[effect.id]
       ?? (lacksElement ? false : effect.startWith && squadSpecialties.length > 0 ? effect.startWith(squadSpecialties) : defaultEffectSetting(effect))
+  }
+  for (const { effect, source } of sources) {
+    const setting = settingOf(effect)
     if ((effect.minMindscape ?? 0) > mindscape) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Mindscape ${effect.minMindscape}` })
       continue
@@ -2816,6 +2839,7 @@ export function resolveZzzCombat(
     resolved.veilVulnerabilityCap = Math.max(resolved.veilVulnerabilityCap, effect.veilVulnerabilityCap?.(context) ?? 0)
     resolved.sheerDmg += effect.sheerDmg?.(context) ?? 0
     resolved.sharpDmg += effect.sharpDmg?.(context) ?? 0
+    if (effect.daze) resolved.daze.push(effect.daze(context))
     for (const [skill, value] of Object.entries(effect.skills?.(context) ?? {})) {
       resolved.skillBonus[skill] = (resolved.skillBonus[skill] ?? 0) + value
     }

@@ -26,6 +26,7 @@ import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   zzzDamageDefaults,
+  zzzDazeOf,
   zzzScoringDefaults,
 } from 'lib/games/zzz/optimizer/damageSetup'
 import {
@@ -37,7 +38,6 @@ import {
   zzzScoreAnalysis,
 } from 'lib/games/zzz/optimizer/scoreAnalysis'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
-import { computeStats } from 'lib/games/zzz/stats/computeStats'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import { typicalSquadText } from 'lib/games/zzz/team/typicalSquad'
 import type { Disc } from 'lib/games/zzz/types'
@@ -140,7 +140,8 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             levels={setup.levels}
             rotation={custom.rotation}
             damage={score?.damage}
-            impact={computeStats(page.now.input).stats.impact}
+            daze={zzzDazeOf(page.now.input, setup.daze.effects, custom.enemy.dazeBonus)}
+            dazeRotation={setup.daze.rotation}
             enemy={custom.enemy}
             onEnemy={(enemy) => edit({ enemy })}
             onChange={(rotation) => edit({ rotation })}
