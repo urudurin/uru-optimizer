@@ -91,6 +91,12 @@ export function bestOption(lines: string[], options: { value: string, names: str
   return best?.value
 }
 
+// The lines, then each run of two and three of them as one: a panel wraps long names ("Disenchantment in Deep" / "Shadow")
+function withWrapped(lines: string[]): string[] {
+  const runs = [2, 3].flatMap((size) => lines.slice(size - 1).map((_, i) => lines.slice(i, i + size).join(' ')))
+  return [...lines, ...runs]
+}
+
 const SET_BONUS_LINE = /\b\d\s*-?\s*(piece|pc|pcs)\b|set\s*:/i
 
 // A stat at the start of a line followed by its value: the stat (by name and whether a % follows) and the value
@@ -151,7 +157,9 @@ function defaultLevel(lines: string[]): number | undefined {
   return undefined
 }
 
-export function draftFromScreenshot(lines: string[], spec: ScreenshotSpec, base: GearDraft): ScreenshotResult {
+// base: the draft so far. editing: it's a saved piece, so a set or echo that isn't read stays the piece's own; a new
+// piece's is left empty, for the editor not to save one nobody picked
+export function draftFromScreenshot(lines: string[], spec: ScreenshotSpec, base: GearDraft, editing = false): ScreenshotResult {
   const found: string[] = []
   const missed: string[] = []
   const draft: GearDraft = { ...base, substats: [...base.substats], extra: { ...base.extra } }
@@ -172,11 +180,13 @@ export function draftFromScreenshot(lines: string[], spec: ScreenshotSpec, base:
     missed.push('level')
   }
 
-  const setId = bestOption(lines, spec.sets.map((o) => ({ value: o.value, names: [o.label] })))
+  const names = withWrapped(lines)
+  const setId = bestOption(names, spec.sets.map((o) => ({ value: o.value, names: [o.label] })))
   if (setId) {
     draft.setId = setId
     found.push('set')
   } else {
+    if (!editing) draft.setId = ''
     missed.push('set')
   }
 
@@ -205,11 +215,12 @@ export function draftFromScreenshot(lines: string[], spec: ScreenshotSpec, base:
   }
 
   if (spec.extra) {
-    const value = bestOption(lines, spec.extra.options(draft).map((o) => ({ value: o.value, names: [o.label] })))
+    const value = bestOption(names, spec.extra.options(draft).map((o) => ({ value: o.value, names: [o.label] })))
     if (value) {
       draft.extra[spec.extra.key] = value
       found.push(spec.extra.key === 'defId' ? 'echo' : spec.extra.key)
     } else {
+      if (!editing) delete draft.extra[spec.extra.key]
       missed.push(spec.extra.key === 'defId' ? 'echo' : spec.extra.key)
     }
   }

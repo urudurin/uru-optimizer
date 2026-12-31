@@ -50,6 +50,10 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
   const [owner, setOwner] = useState(() => (existing ? kind.ownerOf(existing) ?? '' : ''))
   const update = (changes: Partial<GearDraft>) => setDraft((prev) => fixMainStat(kind, { ...prev, ...changes }))
   const [reading, setReading] = useState<{ busy: boolean, image?: string, message?: string, error?: boolean }>({ busy: false })
+  // Fields the last screenshot didn't give, marked until the user changes them
+  const [unread, setUnread] = useState<string[]>([])
+  const read = (field: string) => setUnread((prev) => prev.filter((other) => other !== field))
+  const unreadError = (field: string) => (unread.includes(field) ? 'Not read from the screenshot' : undefined)
   const draftRef = useRef(draft)
   draftRef.current = draft
   const imageUrl = useRef<string | undefined>(undefined)
@@ -61,13 +65,14 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
     imageUrl.current = URL.createObjectURL(image)
     setReading({ busy: true, image: imageUrl.current, message: 'Reading the screenshot… (the first time also loads the text reader, about 4 MB)' })
     try {
-      const read = await readScreenshotLines(image, spec.panel)
-      let result = draftFromScreenshot(read.lines, spec, draftRef.current)
+      const shot = await readScreenshotLines(image, spec.panel)
+      let result = draftFromScreenshot(shot.lines, spec, draftRef.current, !!existing)
       // A full-screen-sized screenshot of another screen than expected: try the whole image
-      if (read.cropped && !result.found.includes('main stat')) {
-        result = draftFromScreenshot((await readScreenshotLines(image, spec.panel, true)).lines, spec, draftRef.current)
+      if (shot.cropped && !result.found.includes('main stat')) {
+        result = draftFromScreenshot((await readScreenshotLines(image, spec.panel, true)).lines, spec, draftRef.current, !!existing)
       }
       setDraft(fixMainStat(kind, result.draft))
+      setUnread(result.missed)
       const message = result.found.length === 0
         ? 'Couldn\'t read anything useful from this screenshot. Try one cropped to the piece\'s details.'
         : `Read ${result.found.join(', ')}.${
@@ -77,7 +82,7 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
     } catch (e) {
       setReading((prev) => ({ ...prev, busy: false, error: true, message: `Couldn't read the screenshot: ${e instanceof Error ? e.message : String(e)}` }))
     }
-  }, [kind])
+  }, [kind, existing])
 
   // Read a pasted screenshot (Ctrl+V) while the editor is open, and the one handed in on opening
   useEffect(() => {
@@ -143,7 +148,18 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
           </div>
         )}
         <Group grow gap='sm'>
-          <Select label='Slot' allowDeselect={false} value={draft.slot} onChange={(slot) => slot && update({ slot })} data={kind.slots} />
+          <Select
+            label='Slot'
+            allowDeselect={false}
+            value={draft.slot}
+            error={unreadError('slot')}
+            onChange={(slot) => {
+              if (!slot) return
+              update({ slot })
+              read('slot')
+            }}
+            data={kind.slots}
+          />
           {kind.rarities.length > 1 && (
             <Select
               label='Rarity'
@@ -158,7 +174,11 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
             min={0}
             max={kind.maxLevel(draft)}
             value={draft.level}
-            onChange={(value) => update({ level: Math.max(0, Math.floor(Number(value) || 0)) })}
+            error={unreadError('level')}
+            onChange={(value) => {
+              update({ level: Math.max(0, Math.floor(Number(value) || 0)) })
+              read('level')
+            }}
           />
         </Group>
         <Group grow gap='sm' align='flex-end'>
@@ -167,7 +187,13 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
             searchable
             allowDeselect={false}
             value={draft.setId || null}
-            onChange={(setId) => setId && update({ setId })}
+            placeholder='Pick a set'
+            error={unreadError('set')}
+            onChange={(setId) => {
+              if (!setId) return
+              update({ setId })
+              read('set')
+            }}
             data={kind.sets()}
           />
           {kind.owners && (
@@ -187,7 +213,12 @@ export function GearEditor<T>({ kind, existing, initial, screenshot, onClose, on
             label='Main stat'
             allowDeselect={false}
             value={draft.mainStat || null}
-            onChange={(mainStat) => mainStat && update({ mainStat })}
+            error={unreadError('main stat')}
+            onChange={(mainStat) => {
+              if (!mainStat) return
+              update({ mainStat })
+              read('main stat')
+            }}
             data={mainStats}
           />
           <div>

@@ -211,7 +211,7 @@ export function wuwaEchoKind({ characters, images, weightsFor }: {
         level: draft.level,
         substats: draft.substats.filter((s) => s.stat).map((s) => ({ stat: s.stat as SubstatKey, value: s.value })),
       }
-      const errors = validateEcho(echo, definition)
+      const errors = draft.setId ? validateEcho(echo, definition) : ['Pick a set']
       if (echo.substats.some((s) => !s.value)) errors.push('Every substat needs a value')
       return errors.length > 0 ? { errors } : { item: echo, errors: [] }
     },

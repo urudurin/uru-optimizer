@@ -1,4 +1,6 @@
+import { SET_4PC_EFFECTS } from 'lib/games/genshin/damage/combatEffects'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
+import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import type { EnkaGenshinStore } from 'lib/games/genshin/importer/enkaParser'
 import type { Artifact } from 'lib/games/genshin/types'
 import { genshinArtifactKind } from 'lib/games/genshin/ui/artifactKind'
@@ -229,6 +231,45 @@ describe('gear screenshots', () => {
       { stat: 'critRate', value: 6.3 },
     ])
     expect(kind.fromDraft(draft).errors).toEqual([])
+  })
+
+  it('reads every set name wrapped onto two lines, in all three games', () => {
+    const genshin = Object.keys(SET_4PC_EFFECTS).map((id) => ({ setId: id, setName: nameFromGoodKey(id) }) as Artifact)
+    const kinds = [
+      genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: genshin, weightsOf: () => ({}) }),
+      wuwaEchoKind({ characters: [], images: { characters: {}, weapons: {}, echoes: {}, sets: {} }, weightsFor: () => ({}) }),
+      zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [], weightsFor: () => ({}) }),
+    ]
+    for (const kind of kinds) {
+      expect(kind.sets().length).toBeGreaterThan(20)
+      for (const set of kind.sets()) {
+        const words = `${set.label}:(4)`.split(' ')
+        for (let i = 1; i < words.length; i++) {
+          const lines = ['Flower of Life', words.slice(0, i).join(' '), words.slice(i).join(' '), '2-Piece Set: ATK +18%.']
+          expect(draftFromScreenshot(lines, kind.screenshot!, kind.newDraft()).draft.setId, set.label).toBe(set.value)
+        }
+      }
+    }
+  })
+
+  it('leaves a new piece\'s set empty when it is not read, so it can\'t be saved with the first one in the list', () => {
+    const sets = ['ADayCarvedFromRisingWinds', 'DisenchantmentInDeepShadow'].map((id) => ({ setId: id, setName: nameFromGoodKey(id) }) as Artifact)
+    const genshin = genshinArtifactKind({ characters: [], images: { artifacts: {} } as unknown as GenshinImages, artifacts: sets, weightsOf: () => ({}) })
+    const wuwa = wuwaEchoKind({ characters: [], images: { characters: {}, weapons: {}, echoes: {}, sets: {} }, weightsFor: () => ({}) })
+    const zzz = zzzDiscKind({ builds: [], images: { sets: {}, setNames: {} } as unknown as ZzzImages, discs: [], weightsFor: () => ({}) })
+    for (const kind of [genshin, zzz]) {
+      const { draft, missed } = draftFromScreenshot(['HP 4,780', '+20'], kind.screenshot!, kind.newDraft())
+      expect(missed).toContain('set')
+      expect(draft.setId).toBe('')
+      expect(kind.fromDraft(draft).errors).toContain('Pick a set')
+    }
+    const defId = 'jade-nether-serpent'
+    const echo = draftFromScreenshot(['COST 1'], wuwa.screenshot!, { ...wuwa.newDraft(), extra: { defId } }).draft
+    expect(echo).toMatchObject({ setId: '', extra: {} })
+    expect(wuwa.fromDraft({ ...echo, extra: { defId } }).errors).toEqual(['Pick a set'])
+    // Editing a saved piece: what isn't read stays its own
+    const saved = { ...genshin.newDraft(), setId: 'DisenchantmentInDeepShadow' }
+    expect(draftFromScreenshot(['HP 4,780'], genshin.screenshot!, saved, true).draft.setId).toBe('DisenchantmentInDeepShadow')
   })
 
   it('fills a WuWa echo, skipping its fixed flat stat and picking the echo by name', () => {
