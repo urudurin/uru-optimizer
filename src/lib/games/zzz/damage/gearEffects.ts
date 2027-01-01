@@ -98,6 +98,7 @@ export const SET_EFFECTS: Record<string, SetEffects[]> = {
       {
         id: 'polar-metal-4-freeze',
         label: 'Polar Metal 4pc: another +20% after a squad member Freezes or Shatters',
+        onWithAgentOf: 'Ice',
         toggle: { kind: 'switch', label: 'After Freeze or Shatter' },
         kinds: () => ({ basic: 20, dash: 20 }),
         confidence: 'sourced',

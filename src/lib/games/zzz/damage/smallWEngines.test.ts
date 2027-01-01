@@ -10,6 +10,7 @@ import { W_ENGINE_PASSIVES } from 'lib/games/zzz/data/wEnginePassives'
 import {
   computeStats,
   metThresholds,
+  statScreenConditions,
 } from 'lib/games/zzz/stats/computeStats'
 import { ZzzStats } from 'lib/games/zzz/types'
 import {
@@ -45,7 +46,7 @@ describe('The smaller W-Engines\' passives', () => {
       wEngineRefinement: 1,
       coreSkillLevel: 6,
       discs: [],
-      conditions: { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false },
+      conditions: { ...statScreenConditions(), onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false },
     })
     const dmgAt = (critRate: number) => metThresholds({ ...stats, critRate }, [effect])[0].value
     expect(dmgAt(90)).toBe(0)

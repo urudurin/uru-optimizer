@@ -80,6 +80,8 @@ export type ZzzCombatEffect = {
   offByDefault?: boolean,
   // Starts on only with a squadmate of this attribute (or no squad picked yet)
   onWithElement?: string,
+  // Starts on only with an agent of this attribute in the squad, the agent themself included
+  onWithAgentOf?: string,
   // Where stacks start with these squadmates (their specialties), once a squad is picked (Hugo's Stun agents)
   startWith?: (specialties: string[]) => number,
   // Mindscape it needs
@@ -2866,7 +2868,8 @@ export function resolveZzzCombat(
   const settingOf = (effect: ZzzCombatEffect): boolean | number => {
     const followed = effect.follows && sources.find((other) => other.effect.id === effect.follows)
     if (followed) return settingOf(followed.effect)
-    const lacksElement = effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement)
+    const lacksElement = (effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement))
+      || (effect.onWithAgentOf !== undefined && gear !== undefined && ![gear.element, ...squadElements].includes(effect.onWithAgentOf))
     return settings[effect.id]
       ?? (lacksElement ? false : effect.startWith && squadSpecialties.length > 0 ? effect.startWith(squadSpecialties) : defaultEffectSetting(effect))
   }

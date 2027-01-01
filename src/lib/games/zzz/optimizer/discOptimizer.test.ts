@@ -102,7 +102,7 @@ describe('optimizeDiscs', () => {
   })
 
   it('matches every combination with all 4-pieces on, Branch & Blade Song\'s Anomaly Mastery threshold included', () => {
-    const inCombat = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }
+    const inCombat = { ...statScreenConditions(), onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }
     for (const sortBy of ['critDmg', 'critRate', 'atk'] as const) {
       const request = makeRequest({ agent: MIYABI, wEngine: HAILSTORM_SHRINE, conditions: inCombat, sortBy })
       const outcome = optimizeDiscs(request)
@@ -195,7 +195,9 @@ describe('optimizeDiscs', () => {
   })
 
   it('returns builds in slot order with stats identical to the calculator', () => {
-    const request = makeRequest({ conditions: { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false } })
+    const request = makeRequest({
+      conditions: { ...statScreenConditions(), onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false },
+    })
     const outcome = optimizeDiscs(request)
     if (!outcome.ok) throw new Error(outcome.reason)
 
@@ -208,7 +210,7 @@ describe('optimizeDiscs', () => {
   it('applies set bonuses the same way as the calculator, including conditional 4-pieces', () => {
     const request = makeRequest({
       sortBy: 'critRate',
-      conditions: { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
+      conditions: { ...statScreenConditions(), onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
     })
     const outcome = optimizeDiscs(request)
     if (!outcome.ok) throw new Error(outcome.reason)
@@ -299,7 +301,7 @@ function randomDiscs(seed: number, perSlot: number, setIds: string[]): Disc[] {
 }
 
 describe('optimizeDiscs against checking every combination, on random discs', () => {
-  const conditions = { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }
+  const conditions = { ...statScreenConditions(), onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: true, quickAssist: false }
   const damage = { multiplier: 1000, anomalyMultiplier: 800, agentLevel: 60, enemy: { ...DEFAULT_ENEMY, def: 900 }, debuffs: NO_DEBUFFS }
   const sets = ['branch-blade-song', 'woodpecker-electro', 'puffer-electro', 'swing-jazz', 'chaos-jazz']
   const cases: [string, Partial<OptimizerRequest>][] = [

@@ -3,6 +3,7 @@ import {
   HEXEREI,
   type HitBuff,
   type HitFlat,
+  makesSuperconduct,
   type OwnSpecialFlat,
   type ReactionFromStat,
   type SpecialKind,
@@ -12,10 +13,14 @@ import {
 import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
 import { MORE_WEAPON_EFFECTS } from 'lib/games/genshin/damage/weaponEffects'
 import { healing } from 'lib/games/genshin/data/healers'
+import { SUB_DPS } from 'lib/games/genshin/data/recommendations'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
 import { makesShield } from 'lib/games/genshin/data/shielders'
+import { weaponKind } from 'lib/games/genshin/data/weaponTypes'
 import {
   cinderCityBonus,
+  NIGHTSOUL,
+  reactsWith,
   SONG_HITS,
   SONG_LABEL,
   SONG_TOGGLE,
@@ -97,13 +102,23 @@ export type CombatParty = {
   reactions: SpecialKind[],
   members?: GenshinCharacter[],
   gleamingMoon?: ('intent' | 'devotion')[],
+  // Whether the character being scored is on the field; not known means on it
+  onField?: boolean,
 }
 
 // Toggles that count party members start at the party's own count
 const countStart = (count: (party: CombatParty) => number) => (_: GenshinCharacter, party?: CombatParty) => party && count(party)
 const elementCount = (party: CombatParty, elements: Element[]) => party.elements.filter((element) => elements.includes(element)).length
 const moonsignStart = countStart((party) => Math.min(2, party.moonsign))
-const gleamStart = (own: 'intent' | 'devotion') => countStart((party) => (party.moonsign > 0 ? new Set([own, ...(party.gleamingMoon ?? [])]).size : 0))
+const makesLunar = ({ reactions }: CombatParty) => reactions.some((kind) => kind.startsWith('lunar'))
+const makesStellar = ({ reactions }: CombatParty) => reactions.some((kind) => kind.startsWith('stellar'))
+// Intent is only on a wearer on the field, after a Lunar Reaction
+const gainsIntent = (party: CombatParty) => party.onField !== false && party.moonsign > 0 && makesLunar(party)
+const gleamStart = (own: 'intent' | 'devotion') =>
+  countStart((party) => {
+    const gained = own === 'intent' ? gainsIntent(party) : party.moonsign > 0
+    return new Set([...(gained ? [own] : []), ...(party.moonsign > 0 ? party.gleamingMoon ?? [] : [])]).size
+  })
 
 export type CombatEffect = {
   id: string,
@@ -161,6 +176,34 @@ const lunar = (bonus: number): Partial<Record<ReactionBonusKey, number>> => ({ l
 
 // Skill uses within the 10s a Crimson Witch stack lasts; one for everyone else
 const CRIMSON_WITCH_SKILLS: Record<string, number> = { Diluc: 3, Klee: 2, Bennett: 2, Gaming: 2 }
+
+// What 4-pieces need that not every wearer or party can do. Each starts its set's toggle at what this one can, so a set isn't
+// counted for a condition that never comes up; the toggle still sets it by hand. Kit texts: genshin-optimizer's locale files.
+// How often HP changes is our own estimate
+
+// Times a character changes their own HP within a stack's time. Hu Tao's Skill takes it once; the rest keep losing or regaining it
+const OWN_HP_CHANGES: Record<string, number> = {
+  Furina: 4,
+  Gaming: 4,
+  HuTao: 1,
+  KukiShinobu: 4,
+  Lynette: 4,
+  Lyney: 4,
+  Neuvillette: 4,
+  TravelerHydro: 4,
+  Wriothesley: 4,
+  Xiao: 4,
+}
+// Furina's Skill takes everyone's HP
+const hpChanges = (most: number) => (character: GenshinCharacter, party?: CombatParty) =>
+  party && Math.min(most, party.members?.some(({ id }) => id === 'Furina') ? most : OWN_HP_CHANGES[character.id] ?? 0)
+// Whose kit keeps gaining and clearing a Bond of Life, and weapons that give one
+const BOND_OF_LIFE = new Set(['Arlecchino', 'Clorinde'])
+const BOND_WEAPONS = new Set(['CrimsonMoonsSemblance', 'FinaleOfTheDeep', 'FlowingPurity'])
+// No Energy to spend, and always at 0
+const NO_ENERGY = new Set(['Mavuika', 'Skirk'])
+const reactsInParty = (party: CombatParty, character: GenshinCharacter) => reactsWith(character.element, party.elements)
+
 // Rosula Shardshot's damage by charges, against one shard's: 5, 7, 9 and 11 shards hitting, as an extra fraction
 const NAVIA_SHARDS = [0.2, 0.4, 0.66, 1]
 
@@ -197,7 +240,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'night-sky-crit',
       label: 'Gleaming Moon: Intent: CRIT Rate +15% (Nascent Gleam) or +30% (Ascendant Gleam) on the field after a Lunar Reaction',
-      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2, start: moonsignStart },
+      toggle: { kind: 'stacks', label: '1 Nascent, 2 Ascendant', max: 2, start: countStart((party) => (gainsIntent(party) ? Math.min(2, party.moonsign) : 0)) },
       premod: ({ setting }) => ({ critRate: 15 * stacks(setting) }),
       confidence: 'sourced',
     },
@@ -205,7 +248,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
       id: 'night-sky-lunar',
       shared: () => 'gleaming-moon-lunar',
       label: 'Lunar Reaction DMG +10% per different Gleaming Moon effect in the party (Intent, Devotion)',
-      toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2 },
+      toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2, start: gleamStart('intent') },
       reactions: ({ setting }) => lunar(10 * stacks(setting)),
       confidence: 'sourced',
     },
@@ -223,7 +266,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
       id: 'silken-moon-lunar',
       shared: () => 'gleaming-moon-lunar',
       label: 'Lunar Reaction DMG +10% per different Gleaming Moon effect in the party (Intent, Devotion)',
-      toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2 },
+      toggle: { kind: 'stacks', label: 'Gleaming Moon effects', max: 2, start: gleamStart('devotion') },
       reactions: ({ setting }) => lunar(10 * stacks(setting)),
       confidence: 'sourced',
     },
@@ -231,7 +274,12 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   AubadeOfMorningstarAndMoon: [{
     id: 'aubade-lunar',
     label: 'Lunar Reaction DMG +20% while off-field, +40% more at Ascendant Gleam (gone 3s after taking the field)',
-    toggle: { kind: 'stacks', label: '1 off-field, 2 + Ascendant', max: 2, start: countStart((party) => (party.moonsign >= 2 ? 2 : 1)) },
+    toggle: {
+      kind: 'stacks',
+      label: '1 off-field, 2 + Ascendant',
+      max: 2,
+      start: countStart((party) => (party.onField !== false ? 0 : party.moonsign >= 2 ? 2 : 1)),
+    },
     reactions: ({ setting }) => lunar([0, 20, 60][stacks(setting)] ?? 0),
     confidence: 'sourced',
   }],
@@ -248,7 +296,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     id: 'heart-of-the-furnace-4pc',
     shared: (key) => (key === 'atkPct' ? undefined : `heart-of-the-furnace-${key}`),
     label: 'ATK +12% and the party\'s Stellar Glimmer reaction DMG +50% after triggering or dealing it (the wearer too)',
-    toggle: { kind: 'switch', label: 'After Stellar Glimmer DMG' },
+    toggle: { kind: 'switch', label: 'After Stellar Glimmer DMG', onWith: makesStellar },
     premod: () => ({ atkPct: 12 }),
     reactions: () => stellar(50),
     confidence: 'sourced',
@@ -331,7 +379,11 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'disenchantment-crit',
       label: 'CRIT Rate +16% against enemies affected by Superconduct or Stellar-Conduct',
-      toggle: { kind: 'switch', label: 'Enemy affected' },
+      toggle: {
+        kind: 'switch',
+        label: 'Enemy affected',
+        onWith: ({ elements, reactions }) => makesSuperconduct(elements) || reactions.includes('stellarconduct'),
+      },
       premod: () => ({ critRate: 16 }),
       confidence: 'sourced',
     },
@@ -339,21 +391,21 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   GladiatorsFinale: [{
     id: 'gladiator-4pc',
     label: 'Normal Attack DMG +35% (sword, claymore or polearm)',
-    toggle: { kind: 'switch', label: 'Wields a sword, claymore or polearm' },
+    toggle: { kind: 'switch', label: 'Wields a sword, claymore or polearm', onWith: (_, { id }) => !['Catalyst', 'Bow'].includes(weaponKind(id) ?? '') },
     premod: () => ({ normalDmg: 35 }),
     confidence: 'sourced',
   }],
   WanderersTroupe: [{
     id: 'wanderers-troupe-4pc',
     label: 'Charged Attack DMG +35% (catalyst or bow)',
-    toggle: { kind: 'switch', label: 'Wields a catalyst or bow' },
+    toggle: { kind: 'switch', label: 'Wields a catalyst or bow', onWith: (_, { id }) => ['Catalyst', 'Bow'].includes(weaponKind(id) ?? 'Bow') },
     premod: () => ({ chargedDmg: 35 }),
     confidence: 'sourced',
   }],
   ShimenawasReminiscence: [{
     id: 'shimenawa-4pc',
     label: 'Normal, Charged and Plunging Attack DMG +50% after spending 15 Energy on the Skill',
-    toggle: { kind: 'switch', label: 'After the Skill' },
+    toggle: { kind: 'switch', label: 'After the Skill', onWith: (_, { id }) => !NO_ENERGY.has(id) },
     premod: () => ({ normalDmg: 50, chargedDmg: 50, plungingDmg: 50 }),
     confidence: 'sourced',
   }],
@@ -412,7 +464,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     id: 'cinder-city-4pc-self',
     shared: () => 'cinder-city',
     label: 'Own element DMG +12% after a reaction, +28% more in Nightsoul\'s Blessing (the wearer too)',
-    toggle: { kind: 'switch', label: 'After a reaction' },
+    toggle: { kind: 'switch', label: 'After a reaction', onWith: reactsInParty },
     premod: ({ character }): Stats => (character.element ? { [ELEMENT_DMG_STAT[character.element]]: cinderCityBonus(character.id) } : {}),
     confidence: 'sourced',
   }],
@@ -427,7 +479,12 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   BlizzardStrayer: [{
     id: 'blizzard-strayer-4pc',
     label: 'CRIT Rate +20% against Cryo-affected enemies, +20% more if Frozen',
-    toggle: { kind: 'stacks', label: '1 Cryo, 2 Frozen', max: 2 },
+    toggle: {
+      kind: 'stacks',
+      label: '1 Cryo, 2 Frozen',
+      max: 2,
+      start: countStart(({ elements }) => (!elements.includes('Cryo') ? 0 : elements.includes('Hydro') ? 2 : 1)),
+    },
     premod: ({ setting }) => ({ critRate: 20 * stacks(setting) }),
     confidence: 'sourced',
   }],
@@ -445,17 +502,32 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     premod: ({ setting }) => ({ atkPct: 9 * stacks(setting), physicalDmg: stacks(setting) >= 2 ? 25 : 0 }),
     confidence: 'sourced',
   }],
-  VermillionHereafter: [{
-    id: 'vermillion-4pc',
-    label: 'ATK +8% after the Burst, +10% more per stack up to 4',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 4 },
-    premod: ({ setting }) => ({ atkPct: 8 + 10 * stacks(setting) }),
-    confidence: 'sourced',
-  }],
+  VermillionHereafter: [
+    {
+      id: 'vermillion-4pc-burst',
+      label: 'ATK +8% after the Burst, while on the field',
+      toggle: { kind: 'switch', label: 'After the Burst', onWith: ({ onField }) => onField !== false },
+      premod: () => ({ atkPct: 8 }),
+      confidence: 'sourced',
+    },
+    {
+      id: 'vermillion-4pc',
+      label: 'ATK +10% more each time the wearer loses HP, up to 4',
+      toggle: {
+        kind: 'stacks',
+        label: 'HP losses',
+        max: 4,
+        start: (character, party) => (party?.onField === false ? 0 : hpChanges(4)(character, party)),
+      },
+      premod: ({ setting }) => ({ atkPct: 10 * stacks(setting) }),
+      confidence: 'sourced',
+    },
+  ],
   HuskOfOpulentDreams: [{
     id: 'husk-4pc',
     label: 'DEF +6% and Geo DMG +6% per Curiosity stack, up to 4',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 4 },
+    // On the field only Geo hits build them, off it they come with time
+    toggle: { kind: 'stacks', label: 'Stacks', max: 4, start: (character, party) => party && (party.onField !== false && character.element !== 'Geo' ? 0 : 4) },
     premod: ({ setting }) => ({ defPct: 6 * stacks(setting), geoDmg: 6 * stacks(setting) }),
     confidence: 'sourced',
   }],
@@ -472,7 +544,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   GildedDreams: [{
     id: 'gilded-dreams-4pc',
     label: 'After an Elemental Reaction: ATK +14% per other member of the wearer\'s element, Elemental Mastery +50 per member of another element',
-    toggle: { kind: 'switch', label: 'After a reaction' },
+    toggle: { kind: 'switch', label: 'After a reaction', onWith: reactsInParty },
     premod: ({ character, party }) => {
       const same = party.elements.filter((element) => element === character.element).length
       return { atkPct: 14 * Math.max(0, same - 1), elementalMastery: 50 * (party.elements.length - same) }
@@ -486,18 +558,19 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
     premod: ({ setting }) => ({ plungingDmg: 15 * stacks(setting) }),
     confidence: 'sourced',
   }],
+  // Only Skirk and Mavuika stay at 0 Energy; Mavuika's Normal Attacks follow their Burst
   FinaleOfTheDeepGalleries: [
     {
       id: 'deep-galleries-normal',
       label: 'At 0 Energy: Normal Attack DMG +60% (off for 6s after dealing Burst DMG)',
-      toggle: { kind: 'switch', label: 'No Burst DMG for 6s' },
+      toggle: { kind: 'switch', label: 'No Burst DMG for 6s', onWith: (_, { id }) => id === 'Skirk' },
       premod: () => ({ normalDmg: 60 }),
       confidence: 'sourced',
     },
     {
       id: 'deep-galleries-burst',
       label: 'At 0 Energy: Burst DMG +60% (off for 6s after dealing Normal Attack DMG)',
-      toggle: { kind: 'switch', label: 'No Normal Attack DMG for 6s' },
+      toggle: { kind: 'switch', label: 'No Normal Attack DMG for 6s', onWith: (_, { id }) => NO_ENERGY.has(id) },
       premod: () => ({ burstDmg: 60 }),
       confidence: 'sourced',
     },
@@ -518,49 +591,71 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   MarechausseeHunter: [{
     id: 'marechaussee-4pc',
     label: 'CRIT Rate +12% per stack when HP changes, up to 3',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+    toggle: { kind: 'stacks', label: 'Stacks', max: 3, start: hpChanges(3) },
     premod: ({ setting }) => ({ critRate: 12 * stacks(setting) }),
     confidence: 'sourced',
   }],
   GoldenTroupe: [{
     id: 'golden-troupe-4pc',
     label: 'Elemental Skill DMG +25%, +25% more while off-field',
-    toggle: { kind: 'stacks', label: '1 on field, 2 off-field', max: 2 },
+    // A sub DPS set on the field for its buffs is off it while the Skill hits
+    toggle: {
+      kind: 'stacks',
+      label: '1 on field, 2 off-field',
+      max: 2,
+      start: ({ id }, party) => party && (party.onField !== false && !SUB_DPS.has(id) ? 1 : 2),
+    },
     premod: ({ setting }) => ({ skillDmg: 25 * stacks(setting) }),
     confidence: 'sourced',
   }],
   NighttimeWhispersInTheEchoingWoods: [{
     id: 'nighttime-whispers-4pc',
-    label: 'Geo DMG +20% after the Skill, 50% while shielded by Crystallize',
-    toggle: { kind: 'stacks', label: '1 Skill, 2 Crystallize shield', max: 2 },
+    label: 'Geo DMG +20% after the Skill, 50% while shielded by Crystallize or near Moondrifts',
+    toggle: {
+      kind: 'stacks',
+      label: '1 Skill, 2 Crystallize shield',
+      max: 2,
+      start: countStart(({ elements }) => (elements.includes('Geo') && reactsWith('Geo', elements) ? 2 : 1)),
+    },
     premod: ({ setting }) => ({ geoDmg: [0, 20, 50][stacks(setting)] ?? 0 }),
     confidence: 'sourced',
   }],
   FragmentOfHarmonicWhimsy: [{
     id: 'harmonic-whimsy-4pc',
     label: 'DMG +18% per Bond of Life change, up to 3',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+    toggle: {
+      kind: 'stacks',
+      label: 'Stacks',
+      max: 3,
+      // A weapon gives one Bond of Life now and then
+      start: ({ id, weapon }, party) => party && (BOND_OF_LIFE.has(id) ? 3 : BOND_WEAPONS.has(weapon?.id ?? '') ? 1 : 0),
+    },
     premod: ({ setting }) => ({ allDmg: 18 * stacks(setting) }),
     confidence: 'sourced',
   }],
   UnfinishedReverie: [{
     id: 'unfinished-reverie-4pc',
     label: 'DMG +10% per stack near Burning enemies, up to 5',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 5 },
+    toggle: {
+      kind: 'stacks',
+      label: 'Stacks',
+      max: 5,
+      start: countStart(({ elements }) => (elements.includes('Pyro') && elements.includes('Dendro') ? 5 : 0)),
+    },
     premod: ({ setting }) => ({ allDmg: 10 * stacks(setting) }),
     confidence: 'sourced',
   }],
   ObsidianCodex: [{
     id: 'obsidian-codex-4pc',
     label: 'CRIT Rate +40% after spending Nightsoul points',
-    toggle: { kind: 'switch', label: 'After spending Nightsoul' },
+    toggle: { kind: 'switch', label: 'After spending Nightsoul', onWith: ({ onField }, { id }) => onField !== false && NIGHTSOUL.has(id) },
     premod: () => ({ critRate: 40 }),
     confidence: 'sourced',
   }],
   ADayCarvedFromRisingWinds: [{
     id: 'rising-winds-4pc',
     label: 'ATK +25% after hitting, CRIT Rate +20% more with Witch\'s Homework',
-    toggle: { kind: 'stacks', label: '1 hit, 2 Homework', max: 2 },
+    toggle: { kind: 'stacks', label: '1 hit, 2 Homework', max: 2, start: ({ id }) => (HEXEREI.has(id) ? 2 : 1) },
     premod: ({ setting }) => ({ atkPct: stacks(setting) >= 1 ? 25 : 0, critRate: stacks(setting) >= 2 ? 20 : 0 }),
     confidence: 'sourced',
   }],

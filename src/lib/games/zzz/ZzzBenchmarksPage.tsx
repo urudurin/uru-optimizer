@@ -31,6 +31,7 @@ import {
   zzzScoreInputs,
 } from 'lib/games/zzz/optimizer/analysis'
 import {
+  withSquadConditions,
   zzzDamageDefaults,
   zzzDamageSetup,
   zzzScoringDefaults,
@@ -109,7 +110,7 @@ export function ZzzBenchmarksPage() {
   const agents = useMemo(() => Object.values(AGENTS).filter((agent) => agentHits(agent.id).length > 0), [gameData])
   const shown: AgentData | undefined = (picked ? AGENTS[picked] : undefined) ?? agents.find((a) => builds.some((b) => b.agentId === a.id)) ?? agents[0]
   const id = shown?.id ?? ''
-  const scoring = useScoringSetup('zzz', id, zzzScoringDefaults(id), zzzDamageDefaults(id))
+  const scoring = useScoringSetup('zzz', id, zzzScoringDefaults(id), zzzDamageDefaults(id), (next, mates) => withSquadConditions(id, next, mates))
   const build = roster.find((b) => b.agentId === id)
   const agent = shown && agentAtBuild(shown, build)
   const metadata = agent ? zzzMetadata(agent) : undefined

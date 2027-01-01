@@ -4,7 +4,18 @@ import type { ZzzStatsValues } from 'lib/games/zzz/types'
 export type Specialty = 'Attack' | 'Stun' | 'Anomaly' | 'Support' | 'Defense' | 'Rupture' | 'Armorer'
 
 // Situations a conditional effect can depend on
-export type Condition = 'onField' | 'inEtherVeil' | 'veilTriggered' | 'freezeOrShatter' | 'quickAssist'
+export type Condition =
+  | 'onField'
+  | 'inEtherVeil'
+  | 'veilTriggered'
+  | 'freezeOrShatter'
+  | 'assault'
+  | 'burning'
+  | 'shocked'
+  | 'corruption'
+  | 'mateExSpecial'
+  | 'aftershockOrDash'
+  | 'quickAssist'
 export type ActiveConditions = Record<Condition, boolean>
 
 // confirmed = matched against the in-game stat screen, sourced = from community data, unverified = single or older source

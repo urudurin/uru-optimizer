@@ -82,8 +82,14 @@ export type ScoringSetup<T> = {
 }
 
 // defaults: the Default setup (scoringDefaults: the simulation, or the kit alone); kitAlone: the optimizer's damage
-// defaults, under its saved settings when copying them
-export function useScoringSetup<T extends ScoringFields>(game: string, characterId: string, defaults: T, kitAlone: T): ScoringSetup<T> {
+// defaults, under its saved settings when copying them. fit: what else changes with the team (ZZZ's combat conditions)
+export function useScoringSetup<T extends ScoringFields & { teammates: string[] }>(
+  game: string,
+  characterId: string,
+  defaults: T,
+  kitAlone: T,
+  fit: (settings: T, teammates: string[]) => T = (settings, teammates) => ({ ...settings, teammates }),
+): ScoringSetup<T> {
   const store = scoringStore(game)
   // Re-render when the user's presets file changes: it can give the character a Default team (shared/presetImports.ts)
   presetImportStore(game as GameId)((s) => s.stored)
@@ -91,7 +97,8 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   const mode = store((s) => s.modes[characterId]) ?? 'default'
   const saved = store((s) => s.overrides.byCharacter[characterId])
   const optimizerSaved = optimizerSettingsStore(`${game}-optimizer-settings`)((s) => s.saved.byCharacter[characterId])
-  const custom = mergeSettings(customDefaults(defaults), saved)
+  const merged = mergeSettings(customDefaults(defaults), saved)
+  const custom = fit(merged, merged.teammates)
   // On the Team Showcase tab: with the other members as they were synced, on whichever setup is picked
   const team = useTeamCard()?.synced
   const own = mode === 'default' ? defaults : custom
@@ -104,7 +111,7 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   return {
     mode,
     setMode: (next) => setMode(characterId, next),
-    settings: team ? { ...customDefaults(own), teammates: team.teammates, teammateOverrides: team.overrides } : own,
+    settings: team ? { ...fit(customDefaults(own), team.teammates), teammateOverrides: team.overrides } : own,
     custom,
     customSaved: saved !== undefined,
     edit,

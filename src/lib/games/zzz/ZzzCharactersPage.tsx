@@ -49,6 +49,7 @@ import {
 import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import { SUBSTAT_STATS } from 'lib/games/zzz/discStats'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import { conditionsFor } from 'lib/games/zzz/optimizer/damageSetup'
 import {
   isSupportAgent,
   zzzBuildScore,
@@ -63,7 +64,6 @@ import {
 } from 'lib/games/zzz/statLabels'
 import {
   computeStats,
-  defaultConditions,
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
@@ -104,9 +104,9 @@ import {
 
 type Preset = 'screen' | 'combat' | 'custom'
 
-function presetOf(conditions: ActiveConditions): Preset {
+function presetOf(conditions: ActiveConditions, combat: ActiveConditions): Preset {
   const same = (a: ActiveConditions) => (Object.keys(a) as Condition[]).every((key) => a[key] === conditions[key])
-  return same(statScreenConditions()) ? 'screen' : same(defaultConditions()) ? 'combat' : 'custom'
+  return same(statScreenConditions()) ? 'screen' : same(combat) ? 'combat' : 'custom'
 }
 
 // One roster entry per agent, with every saved build of theirs. Agents with stat data but no saved build get a default
@@ -224,6 +224,8 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
   const [coreSkill, setCoreSkill] = useState<number>()
   const gameData = useZzzGameData()
   const [conditions, setConditions] = useState<ActiveConditions>(statScreenConditions())
+  // What the agent can do alone; a Veil and Freeze stay their own switches
+  const inCombat = { ...conditionsFor([entry.agentId]), inEtherVeil: false, veilTriggered: false, freezeOrShatter: false }
   const [editing, setEditing] = useState(false)
   const inTeam = useTeamCard() !== null
   // The Character menu (after HSR's), on the build shown: other saved builds to switch with, and saved builds
@@ -379,10 +381,10 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
                 <>
                   <SegmentedControl
                     size='xs'
-                    value={presetOf(conditions)}
+                    value={presetOf(conditions, inCombat)}
                     onChange={(value) => {
                       if (value === 'screen') setConditions(statScreenConditions())
-                      if (value === 'combat') setConditions(defaultConditions())
+                      if (value === 'combat') setConditions(inCombat)
                     }}
                     data={[
                       { value: 'screen', label: 'Stat screen' },

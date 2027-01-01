@@ -227,6 +227,7 @@ export function teamBuffsFor(
     moonsign,
     reactions,
     members: [receiver, ...teammates],
+    onField: setup.onField,
     gleamingMoon: [
       ...(teamSets.includes('SilkenMoonsSerenade') ? ['devotion' as const] : []),
       // Only its wearer on the field gains Intent

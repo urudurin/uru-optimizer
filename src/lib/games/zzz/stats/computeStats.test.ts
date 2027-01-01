@@ -78,7 +78,7 @@ function makeInput(overrides: Partial<ComputeInput> = {}): ComputeInput {
     wEngineRefinement: 1,
     coreSkillLevel: 6,
     discs: YE_DISCS,
-    conditions: { onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
+    conditions: { ...statScreenConditions(), onField: true, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
     ...overrides,
   }
 }
@@ -153,7 +153,7 @@ describe('computeStats for Ye Shunguang', () => {
 
     const offField = toDisplayStats(
       computeStats(makeInput({
-        conditions: { onField: false, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
+        conditions: { ...statScreenConditions(), onField: false, inEtherVeil: true, veilTriggered: true, freezeOrShatter: false, quickAssist: false },
       })).stats,
     )
     expect(offField.critRate).toBe(65.8)
@@ -201,7 +201,7 @@ describe('computeStats for Ye Shunguang', () => {
   it('applies Branch & Blade Song\'s CRIT DMG only from 115 Anomaly Mastery', () => {
     const fourBbs = [1, 2, 3, 4].map((slot) => disc(slot as DiscSlot, ...BBS, { stat: 'HP', value: 1 }, []))
     const mastery = disc(6, ...WWB, { stat: 'Anomaly Mastery', value: 30 }, [])
-    const inCombat = { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: true, quickAssist: false }
+    const inCombat = { ...statScreenConditions(), onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: true, quickAssist: false }
     const run = (discs: Disc[]) => computeStats(makeInput({ discs, conditions: inCombat }))
     const fourPieces = (result: ReturnType<typeof run>) => result.contributions.map((c) => c.source).filter((s) => s.includes('4pc'))
 

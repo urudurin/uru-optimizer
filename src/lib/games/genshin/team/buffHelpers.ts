@@ -36,7 +36,7 @@ export const needsConstellation = (level: number) => (context: BuffContext) =>
 
 // Scroll of the Hero of Cinder City (genshin-optimizer): 12%, and 28% more while the wearer is in Nightsoul's Blessing,
 // which only Natlan characters have
-const NIGHTSOUL = new Set([
+export const NIGHTSOUL = new Set([
   ...['Chasca', 'Citlali', 'Iansan', 'Ifa', 'Kachina', 'Kinich', 'Mavuika', 'Mualani', 'Ororon', 'TravelerPyro', 'Varesa', 'Xilonen'],
 ])
 export const cinderCityBonus = (wearerId: string) => (NIGHTSOUL.has(wearerId) ? 40 : 12)
@@ -54,3 +54,16 @@ export const SONG_HITS: { triggers: number, categories: GenshinStatKey[], group:
 export const songFlat = (thousands: number) => 80 * Math.min(15, thousands)
 // Thousand HP a wearer records at first, our estimate
 export const songHealing = (wearer: GenshinCharacter) => ({ full: 15, minor: 3, none: 0 })[healing(wearer) ?? 'none']
+
+// Whether a character of this element can trigger a reaction with this party. Anemo and Geo leave nothing on the enemy to react
+// with, and don't react with Dendro; neither does Cryo
+const REACTS: Record<Element, Element[]> = {
+  Pyro: ['Hydro', 'Electro', 'Cryo', 'Dendro'],
+  Hydro: ['Pyro', 'Electro', 'Cryo', 'Dendro'],
+  Electro: ['Pyro', 'Hydro', 'Cryo', 'Dendro'],
+  Cryo: ['Pyro', 'Hydro', 'Electro'],
+  Dendro: ['Pyro', 'Hydro', 'Electro'],
+  Anemo: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
+  Geo: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
+}
+export const reactsWith = (element: Element | undefined, party: Element[]) => element === undefined || REACTS[element].some((other) => party.includes(other))

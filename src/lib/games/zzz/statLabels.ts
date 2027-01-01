@@ -13,6 +13,12 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   inEtherVeil: 'Inside an Ether Veil',
   veilTriggered: 'Ether Veil just activated',
   freezeOrShatter: 'A squad member applied Freeze or triggered Shatter',
+  assault: 'A squad member triggered Assault',
+  burning: 'The enemy is Burning',
+  shocked: 'The enemy is Shocked',
+  corruption: 'A squad member\'s Corruption deals damage',
+  mateExSpecial: 'Another squad member used an EX Special Attack',
+  aftershockOrDash: 'Aftershock or Dash Attack hits of the agent\'s attribute',
   quickAssist: 'Entered the field by Quick Assist',
 }
 

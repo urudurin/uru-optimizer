@@ -26,6 +26,7 @@ import {
   needsAscension,
   needsConstellation,
   onlyFor,
+  reactsWith,
   receiverElement,
   skillLevel,
   SONG_HITS,
@@ -1814,6 +1815,7 @@ const GLEAMING_MOON: BuffToggle = {
 
 // Only an Anemo character can Swirl, and only a Geo one in the party makes Crystallize shards to pick up
 const cantSwirl = ({ giver }: BuffContext) => (giver.element && giver.element !== 'Anemo' ? `${giver.name} can't Swirl` : undefined)
+const cantReact = ({ giver, elements }: BuffContext) => (reactsWith(giver.element, elements) ? undefined : `${giver.name} has no one to react with`)
 const noShards = ({ elements }: BuffContext) => (elements.includes('Geo') ? undefined : 'Needs a Geo character in the party')
 
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
@@ -1935,7 +1937,8 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: 'elementalMastery',
-      value: () => 120,
+      value: (context) => (cantReact(context) ? 0 : 120),
+      blockedBy: cantReact,
       toggle: { kind: 'switch', label: 'After the wearer triggers a reaction' },
       nonStacking: 'instructor',
       confidence: 'sourced',

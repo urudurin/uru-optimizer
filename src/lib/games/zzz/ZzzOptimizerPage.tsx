@@ -167,6 +167,7 @@ import {
   zzzSubstatUpgrades,
 } from 'lib/games/zzz/optimizer/analysis'
 import {
+  withSquadConditions,
   zzzDamageDefaults,
   type ZzzDamageSettings,
   zzzDamageSetup,
@@ -433,7 +434,6 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const {
     loadout,
     coreSkill,
-    conditions,
     presetChoice,
     fourPieceSet,
     twoPieceSet,
@@ -454,6 +454,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     simulations,
     combatSettings,
   } = settings
+  const { conditions } = withSquadConditions(character.id, settings)
   // The agent at their own level, and their Core Skill unless another is picked here
   const ownBuild = builds.find((b) => b.agentId === character.id)
   const coreSkillLevel = coreSkill === '' ? buildCoreSkill(ownBuild) : Number(coreSkill)
@@ -491,7 +492,11 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const rosterIds = useMemo(() => [...new Set(builds.map((b) => b.agentId))], [builds])
   const excludeOwners = useExcludeOwners('zzz', rosterIds, agent.id, priorityFilter, excludeEquippedByOthers)
   const setResultLimit = fieldSetter(updateSettings, 'resultLimit')
-  const setTeammates = fieldSetter(updateSettings, 'teammates')
+  const setTeammates = (ids: string[]) =>
+    updateSettings((current) => {
+      const { teammates, conditions } = withSquadConditions(character.id, current, ids)
+      return { teammates, conditions }
+    })
   const setTeamSettings = fieldSetter(updateSettings, 'teamSettings')
   const setTeammateOverrides = fieldSetter(updateSettings, 'teammateOverrides')
   const setExtraBuffs = fieldSetter(updateSettings, 'extraBuffs')
@@ -1022,7 +1027,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
                   checked={conditions[condition]}
                   onChange={(event) => {
                     const checked = event.currentTarget.checked
-                    setConditions((prev) => ({ ...prev, [condition]: checked }))
+                    setConditions({ ...conditions, [condition]: checked })
                   }}
                 />
               ))}

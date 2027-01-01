@@ -10,7 +10,8 @@ import {
 // Keys are the set ids produced by slugifySetName in the importer. The five sets written out in full first were checked
 // against the stat screen or the user's export; the rest follow genshin-optimizer's disc data (libs/zzz/consts disc2pEffect
 // for 2-pieces, libs/zzz/formula/src/data/disc/sheets for 4-pieces; MIT, Copyright (c) 2020 frzyc). 4-piece effects
-// that need something to happen in combat count as on in combat ('onField'), at full stacks, like Woodpecker Electro.
+// that need something to happen in combat count as on in combat ('onField'), at full stacks, like Woodpecker Electro. What only
+// some squads can do (Assault, Burn, Shock, Corruption) has its own condition, on with such a squad (stats/computeStats.ts).
 // Effects on some hits only (Basic Attack DMG, Anomaly DMG) are in damage/gearEffects.ts; team-wide 4-pieces in
 // team/buffs.ts SET_4PC_BUFFS (their wearer's own share is here). Daze, Anomaly buildup, shields and damage taken aren't
 // modelled.
@@ -69,7 +70,10 @@ const GO_SETS: Record<string, SetData> = {
     id: 'chaotic-metal',
     name: 'Chaotic Metal',
     twoPiece: twoPiece('Chaotic Metal', ZzzStats.ELEMENT_DMG, 10, 'Ether'),
-    fourPiece: [inCombat('Chaotic Metal', ZzzStats.CRIT_DMG, 20 + 6 * 5.5, '20% plus 6 Corruption stacks of 5.5%')],
+    fourPiece: [
+      inCombat('Chaotic Metal', ZzzStats.CRIT_DMG, 20, 'CRIT DMG'),
+      inCombat('Chaotic Metal', ZzzStats.CRIT_DMG, 6 * 5.5, '6 Corruption stacks', { when: 'corruption' }),
+    ],
     fourPieceModeled: true,
   },
   'dawns-bloom': {
@@ -84,7 +88,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'fanged-metal',
     name: 'Fanged Metal',
     twoPiece: twoPiece('Fanged Metal', ZzzStats.ELEMENT_DMG, 10, 'Physical'),
-    fourPiece: [inCombat('Fanged Metal', ZzzStats.ELEMENT_DMG, 35, 'after inflicting Assault')],
+    fourPiece: [inCombat('Fanged Metal', ZzzStats.ELEMENT_DMG, 35, 'after a squad member\'s Assault', { when: 'assault' })],
     fourPieceModeled: true,
   },
   'feathered-fate': {
@@ -113,7 +117,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'inferno-metal',
     name: 'Inferno Metal',
     twoPiece: twoPiece('Inferno Metal', ZzzStats.ELEMENT_DMG, 10, 'Fire'),
-    fourPiece: [inCombat('Inferno Metal', ZzzStats.CRIT_RATE, 28, 'against Burning enemies')],
+    fourPiece: [inCombat('Inferno Metal', ZzzStats.CRIT_RATE, 28, 'against Burning enemies', { when: 'burning' })],
     fourPieceModeled: true,
   },
   'king-of-the-summit': {
@@ -148,7 +152,7 @@ const GO_SETS: Record<string, SetData> = {
     twoPiece: twoPiece('Phaethon\'s Melody', ZzzStats.ANOMALY_MASTERY, 8),
     fourPiece: [
       inCombat('Phaethon\'s Melody', ZzzStats.ANOMALY_PROFICIENCY, 45, 'a squad member uses an EX Special'),
-      inCombat('Phaethon\'s Melody', ZzzStats.ELEMENT_DMG, 25, 'another squad member uses an EX Special', { element: 'Ether' }),
+      inCombat('Phaethon\'s Melody', ZzzStats.ELEMENT_DMG, 25, 'another squad member uses an EX Special', { element: 'Ether', when: 'mateExSpecial' }),
     ],
     fourPieceModeled: true,
   },
@@ -232,7 +236,7 @@ const GO_SETS: Record<string, SetData> = {
     id: 'thunder-metal',
     name: 'Thunder Metal',
     twoPiece: twoPiece('Thunder Metal', ZzzStats.ELEMENT_DMG, 10, 'Electric'),
-    fourPiece: [inCombat('Thunder Metal', ZzzStats.ATK_P, 28, 'against Shocked enemies')],
+    fourPiece: [inCombat('Thunder Metal', ZzzStats.ATK_P, 28, 'against Shocked enemies', { when: 'shocked' })],
     fourPieceModeled: true,
   },
   'wuthering-salon': {
@@ -354,14 +358,14 @@ export const SETS: Record<string, SetData> = {
       {
         stat: ZzzStats.ATK_P,
         value: 12,
-        when: 'onField',
+        when: 'aftershockOrDash',
         source: 'Shadow Harmony 4pc (3 stacks)',
         confidence: 'sourced',
       },
       {
         stat: ZzzStats.CRIT_RATE,
         value: 12,
-        when: 'onField',
+        when: 'aftershockOrDash',
         source: 'Shadow Harmony 4pc (3 stacks)',
         confidence: 'sourced',
       },

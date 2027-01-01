@@ -12,6 +12,7 @@ import {
 } from 'lib/games/zzz/damage/combatEffects'
 import {
   addAnomalyBonuses,
+  AFTERSHOCK_HITS,
   atkShareGroup,
   type DamageSetup,
   DEFAULT_ENEMY,
@@ -43,6 +44,7 @@ import {
 import type {
   ActiveConditions,
   AgentData,
+  Condition,
 } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { buildSkillLevels } from 'lib/games/zzz/data/skillLevels'
@@ -97,7 +99,33 @@ export type ZzzDamageSettings = {
 // The DMG Bonus a kit and gear give in combat
 const elementDmgOf = ({ statEffects }: ZzzResolvedCombat) => statEffects.reduce((sum, { stat, value }) => sum + (stat === ZzzStats.ELEMENT_DMG ? value : 0), 0)
 
-const conditionsFor = (ids: string[]) => fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element })))
+// Hits that stack Shadow Harmony: Aftershocks, or Dash Attacks in the agent's rotation
+const aftershockOrDash = (id: string) =>
+  (AFTERSHOCK_HITS[id]?.length ?? 0) > 0 || Object.entries(defaultRotation(id).counts).some(([key, count]) => key.startsWith('DashAttack') && count > 0)
+
+// What counts as met in combat for the first agent, with the rest as their squad
+export const conditionsFor = (ids: string[]): ActiveConditions => ({
+  ...fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element }))),
+  aftershockOrDash: aftershockOrDash(ids[0]),
+})
+
+// The settings with the conditions a changed squad meets; the ones set by hand stay. Also fills in conditions a save from an
+// older version doesn't have. All off (the stat screen) stays off
+export function withSquadConditions<T extends Pick<ZzzDamageSettings, 'conditions' | 'teammates'>>(
+  agentId: string,
+  settings: T,
+  teammates: string[] = settings.teammates,
+): T {
+  const before = conditionsFor([agentId, ...settings.teammates])
+  const after = settings.conditions.onField ? conditionsFor([agentId, ...teammates]) : statScreenConditions()
+  const conditions = { ...after }
+  for (const key of Object.keys(after) as Condition[]) {
+    const own: boolean | undefined = settings.conditions[key]
+    if (own !== undefined && own !== before[key]) conditions[key] = own
+    else if (own !== undefined && !settings.conditions.onField) conditions[key] = own
+  }
+  return { ...settings, teammates, conditions }
+}
 
 // An agent's damage settings before any are changed: in combat (fightingConditions), no squad, default enemy and rotation
 export function zzzDamageDefaults(agentId: string): ZzzDamageSettings {

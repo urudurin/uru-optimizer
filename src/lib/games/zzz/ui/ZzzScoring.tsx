@@ -26,6 +26,7 @@ import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { SETS } from 'lib/games/zzz/data/sets'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
+  withSquadConditions,
   zzzDamageDefaults,
   zzzDazeOf,
   zzzScoringDefaults,
@@ -65,7 +66,13 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   // Shown when there's no DPS score: the gear score
   fallback: ReactNode,
 }) {
-  const scoring = useScoringSetup('zzz', agent.id, zzzScoringDefaults(agent.id), zzzDamageDefaults(agent.id))
+  const scoring = useScoringSetup(
+    'zzz',
+    agent.id,
+    zzzScoringDefaults(agent.id),
+    zzzDamageDefaults(agent.id),
+    (next, mates) => withSquadConditions(agent.id, next, mates),
+  )
   const later = useScoresLater()
   const { parts, simulation } = zzzMetadata(agent)
   const fix = useMemoLater(
@@ -134,7 +141,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
             description='Their kits and 4-piece sets buff this agent. Teammates use the discs and W-Engine in their saved build.'
             emptyText='Pick teammates to see what they give.'
             footnote='Skill levels and Core Skill come from their saved build (12 and F when it has none), and so does Awakened Potential: set its level when you edit them.'
-            onTeammates={(ids) => edit({ teammates: ids })}
+            onTeammates={(ids) => edit(withSquadConditions(agent.id, custom, ids))}
             onSetting={(key, value) => edit({ teamSettings: { ...custom.teamSettings, [key]: value } })}
           />
           <TeammateOverrideCard
@@ -185,7 +192,13 @@ export function ZzzScoreAnalysis({ agent, wEngine, build, worn, roster, discs, i
   images: ZzzImages,
   children?: ReactNode,
 }) {
-  const { settings } = useScoringSetup('zzz', agent.id, zzzScoringDefaults(agent.id), zzzDamageDefaults(agent.id))
+  const { settings } = useScoringSetup(
+    'zzz',
+    agent.id,
+    zzzScoringDefaults(agent.id),
+    zzzDamageDefaults(agent.id),
+    (next, mates) => withSquadConditions(agent.id, next, mates),
+  )
   // An imported presets file can change the main stats and sets too
   const { parts, simulation } = zzzMetadata(agent)
   const settingsKey = JSON.stringify([settings, parts, simulation])

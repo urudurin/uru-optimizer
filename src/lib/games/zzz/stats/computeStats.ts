@@ -68,22 +68,46 @@ export type ComputeResult = {
 }
 
 export function defaultConditions(): ActiveConditions {
-  return { onField: true, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }
+  return { ...statScreenConditions(), onField: true }
 }
 
 // Agents who raise an Ether Veil (in-game text: Aria, Cissia, Lucia, Nangong Yu, Sunna, Ye Shunguang, Yidhari, Zhao)
 export const VEIL_AGENTS = ['1501', '1521', '1451', '1511', '1491', '1431', '1051', '1341']
 
 // What rotation damage counts until the user changes it: the agent on the field, the Ether Veil when someone in the squad
-// raises one, and Freeze or Shatter with an Ice agent. Quick Assist stays off (Astral Voice's wearer rarely enters by one)
+// raises one, and each attribute's Anomaly only with an agent of that attribute (Freeze or Shatter with an Ice agent, Assault
+// with a Physical one). aftershockOrDash goes by the agent's rotation (optimizer/damageSetup.ts). Quick Assist stays off (Astral Voice's wearer rarely enters by one)
 export function fightingConditions(squad: { id: string, element?: string }[]): ActiveConditions {
   const veil = squad.some((member) => VEIL_AGENTS.includes(member.id))
-  return { ...defaultConditions(), inEtherVeil: veil, veilTriggered: veil, freezeOrShatter: squad.some((member) => member.element === 'Ice') }
+  const has = (element: string) => squad.some((member) => member.element === element)
+  return {
+    ...defaultConditions(),
+    inEtherVeil: veil,
+    veilTriggered: veil,
+    freezeOrShatter: has('Ice'),
+    assault: has('Physical'),
+    burning: has('Fire'),
+    shocked: has('Electric'),
+    corruption: has('Ether'),
+    mateExSpecial: squad.length > 1,
+  }
 }
 
 // What the in-game agent stat screen shows: out of combat, so nothing that needs the agent on the field or an Ether Veil applies
 export function statScreenConditions(): ActiveConditions {
-  return { onField: false, inEtherVeil: false, veilTriggered: false, freezeOrShatter: false, quickAssist: false }
+  return {
+    onField: false,
+    inEtherVeil: false,
+    veilTriggered: false,
+    freezeOrShatter: false,
+    assault: false,
+    burning: false,
+    shocked: false,
+    corruption: false,
+    mateExSpecial: false,
+    aftershockOrDash: false,
+    quickAssist: false,
+  }
 }
 
 // Rounds the way the stat screen shows values
