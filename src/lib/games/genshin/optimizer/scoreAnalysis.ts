@@ -68,6 +68,14 @@ export function genshinPageScore(character: GenshinCharacter, worn: Artifact[], 
   return { setup, setupFor, metadata, variants, target, score }
 }
 
+// The stat screen's rows and the same with the setup's buffs, for the card's Combat Stats
+export function genshinCombatStats(character: GenshinCharacter, worn: Artifact[], { teamBuffs, combat }: ReturnType<typeof genshinPageScore>['setup']) {
+  return {
+    basic: genshinStatRows(character, computeGenshinStats(character, worn).stats),
+    combat: genshinStatRows(character, computeGenshinStats(character, worn, {}, teamBuffs, combat).stats),
+  }
+}
+
 function partsOf(setup: DamageSetup, stats: Partial<Record<GenshinStatKey, number>>) {
   return splitDamage(
     rotationLines(setup.characterId, setup.element, setup.rotation, setup.teamReactions, setup.teamHits, setup.fixedHits),

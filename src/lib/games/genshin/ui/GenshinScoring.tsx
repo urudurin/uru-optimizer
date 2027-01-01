@@ -7,6 +7,7 @@ import {
 import type { GenshinImages } from 'lib/games/genshin/data/images'
 import {
   genshinMetadata,
+  isSubDps,
   ratedAsSupport,
 } from 'lib/games/genshin/data/metadata'
 import { GenshinTeamCards } from 'lib/games/genshin/GenshinTeamCards'
@@ -17,6 +18,7 @@ import {
 } from 'lib/games/genshin/optimizer/damageSetup'
 import {
   genshinBiggestFix,
+  genshinCombatStats,
   genshinPageScore,
   genshinScoreAnalysis,
 } from 'lib/games/genshin/optimizer/scoreAnalysis'
@@ -43,6 +45,7 @@ import {
   CharacterScoringPanel,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
+import { combatRole } from 'lib/games/shared/ui/CombatStats'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
 import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
 import type { ReactNode } from 'react'
@@ -101,6 +104,14 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
       supportRating={page.value?.support}
       fix={fix.waiting ? undefined : fix.value}
+      combatStats={{
+        role: combatRole({
+          support: ratedAsSupport(character.id, settings.onField),
+          supportScore: page.value?.support,
+          subDps: isSubDps(character.id, settings.onField),
+        }),
+        ...genshinCombatStats(character, worn, setup),
+      }}
       scoring={scoring}
       slots={3}
       teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}

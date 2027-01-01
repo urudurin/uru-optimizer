@@ -624,6 +624,10 @@ export const OFF_FIELD = new Set(
     + 'Albedo Chiori Zhongli Kachina Illuga Linnea').split(' '),
 )
 
+// Sub DPS who start on the field all the same, because they cast under its buffs and keep them, or aren't in the list above
+// for another reason. Only names their role on the card. Our own reading, unverified (Jan 1 2027)
+export const SUB_DPS = new Set('Xiangling Xingqiu Beidou Yelan Rosaria Kaeya Lisa Mona Nahida Dehya TravelerElectro'.split(' '))
+
 // Damage dealers who are there for their own damage: next to a better set of theirs, a team 4-piece from their list is no
 // reason to judge them in it (optimizer/analysis.ts wornTeamSet). Everyone else who lists one may wear it for the team.
 // Our own reading, unverified (Dec 31 2026)

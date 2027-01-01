@@ -79,6 +79,14 @@ export function wuwaPageScore(character: CharacterState, worn: Echo[], settings:
   return { setup, target, bonusFor, benchmarkFor, variants, score }
 }
 
+const rowsFor = (character: CharacterState, stats: WuwaStats) =>
+  wuwaStatRows(toDisplayStats(stats), character, CHARACTER_INFO[character.charId]?.element ?? undefined)
+
+// The overview screen's rows and the same with the setup's buffs, for the card's Combat Stats
+export function wuwaCombatStats(character: CharacterState, worn: Echo[], bonus: Bonus) {
+  return { basic: rowsFor(character, computeWuwaStats(character, worn).stats), combat: rowsFor(character, computeWuwaStats(character, worn, bonus).stats) }
+}
+
 function partsOf(setup: DamageSetup, stats: WuwaStats) {
   return splitDamage(
     rotationLines(setup.charId, setup.rotation, setup.extraHits),
@@ -108,8 +116,7 @@ function analysisInput(
   const pieces = [...worn].sort((a, b) => b.cost - a.cost)
   const { charId } = character
   const metadata = wuwaMetadata(charId)
-  const element = CHARACTER_INFO[charId]?.element ?? undefined
-  const rows = (stats: WuwaStats) => wuwaStatRows(toDisplayStats(stats), character, element)
+  const rows = (stats: WuwaStats) => rowsFor(character, stats)
   const common = {
     pieces,
     parts: metadata.simulation?.parts ?? metadata.parts,

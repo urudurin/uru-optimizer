@@ -7,6 +7,7 @@ import {
   CharacterScoringPanel,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
+import { combatRole } from 'lib/games/shared/ui/CombatStats'
 import { TeamCards } from 'lib/games/shared/ui/optimizer/TeamCards'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
 import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
@@ -35,6 +36,7 @@ import {
 } from 'lib/games/zzz/optimizer/discWeights'
 import {
   zzzBiggestFix,
+  zzzCombatStats,
   zzzPageScore,
   zzzScoreAnalysis,
 } from 'lib/games/zzz/optimizer/scoreAnalysis'
@@ -78,7 +80,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
     ...zzzPageScore({ agent, wEngine, build }, worn, settings, { builds: roster, discs }),
     support: zzzSupportScore(build, worn),
   }))
-  const { setup } = page.now
+  const { setup, input } = page.now
   const score = page.value?.score
   if (!score && !page.waiting) return <>{fallback}</>
   const gearScore = zzzBuildScore(build, worn)
@@ -98,6 +100,10 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       noWeapon={build.wEngineId ? undefined : { weapon: 'W-Engine', gear: gearScore, gearLabel: 'Disc score' }}
       supportRating={page.value?.support}
       fix={fix.waiting ? undefined : fix.value}
+      combatStats={{
+        role: combatRole({ support: isSupportAgent(agent), supportScore: page.value?.support, subDps: false }),
+        ...zzzCombatStats(agent, input),
+      }}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}

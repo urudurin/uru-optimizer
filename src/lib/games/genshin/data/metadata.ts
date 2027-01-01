@@ -11,6 +11,7 @@ import {
   GENSHIN_RECOMMENDATIONS,
   OFF_FIELD,
   RECOMMENDATIONS_REVIEWED,
+  SUB_DPS,
 } from 'lib/games/genshin/data/recommendations'
 import {
   isSupport,
@@ -118,6 +119,9 @@ export const usuallyOnField = (characterId: string) => !OFF_FIELD.has(characterI
 // Rated by what they give the team instead of their own damage: supports, and those who are one off the field
 export const ratedAsSupport = (characterId: string, onField: boolean) =>
   isSupport(characterId) || (!onField && GENSHIN_RECOMMENDATIONS[characterId]?.offField?.support !== undefined)
+
+// Whether their own damage comes next to a main DPS's (the user's correction on Furina, Jan 1 2027): their role on the card (shared/ui/CombatStats.tsx)
+export const isSubDps = (characterId: string, onField: boolean) => !onField || SUB_DPS.has(characterId)
 
 function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
   const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]

@@ -40,6 +40,10 @@ import {
   DPS_SCORE_LABEL,
   type NoWeapon,
 } from 'lib/games/shared/ui/BuildRating'
+import {
+  CombatStats,
+  type CombatStatsRows,
+} from 'lib/games/shared/ui/CombatStats'
 import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import {
   type ReactNode,
@@ -130,30 +134,34 @@ function FixLine({ fix: { waste, change }, label }: { fix: ScoreFix, label: stri
 
 export type ScoringTeammate = { id: string, name: string, icon?: string }
 
-export function CharacterScoringPanel({ name, score, waiting, gearRating, supportRating, noWeapon, fix, scoring, teammates, slots, defaultText, setup }: {
-  name: string,
-  // Undefined while the first one is worked out
-  score: DamageScore | undefined,
-  // Being worked out (shared/scoreQueue.ts): the ratings are the last ones
-  waiting?: boolean,
-  // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
-  // their stats, with their own damage as a line under it, since it isn't why they're played
-  gearRating?: { score?: GearScore, label: string },
-  supportRating?: SupportScore,
-  // Set while the character has no weapon: shown instead of the DPS or support score
-  noWeapon?: NoWeapon,
-  // What to change first (shared/scoreAnalysis.ts biggestFix); not shown under a gear score, which it isn't about
-  fix?: ScoreFix,
-  // useScoringSetup's result (the setup's type doesn't matter here)
-  scoring: Omit<ScoringSetup<unknown>, 'settings' | 'custom' | 'edit'>,
-  teammates: ScoringTeammate[],
-  // Teammate slots shown (Genshin and WuWa 3, ZZZ 2)
-  slots: number,
-  // What Default means for this game
-  defaultText: string,
-  // The setup drawer's cards (team, enemy, rotation, effects); they edit Custom
-  setup: ReactNode,
-}) {
+export function CharacterScoringPanel(
+  { name, score, waiting, gearRating, supportRating, noWeapon, fix, combatStats, scoring, teammates, slots, defaultText, setup }: {
+    name: string,
+    // Undefined while the first one is worked out
+    score: DamageScore | undefined,
+    // Being worked out (shared/scoreQueue.ts): the ratings are the last ones
+    waiting?: boolean,
+    // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
+    // their stats, with their own damage as a line under it, since it isn't why they're played
+    gearRating?: { score?: GearScore, label: string },
+    supportRating?: SupportScore,
+    // Set while the character has no weapon: shown instead of the DPS or support score
+    noWeapon?: NoWeapon,
+    // What to change first (shared/scoreAnalysis.ts biggestFix); not shown under a gear score, which it isn't about
+    fix?: ScoreFix,
+    // The stats in this setup, with the character's role (shared/ui/CombatStats.tsx)
+    combatStats?: CombatStatsRows,
+    // useScoringSetup's result (the setup's type doesn't matter here)
+    scoring: Omit<ScoringSetup<unknown>, 'settings' | 'custom' | 'edit'>,
+    teammates: ScoringTeammate[],
+    // Teammate slots shown (Genshin and WuWa 3, ZZZ 2)
+    slots: number,
+    // What Default means for this game
+    defaultText: string,
+    // The setup drawer's cards (team, enemy, rotation, effects); they edit Custom
+    setup: ReactNode,
+  },
+) {
   const [open, setOpen] = useState(false)
   const teamCard = useTeamCard()
   const { mode, setMode } = scoring
@@ -229,12 +237,15 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
       </Group>
       {!teamCard && (
         <Group gap='xs' justify='center' wrap='nowrap'>
-          <SegmentedControl
-            size='xs'
-            value={mode}
-            onChange={(value) => setMode(value as ScoringMode)}
-            data={[{ value: 'default', label: 'Default' }, { value: 'custom', label: 'Custom' }]}
-          />
+          {/* A tooltip: as text it pushed the Combat Stats off ZZZ's card */}
+          <Tooltip multiline w={300} label={mode === 'default' ? defaultText : 'Custom: your own scoring setup for this character.'}>
+            <SegmentedControl
+              size='xs'
+              value={mode}
+              onChange={(value) => setMode(value as ScoringMode)}
+              data={[{ value: 'default', label: 'Default' }, { value: 'custom', label: 'Custom' }]}
+            />
+          </Tooltip>
           <Tooltip label='Scoring setup: team, enemy, rotation and effects'>
             <ActionIcon variant='default' onClick={openSetup} aria-label='Scoring setup'>
               <IconSettings size={16} />
@@ -242,13 +253,8 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
           </Tooltip>
         </Group>
       )}
-      <Text size='xs' c='dimmed' ta='center'>
-        {teamCard?.synced
-          ? 'Scored with this team.'
-          : mode === 'default'
-          ? defaultText
-          : 'Custom: your own scoring setup for this character.'}
-      </Text>
+      {teamCard?.synced && <Text size='xs' c='dimmed' ta='center'>Scored with this team.</Text>}
+      {combatStats && !noWeapon && <CombatStats {...combatStats} />}
 
       <Drawer opened={open} onClose={() => setOpen(false)} position='right' size={900} title={`Scoring setup · ${name}`}>
         <Stack gap='md'>

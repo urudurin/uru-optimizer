@@ -85,6 +85,15 @@ const zzzPageSetup = ({ agent, build }: ScoredAgent, worn: Disc[], settings: Zzz
     roster,
   )
 
+// The stat screen's rows and the same with the setup's buffs, for the card's Combat Stats
+export function zzzCombatStats(agent: AgentData, input: ReturnType<typeof zzzPageScore>['input']) {
+  const rows = (stats: FinalStats) => zzzStatRows(toDisplayStats(stats), agent)
+  return {
+    basic: rows(computeStats({ ...input, teamEffects: undefined, conditions: statScreenConditions() }).stats),
+    combat: rows(computeStats(input).stats),
+  }
+}
+
 // Why an agent's score is what it is (shared/scoreAnalysis.ts): the support score's for supports who have one
 export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysis | undefined {
   const input = analysisInput(scored, worn, settings, roster)

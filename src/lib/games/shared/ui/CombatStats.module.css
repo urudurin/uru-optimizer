@@ -1,0 +1,23 @@
+.block {
+  width: 100%;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  padding: 2px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.row svg {
+  flex-shrink: 0;
+}
+
+.line {
+  flex-grow: 1;
+  margin: auto 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.15);
+}

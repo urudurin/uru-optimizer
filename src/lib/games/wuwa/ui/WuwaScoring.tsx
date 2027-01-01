@@ -7,6 +7,7 @@ import {
   CharacterScoringPanel,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
+import { combatRole } from 'lib/games/shared/ui/CombatStats'
 import { TeamCards } from 'lib/games/shared/ui/optimizer/TeamCards'
 import { TeammateOverrideCard } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
 import { ScoreAnalysisPanel } from 'lib/games/shared/ui/ScoreAnalysisPanel'
@@ -19,6 +20,7 @@ import {
 import { SONATA_SETS } from 'lib/games/wuwa/data/gameData'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { isSubDps } from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import {
@@ -27,6 +29,7 @@ import {
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import {
   wuwaBiggestFix,
+  wuwaCombatStats,
   wuwaPageScore,
   wuwaScoreAnalysis,
 } from 'lib/games/wuwa/optimizer/scoreAnalysis'
@@ -81,7 +84,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
     ...wuwaPageScore(character, worn, settings, { characters: roster, echoes }),
     support: wuwaSupportScore(character, worn),
   }))
-  const { setup } = page.now
+  const { setup, bonusFor } = page.now
   const score = page.value?.score
   if (!score && !page.waiting) return <>{fallback}</>
 
@@ -98,6 +101,10 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
       noWeapon={character.weaponId === undefined ? { weapon: 'weapon', gear: gearScore, gearLabel: 'Echo score' } : undefined}
       supportRating={page.value?.support}
       fix={fix.waiting ? undefined : fix.value}
+      combatStats={{
+        role: combatRole({ support: isSupport(character.charId), supportScore: page.value?.support, subDps: isSubDps(character.charId) }),
+        ...wuwaCombatStats(character, worn, bonusFor(worn)),
+      }}
       scoring={scoring}
       slots={2}
       teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}
