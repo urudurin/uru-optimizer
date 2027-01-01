@@ -202,7 +202,9 @@ import {
 } from 'lib/games/zzz/statLabels'
 import {
   computeStats,
+  conditionsUsed,
   type FinalStats,
+  gearEffects,
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
@@ -536,6 +538,15 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
     const names = new Map(discs.map((d) => [d.setId, d.setName]))
     return [...names].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label))
   }, [discs])
+
+  // Only the conditions the kit, W-Engine and the sets a build may have use get a switch. On the field also decides whether
+  // squad changes set the others (optimizer/damageSetup.ts withSquadConditions)
+  const possibleSets = [
+    ...(fourPieceSet ? [fourPieceSet] : setOptions.map((option) => option.value)).map((id) => ({ id, count: 4 })),
+    ...(twoPieceSet ? [twoPieceSet] : setOptions.map((option) => option.value)).map((id) => ({ id, count: 2 })),
+  ]
+  const usedConditions = conditionsUsed(agent, gearEffects({ agent, wEngine, wEngineRefinement: Number(loadout.refinement), coreSkillLevel }, possibleSets))
+  const shownConditions: Condition[] = ['onField', ...usedConditions.filter((condition) => condition !== 'onField')]
 
   const mainStatOptions = useMemo(
     () => Object.fromEntries(MAIN_STAT_SLOTS.map((slot) => [slot, [...new Set(discs.filter((d) => d.slot === slot).map((d) => d.main.stat))].sort()])),
@@ -1020,7 +1031,7 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
               ))}
             </FormCard>
             <FormCard title='Combat conditions' size='narrow' description='All off matches the stat screen. 4-pieces and most passives need combat.'>
-              {(Object.keys(CONDITION_LABELS) as Condition[]).map((condition) => (
+              {shownConditions.map((condition) => (
                 <Switch
                   key={condition}
                   label={CONDITION_LABELS[condition]}

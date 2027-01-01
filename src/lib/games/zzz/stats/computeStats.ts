@@ -154,6 +154,25 @@ export function effectApplies(effect: StatEffect, agent: AgentData, conditions: 
   return true
 }
 
+// The conditions that change one of these effects for the agent, for the pages' switches
+export function conditionsUsed(agent: AgentData, effects: StatEffect[]): Condition[] {
+  const allMet = Object.fromEntries(Object.keys(statScreenConditions()).map((key) => [key, true])) as ActiveConditions
+  const used = new Set(effects.flatMap((effect) => (effect.when && effectApplies(effect, agent, allMet) ? [effect.when] : [])))
+  return (Object.keys(allMet) as Condition[]).filter((condition) => used.has(condition))
+}
+
+// What the agent's Core Skill, W-Engine and sets can give. sets: with how many pieces
+export function gearEffects(
+  { agent, wEngine, wEngineRefinement, coreSkillLevel }: Pick<ComputeInput, 'agent' | 'wEngine' | 'wEngineRefinement' | 'coreSkillLevel'>,
+  sets: { id: string, count: number }[],
+): StatEffect[] {
+  return [
+    ...(agent.coreEffects[coreSkillLevel] ?? []),
+    ...(wEngine?.passive(wEngineRefinement) ?? []),
+    ...sets.flatMap(({ id, count }) => [...(count >= 2 ? SETS[id]?.twoPiece ?? [] : []), ...(count >= 4 ? SETS[id]?.fourPiece ?? [] : [])]),
+  ]
+}
+
 export function computeStats(input: ComputeInput): ComputeResult {
   const { agent, wEngine, discs } = input
   const contributions: Contribution[] = []

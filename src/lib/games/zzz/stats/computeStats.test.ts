@@ -1,11 +1,16 @@
-import { YE_SHUNGUANG } from 'lib/games/zzz/data/agents'
+import {
+  SOLDIER_0_ANBY,
+  YE_SHUNGUANG,
+} from 'lib/games/zzz/data/agents'
 import { CLOUDCLEAVE_RADIANCE } from 'lib/games/zzz/data/wEngines'
 import {
   type ComputeInput,
   computeStats,
+  conditionsUsed,
   defaultConditions,
   emptyTotals,
   finalizeStats,
+  gearEffects,
   STAT_INDEX,
   statScreenConditions,
   toDisplayStats,
@@ -225,6 +230,29 @@ describe('computeStats for Ye Shunguang', () => {
     const result = computeStats(makeInput({ discs: [aRank] }))
 
     expect(result.warnings).toEqual(['Disc 1: no roll value known for A-rank ATK%, substat left out'])
+  })
+})
+
+describe('the conditions that get a switch', () => {
+  const used = (agent: typeof YE_SHUNGUANG, sets: { id: string, count: number }[], wEngine?: typeof CLOUDCLEAVE_RADIANCE) =>
+    conditionsUsed(agent, gearEffects({ agent, wEngine, wEngineRefinement: 1, coreSkillLevel: 6 }, sets))
+
+  it('are those of the kit, the W-Engine and the sets with enough pieces', () => {
+    expect(used(SOLDIER_0_ANBY, [])).toEqual(['squadAbility'])
+    expect(used(SOLDIER_0_ANBY, [{ id: 'thunder-metal', count: 4 }])).toEqual(['shocked', 'squadAbility'])
+    expect(used(SOLDIER_0_ANBY, [{ id: 'thunder-metal', count: 2 }])).toEqual(['squadAbility'])
+    expect(used(YE_SHUNGUANG, [{ id: 'white-water-ballad', count: 4 }], CLOUDCLEAVE_RADIANCE)).not.toContain('squadAbility')
+  })
+
+  it('cover every condition that changes this build\'s stats', () => {
+    const shown = used(YE_SHUNGUANG, [{ id: 'white-water-ballad', count: 4 }, { id: 'branch-blade-song', count: 2 }], CLOUDCLEAVE_RADIANCE)
+    const stats = (conditions: ComputeInput['conditions']) => computeStats(makeInput({ conditions })).stats
+    const allOn = Object.fromEntries(Object.keys(statScreenConditions()).map((key) => [key, true])) as ComputeInput['conditions']
+    for (const key of Object.keys(allOn) as (keyof typeof allOn)[]) {
+      if (!shown.includes(key)) expect(stats({ ...allOn, [key]: false })).toEqual(stats(allOn))
+    }
+    expect(shown).toContain('inEtherVeil')
+    expect(shown).not.toContain('burning')
   })
 })
 

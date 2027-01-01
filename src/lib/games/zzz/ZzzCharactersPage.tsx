@@ -67,6 +67,8 @@ import {
 } from 'lib/games/zzz/statLabels'
 import {
   computeStats,
+  conditionsUsed,
+  gearEffects,
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
@@ -107,8 +109,9 @@ import {
 
 type Preset = 'screen' | 'combat' | 'custom'
 
-function presetOf(conditions: ActiveConditions, combat: ActiveConditions): Preset {
-  const same = (a: ActiveConditions) => (Object.keys(a) as Condition[]).every((key) => a[key] === conditions[key])
+// shown: the conditions this build's kit and gear use, the only ones with a switch
+function presetOf(conditions: ActiveConditions, combat: ActiveConditions, shown: Condition[]): Preset {
+  const same = (a: ActiveConditions) => shown.every((key) => a[key] === conditions[key])
   return same(statScreenConditions()) ? 'screen' : same(combat) ? 'combat' : 'custom'
 }
 
@@ -254,6 +257,11 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
   const display = computed ? toDisplayStats(computed.stats) : undefined
   const notes = [...(resolved.ok ? resolved.notes : []), ...(computed?.warnings ?? [])]
   const worn = resolved.ok ? resolved.build.discs : []
+  // Only what this kit, W-Engine and worn sets use gets a switch
+  const shown = resolved.ok ? conditionsUsed(resolved.build.agent, gearEffects(resolved.build, countSets(worn))) : []
+  const screen = statScreenConditions()
+  // In combat would only repeat a lone switch, unless it's the one for being on the field, which it replaces
+  const presets = shown.some((condition) => inCombat[condition] !== screen[condition]) && (shown.length > 1 || shown[0] === 'onField')
   // What each substat is worth to this agent, see stats/discScore.ts
   const discWeights = agent ? zzzDiscWeights(agent) : {}
 
@@ -380,24 +388,28 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
                 />
               </ScoreArea>
 
-              {!inTeam && (
+              {!inTeam && shown.length > 0 && (
                 <>
-                  <SegmentedControl
-                    size='xs'
-                    value={presetOf(conditions, inCombat)}
-                    onChange={(value) => {
-                      if (value === 'screen') setConditions(statScreenConditions())
-                      if (value === 'combat') setConditions(inCombat)
-                    }}
-                    data={[
-                      { value: 'screen', label: 'Stat screen' },
-                      { value: 'combat', label: 'In combat' },
-                      { value: 'custom', label: 'Custom', disabled: true },
-                    ]}
-                  />
+                  {presets && (
+                    <SegmentedControl
+                      size='xs'
+                      // The column would squash it to a line
+                      style={{ flexShrink: 0 }}
+                      value={presetOf(conditions, inCombat, shown)}
+                      onChange={(value) => {
+                        if (value === 'screen') setConditions(statScreenConditions())
+                        if (value === 'combat') setConditions(inCombat)
+                      }}
+                      data={[
+                        { value: 'screen', label: 'Stat screen' },
+                        { value: 'combat', label: 'In combat' },
+                        { value: 'custom', label: 'Custom', disabled: true },
+                      ]}
+                    />
+                  )}
                   {/* Switches, not chips: their labels wrap, so long ones stay inside the column */}
                   <Stack gap={6}>
-                    {(Object.keys(CONDITION_LABELS) as Condition[]).map((condition) => (
+                    {shown.filter((condition) => condition !== 'onField' || shown.length > 1).map((condition) => (
                       <Switch
                         key={condition}
                         size='xs'
