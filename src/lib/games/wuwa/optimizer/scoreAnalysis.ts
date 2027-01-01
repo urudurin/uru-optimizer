@@ -5,7 +5,12 @@ import {
   type ScoreAnalysisInput,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
-import { supportScoreInputs } from 'lib/games/shared/supportScore'
+import { statScore } from 'lib/games/shared/statScore'
+import { substatTotals } from 'lib/games/shared/statSimulation'
+import {
+  growsWithSubstats,
+  supportScoreInputs,
+} from 'lib/games/shared/supportScore'
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
   type DamageSetup,
@@ -20,6 +25,7 @@ import {
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { mainStatValue } from 'lib/games/wuwa/echoStats'
 import {
   wuwaBenchmarkVariants,
   wuwaDamageScore,
@@ -44,6 +50,7 @@ import {
   toDisplayStats,
   type WuwaStats,
 } from 'lib/games/wuwa/stats/computeStats'
+import { wuwaEchoWeights } from 'lib/games/wuwa/stats/echoScore'
 import { withStandardTeam } from 'lib/games/wuwa/team/standardTeammates'
 import {
   type CharacterState,
@@ -119,7 +126,7 @@ function analysisInput(
   }
 
   const support = wuwaSupportScore(character, worn)
-  const supportInput = support && wuwaSupportInput(character, worn)
+  const supportInput = wuwaSupportInput(character, worn)
   if (support && supportInput) {
     return {
       ...common,
@@ -128,6 +135,26 @@ function analysisInput(
       variants: supportInput.variants,
       ops: wuwaPieceOps(metadata, false),
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
+      view: (list, extra) => ({ basic: rows(supportInput.statsWith(list, extra)) }),
+    }
+  }
+
+  if (supportInput && !growsWithSubstats(supportInput)) {
+    const ops = wuwaPieceOps(metadata, false)
+    const wanted = statScore({
+      ...supportInput,
+      weights: wuwaEchoWeights(character),
+      ops,
+      mains: common.parts,
+      mainValue: (echo) => mainStatValue(echo.cost, echo.mainStat, echo.level),
+      subsOf: (echoes) => substatTotals(echoes.flatMap((echo) => echo.substats)),
+    })
+    return wanted && {
+      ...common,
+      ...wanted,
+      kind: 'stats',
+      variants: supportInput.variants,
+      ops,
       view: (list, extra) => ({ basic: rows(supportInput.statsWith(list, extra)) }),
     }
   }

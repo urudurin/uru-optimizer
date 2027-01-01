@@ -9,6 +9,7 @@ import {
   type BuildColumn,
   critCappedText,
   type ScoreAnalysis,
+  type ScoreKind,
   type Upgrade,
 } from 'lib/games/shared/scoreAnalysis'
 import {
@@ -49,12 +50,13 @@ function Delta({ value, children }: { value: number, children: ReactNode }) {
   )
 }
 
-function UpgradeTable({ title, first, rows: all, support, lead }: {
+// stats: no score of its own, the card's gear score is their rating
+function UpgradeTable({ title, first, rows: all, kind, lead }: {
   title: string,
   // What the first column is
   first: string,
   rows: Upgrade[],
-  support: boolean,
+  kind: ScoreKind,
   // Replaces a row's label (the set row's icons)
   lead?: Record<string, ReactNode>,
 }) {
@@ -62,7 +64,9 @@ function UpgradeTable({ title, first, rows: all, support, lead }: {
   const rows = all.filter(changes)
   const same = all.filter((row) => !changes(row))
   if (all.length === 0) return null
-  const [amount, score] = support ? ['Given', 'support score'] : ['Damage', 'DPS score']
+  const support = kind === 'support'
+  const scored = kind !== 'stats'
+  const [amount, score] = { dps: ['Damage', 'DPS score'], support: ['Given', 'support score'], stats: ['Wanted stats', ''] }[kind]
   return (
     <div className={classes.section}>
       <div className={classes.sectionTitle}>{title}</div>
@@ -71,9 +75,9 @@ function UpgradeTable({ title, first, rows: all, support, lead }: {
           <Table.Tr>
             <Table.Th className={tableStyles.headerCell} style={{ width: 320 }}>{first}</Table.Th>
             <Table.Th className={tableStyles.centeredCell}>{`${amount} Δ %`}</Table.Th>
-            <Table.Th className={tableStyles.centeredCell}>{`${support ? 'Support' : 'DPS'} score Δ`}</Table.Th>
-            {!support && <Table.Th className={tableStyles.centeredCell}>Damage Δ</Table.Th>}
-            <Table.Th className={tableStyles.centeredCell}>{`Upgraded ${score}`}</Table.Th>
+            {scored && <Table.Th className={tableStyles.centeredCell}>{`${support ? 'Support' : 'DPS'} score Δ`}</Table.Th>}
+            {kind === 'dps' && <Table.Th className={tableStyles.centeredCell}>Damage Δ</Table.Th>}
+            {scored && <Table.Th className={tableStyles.centeredCell}>{`Upgraded ${score}`}</Table.Th>}
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -83,11 +87,13 @@ function UpgradeTable({ title, first, rows: all, support, lead }: {
               <Table.Td className={tableStyles.centeredCell}>
                 <Delta value={row.percent}>{points(row.percent)}</Delta>
               </Table.Td>
-              <Table.Td className={tableStyles.centeredCell}>
-                <Delta value={row.scoreChange}>{points(row.scoreChange)}</Delta>
-              </Table.Td>
-              {!support && <Table.Td className={tableStyles.centeredCell}>{formatNumber(Math.round(row.gain))}</Table.Td>}
-              <Table.Td className={tableStyles.centeredCell}>{`${row.score.toFixed(1)}%`}</Table.Td>
+              {scored && (
+                <Table.Td className={tableStyles.centeredCell}>
+                  <Delta value={row.scoreChange}>{points(row.scoreChange)}</Delta>
+                </Table.Td>
+              )}
+              {kind === 'dps' && <Table.Td className={tableStyles.centeredCell}>{formatNumber(Math.round(row.gain))}</Table.Td>}
+              {scored && <Table.Td className={tableStyles.centeredCell}>{`${row.score.toFixed(1)}%`}</Table.Td>}
             </Table.Tr>
           ))}
         </Table.Tbody>
@@ -254,7 +260,7 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
     const named = parts.map(({ kind, ofBenchmark }) => `${KIND_NAMES[kind]} ${ofBenchmark.toFixed(1)}%`)
     notes.push(`Of what the benchmark gives: ${named.join(', ')}. Each counts the same, and set effects are not in the score.`)
   }
-  if (analysis.value < score.builds.baseline.score) {
+  if (kind !== 'stats' && analysis.value < score.builds.baseline.score) {
     notes.push(
       `The score is 0% because this gear, substats included, does less than the benchmark's sets and main stats do with no substats at all.`,
     )
@@ -267,7 +273,7 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
   }
   if (analysis.critCapped) notes.push(`${critCappedText('CRIT Rate', analysis.critCapped)}.`)
   if (mains[0]?.scoreChange > 0.1) {
-    notes.push(`Best main stat change: ${mains[0].label}, for a ${name} of ${mains[0].score.toFixed(1)}%.`)
+    notes.push(`Best main stat change: ${mains[0].label}${kind === 'stats' ? '' : `, for a ${name} of ${mains[0].score.toFixed(1)}%`}.`)
   }
   if (set) notes.push(`The benchmark wears ${setNames(set.sets)}. In those sets this gear would have a ${name} of ${set.score.toFixed(1)}%.`)
   notes.push(...analysis.notes ?? [])
@@ -311,7 +317,7 @@ export function ScoreAnalysisPanel({ analysis, waiting, noWeapon, statLabel, slo
       </div>
     )
   }
-  const support = analysis.kind === 'support'
+  const { kind } = analysis
   const setLine = (id: string, count?: number) => (
     <span className={classes.setLine}>
       {setIcon(id) && <img src={setIcon(id)} alt='' />}
@@ -323,26 +329,28 @@ export function ScoreAnalysisPanel({ analysis, waiting, noWeapon, statLabel, slo
   const mains = [...(analysis.set ? [analysis.set] : []), ...analysis.mains].slice(0, MAX_ROWS)
   return (
     <div className={classes.panel}>
-      <div className={classes.section}>
-        <div className={classes.sectionTitle}>{`${benchmarkTitle(analysis.score.measures)} Calculations`}</div>
-        <GradeRuler score={analysis.score} value={analysis.value} support={support} />
-      </div>
+      {kind !== 'stats' && (
+        <div className={classes.section}>
+          <div className={classes.sectionTitle}>{`${benchmarkTitle(analysis.score.measures)} Calculations`}</div>
+          <GradeRuler score={analysis.score} value={analysis.value} support={kind === 'support'} />
+        </div>
+      )}
       {notes.length > 0 && (
         <ul className={classes.notes} aria-label='What holds the score back'>
           {notes.map((note) => <li key={note}>{note}</li>)}
         </ul>
       )}
-      <UpgradeTable title='Substat upgrades' first='One more average roll' rows={analysis.substats} support={support} />
+      <UpgradeTable title='Substat upgrades' first='One more average roll' rows={analysis.substats} kind={kind} />
       <UpgradeTable
         title='Main stat and set upgrades'
         first='One change'
         rows={mains}
-        support={support}
+        kind={kind}
         lead={analysis.set && { set: analysis.set.sets.map(({ id, count }) => <Fragment key={id}>{setLine(id, count)}</Fragment>) }}
       />
       {analysis.teammates && <TeammateTable upgrades={analysis.teammates} setLine={setLine} />}
       {children}
-      <BuildsTable analysis={analysis} statLabel={statLabel} slotLabel={slotLabel} setLine={setLine} />
+      {kind !== 'stats' && <BuildsTable analysis={analysis} statLabel={statLabel} slotLabel={slotLabel} setLine={setLine} />}
     </div>
   )
 }

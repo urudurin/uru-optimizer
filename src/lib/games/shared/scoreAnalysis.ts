@@ -52,8 +52,11 @@ export type BuildColumn = {
   damageBy?: { group: string, damage: number }[],
 }
 
+// stats: a support rated by the stats their role wants (shared/statScore.ts)
+export type ScoreKind = 'dps' | 'support' | 'stats'
+
 export type ScoreAnalysis = {
-  kind: 'dps' | 'support',
+  kind: ScoreKind,
   score: DamageScore,
   // What the ruler goes by: the damage less what too little energy costs (DamageScoreInput.score)
   value: number,
@@ -74,7 +77,7 @@ export type ScoreAnalysis = {
 }
 
 export type ScoreAnalysisInput<Piece> = {
-  kind: 'dps' | 'support',
+  kind: ScoreKind,
   score: DamageScore,
   // The worn pieces, in the order of the variants the score was given
   pieces: Piece[],
@@ -203,7 +206,7 @@ function compareScore<Piece extends { setId: string }>(input: ScoreAnalysisInput
     const other = inputsFor([swapped])[0]
     const row = upgrade('set', '', other)
     // DPS scores: a set has to be clearly better on these pieces too, not by less than the model can tell
-    const clear = input.kind === 'support' || other.score({}) >= value * (1 + SET_MARGIN)
+    const clear = input.kind !== 'dps' || other.score({}) >= value * (1 + SET_MARGIN)
     if (row.scoreChange > 0.1 && clear) set = { ...row, sets: countSets(swapped, input.setPieces) }
   }
   return { worn, value, damage, chosen, upgrade, best, mains, set }

@@ -138,6 +138,20 @@ function measure<Piece, Stats extends object>(input: SupportScoreInput<Piece, St
   return { inputFor, worthOf, measured, kinds, worn }
 }
 
+// Whether substats can raise the score; main stats alone aren't enough (Rina's PEN Ratio). Without this their gear is rated by
+// the stats their role wants (shared/statScore.ts)
+export function growsWithSubstats<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>): boolean {
+  const measured = measure(input)
+  if (!measured) return false
+  const { stats, roll, actual, params } = input
+  const none = Object.fromEntries(stats.map((stat) => [stat, -(actual[stat] ?? 0)]))
+  return [input.pieces, ...input.variants].some((pieces) => {
+    const { score } = measured.inputFor(pieces)
+    const without = score(none)
+    return stats.some((stat) => score({ ...none, [stat]: none[stat] + params.benchmark.maxPerSub * roll(stat, 'average') }) > without + 1e-9)
+  })
+}
+
 // The score's inputs for these pieces (the score analysis' main stat and set swaps, shared/scoreAnalysis.ts)
 export function supportScoreInputs<Piece, Stats extends object>(input: SupportScoreInput<Piece, Stats>, lists: Piece[][]): DamageScoreInput[] {
   const measuredParts = measure(input)

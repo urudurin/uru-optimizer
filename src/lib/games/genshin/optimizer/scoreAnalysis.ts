@@ -30,7 +30,10 @@ import {
   wornEqualCirclet,
 } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
-import { hasFavonius } from 'lib/games/genshin/stats/artifactScore'
+import {
+  genshinArtifactWeights,
+  hasFavonius,
+} from 'lib/games/genshin/stats/artifactScore'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
 import { withStandardTeam } from 'lib/games/genshin/team/standardTeammates'
 import {
@@ -49,7 +52,12 @@ import {
   type ScoreAnalysisInput,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
-import { supportScoreInputs } from 'lib/games/shared/supportScore'
+import { statScore } from 'lib/games/shared/statScore'
+import { substatTotals } from 'lib/games/shared/statSimulation'
+import {
+  growsWithSubstats,
+  supportScoreInputs,
+} from 'lib/games/shared/supportScore'
 import {
   fourPieceSetsOf,
   type TeammateOverrides,
@@ -113,7 +121,7 @@ function analysisInput(
 
   const mates = ratedAsSupport(character.id, settings.onField) ? genshinDamageSetup(character, settings, undefined, roster).teamResult.members : []
   const support = genshinSupportScore(character, worn, settings, mates)
-  const supportInput = support && genshinSupportInput(character, worn, settings, mates)
+  const supportInput = genshinSupportInput(character, worn, settings, mates)
   if (support && supportInput) {
     const metadata = supportMetadata(character, worn)
     const circlet = wornEqualCirclet(character, worn)
@@ -129,6 +137,30 @@ function analysisInput(
       ops: genshinPieceOps(metadata, false),
       setPieces: 4,
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
+      view: (pieces, extra) => ({ basic: genshinStatRows(character, supportInput.statsWith(pieces, extra)) }),
+    }
+  }
+
+  if (supportInput && !growsWithSubstats(supportInput)) {
+    const metadata = supportMetadata(character, worn)
+    const ops = genshinPieceOps(metadata, false)
+    const parts = metadata.simulation?.parts ?? metadata.parts
+    const wanted = statScore({
+      ...supportInput,
+      weights: genshinArtifactWeights(character),
+      ops,
+      mains: parts,
+      mainValue: (artifact) => artifact.main.value,
+      subsOf: (artifacts) => substatTotals(artifacts.flatMap((artifact) => artifact.substats)),
+    })
+    return wanted && {
+      ...common,
+      ...wanted,
+      kind: 'stats',
+      variants: supportInput.variants,
+      parts,
+      ops,
+      setPieces: 4,
       view: (pieces, extra) => ({ basic: genshinStatRows(character, supportInput.statsWith(pieces, extra)) }),
     }
   }

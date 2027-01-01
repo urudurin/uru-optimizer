@@ -6,7 +6,11 @@ import {
   type ScoreAnalysisInput,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
-import { supportScoreInputs } from 'lib/games/shared/supportScore'
+import { statScore } from 'lib/games/shared/statScore'
+import {
+  growsWithSubstats,
+  supportScoreInputs,
+} from 'lib/games/shared/supportScore'
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
   rotationDamage,
@@ -28,6 +32,7 @@ import {
   zzzDamageScore,
   zzzPieceOps,
   zzzScoreInputs,
+  zzzSubstatTotals,
 } from 'lib/games/zzz/optimizer/analysis'
 import {
   type ZzzDamageSettings,
@@ -45,6 +50,7 @@ import {
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
+import { zzzDiscWeights } from 'lib/games/zzz/stats/discScore'
 import { withStandardSquad } from 'lib/games/zzz/team/standardSquad'
 import {
   type Disc,
@@ -112,7 +118,7 @@ function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSet
   }
 
   const support = zzzSupportScore(build, worn)
-  const supportInput = support && zzzSupportInput(build, worn)
+  const supportInput = zzzSupportInput(build, worn)
   if (support && supportInput) {
     return {
       ...common,
@@ -122,6 +128,28 @@ function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSet
       ops: zzzPieceOps(metadata, false),
       setPieces: 4,
       inputsFor: (lists) => supportScoreInputs(supportInput, lists),
+      view: (discs, extra) => ({ basic: rows(supportInput.statsWith(discs, extra)) }),
+    }
+  }
+
+  if (supportInput && !growsWithSubstats(supportInput)) {
+    const ops = zzzPieceOps(metadata, false)
+    const wanted = statScore({
+      ...supportInput,
+      weights: zzzDiscWeights(agent),
+      ops,
+      // A specialty's usual ones too, which don't limit a benchmark
+      mains: zzzMetadata(agent).parts,
+      mainValue: (disc) => disc.main.value,
+      subsOf: zzzSubstatTotals,
+    })
+    return wanted && {
+      ...common,
+      ...wanted,
+      kind: 'stats',
+      variants: supportInput.variants,
+      ops,
+      setPieces: 4,
       view: (discs, extra) => ({ basic: rows(supportInput.statsWith(discs, extra)) }),
     }
   }

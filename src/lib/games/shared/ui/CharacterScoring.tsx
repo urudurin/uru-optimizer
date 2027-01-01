@@ -229,8 +229,7 @@ export function CharacterScoringPanel(
   const { mode, setMode } = scoring
   const rating = supportRating ?? gearRating?.score
   const onTitle = useCardScoreView()?.onTitle
-  // With a gear score on the card the analysis is still of the DPS score
-  const title = score && !waiting ? benchmarkTitle(supportRating?.measures) : undefined
+  const title = score && !waiting ? supportRating || !gearRating ? benchmarkTitle(supportRating?.measures) : gearRating.label : undefined
   useEffect(() => {
     if (title) onTitle?.(title)
   }, [title, onTitle])
