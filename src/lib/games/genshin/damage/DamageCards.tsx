@@ -35,6 +35,7 @@ import { defaultReaction } from 'lib/games/genshin/damage/defaultReactions'
 import {
   defaultEnergyRecharge,
   energyNotKnown,
+  type PartyMember,
   partyWeapons,
 } from 'lib/games/genshin/damage/energy'
 import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
@@ -82,7 +83,7 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
   character: GenshinCharacter,
   // For the Energy Recharge estimate, with the weapons they hold
   teammates: string[],
-  members?: { weapon?: string }[],
+  members?: PartyMember[],
   onField: boolean,
   // The teammates' elements, for the default rotation's Swirl
   teamElements?: Element[],

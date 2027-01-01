@@ -1,4 +1,7 @@
-import type { Rotation } from 'lib/games/genshin/damage/damage'
+import {
+  moonsignLevel,
+  type Rotation,
+} from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import { BURST_ENERGY_COST } from 'lib/games/genshin/damage/kitScalings'
 import {
@@ -7,7 +10,10 @@ import {
 } from 'lib/games/genshin/data/energyTargets'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
-import type { GenshinCharacter } from 'lib/games/genshin/types'
+import type {
+  Element,
+  GenshinCharacter,
+} from 'lib/games/genshin/types'
 import {
   energyNeedOf,
   estimatedNeed,
@@ -168,7 +174,7 @@ const OWN_REFUND: Record<string, number> = { Venti: 15, RaidenShogun: 24, Durin:
 // What constellations give back to their owner in about 20 seconds, whatever the Energy Recharge: the amounts and limits are
 // genshin-optimizer's in-game text, how often they happen against one enemy is our estimate. The highest one reached counts.
 // Characters with a guide's own number (atConstellation) use that instead. Not counted: an extra Skill charge (Sucrose, Lynette,
-// Xianyun), Energy for teammates, and the Cryo Traveler's C1, whose limit isn't clear
+// Xianyun) and the Cryo Traveler's C1, whose limit isn't clear. Energy for teammates: MATE_ENERGY below
 const CONSTELLATION_ENERGY: Record<string, Record<number, { energy: number, onField?: boolean }>> = {
   Albedo: { 1: { energy: 12 } },
   AratakiItto: { 2: { energy: 18, onField: true } },
@@ -193,6 +199,35 @@ const CONSTELLATION_ENERGY: Record<string, Record<number, { energy: number, onFi
   YumemizukiMizuki: { 4: { energy: 20 } },
 }
 const TEAM_REFUND: Record<string, number> = { RaidenShogun: 24 }
+
+// What a teammate's constellation gives this character in about 20 seconds, whatever the Energy Recharge: genshin-optimizer's
+// in-game text, how often is our estimate. field: where this character has to be. Klee and Cyno stand on the field for theirs
+type MateEnergy = { from: number, energy: number, field?: 'on' | 'off', element?: Element, party?: (elements: Set<Element>, ids: string[]) => boolean }
+const only = (elements: Set<Element>, ...allowed: Element[]) => [...elements].every((element) => allowed.includes(element))
+const MATE_ENERGY: Record<string, MateEnergy> = {
+  // 3 every 3s of the 10s Burst
+  Klee: { from: 6, energy: 9, field: 'off' },
+  // 3 per Electro reaction of theirs, 5 times a Burst
+  Cyno: {
+    from: 4,
+    energy: 15,
+    field: 'off',
+    party: (elements) => (['Pyro', 'Hydro', 'Cryo', 'Dendro'] as const).some((element) => elements.has(element)),
+  },
+  // Electro members, each time the Source Samples start: once a rotation
+  Xilonen: { from: 2, energy: 25, element: 'Electro' },
+  // 3 every 3.5s of Stellar-Conduct DMG behind the shield. The text says other party members: only counted off the field
+  Danica: { from: 4, energy: 12, field: 'off', party: (elements) => elements.has('Cryo') },
+  // 6 every 10s to the active character who triggers Overloaded, in a party of only Pyro and Electro
+  Chevreuse: { from: 1, energy: 12, field: 'on', party: (elements) => elements.has('Electro') && only(elements, 'Pyro', 'Electro') },
+  // 6 to the active character per Gravity Interference, when it's mostly Lunar-Charged
+  Columbina: {
+    from: 1,
+    energy: 12,
+    field: 'on',
+    party: (elements, ids) => elements.has('Electro') && !elements.has('Dendro') && !elements.has('Geo') && moonsignLevel(ids) >= 2,
+  },
+}
 
 // Cheaper special Bursts: the line that stands for one cast, and what a cast costs (genshin-optimizer skillParam).
 // Rotations with the full Burst instead cost that
@@ -231,12 +266,26 @@ function constellationEnergy(characterId: string, constellation: number | undefi
   return given && (onField || !given.onField) ? given.energy : 0
 }
 
+function energyFromMates(characterId: string, mates: PartyMember[], onField: boolean): number {
+  const ids = [characterId, ...mates.flatMap(({ id }) => id ?? [])]
+  const elements = new Set(ids.flatMap((id) => elementOfCharacter(id) ?? []))
+  return mates.reduce((sum, { id, constellation = 0 }) => {
+    const given = id ? MATE_ENERGY[id] : undefined
+    if (!given || constellation < given.from) return sum
+    if (given.field && (given.field === 'on') !== onField) return sum
+    if (given.element && given.element !== elementOfCharacter(characterId)) return sum
+    return given.party && !given.party(elements, ids) ? sum : sum + given.energy
+  }, 0)
+}
+
 export function estimatedEnergyRecharge(
   characterId: string,
   rotation: Rotation,
   teammates: string[],
   onField: boolean,
   constellation = 0,
+  // From teammates' constellations
+  given = 0,
 ): number | undefined {
   const bursts = Object.keys(rotation.counts).filter((key) => key.startsWith('burst:') && rotation.counts[key] > 0)
   const cost = burstCost(characterId, bursts, rotation.counts)
@@ -256,14 +305,17 @@ export function estimatedEnergyRecharge(
   return estimatedNeed({
     cost,
     scaled,
-    flat: (OWN_REFUND[characterId] ?? 0) + constellationEnergy(characterId, constellation, onField) + mates.reduce((sum, mate) => sum + mate.refund, 0),
+    flat: given + (OWN_REFUND[characterId] ?? 0) + constellationEnergy(characterId, constellation, onField) + mates.reduce((sum, mate) => sum + mate.refund, 0),
   })
 }
 
-// The weapons held, the character's own and the whole party's with it, and the character's constellation
-export type PartyWeapons = { own?: string, party: (string | undefined)[], constellation?: number }
+// A teammate as far as energy goes
+export type PartyMember = { id?: string, weapon?: string, constellation?: number }
+// The weapons held, the character's own and the whole party's with it, the character's constellation, and the teammates
+export type PartyWeapons = { own?: string, party: (string | undefined)[], constellation?: number, mates?: PartyMember[] }
 
-export const partyWeapons = (character: GenshinCharacter, mates: { weapon?: string }[] = []): PartyWeapons => ({
+export const partyWeapons = (character: GenshinCharacter, mates: PartyMember[] = []): PartyWeapons => ({
+  mates,
   own: character.weapon?.id,
   constellation: character.constellation,
   party: [character.weapon?.id, ...mates.map((mate) => mate.weapon)],
@@ -308,9 +360,14 @@ export function defaultEnergyRecharge(
   weapons: PartyWeapons = { party: [] },
 ): number | undefined {
   const field = onField && !isSupport(characterId)
-  const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field, weapons.constellation)
+  const fromMates = energyFromMates(characterId, weapons.mates ?? [], field)
+  const cost = BURST_ENERGY_COST[characterId]
+  // The part of a need that stays when Energy comes off the Burst's cost
+  const less = (need: number, energy: number) => (cost && energy > 0 ? Math.round(need * Math.max(0, 1 - energy / cost) / 5) * 5 : need)
   const sourced = ENERGY_TARGETS[characterId]
-  if (!sourced || (sourced.offFieldOnly && field)) return withFavonius(estimate(teammates), weapons)
+  if (!sourced || (sourced.offFieldOnly && field)) {
+    return withFavonius(estimatedEnergyRecharge(characterId, rotation, teammates, field, weapons.constellation, fromMates), weapons)
+  }
   const atConstellation = reached(sourced.atConstellation, weapons.constellation)
   const asked = atConstellation ?? sourced.need
   if (asked === 0) return undefined
@@ -328,18 +385,17 @@ export function defaultEnergyRecharge(
       || reached(sourced.bySameElementAt, weapons.constellation)
       || (mate && sourced.withTeammate?.[mate])
       || sourced.bySameElement
-    const need = at(numbers)
+    const need = less(at(numbers), fromMates)
       - (sourced.ownWeapon && weapons.own === sourced.ownWeapon.id ? at(sourced.ownWeapon.less) : 0)
       - favonius * at(sourced.favonius)
     return need > 100 ? need : undefined
   }
   // The Energy a constellation gives back comes off the Burst's cost, unless the guide's number already has it
-  const cost = BURST_ENERGY_COST[characterId]
-  const given = atConstellation === undefined && cost ? constellationEnergy(characterId, weapons.constellation, field) / cost : 0
-  const need = given > 0 ? Math.round(asked * (1 - given) / 5) * 5 : asked
+  const own = atConstellation === undefined ? constellationEnergy(characterId, weapons.constellation, field) : 0
+  const need = less(asked, own + fromMates)
   const final = (value: number) => withFavonius(value, weapons, sourced.withFavonius)
   if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return final(need)
-  // How much the team changes it, by the C0 estimate: the constellation is in the need already
+  // How much the team changes it, by the C0 estimate: constellations are in the need already
   const [here, there] = [teammates, usual].map((team) => estimatedEnergyRecharge(characterId, rotation, team, field))
   if (!here || !there) return final(need)
   return final(Math.min(MOST, Math.max(100, Math.round(need * here / there / 5) * 5)))

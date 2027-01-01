@@ -2,6 +2,7 @@ import { moonsignLevel } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import {
   energyRechargeNeed,
+  type PartyMember,
   partyWeapons,
 } from 'lib/games/genshin/damage/energy'
 import stats from 'lib/games/genshin/data/generated/stats.json'
@@ -136,7 +137,7 @@ export function genshinSupportScore(
   character: GenshinCharacter,
   worn: Artifact[],
   settings?: SupportSettings,
-  mates?: { weapon?: string }[],
+  mates?: PartyMember[],
 ): SupportScore | undefined {
   const input = genshinSupportInput(character, worn, settings, mates)
   return input && supportScore(input)
@@ -147,7 +148,7 @@ export function genshinSupportInput(
   character: GenshinCharacter,
   worn: Artifact[],
   settings?: SupportSettings,
-  mates?: { weapon?: string }[],
+  mates?: PartyMember[],
 ): SupportScoreInput<Artifact, Stats> | undefined {
   if (worn.length < 5) return undefined
   const { rotation, teammates, onField } = settings ?? currentScoringSettings(
