@@ -36,6 +36,7 @@ import {
   type DazeSetup,
   dazeSetup,
 } from 'lib/games/zzz/damage/daze'
+import type { SquadAgent } from 'lib/games/zzz/data/additionalAbilities'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import {
   countedPotential,
@@ -103,9 +104,13 @@ const elementDmgOf = ({ statEffects }: ZzzResolvedCombat) => statEffects.reduce(
 const aftershockOrDash = (id: string) =>
   (AFTERSHOCK_HITS[id]?.length ?? 0) > 0 || Object.entries(defaultRotation(id).counts).some(([key, count]) => key.startsWith('DashAttack') && count > 0)
 
+// The squadmates whose data is loaded, for effects that go by the squad
+export const squadAgents = (ids: string[]): SquadAgent[] =>
+  ids.flatMap((id) => AGENTS[id] ? [{ id, element: AGENTS[id].element, specialty: AGENTS[id].specialty }] : [])
+
 // What counts as met in combat for the first agent, with the rest as their squad
 export const conditionsFor = (ids: string[]): ActiveConditions => ({
-  ...fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element }))),
+  ...fightingConditions(ids.map((id) => ({ id, element: AGENTS[id]?.element, specialty: AGENTS[id]?.specialty }))),
   aftershockOrDash: aftershockOrDash(ids[0]),
 })
 
@@ -207,9 +212,8 @@ export function zzzDamageSetup(
       combatSettings,
       combatGear,
       stunned,
-      teammates.flatMap((id) => AGENTS[id]?.element ?? []),
+      squadAgents(teammates),
       levels,
-      teammates.flatMap((id) => AGENTS[id]?.specialty ?? []),
       countedPotential(agent.id, build?.potential, combatSettings[POTENTIAL_SETTING]),
     )
   const kit = kitAgainst(enemy.stunned)

@@ -1,3 +1,5 @@
+import type { SquadAgent } from 'lib/games/zzz/data/additionalAbilities'
+
 // Who can set off a W-Engine effect that not every agent of its specialty can, from the kits' in-game texts (genshin-optimizer's
 // English locale files, MIT, Copyright (c) 2020 frzyc; read Jan 1 2027). An effect with `needs` counts only for these. A new
 // agent goes on every list their kit fits
@@ -22,6 +24,9 @@ export const SPENDS_HP: Trigger = { agents: ['1051', '1441', '1471', '1531'], la
 
 // Defense agents whose kit shields: Caesar, Ben, Seth, Robin
 export const SHIELDS: Trigger = { agents: ['1071', '1121', '1271', '1661'], label: 'agents who give a Shield' }
+
+// Squadmates who bring attribute anomalies of their own for a Disorder: Anomaly agents and Nangong Yu
+export const bringsAnomalies = (mate: SquadAgent) => mate.specialty === 'Anomaly' || mate.id === '1511'
 
 export const REFRINGE: Trigger = { agents: ['1581'], label: 'Remielle, who triggers Refringe' }
 

@@ -2,6 +2,7 @@ import {
   roundDown,
   roundUp,
 } from 'lib/games/shared/format'
+import { abilityMet } from 'lib/games/zzz/data/additionalAbilities'
 import type {
   ActiveConditions,
   AgentData,
@@ -75,13 +76,19 @@ export type ComputeResult = {
 }
 
 export function defaultConditions(): ActiveConditions {
-  return { ...statScreenConditions(), onField: true }
+  return { ...statScreenConditions(), onField: true, squadAbility: true }
+}
+
+// The first agent's Additional Ability with the rest as their squad; squadmates whose data isn't loaded don't say either way
+export function squadAbilityMet(squad: { id: string, element?: string, specialty?: string }[]): boolean {
+  const known = squad.slice(1).flatMap(({ id, element, specialty }) => (element && specialty ? [{ id, element, specialty }] : []))
+  return known.length === 0 || abilityMet(squad[0].id, known)
 }
 
 // What rotation damage counts until the user changes it: the agent on the field, the Ether Veil when someone in the squad
 // raises one, and each attribute's Anomaly only with an agent of that attribute (Freeze or Shatter with an Ice agent, Assault
-// with a Physical one). aftershockOrDash goes by the agent's rotation (optimizer/damageSetup.ts). Quick Assist stays off (Astral Voice's wearer rarely enters by one)
-export function fightingConditions(squad: { id: string, element?: string }[]): ActiveConditions {
+// with a Physical one). The first agent's Additional Ability only with a squad that meets it, or without one picked. aftershockOrDash goes by the agent's rotation (optimizer/damageSetup.ts). Quick Assist stays off (Astral Voice's wearer rarely enters by one)
+export function fightingConditions(squad: { id: string, element?: string, specialty?: string }[]): ActiveConditions {
   const veil = squad.some((member) => VEIL_OPENERS.agents.includes(member.id))
   const has = (element: string) => squad.some((member) => member.element === element)
   return {
@@ -94,6 +101,7 @@ export function fightingConditions(squad: { id: string, element?: string }[]): A
     shocked: has('Electric'),
     corruption: has('Ether'),
     mateExSpecial: squad.length > 1,
+    squadAbility: squadAbilityMet(squad),
     anomalyCrit: squad.some((member) => ANOMALY_CRITS.includes(member.id)),
   }
 }
@@ -110,6 +118,7 @@ export function statScreenConditions(): ActiveConditions {
     shocked: false,
     corruption: false,
     mateExSpecial: false,
+    squadAbility: false,
     aftershockOrDash: false,
     quickAssist: false,
     anomalyCrit: false,

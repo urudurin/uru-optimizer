@@ -26,12 +26,19 @@ import {
 } from 'lib/games/zzz/damage/gearEffects'
 import { MINDSCAPE_EFFECTS } from 'lib/games/zzz/damage/mindscapes'
 import { POTENTIAL_EFFECTS } from 'lib/games/zzz/damage/potentialEffects'
+import {
+  abilityMet,
+  type SquadAgent,
+} from 'lib/games/zzz/data/additionalAbilities'
 import type { StatEffect } from 'lib/games/zzz/data/dataTypes'
 import {
   type SkillLevels,
   TOP_SKILL_LEVELS,
 } from 'lib/games/zzz/data/skillLevels'
-import type { Trigger } from 'lib/games/zzz/data/triggers'
+import {
+  bringsAnomalies,
+  type Trigger,
+} from 'lib/games/zzz/data/triggers'
 import {
   ZzzStats,
   type ZzzStatsValues,
@@ -79,12 +86,12 @@ export type ZzzCombatEffect = {
   toggle?: ZzzEffectToggle,
   // A switch that starts off, for states the squad has to bring (Contamination)
   offByDefault?: boolean,
-  // Starts on only with a squadmate of this attribute (or no squad picked yet)
-  onWithElement?: string,
+  // From the agent's Additional Ability: starts on only with a squad that meets it (data/additionalAbilities.ts), or no squad picked yet
+  byAbility?: true,
   // Starts on only with an agent of this attribute in the squad, the agent themself included
   onWithAgentOf?: string,
-  // Where stacks start with these squadmates (their specialties), once a squad is picked (Hugo's Stun agents)
-  startWith?: (specialties: string[]) => number,
+  // Where the setting starts with these squadmates, once a squad is picked (Hugo's Stun agents)
+  startWith?: (squadmates: SquadAgent[]) => boolean | number,
   // Mindscape it needs
   minMindscape?: number,
   // Awakened Potential level it needs (damage/potentialEffects.ts), and the last one it counts at
@@ -239,6 +246,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'miyabi-ability',
+      byAbility: true,
       label: 'Additional Ability: Shimotsuki DMG +60% with another Support, Anomaly or Section 6 agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       skills: () => ({ BasicAttackShimotsuki: 60 }),
@@ -249,6 +257,9 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'miyabi-ability-res',
       label: 'Additional Ability: Shimotsuki ignores 30% Ice RES in the stance after a Disorder',
       toggle: { kind: 'stacks', label: 'Shimotsuki after a Disorder, of 2', max: 2, start: 1 },
+      byAbility: true,
+      // Her Frost goes with any attribute, but someone else has to bring the second anomaly
+      startWith: (squadmates) => (squadmates.some(bringsAnomalies) ? 1 : 0),
       kindResIgnore: ({ setting }) => ({ BasicAttackShimotsuki: 15 * Number(setting) }),
       confidence: 'sourced',
     },
@@ -317,6 +328,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'yixuan-ability-stunned',
+      byAbility: true,
       label: 'Additional Ability: Cloud-Shaper and Ashen Ink Becomes Shadows DMG +30% on a stunned enemy, with a Stun, Support or Defense agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       skills: ({ enemyStunned }): Record<string, number> => enemyStunned ? { EXSpecialAttackCloudShaper: 30, EXSpecialAttackAshenInkBecomesShadows: 30 } : {},
@@ -325,6 +337,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     // The default rotation has her Ultimate and EX Specials; one Perfect Assist in it is our estimate
     {
       id: 'yixuan-ability-lightning',
+      byAbility: true,
       label:
         'Additional Ability: a lightning strike of 225% Sheer Force when a Perfect Assist switches her out, with a Stun, Support or Defense agent in the squad',
       toggle: { kind: 'stacks', label: 'Perfect Assists in the rotation', max: 5, start: 1 },
@@ -387,6 +400,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'anby0-ability-aftershock',
+      byAbility: true,
       label: 'Additional Ability: Aftershock DMG +25% against marked enemies, with a Stun or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       kinds: () => ({ aftershock: 25 }),
@@ -429,6 +443,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'orphie-ability-def-ignore',
+      byAbility: true,
       label: 'Additional Ability: Aftershock ignores 25% of the enemy\'s DEF while Zeroed In',
       toggle: { kind: 'switch', label: 'Zeroed In' },
       aftershockDefIgnore: 25,
@@ -453,6 +468,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Pulchra
   '1351': [{
     id: 'pulchra-ability-aftershock',
+    byAbility: true,
     label: 'Additional Ability: Aftershock DMG +30% while the enemy is in her Binding Trap',
     toggle: { kind: 'switch', label: 'Binding Trap' },
     kinds: () => ({ aftershock: 30 }),
@@ -527,6 +543,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'alice-ability-ap',
+      byAbility: true,
       label: 'Additional Ability: Anomaly Proficiency +1.6 per point of Anomaly Mastery above 140, with another Anomaly or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [
@@ -545,6 +562,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Grace
   '1181': [{
     id: 'grace-ability-shock',
+    byAbility: true,
     label: 'Additional Ability: Shock DMG +18% per EX Special Attack hit (2 stacks), with Electric, Belobog or Anomaly agents in the squad',
     toggle: { kind: 'stacks', label: 'EX Special hits', max: 2 },
     // Her Abloom comes from her own Shock
@@ -560,6 +578,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1331': [
     {
       id: 'vivian-ability-corruption',
+      byAbility: true,
       label: 'Additional Ability: Corruption and Ether Disorder DMG +12% (a multiplier of its own)',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ corruption: { buff: 12 }, disorder: { buff: 12 } }),
@@ -630,6 +649,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'aria-ability-corruption',
+      byAbility: true,
       label:
         'Additional Ability: Corruption lasts 3s longer (6 more ticks of 62.5%, also in Disorder), with a Stun, Support or Anomaly agent or her faction in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
@@ -659,6 +679,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'velina-ability',
+      byAbility: true,
       label: 'Additional Ability: Windswept and Vortex DMG +10%, and her Ultimate\'s Abloom, with an Anomaly or Wind agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ wind: { dmg: 10 }, vortex: { dmg: 10 } }),
@@ -697,6 +718,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'nangong-misstep',
+      byAbility: true,
       label: 'Additional Ability: Misstep, the enemy\'s stun multiplier +30% (after her Basic Attack\'s third hit or Ultimate)',
       toggle: { kind: 'switch', label: 'Misstep' },
       stunBonus: () => 30,
@@ -720,6 +742,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'norma-ability-tech-divide',
+      byAbility: true,
       label: 'Additional Ability: Tech Divide, the enemy\'s stun multiplier +3% per stack (up to 10)',
       toggle: { kind: 'stacks', label: 'Tech Divide stacks', max: 10 },
       stunBonus: ({ setting }) => 3 * Number(setting),
@@ -727,6 +750,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'norma-ability-barrage',
+      byAbility: true,
       label: 'Additional Ability: during En-Nah Barrage, ATK +870 (at level 60) and squad DMG +20%',
       toggle: { kind: 'switch', label: 'En-Nah Barrage' },
       stats: () => [{ stat: ZzzStats.ATK, value: 870 }, { stat: ZzzStats.ELEMENT_DMG, value: 20 }],
@@ -754,6 +778,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'pyrois-ability-crit-dmg',
+      byAbility: true,
       label: 'Additional Ability: CRIT DMG +40% with a Stun or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 40 }],
@@ -780,6 +805,8 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     id: 'remielle-squad-atk',
     label: 'Additional Ability: ATK +6% / 12% / 40% of her initial ATK with 1 / 2 / 3 Anomaly agents in the squad (up to 1,600)',
     toggle: { kind: 'stacks', label: 'Anomaly agents in the squad', max: 3 },
+    byAbility: true,
+    startWith: (squadmates) => 1 + squadmates.filter((mate) => mate.specialty === 'Anomaly').length,
     stats: ({ setting }) => [{
       stat: ZzzStats.ATK,
       value: 0,
@@ -806,6 +833,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'kafka-ability-shock',
+      byAbility: true,
       label: 'Additional Ability: her Shock lasts 3s longer (3 more ticks, also in Disorder), with another Support or Anomaly agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ shock: { add: 3 * 125 }, disorder: { add: 3 * 125 } }),
@@ -813,6 +841,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'kafka-ability-mastery',
+      byAbility: true,
       label: 'Additional Ability: Anomaly Mastery +10 per 0.12 Energy Regen above 1.2 (up to 140)',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.ANOMALY_MASTERY_FLAT, value: 0, fromStat: { stat: 'energyRegen', above: 1.2, per: 10 / 0.12, max: 140 } }],
@@ -866,6 +895,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'sunna-ability-stun',
+      byAbility: true,
       label: 'Additional Ability: the enemy\'s stun multiplier +30%, with another Attack agent or member of her faction in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stunBonus: () => 30,
@@ -947,6 +977,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'sigrid-ability-atk',
+      byAbility: true,
       label: 'Additional Ability: ATK +840 (at level 60), with another Support or Stun agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.ATK, value: 840 }],
@@ -957,6 +988,9 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       label: 'Additional Ability: DMG +15% on an enemy with Contamination, with another Support or Stun agent in the squad',
       toggle: { kind: 'switch', label: 'Enemy has Contamination' },
       offByDefault: true,
+      byAbility: true,
+      // Windswept on another attribute's anomaly: hers will do, with a Wind agent for the Windswept
+      startWith: (squadmates) => squadmates.some((mate) => mate.element === 'Wind'),
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 15 }],
       confidence: 'sourced',
     },
@@ -1038,6 +1072,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'cissia-ability-crit-dmg',
+      byAbility: true,
       label: 'Additional Ability: with Venom, squad CRIT DMG +40% and hers 10% more, with another Stun or Electric agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 50 }],
@@ -1104,6 +1139,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'promeia-ability-frostbite',
+      byAbility: true,
       label: 'Additional Ability: Frostbite lasts 3s longer (3 more ticks of 7.5% in Disorder), with another Anomaly or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ disorder: { add: PROMEIA_FROSTBITE_TICKS } }),
@@ -1111,6 +1147,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'promeia-ability-guilt',
+      byAbility: true,
       label: 'Additional Ability: Presumption of Guilt, squad Abloom ignores 40% DEF (60% at Mindscape 1)',
       toggle: { kind: 'switch', label: 'Presumption of Guilt' },
       anomalies: ({ mindscape }) => ({ abloom: { defIgnore: mindscape >= 1 ? 60 : 40 } }),
@@ -1143,6 +1180,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'starlight-billy-ability',
+      byAbility: true,
       label:
         'Additional Ability: Starlight, Chain Attack, Ultimate, EX Special and Full-Throttle Starlight DMG +20% per stack, with a Stun, Defense or Support agent in the squad',
       toggle: { kind: 'stacks', label: 'Starlight stacks', max: 2 },
@@ -1252,6 +1290,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'anton-ability-shock',
+      byAbility: true,
       label: 'Additional Ability: Shock +45% (a multiplier of its own) in Burst Mode, with another Electric or Belobog agent in the squad',
       toggle: { kind: 'switch', label: 'Burst Mode, squad qualifies' },
       anomalies: () => ({ shock: { buff: 45 } }),
@@ -1318,6 +1357,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'banyue-ability',
+      byAbility: true,
       label: 'Additional Ability: Fire DMG +5% per Vidyaraja stack (up to 3), with a Support or Stun agent in the squad',
       toggle: { kind: 'stacks', label: 'Vidyaraja stacks', max: 3 },
       stats: ({ setting, mindscape }) => [{ stat: ZzzStats.ELEMENT_DMG, value: (mindscape >= 6 ? 13 : 5) * Number(setting) }],
@@ -1378,6 +1418,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'ben-ability-crit',
+      byAbility: true,
       label: 'Additional Ability: CRIT Rate +16% for the squad while shielded, with another Fire or Belobog agent in the squad',
       toggle: { kind: 'switch', label: 'Shielded, squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 16 }],
@@ -1405,6 +1446,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'billy-ability',
+      byAbility: true,
       label: 'Additional Ability: Ultimate DMG +50% per Chain Attack before it (up to 2), with another Physical or Cunning Hares agent in the squad',
       toggle: { kind: 'stacks', label: 'Chain Attacks before the Ultimate', max: 2, start: 1 },
       kinds: ({ setting }) => ({ ult: 50 * Number(setting) }),
@@ -1434,6 +1476,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     confidence: 'sourced',
   }, {
     id: 'burnice-ability-burn',
+    byAbility: true,
     label:
       'Additional Ability: Burn lasts 3s longer (6 more ticks of 50%, also in Disorder), with another Anomaly agent or Sons of Calydon member in the squad',
     toggle: { kind: 'switch', label: 'Squad qualifies' },
@@ -1468,6 +1511,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'caesar-ability',
+      byAbility: true,
       label: 'Additional Ability: the enemy takes 25% more DMG (Debuff), with a Defensive Assist or Sons of Calydon member',
       toggle: { kind: 'switch', label: 'Debuff, squad qualifies' },
       dmgTaken: () => 25,
@@ -1515,6 +1559,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'corin-ability',
+      byAbility: true,
       label: 'Additional Ability: DMG +35% against a stunned enemy, with another Physical or Victoria Housekeeping agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: ({ enemyStunned }) => [{ stat: ZzzStats.ELEMENT_DMG, value: enemyStunned ? 35 : 0 }],
@@ -1540,6 +1585,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'dialyn-ability',
+      byAbility: true,
       label: 'Additional Ability: EX Special CRIT DMG +50%, and squad DMG +40% with Overwhelmingly Positive',
       toggle: { kind: 'switch', label: 'Squad qualifies, Overwhelmingly Positive' },
       kindCritDmg: () => ({ exSpecial: 50 }),
@@ -1548,6 +1594,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'dialyn-additional',
+      byAbility: true,
       label:
         'Additional Ability: Rock, Scissors and Paper deal 320% of the ATK of the Attack agent before her, or 400% of a Rupture agent\'s Sheer Force, as additional DMG',
       toggle: { kind: 'switch', label: 'An Attack or Rupture agent before her' },
@@ -1563,6 +1610,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'dialyn-m1',
+      byAbility: true,
       label: 'Mindscape 1: squad RES ignore 15% with Overwhelmingly Positive',
       minMindscape: 1,
       toggle: { kind: 'switch', label: 'Overwhelmingly Positive' },
@@ -1579,6 +1627,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'dialyn-m4',
+      byAbility: true,
       label: 'Mindscape 4: ATK +500 with Overwhelmingly Positive',
       minMindscape: 4,
       toggle: { kind: 'switch', label: 'Overwhelmingly Positive' },
@@ -1603,6 +1652,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'ellen-ability',
+      byAbility: true,
       label: 'Additional Ability: Ice DMG +3% per Ice attack (up to 10), with another Ice or Victoria Housekeeping agent in the squad',
       toggle: { kind: 'stacks', label: 'Ice attacks', max: 10 },
       stats: ({ setting }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 3 * Number(setting) }],
@@ -1652,6 +1702,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'evelyn-ability',
+      byAbility: true,
       label: 'Additional Ability: Chain Attack and Ultimate DMG +30%, with a Stun or Support agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       kinds: () => ({ chain: 30, ult: 30 }),
@@ -1659,6 +1710,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'evelyn-ability-multiplier',
+      byAbility: true,
       label: 'Additional Ability: Chain Attacks and Ultimates deal x1.25 at 80% CRIT Rate or more, with a Stun or Support agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       critScale: { atLeast: 80, hits: { chain: 25, ult: 25 } },
@@ -1713,6 +1765,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'harumasa-ability',
+      byAbility: true,
       label: 'Additional Ability: DMG +40% against a stunned or anomaly-afflicted enemy, with a Stun or Anomaly agent in the squad',
       toggle: { kind: 'switch', label: 'Enemy stunned or afflicted, squad qualifies' },
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 40 }],
@@ -1764,7 +1817,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'hugo-core-atk',
       label: 'Core Skill: ATK +300 with one Stun agent in the squad, +900 with two',
       toggle: { kind: 'stacks', label: 'Stun agents in the squad', max: 2, start: 1 },
-      startWith: (specialties) => specialties.filter((specialty) => specialty === 'Stun').length,
+      startWith: (squadmates) => squadmates.filter((mate) => mate.specialty === 'Stun').length,
       stats: (
         { setting, core },
       ) => [{ stat: ZzzStats.ATK, value: [0, [25, 50, 80, 120, 180, 270, 300][core], [75, 150, 240, 360, 540, 810, 900][core]][Math.min(2, Number(setting))] }],
@@ -1772,6 +1825,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'hugo-ability',
+      byAbility: true,
       label: 'Additional Ability: Chain Attack DMG +15% (+35% more against normal enemies); EX Special and Ultimate DMG +40% against a stunned enemy',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       kinds: ({ enemyStunned }) => ({ chain: 15, exSpecial: enemyStunned ? 40 : 0, ult: enemyStunned ? 40 : 0 }),
@@ -1864,6 +1918,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1101': [
     {
       id: 'koleda-ability',
+      byAbility: true,
       label:
         'Additional Ability: Chain Attack DMG +35% per EX Special debuff (up to 2) on a stunned enemy, with another Fire, Belobog, Rupture or Armorer agent',
       toggle: { kind: 'stacks', label: 'EX Special debuffs', max: 2 },
@@ -1890,6 +1945,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'lighter-ability',
+      byAbility: true,
       label:
         'Additional Ability: Fire and Ice DMG +25% at 20 Elation stacks, +0.5% per Impact above 170 (up to 75% in all; 20% more of it at Mindscape 2), with another Attack or Sons of Calydon agent',
       toggle: { kind: 'switch', label: '20 Elation, squad qualifies' },
@@ -1951,6 +2007,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'lucia-ability',
+      byAbility: true,
       label: 'Additional Ability: CRIT DMG +30% with Darkbreaker, with a Rupture or Stun agent in the squad',
       toggle: { kind: 'switch', label: 'Darkbreaker, squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 30 }],
@@ -1976,6 +2033,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'lycaon-ability',
+      byAbility: true,
       label: 'Additional Ability: the stunned enemy\'s stun multiplier +35%, with another Ice, Victoria Housekeeping or Anomaly agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stunBonus: () => 35,
@@ -2036,6 +2094,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'nekomata-ability',
+      byAbility: true,
       label: 'Additional Ability: EX Special and Dodge Counter DMG +35% per Assault inflicted (up to 2), with another Support, Physical or Cunning Hares agent',
       toggle: { kind: 'stacks', label: 'Assaults inflicted', max: 2 },
       kinds: ({ setting }) => ({ exSpecial: 35 * Number(setting), dodgeCounter: 35 * Number(setting) }),
@@ -2070,6 +2129,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1281': [
     {
       id: 'piper-ability',
+      byAbility: true,
       label: 'Additional Ability: squad DMG +18% at 20 Power, with another Anomaly, Physical or Sons of Calydon member',
       toggle: { kind: 'switch', label: '20 Power, squad qualifies' },
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 18 }],
@@ -2103,6 +2163,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'qingyi-ability',
+      byAbility: true,
       label: 'Additional Ability: ATK +6 per Impact above 120 (up to 600)',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'impact', above: 120, per: 6, max: 600 } }],
@@ -2141,11 +2202,14 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'roxy-core-contamination',
       label: 'Core Skill: Contamination, the squad\'s CRIT DMG +0.4% per 1% of her CRIT Rate (up to 40%)',
       toggle: { kind: 'switch', label: 'Contamination' },
+      // A Contamination has another attribute than Wind
+      startWith: (squadmates) => squadmates.some((mate) => mate.element !== 'Wind'),
       stats: ({ core }) => [{ stat: ZzzStats.CRIT_DMG, value: 0, fromStat: { stat: 'critRate', above: 0, per: 0.4, max: [22, 25, 28, 31, 34, 37, 40][core] } }],
       confidence: 'sourced',
     },
     {
       id: 'roxy-ability',
+      byAbility: true,
       label: 'Additional Ability: DMG +80% (8% + 1.2% per level), and the enemy\'s stun multiplier +30%, with an Attack, Rupture or Armorer agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 80 }],
@@ -2154,6 +2218,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'roxy-ability-windswept',
+      byAbility: true,
       label: 'Additional Ability: direct Wind and Contamination attribute DMG +8% on a Windswept enemy',
       toggle: { kind: 'switch', label: 'Windswept' },
       directDmg: () => 8,
@@ -2222,6 +2287,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'sunbringer-ability-laceration',
+      byAbility: true,
       label: 'Additional Ability: All Wishes United, Laceration DMG +25% with another Stun, Defense or Armorer agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       laceration: () => 25,
@@ -2313,12 +2379,13 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       id: 'severian-core-wind',
       label: 'Core Skill: DMG +30% more with another Wind agent in the squad',
       toggle: { kind: 'switch', label: 'Another Wind agent' },
-      onWithElement: 'Wind',
+      startWith: (squadmates) => squadmates.some((mate) => mate.element === 'Wind'),
       stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [15, 17.5, 20, 22.5, 25, 27.5, 30][core] }],
       confidence: 'sourced',
     },
     {
       id: 'severian-ability',
+      byAbility: true,
       label: 'Additional Ability: ATK +8.5 per 1% of her CRIT Rate (up to 850), with a Support or Stun agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'critRate', above: 0, per: 8.5, max: 850 } }],
@@ -2384,6 +2451,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'phoenix-ability',
+      byAbility: true,
       label: 'Additional Ability: with Sear, anomaly CRIT DMG +15% with another Anomaly or Krampus Compliance Authority agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       anomalies: () => ({ anomaly: { critDmg: 15 }, disorder: { critDmg: 15 } }),
@@ -2416,6 +2484,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1461': [
     {
       id: 'seed-core-onslaught',
+      byAbility: true,
       label: 'Core Skill: Onslaught, ATK +1,000 and CRIT DMG +30%',
       toggle: { kind: 'switch', label: 'Onslaught' },
       stats: (
@@ -2428,6 +2497,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'seed-core-besiege',
+      byAbility: true,
       label: 'Core Skill: Besiege, DMG +25%',
       toggle: { kind: 'switch', label: 'Besiege' },
       stats: ({ core }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [12.5, 14.5, 16.5, 18.5, 20.5, 22.5, 25][core] }],
@@ -2435,6 +2505,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'seed-ability',
+      byAbility: true,
       label: 'Additional Ability: Falling Petals Basic Attacks and Ultimate DMG +30% and Electric RES ignore 25%',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       skills: () => ({
@@ -2460,6 +2531,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'seed-m2',
+      byAbility: true,
       label: 'Mindscape 2: ignores 20% of the enemy\'s DEF with Besiege',
       minMindscape: 2,
       toggle: { kind: 'switch', label: 'Besiege' },
@@ -2468,6 +2540,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'seed-m4',
+      byAbility: true,
       label: 'Mindscape 4: Ultimate DMG +20% with Besiege',
       minMindscape: 4,
       toggle: { kind: 'switch', label: 'Besiege' },
@@ -2495,6 +2568,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'soldier11-ability',
+      byAbility: true,
       label: 'Additional Ability: Fire DMG +10% (+22.5% more against a stunned enemy), with another Fire or Defense Force agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: ({ enemyStunned }) => [{ stat: ZzzStats.ELEMENT_DMG, value: enemyStunned ? 32.5 : 10 }],
@@ -2540,9 +2614,10 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     // It takes the Decibels of an Ultimate, and Lucia's and Zhao's give her the same 5% (team/buffs.ts)
     {
       id: 'yidhari-wellspring',
-      label: 'Chain Attack skill: Max HP +5% in her own Ether Veil: Wellspring (leave it off when a teammate gives it)',
+      label: 'Chain Attack skill: Max HP +5% in her own Ether Veil: Wellspring (not when a teammate gives it)',
       toggle: { kind: 'switch', label: 'Her own Wellspring' },
-      offByDefault: true,
+      // Lucia's and Zhao's is the same one (team/buffs.ts)
+      startWith: (squadmates) => !squadmates.some((mate) => mate.id === '1451' || mate.id === '1341'),
       stats: () => [{ stat: ZzzStats.HP_P, value: 5 }],
       confidence: 'sourced',
     },
@@ -2562,6 +2637,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'yidhari-ability',
+      byAbility: true,
       label: 'Additional Ability: CRIT DMG +30% at 50% HP missing, with a Stun or Support agent in the squad',
       toggle: { kind: 'switch', label: '50% HP missing, squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_DMG, value: 30 }],
@@ -2604,6 +2680,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'zhuyuan-ability',
+      byAbility: true,
       label: 'Additional Ability: CRIT Rate +30% after an EX Special, Chain Attack or Ultimate, with another Support or Criminal Investigation agent',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 30 }],
@@ -2664,6 +2741,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'claret-ability-laceration',
+      byAbility: true,
       label: 'Additional Ability: Laceration DMG +25% with Remnant Edge, with another Stun, Armorer or Electric agent in the squad',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
       laceration: () => 25,
@@ -2825,11 +2903,8 @@ export function resolveZzzCombat(
   settings: Record<string, boolean | number>,
   gear?: ZzzCombatGear,
   enemyStunned = false,
-  // The squadmates' attributes
-  squadElements: string[] = [],
+  squadmates: SquadAgent[] = [],
   levels: SkillLevels = TOP_SKILL_LEVELS,
-  // Their specialties
-  squadSpecialties: string[] = [],
   // Awakened Potential level (data/awakenedPotential.ts countedPotential)
   potential = 0,
 ): ZzzResolvedCombat {
@@ -2871,10 +2946,13 @@ export function resolveZzzCombat(
   const settingOf = (effect: ZzzCombatEffect): boolean | number => {
     const followed = effect.follows && sources.find((other) => other.effect.id === effect.follows)
     if (followed) return settingOf(followed.effect)
-    const lacksElement = (effect.onWithElement !== undefined && squadElements.length > 0 && !squadElements.includes(effect.onWithElement))
-      || (effect.onWithAgentOf !== undefined && gear !== undefined && ![gear.element, ...squadElements].includes(effect.onWithAgentOf))
-    return settings[effect.id]
-      ?? (lacksElement ? false : effect.startWith && squadSpecialties.length > 0 ? effect.startWith(squadSpecialties) : defaultEffectSetting(effect))
+    const own = settings[effect.id]
+    if (own !== undefined) return own
+    const usual = defaultEffectSetting(effect)
+    if (effect.onWithAgentOf && gear && ![gear.element, ...squadmates.map((mate) => mate.element)].includes(effect.onWithAgentOf)) return false
+    if (squadmates.length === 0) return usual
+    if (effect.byAbility && !abilityMet(agentId, squadmates)) return effect.toggle?.kind === 'stacks' ? 0 : false
+    return effect.startWith ? effect.startWith(squadmates) : usual
   }
   for (const { effect, source } of sources) {
     const setting = settingOf(effect)

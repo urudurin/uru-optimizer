@@ -52,7 +52,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       toggle: stacks('Tranquility', 2, 1),
       skills: ({ setting }) => ({ EXSpecialAttackCloudShaper: 30 * Number(setting), EXSpecialAttackAshenInkBecomesShadows: 30 * Number(setting) }),
     }),
-    at('yixuan', 6, 'Sheer DMG +20% in Meditation', { toggle: sw('Meditation'), sheerDmg: () => 20 }),
+    at('yixuan', 6, 'Sheer DMG +20% in Meditation', { byAbility: true, toggle: sw('Meditation'), sheerDmg: () => 20 }),
     at('yixuan', 2, 'Endless Talisman Suppression - Break, 1,200% of Sheer Force after each Endless Talisman Suppression', {
       extraHits: () => each('EXSpecialAttackEndlessTalismanSuppressionBreak:0', 1, ['UltimateEndlessTalismanSuppression:0']),
     }, 'break'),
@@ -194,7 +194,11 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1561': [
     at('velina', 1, 'Vortex and Windswept ignore 20% RES', { anomalies: () => ({ vortex: { resIgnore: 20 }, wind: { resIgnore: 20 } }) }),
-    at('velina', 2, 'Windswept and Vortex DMG +15% more', { toggle: sw('Squad qualifies'), anomalies: () => ({ wind: { dmg: 15 }, vortex: { dmg: 15 } }) }),
+    at('velina', 2, 'Windswept and Vortex DMG +15% more', {
+      byAbility: true,
+      toggle: sw('Squad qualifies'),
+      anomalies: () => ({ wind: { dmg: 15 }, vortex: { dmg: 15 } }),
+    }),
     at('velina', 4, 'ATK +15% after an EX Special', { toggle: sw('After an EX Special'), stats: () => [{ stat: ZzzStats.ATK_P, value: 15 }] }),
     at('velina', 6, 'Windswept on an enemy that still has one: DMG +2.5% per second it had left (up to 40%)', {
       toggle: stacks('Seconds left', 16, 5),
@@ -243,14 +247,16 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1351': [
     at('pulchra', 1, 'CRIT Rate +10% against an enemy in her Binding Trap', {
+      byAbility: true,
       toggle: sw('Binding Trap'),
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 10 }],
     }),
     at('pulchra', 2, 'ATK +10% in Hunter\'s Gait', { toggle: sw('Hunter\'s Gait'), stats: () => [{ stat: ZzzStats.ATK_P, value: 10 }] }),
+    at('pulchra', 6, 'Nightmare Shadow DMG +15%', { skills: () => ({ SpecialAttackRendingClawNightmareShadow: 15 }) }, 'shadow'),
     // The Binding Trap's 30% reaches all her damage, so it moves from the Aftershocks to every hit
-    at('pulchra', 6, 'Nightmare Shadow DMG +15%, and the Binding Trap\'s 30% counts for every hit', {
+    at('pulchra', 6, 'the Binding Trap\'s 30% counts for every hit', {
+      byAbility: true,
       toggle: sw('Binding Trap'),
-      skills: () => ({ SpecialAttackRendingClawNightmareShadow: 15 }),
       stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 30 }],
       kinds: () => ({ aftershock: -30 }),
     }),
@@ -278,7 +284,11 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1571': [
     at('norma', 1, 'the enemy\'s RES -15% after a warhead hits', { toggle: sw('Warhead hit'), resIgnore: () => 15 }),
-    at('norma', 2, 'Tech Divide gives 3% more per stack', { toggle: stacks('Tech Divide stacks', 10), stunBonus: ({ setting }) => 3 * Number(setting) }),
+    at('norma', 2, 'Tech Divide gives 3% more per stack', {
+      byAbility: true,
+      toggle: stacks('Tech Divide stacks', 10),
+      stunBonus: ({ setting }) => 3 * Number(setting),
+    }),
     at('norma', 6, 'missiles of 200% of ATK as Ultimate DMG, 8 after a squadmate or she stuns an enemy, once per 30s', {
       toggle: stacks('Missiles in the rotation', 8, 4),
       extraHits: ({ setting }) => some('MissileBombardment:0', setting, anyOf('1571')),
@@ -298,7 +308,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
           { buff: 10 * Number(setting) },
         ])),
     }),
-    at('nangong', 2, 'Misstep gives 30% more', { toggle: sw('Misstep'), stunBonus: () => 30 }, 'misstep'),
+    at('nangong', 2, 'Misstep gives 30% more', { byAbility: true, toggle: sw('Misstep'), stunBonus: () => 30 }, 'misstep'),
     at('nangong', 4, 'Anomaly Proficiency +40', { stats: () => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: 40 }] }),
     at('nangong', 6, 'Vibrato: Modified, an Abloom of 500% when the enemy gets stunned with an attribute anomaly', {
       toggle: stacks('Stuns in the rotation', 3, 1),

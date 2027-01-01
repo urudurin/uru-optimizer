@@ -112,7 +112,7 @@ describe('hits on a stunned enemy', () => {
   // The marked hits only get the build's DMG Bonus on top (DamageSetup.stunnedHits): another stat would go missing
   it('has no kit or gear stat but DMG Bonus that needs a stunned enemy', () => {
     const others = (id: string, stunned: boolean) =>
-      resolveZzzCombat(id, 6, {}, undefined, stunned, [], undefined, [], 6).statEffects.filter(({ stat }) => stat !== ZzzStats.ELEMENT_DMG)
+      resolveZzzCombat(id, 6, {}, undefined, stunned, [], undefined, 6).statEffects.filter(({ stat }) => stat !== ZzzStats.ELEMENT_DMG)
     for (const id of Object.keys(KIT_EFFECTS)) expect(others(id, true), id).toEqual(others(id, false))
   })
 

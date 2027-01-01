@@ -60,7 +60,6 @@ const kit = (id: string, { mindscape = 0, potential = 0, settings = {}, engine, 
     false,
     [],
     { ...TOP_SKILL_LEVELS, core },
-    [],
     potential,
   )
 const setupOf = (id: string, options: Options = {}, combat: Partial<FinalStats> = {}, initial = combat) =>

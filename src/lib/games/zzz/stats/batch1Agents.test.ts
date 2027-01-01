@@ -31,6 +31,7 @@ function statsFor(
     veilTriggered: true,
     freezeOrShatter: true,
     aftershockOrDash: true,
+    squadAbility: true,
     quickAssist: false,
   },
 ) {

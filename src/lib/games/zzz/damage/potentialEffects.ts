@@ -42,6 +42,7 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     stats: ({ potential }) => [{ stat: ZzzStats.CRIT_DMG, value: [0, 0, 20, 30, 40, 50, 60][potential] }],
   })],
   '1041': [at('soldier11', 'CRIT DMG +16-48% with her Additional Ability', {
+    byAbility: true,
     toggle: sw('Squad qualifies'),
     stats: ({ potential }) => [{ stat: ZzzStats.CRIT_DMG, value: [0, 0, 16, 24, 32, 40, 48][potential] }],
   })],
@@ -71,6 +72,7 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     stats: ({ potential }) => [{ stat: ZzzStats.ELEMENT_DMG, value: [0, 0, 10, 15, 20, 25, 30][potential] }],
   })],
   '1191': [at('ellen', 'CRIT DMG +1.6-4.8% per stack of her Additional Ability (up to 10), and 3.3-10% Ice RES ignored at 10', {
+    byAbility: true,
     toggle: stacks('Ice attacks', 10),
     stats: ({ potential, setting }) => [{ stat: ZzzStats.CRIT_DMG, value: [0, 0, 1.6, 2.4, 3.2, 4, 4.8][potential] * Number(setting) }],
     resIgnore: ({ potential, setting }) => (Number(setting) >= 10 ? [0, 0, 3.3, 5, 6.7, 8.3, 10][potential] : 0),
@@ -117,6 +119,7 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1391': [
     at('jufufu-stun', `the enemy's stun multiplier +${JUFUFU_STUN}% in Tiger's Roar, with another Attack or Rupture agent`, {
+      byAbility: true,
       toggle: sw('Tiger\'s Roar, squad qualifies'),
       stunBonus: () => JUFUFU_STUN,
     }, 1),
@@ -127,6 +130,7 @@ export const POTENTIAL_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Raises the Additional Ability's 25% to 34-50%
   '1381': [at('anby0', 'Aftershock DMG against marked enemies +34-50% instead of 25%', {
+    byAbility: true,
     toggle: sw('Squad qualifies'),
     kinds: ({ potential }) => ({ aftershock: ANBY0_AFTERSHOCK_DMG[potential] - 25 }),
   })],

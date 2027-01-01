@@ -20,7 +20,7 @@ import {
   resolveZzzCombat,
 } from './combatEffects'
 
-const kitAt = (id: string, potential: number, settings = {}) => resolveZzzCombat(id, 0, settings, undefined, false, [], TOP_SKILL_LEVELS, [], potential)
+const kitAt = (id: string, potential: number, settings = {}) => resolveZzzCombat(id, 0, settings, undefined, false, [], TOP_SKILL_LEVELS, potential)
 const added = (id: string, potential: number, stat: string, settings = {}) =>
   kitAt(id, potential, settings).statEffects
     .filter((e) => e.stat === stat && e.source.includes('Awakened Potential')).reduce((sum, e) => sum + e.value, 0)

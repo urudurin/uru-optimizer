@@ -132,7 +132,9 @@ describe('standard builds for the Default squad', () => {
 
   it('counts Severian\'s bonus for another Wind agent only with one in the squad', () => {
     const wind = (squad: string[], settings = {}) =>
-      resolveZzzCombat('1631', 0, settings, undefined, false, squad).applied.find(({ effect }) => effect.id === 'severian-core-wind')!.setting
+      resolveZzzCombat('1631', 0, settings, undefined, false, squad.map((element) => ({ id: element, element, specialty: 'Attack' }))).applied.find((
+        { effect },
+      ) => effect.id === 'severian-core-wind')!.setting
     expect(wind(['Fire', 'Ether'])).toBe(false)
     expect(wind(['Wind', 'Ether'])).toBe(true)
     // No squad picked yet, or the user's own switch

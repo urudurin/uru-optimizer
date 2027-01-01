@@ -120,6 +120,7 @@ export const DAZE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1361': [
     at('trigger-ability', 'Additional Ability: Aftershock Daze +1.5% per 1% CRIT Rate above 40% (up to 75%), with an Attack or Electric agent', {
+      byAbility: true,
       toggle: sw('Squad qualifies'),
       daze: () => ({ fromStat: [{ hits: ['aftershock'], stat: 'critRate', above: 40, per: 1.5, max: 75 }] }),
     }),
@@ -164,6 +165,7 @@ export const DAZE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1521': [
     at('cissia-core', 'Core Skill: Corrode Bone Daze +40% / 60% with 1 / 2 Electric agents in the squad, herself included', {
       toggle: stacks('Electric agents', 2, 1),
+      startWith: (squadmates) => (squadmates.some((mate) => mate.element === 'Electric') ? 2 : 1),
       daze: ({ setting }) => on(['CorrodeBone'], [0, 40, 60][Math.min(2, Number(setting))] ?? 0),
     }),
   ],
@@ -171,8 +173,13 @@ export const DAZE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     at('pyrois-m4', 'Mindscape 4: Daze +10% while shielded', { minMindscape: 4, toggle: sw('Shielded'), daze: () => on(['all'], 10) }),
   ],
   '1561': [
-    at('velina-ability', 'Additional Ability: Sweeping Cyclone Daze +30%', { toggle: sw('Squad qualifies'), daze: () => on(['SweepingCyclone'], 30) }),
+    at('velina-ability', 'Additional Ability: Sweeping Cyclone Daze +30%', {
+      byAbility: true,
+      toggle: sw('Squad qualifies'),
+      daze: () => on(['SweepingCyclone'], 30),
+    }),
     at('velina-m1', 'Mindscape 1: Sweeping Cyclone Daze +20%', {
+      byAbility: true,
       minMindscape: 1,
       toggle: sw('Squad qualifies'),
       daze: () => on(['SweepingCyclone'], 20),

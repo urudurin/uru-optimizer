@@ -15,6 +15,7 @@ export type Condition =
   | 'shocked'
   | 'corruption'
   | 'mateExSpecial'
+  | 'squadAbility'
   | 'aftershockOrDash'
   | 'quickAssist'
   | 'anomalyCrit'

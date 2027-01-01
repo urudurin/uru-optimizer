@@ -76,7 +76,7 @@ const context = (giver: SquadMember, receiver: SquadMember, third: SquadMember, 
 const buffOf = (giver: SquadMember, id: string) => AGENT_BUFFS[giver.agentId].find((buff) => buff.id === id)!
 const valueOf = (giver: SquadMember, id: string, receiver: SquadMember, third: SquadMember, more?: Partial<ZzzBuffContext>) =>
   buffOf(giver, id).value(context(giver, receiver, third, more))
-const kit = (id: string, mindscape = 0, potential = 0) => resolveZzzCombat(id, mindscape, {}, undefined, false, [], TOP_SKILL_LEVELS, [], potential)
+const kit = (id: string, mindscape = 0, potential = 0) => resolveZzzCombat(id, mindscape, {}, undefined, false, [], TOP_SKILL_LEVELS, potential)
 
 describe('Squad buffs checked against zzz_calculator', () => {
   it('Weeping Cradle and Unfettered Game Ball count for the squad, like for their wearer', () => {

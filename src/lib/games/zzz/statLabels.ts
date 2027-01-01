@@ -18,6 +18,7 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   shocked: 'The enemy is Shocked',
   corruption: 'A squad member\'s Corruption deals damage',
   mateExSpecial: 'Another squad member used an EX Special Attack',
+  squadAbility: 'The squad meets the agent\'s Additional Ability',
   aftershockOrDash: 'Aftershock or Dash Attack hits of the agent\'s attribute',
   quickAssist: 'Entered the field by Quick Assist',
   anomalyCrit: 'A squad member\'s anomaly landed a CRIT',

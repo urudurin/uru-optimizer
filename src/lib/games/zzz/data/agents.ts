@@ -100,11 +100,11 @@ export const YIXUAN: AgentData = {
   // Automatic Adrenaline Accumulation on the same screen. Rupture agents have no Energy Regen: the 1.2 above is from the
   // user's builds export, and never shown
   autoRefill: 2,
-  // Meditation after her Ultimate, needs a Stun, Support or Defense teammate, which rides on onField like Anby's
+  // Meditation after her Ultimate, needs a Stun, Support or Defense teammate (data/additionalAbilities.ts)
   coreEffects: coreEffectsAtEveryLevel([{
     stat: ZzzStats.CRIT_DMG,
     value: 40,
-    when: 'onField',
+    when: 'squadAbility',
     source: 'Additional Ability: Auric Ink Undercurrent (Meditation)',
     confidence: 'sourced',
   }]),
@@ -130,11 +130,11 @@ export const SOLDIER_0_ANBY: AgentData = {
     penRatio: 0,
     energyRegen: 1.2,
   },
-  // Voltage Surge (Additional Ability) needs a Stun or Support teammate, which isn't a condition yet, so it rides on onField
+  // Voltage Surge (Additional Ability) needs a Stun or Support teammate (data/additionalAbilities.ts)
   coreEffects: coreEffectsAtEveryLevel([{
     stat: ZzzStats.CRIT_RATE,
     value: 10,
-    when: 'onField',
+    when: 'squadAbility',
     source: 'Additional Ability: Voltage Surge',
     confidence: 'sourced',
   }]),

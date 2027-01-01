@@ -10,6 +10,7 @@ import {
   hitKey,
   hitMultiplier,
 } from 'lib/games/zzz/damage/damage'
+import type { SquadAgent } from 'lib/games/zzz/data/additionalAbilities'
 import { TOP_SKILL_LEVELS } from 'lib/games/zzz/data/skillLevels'
 import { W_ENGINE_PASSIVES } from 'lib/games/zzz/data/wEnginePassives'
 import { W_ENGINE_TEAM_BUFFS } from 'lib/games/zzz/team/buffs'
@@ -23,7 +24,7 @@ import {
 // What the comparison with ZztIsolation/zzz_calculator found (Dec 31 2026), each checked against the in-game text
 
 const kit = (id: string, mindscape = 0, potential = 0, gear?: ZzzCombatGear) =>
-  resolveZzzCombat(id, mindscape, {}, gear, false, [], TOP_SKILL_LEVELS, [], potential)
+  resolveZzzCombat(id, mindscape, {}, gear, false, [], TOP_SKILL_LEVELS, potential)
 const worn = (id: string, wEngineId: string, specialty: string, element: string, refinement = 1) =>
   kit(id, 0, 0, { wEngineId, refinement, sets: [], specialty, element })
 const multiplier = (id: string, key: string) => hitMultiplier(agentHits(id).find((hit) => hitKey(hit) === key)!, 12)
@@ -101,8 +102,10 @@ describe('kits', () => {
     expect(kit('1471', 1).kindSheerDmg.BasicAttackCrushingPeaks).toBe(10)
     expect(kit('1471', 0).kindSheerDmg).toEqual({})
     expect(kit('1051').skillBonus['BasicAttackCrushingStrike:3']).toBe(30)
-    // Off by default: Lucia gives her the same
-    expect(kit('1051').statEffects.some(({ stat }) => stat === ZzzStats.HP_P)).toBe(false)
+    // Not with Lucia, who gives her the same
+    const wellspring = (squad: SquadAgent[]) => resolveZzzCombat('1051', 0, {}, undefined, false, squad).statEffects.some(({ stat }) => stat === ZzzStats.HP_P)
+    expect(wellspring([{ id: '1451', element: 'Ether', specialty: 'Support' }])).toBe(false)
+    expect(wellspring([{ id: '1481', element: 'Physical', specialty: 'Stun' }])).toBe(true)
     expect(kit('1041', 2).kindBonus).toMatchObject({ basic: 36, dash: 36, dodgeCounter: 36 })
   })
 

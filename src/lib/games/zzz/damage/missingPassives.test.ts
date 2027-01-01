@@ -128,7 +128,7 @@ describe('Vivian\'s EX Specials from Awakened Potential', () => {
   const PLUNGE = 'EXSpecialAttackFlutteringFrockPlunge'
   const TWIRL = 'EXSpecialAttackNoblewomanTwirl'
   const kit = (potential: number, settings = {}, mindscape = 0) =>
-    resolveZzzCombat('1331', mindscape, settings, undefined, false, [], TOP_SKILL_LEVELS, [], potential)
+    resolveZzzCombat('1331', mindscape, settings, undefined, false, [], TOP_SKILL_LEVELS, potential)
   const counts = (potential: number, settings = {}) => {
     const { counts } = withExtraHits(defaultRotation('1331'), kit(potential, settings).extraHits)
     return [counts[`${PLUNGE}:0`], counts[`${TWIRL}:0`]]

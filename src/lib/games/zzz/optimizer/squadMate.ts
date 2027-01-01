@@ -1,7 +1,9 @@
 import type { DamageSetup } from 'lib/games/zzz/damage/damage'
+import { abilityMet } from 'lib/games/zzz/data/additionalAbilities'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
+  squadAgents,
   type ZzzDamageSettings,
   zzzDamageSetup,
   type ZzzSetupGear,
@@ -60,7 +62,10 @@ export function zzzSquadMate(
     true,
     { builds: roster.builds.map((other) => (other.agentId === id ? build : other)), discs: roster.discs },
   )
-  const { stats } = computeStats({ ...resolved.build, conditions: settings.conditions, teamEffects: combatEffects })
+  // Their own Additional Ability, not the receiver's
+  const mates = [receiverId, ...settings.teammates.filter((mate) => mate !== id)]
+  const conditions = { ...settings.conditions, squadAbility: settings.conditions.onField && abilityMet(id, squadAgents(mates)) }
+  const { stats } = computeStats({ ...resolved.build, conditions, teamEffects: combatEffects })
   return { stats, damageSetup }
 }
 

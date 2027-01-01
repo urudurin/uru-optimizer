@@ -50,7 +50,9 @@ describe('4-piece conditions', () => {
   it('Polar Metal\'s second half needs an Ice agent, the wearer included', () => {
     const second = (element: string, mates: string[]) => {
       const gear = { wEngineId: '', refinement: 1, sets: [{ setId: 'polar-metal', pieces: 4 as const }], specialty: 'Attack' as const, element }
-      return resolveZzzCombat('none', 0, {}, gear, false, mates).applied.find(({ effect }) => effect.id === 'polar-metal-4-freeze')?.setting
+      return resolveZzzCombat('none', 0, {}, gear, false, mates.map((element) => ({ id: element, element, specialty: 'Attack' }))).applied.find(({ effect }) =>
+        effect.id === 'polar-metal-4-freeze'
+      )?.setting
     }
     expect([second('Ice', []), second('Ice', ['Fire']), second('Fire', ['Ice']), second('Fire', ['Ether'])]).toEqual([true, true, true, false])
   })

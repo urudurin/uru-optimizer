@@ -273,9 +273,17 @@ describe('zzzTeamBuffsFor', () => {
       AGENTS[ASTRA] = { ...AGENTS[ASTRA], specialty: 'Support' }
 
       const pulchra = zzzTeamBuffsFor(MIYABI.id, { teammates: [PULCHRA], settings: {} }, { builds: [...builds, build(PULCHRA, 'Pulchra')], discs })
-      expect(pulchra.kindBonus).toEqual({ aftershock: 30 })
-      expect(pulchra.effects).toEqual([])
+      // Her Additional Ability needs an Attack or Rupture agent, or one of her faction
+      expect(pulchra.kindBonus).toEqual({})
+      expect(pulchra.applied.find((a) => a.buff.id === 'ability-aftershock-dmg')?.reason).toBe(
+        'Needs another Attack or Rupture agent or Sons of Calydon member',
+      )
+      AGENTS[MIYABI.id] = { ...MIYABI, specialty: 'Attack' }
+      const attack = zzzTeamBuffsFor(MIYABI.id, { teammates: [PULCHRA], settings: {} }, { builds: [...builds, build(PULCHRA, 'Pulchra')], discs })
+      expect(attack.kindBonus).toEqual({ aftershock: 30 })
+      expect(attack.effects).toEqual([])
     } finally {
+      AGENTS[MIYABI.id] = MIYABI
       delete W_ENGINES[DREAMLIT]
       delete AGENTS[PULCHRA]
       delete AGENTS[SUNNA]

@@ -27,6 +27,7 @@ import {
   VIVIAN_DISORDER_DMG,
   VIVIAN_TEAM_DMG,
 } from 'lib/games/zzz/damage/potentialEffects'
+import { abilityMet } from 'lib/games/zzz/data/additionalAbilities'
 import type { Faction } from 'lib/games/zzz/data/factions'
 import type { SkillLevels } from 'lib/games/zzz/data/skillLevels'
 import {
@@ -259,6 +260,13 @@ const needsMate = (specialties: string[], who: string, orFaction = true) => (c: 
     ? undefined
     : `Needs another ${who}`
 const needsNangongMate = needsMate(['Anomaly'], 'Anomaly agent or Angels of Delusion member')
+const needsCaesarMate = (c: ZzzBuffContext) =>
+  abilityMet(c.giver.agentId, others(c).map(({ agentId: id, element, specialty }) => ({ id, element, specialty })))
+    ? undefined
+    : 'Needs another agent with a Defensive Assist or Sons of Calydon member'
+const needsPulchraMate = needsMate(['Attack', 'Rupture'], 'Attack or Rupture agent or Sons of Calydon member')
+// Contamination has the attribute of an anomaly that isn't Wind, which Roxy can't bring herself
+const needsContamination = (c: ZzzBuffContext) => c.squad.some((m) => m.element !== 'Wind') ? undefined : 'Needs an agent of another attribute than Wind'
 const needsNormaMate = needsMate(['Attack', 'Rupture'], 'Attack or Rupture agent or member of her faction')
 const needsZhaoMate = needsMate(['Attack', 'Anomaly', 'Support'], 'Attack, Anomaly or Support agent', false)
 const needsAnby0Mate = needsMate(['Stun', 'Support'], 'Stun or Support agent', false)
@@ -376,10 +384,11 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'ability-dmg-taken',
-      label: 'Additional Ability: enemy takes more DMG (after her Defensive Assist, or with another Sons of Calydon member)',
+      label: 'Additional Ability: the enemy takes 25% more DMG (Debuff), with another agent who has a Defensive Assist or Sons of Calydon member',
       stat: 'dmgTaken',
       toggle: { kind: 'switch', label: 'Debuff on the enemy' },
-      value: (c) => (switchOn(c) ? 25 : 0),
+      value: (c) => (switchOn(c) && !needsCaesarMate(c) ? 25 : 0),
+      blockedBy: needsCaesarMate,
       confidence: 'sourced',
     },
   ],
@@ -479,7 +488,8 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       stat: 'aftershockDmg',
       toggle: { kind: 'switch', label: 'Binding Trap' },
       // Mindscape 6 makes it count for every hit instead (MINDSCAPE_BUFFS)
-      value: (c) => (switchOn(c) && c.giver.mindscape < 6 ? 30 : 0),
+      value: (c) => (switchOn(c) && c.giver.mindscape < 6 && !needsPulchraMate(c) ? 30 : 0),
+      blockedBy: needsPulchraMate,
       confidence: 'sourced',
     },
   ],
@@ -930,8 +940,10 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       toggle: { kind: 'switch', label: 'Contamination' },
       value: (
         c,
-      ) => (switchOn(c) && c.receiver.specialty !== 'Armorer' ? Math.min([22, 25, 28, 31, 34, 37, 40][c.giver.levels.core], 0.4 * c.giverStats.critRate) : 0),
-      blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? 'Armorer agents get Laceration DMG instead' : undefined),
+      ) => (switchOn(c) && c.receiver.specialty !== 'Armorer' && !needsContamination(c)
+        ? Math.min([22, 25, 28, 31, 34, 37, 40][c.giver.levels.core], 0.4 * c.giverStats.critRate)
+        : 0),
+      blockedBy: (c) => (c.receiver.specialty === 'Armorer' ? 'Armorer agents get Laceration DMG instead' : needsContamination(c)),
       confidence: 'sourced',
     },
     {
@@ -1153,6 +1165,7 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
       label: 'Additional Ability: Stun agents\' ATK +80, and +12 per level of hers (800 at level 60)',
       stat: ZzzStats.ATK,
       value: (c) => (c.receiver.specialty === 'Stun' ? 800 : 0),
+      // A Stun agent meets the ability too
       blockedBy: (c) => (c.receiver.specialty === 'Stun' ? undefined : 'Only for Stun agents'),
       confidence: 'confirmed',
     },
@@ -1535,7 +1548,10 @@ const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
       anomalies: (buff) => ({ anomaly: { buff } }),
     }),
   ],
-  '1351': [mindscapeBuff('pulchra', 6, 'her Binding Trap\'s 30% counts for every hit', 'Binding Trap', 30, { stat: ZzzStats.ELEMENT_DMG })],
+  '1351': [mindscapeBuff('pulchra', 6, 'her Binding Trap\'s 30% counts for every hit', 'Binding Trap', 30, {
+    stat: ZzzStats.ELEMENT_DMG,
+    onlyFor: needsPulchraMate,
+  })],
   '1401': [
     mindscapeBuff('alice', 1, 'the enemy\'s DEF -20% after her Assault', 'After an Assault', 20, { stat: 'defShred' }),
     mindscapeBuff('alice', 2, 'Assault and Physical Disorder DMG +15% (a multiplier of its own)', 'Counted', 15, {
