@@ -40,6 +40,33 @@ describe('BuildRating', () => {
   })
 })
 
+describe('CharacterBuildRating with an empty slot', () => {
+  const discs = (slots: number[]) => slots.map((slot) => ({ id: `d${slot}`, slot }))
+  const show = (slots: number[], emptySlots: CharacterKind<object, { id: string, slot: number }>['emptySlots']) => {
+    const kind = {
+      game: 'zzz',
+      gearNoun: 'discs',
+      characterId: () => 'x',
+      buildScore: () => gear,
+      buildScoreLabel: 'Disc score',
+      hasWeapon: () => true,
+      isSupport: () => false,
+      supportScore: () => undefined,
+      emptySlots,
+    } as unknown as CharacterKind<object, { id: string, slot: number }>
+    return renderToStaticMarkup(<CharacterBuildRating kind={kind} owner={{}} worn={discs(slots)} />)
+  }
+  const empty = (_: object, worn: { slot: number }[]) => [1, 2, 3].filter((slot) => !worn.some((d) => d.slot === slot)).map((slot) => `slot ${slot}`)
+  it('names the slot, next to the gear score', () => {
+    const html = show([2, 3], empty)
+    expect(html).toContain('Empty: slot 1')
+    expect(html).toContain('Disc score')
+  })
+  it('says nothing with every slot filled, no gear, or a game that scores any gear', () => {
+    for (const html of [show([1, 2, 3], empty), show([], empty), show([2, 3], undefined)]) expect(html).not.toContain('Empty:')
+  })
+})
+
 describe('CharacterBuildRating', () => {
   const show = (hasWeapon: boolean, support: GearScore | undefined) => {
     const kind = {

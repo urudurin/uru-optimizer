@@ -295,6 +295,8 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 10px;
+  /* hidden: a sideways scrollbar showed up in screenshots */
+  overflow-x: hidden;
   overflow-y: auto;
   min-width: 0;
 }

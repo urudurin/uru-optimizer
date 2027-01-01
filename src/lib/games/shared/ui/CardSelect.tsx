@@ -73,7 +73,7 @@ const NO_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAA
 
 type Filters = Record<string, string[]> & { name: string }
 
-export function CardSelect({ label, value, options, onChange, filters = [], title, placeholder, clearable, wide, disabled, size }: {
+export function CardSelect({ label, value, options, onChange, filters = [], title, placeholder, clearable, wide, disabled, size, onClose }: {
   label?: string,
   value: string | null,
   options: CardOption[],
@@ -86,9 +86,15 @@ export function CardSelect({ label, value, options, onChange, filters = [], titl
   wide?: boolean,
   disabled?: boolean,
   size?: MantineSize,
+  // Only the window, already open; called when it closes
+  onClose?: () => void,
 }) {
   const defaultFilters = useMemo(() => ({ name: '', ...Object.fromEntries(filters.map((f) => [f.key, []])) }) as Filters, [filters])
-  const { isOpen, open, close, inputRef, filters: current, setNameFilter, updateFilter } = useSelectModal<Filters>({ defaultFilters })
+  const { isOpen, open, close, inputRef, filters: current, setNameFilter, updateFilter } = useSelectModal<Filters>({
+    defaultFilters,
+    opened: onClose ? true : undefined,
+    onOpenChange: (isNowOpen) => !isNowOpen && onClose?.(),
+  })
 
   const shown = useMemo(() =>
     options.filter((option) => {
@@ -110,30 +116,32 @@ export function CardSelect({ label, value, options, onChange, filters = [], titl
 
   return (
     <>
-      <TextInput
-        readOnly
-        size={size}
-        label={label}
-        disabled={disabled}
-        value={selected?.label ?? ''}
-        placeholder={placeholder}
-        onClick={disabled ? undefined : open}
-        leftSection={selected?.image ? <img src={selected.image} alt='' className={classes.icon} /> : null}
-        rightSectionPointerEvents={clearable && value ? 'all' : 'none'}
-        rightSection={clearable && value
-          ? (
-            <CloseButton
-              size='xs'
-              aria-label={`Clear ${label || title}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                onChange(null)
-              }}
-            />
-          )
-          : null}
-        styles={{ input: { cursor: disabled ? undefined : 'pointer', textOverflow: 'ellipsis' } }}
-      />
+      {!onClose && (
+        <TextInput
+          readOnly
+          size={size}
+          label={label}
+          disabled={disabled}
+          value={selected?.label ?? ''}
+          placeholder={placeholder}
+          onClick={disabled ? undefined : open}
+          leftSection={selected?.image ? <img src={selected.image} alt='' className={classes.icon} /> : null}
+          rightSectionPointerEvents={clearable && value ? 'all' : 'none'}
+          rightSection={clearable && value
+            ? (
+              <CloseButton
+                size='xs'
+                aria-label={`Clear ${label || title}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onChange(null)
+                }}
+              />
+            )
+            : null}
+          styles={{ input: { cursor: disabled ? undefined : 'pointer', textOverflow: 'ellipsis' } }}
+        />
+      )}
 
       <Modal
         opened={isOpen}

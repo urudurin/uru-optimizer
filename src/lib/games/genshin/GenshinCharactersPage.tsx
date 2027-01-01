@@ -4,6 +4,7 @@ import {
   Stack,
   Text,
 } from '@mantine/core'
+import { hasTalentData } from 'lib/games/genshin/damage/damage'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import {
   type GenshinImages,
@@ -141,6 +142,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
     }),
   setNameOf: (artifact) => artifact.setName,
   buildScore: (character, worn) => genshinBuildScore(character, worn, genshinArtifactWeights(character)),
+  emptySlots: (character, worn) => hasTalentData(character.id) ? ARTIFACT_SLOTS.filter((slot) => !worn.some((artifact) => artifact.slot === slot)) : [],
   buildScoreLabel: 'Artifact score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weapon !== undefined,
@@ -157,7 +159,8 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   equip: (character, pieces) => useGenshinStore.getState().equip(character, pieces),
 }
 
-function SavedCharacter({ character, images }: { character: GenshinCharacter, images: GenshinImages }) {
+// Also a member's card on the Teams page (shared/ui/teamCard.ts)
+export function SavedCharacter({ character, images }: { character: GenshinCharacter, images: GenshinImages }) {
   const artifacts = useGenshinStore((s) => s.artifacts)
   const saveCharacter = useGenshinStore((s) => s.saveCharacter)
   const [editing, setEditing] = useState(false)

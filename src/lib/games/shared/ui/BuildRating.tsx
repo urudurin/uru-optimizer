@@ -84,6 +84,16 @@ export function BuildRating({ score, label, noWeapon, waiting }: { score?: GearS
   )
 }
 
+// Why a character wearing some gear has only a gear score: the DPS and support scores need every slot filled
+export function EmptySlots({ slots, gearNoun }: { slots: string[], gearNoun: string }) {
+  return (
+    <div className={gear.buildRating} title={`The DPS or support score needs a full set of ${gearNoun}. A missing one may have moved to someone else`}>
+      <div className={gear.buildRatingNote}>{`Empty: ${slots.join(', ')}`}</div>
+      <div className={gear.buildRatingNote}>{`The full score needs all ${gearNoun}`}</div>
+    </div>
+  )
+}
+
 // Keeps the current build's DPS score for the characters page (shared/damageScore.ts rememberDamageScore); renders
 // nothing, and leaves the kept score alone while there is none (not ranking by damage)
 export function RememberDamageScore({ game, characterId, pieceIds, score }: {

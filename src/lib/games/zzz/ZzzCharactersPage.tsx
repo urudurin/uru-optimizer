@@ -30,6 +30,7 @@ import {
   StatList,
   sumRolls,
 } from 'lib/games/shared/ui/Showcase'
+import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import { buildCoreSkill } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
@@ -199,6 +200,7 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   buildScore: (build, worn) => zzzBuildScore(build, worn),
   isSupport: (build) => AGENTS[build.agentId] !== undefined && isSupportAgent(AGENTS[build.agentId]),
   supportScore: zzzSupportScore,
+  emptySlots: (_, worn) => [1, 2, 3, 4, 5, 6].filter((slot) => !worn.some((disc) => disc.slot === slot)).map((slot) => `slot ${slot}`),
   buildScoreLabel: 'Disc score',
   weaponNoun: 'W-Engine',
   hasWeapon: (build) => Boolean(build.wEngineId),
@@ -213,7 +215,8 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   equip: (build, pieces) => useZzzStore.getState().equip(AGENTS[build.agentId], { id: build.wEngineId ?? '', refinement: build.wEngineRefinement }, pieces),
 }
 
-function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }) {
+// Also a member's card on the Teams page (shared/ui/teamCard.ts)
+export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }) {
   const discs = useZzzStore((s) => s.discs)
   const saveBuild = useZzzStore((s) => s.saveBuild)
   const [buildIndex, setBuildIndex] = useState(0)
@@ -222,6 +225,7 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
   const gameData = useZzzGameData()
   const [conditions, setConditions] = useState<ActiveConditions>(statScreenConditions())
   const [editing, setEditing] = useState(false)
+  const inTeam = useTeamCard() !== null
   // The Character menu (after HSR's), on the build shown: other saved builds to switch with, and saved builds
   const allBuilds = useZzzStore((s) => s.builds)
   // Every agent's build, for the DPS score's squad. gameData: most teammates' stats arrive after the first render, and the
@@ -330,13 +334,15 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                 </Group>
               </div>
               {form}
-              <Select
-                size='xs'
-                allowDeselect={false}
-                value={String(buildCoreSkill(build))}
-                onChange={(value) => setCoreSkill(Number(value ?? 6))}
-                data={CORE_SKILL_OPTIONS}
-              />
+              {!inTeam && (
+                <Select
+                  size='xs'
+                  allowDeselect={false}
+                  value={String(buildCoreSkill(build))}
+                  onChange={(value) => setCoreSkill(Number(value ?? 6))}
+                  data={CORE_SKILL_OPTIONS}
+                />
+              )}
               {entry.builds.length > 1 && (
                 <Select
                   size='xs'
@@ -369,34 +375,38 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
                 )
                 : <CharacterBuildRating kind={ZZZ_CHARACTER_KIND} owner={build} worn={worn} />}
 
-              <SegmentedControl
-                size='xs'
-                value={presetOf(conditions)}
-                onChange={(value) => {
-                  if (value === 'screen') setConditions(statScreenConditions())
-                  if (value === 'combat') setConditions(defaultConditions())
-                }}
-                data={[
-                  { value: 'screen', label: 'Stat screen' },
-                  { value: 'combat', label: 'In combat' },
-                  { value: 'custom', label: 'Custom', disabled: true },
-                ]}
-              />
-              {/* Switches, not chips: their labels wrap, so long ones stay inside the column */}
-              <Stack gap={6}>
-                {(Object.keys(CONDITION_LABELS) as Condition[]).map((condition) => (
-                  <Switch
-                    key={condition}
+              {!inTeam && (
+                <>
+                  <SegmentedControl
                     size='xs'
-                    label={CONDITION_LABELS[condition]}
-                    checked={conditions[condition]}
-                    onChange={(event) => {
-                      const checked = event.currentTarget.checked
-                      setConditions((prev) => ({ ...prev, [condition]: checked }))
+                    value={presetOf(conditions)}
+                    onChange={(value) => {
+                      if (value === 'screen') setConditions(statScreenConditions())
+                      if (value === 'combat') setConditions(defaultConditions())
                     }}
+                    data={[
+                      { value: 'screen', label: 'Stat screen' },
+                      { value: 'combat', label: 'In combat' },
+                      { value: 'custom', label: 'Custom', disabled: true },
+                    ]}
                   />
-                ))}
-              </Stack>
+                  {/* Switches, not chips: their labels wrap, so long ones stay inside the column */}
+                  <Stack gap={6}>
+                    {(Object.keys(CONDITION_LABELS) as Condition[]).map((condition) => (
+                      <Switch
+                        key={condition}
+                        size='xs'
+                        label={CONDITION_LABELS[condition]}
+                        checked={conditions[condition]}
+                        onChange={(event) => {
+                          const checked = event.currentTarget.checked
+                          setConditions((prev) => ({ ...prev, [condition]: checked }))
+                        }}
+                      />
+                    ))}
+                  </Stack>
+                </>
+              )}
             </>
           }
           gear={worn.length > 0
@@ -405,9 +415,9 @@ function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }
         />
       )}
 
-      <Notices messages={notes} />
+      {!inTeam && <Notices messages={notes} />}
 
-      {computed && (
+      {computed && !inTeam && (
         <Accordion variant='separated' radius='md'>
           <Accordion.Item value='breakdown'>
             <Accordion.Control>

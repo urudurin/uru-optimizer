@@ -40,6 +40,7 @@ import {
   DPS_SCORE_LABEL,
   type NoWeapon,
 } from 'lib/games/shared/ui/BuildRating'
+import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import {
   type ReactNode,
   useState,
@@ -87,6 +88,9 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   const saved = store((s) => s.overrides.byCharacter[characterId])
   const optimizerSaved = optimizerSettingsStore(`${game}-optimizer-settings`)((s) => s.saved.byCharacter[characterId])
   const custom = mergeSettings(customDefaults(defaults), saved)
+  // On the Teams page: with the other members as they are saved, on whichever setup is picked
+  const team = useTeamCard()?.teammates
+  const own = mode === 'default' ? defaults : custom
   const { setMode, setOverride } = store.getState()
   const edit = (change: Partial<T>) => {
     const current = mergeSettings(customDefaults(defaults), store.getState().overrides.byCharacter[characterId])
@@ -96,7 +100,7 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   return {
     mode,
     setMode: (next) => setMode(characterId, next),
-    settings: mode === 'default' ? defaults : custom,
+    settings: team ? { ...customDefaults(own), teammates: team, teammateOverrides: {} } : own,
     custom,
     customSaved: saved !== undefined,
     edit,
@@ -151,6 +155,7 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
   setup: ReactNode,
 }) {
   const [open, setOpen] = useState(false)
+  const teamCard = useTeamCard()
   const { mode, setMode } = scoring
   const rating = supportRating ?? gearRating?.score
   const openSetup = () => {
@@ -222,21 +227,27 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
           )
         })}
       </Group>
-      <Group gap='xs' justify='center' wrap='nowrap'>
-        <SegmentedControl
-          size='xs'
-          value={mode}
-          onChange={(value) => setMode(value as ScoringMode)}
-          data={[{ value: 'default', label: 'Default' }, { value: 'custom', label: 'Custom' }]}
-        />
-        <Tooltip label='Scoring setup: team, enemy, rotation and effects'>
-          <ActionIcon variant='default' onClick={openSetup} aria-label='Scoring setup'>
-            <IconSettings size={16} />
-          </ActionIcon>
-        </Tooltip>
-      </Group>
+      {!teamCard && (
+        <Group gap='xs' justify='center' wrap='nowrap'>
+          <SegmentedControl
+            size='xs'
+            value={mode}
+            onChange={(value) => setMode(value as ScoringMode)}
+            data={[{ value: 'default', label: 'Default' }, { value: 'custom', label: 'Custom' }]}
+          />
+          <Tooltip label='Scoring setup: team, enemy, rotation and effects'>
+            <ActionIcon variant='default' onClick={openSetup} aria-label='Scoring setup'>
+              <IconSettings size={16} />
+            </ActionIcon>
+          </Tooltip>
+        </Group>
+      )}
       <Text size='xs' c='dimmed' ta='center'>
-        {mode === 'default' ? defaultText : 'Custom: your own scoring setup for this character.'}
+        {teamCard?.teammates
+          ? 'Scored with this team, on their saved gear.'
+          : mode === 'default'
+          ? defaultText
+          : 'Custom: your own scoring setup for this character.'}
       </Text>
 
       <Drawer opened={open} onClose={() => setOpen(false)} position='right' size={900} title={`Scoring setup · ${name}`}>

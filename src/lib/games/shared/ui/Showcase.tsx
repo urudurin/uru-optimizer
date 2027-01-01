@@ -36,6 +36,7 @@ import {
 } from 'lib/games/shared/storage'
 import analysisClasses from 'lib/games/shared/ui/ScoreAnalysisPanel.module.css'
 import classes from 'lib/games/shared/ui/Showcase.module.css'
+import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import { useScreenshotAction } from 'lib/hooks/useScreenshotAction'
 import { Assets } from 'lib/rendering/assets'
 import { ScreenshotAction } from 'lib/utils/screenshotUtils'
@@ -80,6 +81,7 @@ const MenuSlotContext = createContext<HTMLElement | null>(null)
 
 export function CharacterMenuSlot({ children }: { children: ReactNode }) {
   const slot = useContext(MenuSlotContext)
+  if (useTeamCard()) return null
   return slot ? createPortal(children, slot) : children
 }
 
@@ -264,6 +266,7 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
   breakdown?: ShowcaseBreakdown,
 }) {
   const [cardId] = useState(() => `uru-showcase-${++cardCounter}`)
+  const inTeam = useTeamCard() !== null
   const auto = useShowcaseColor(portrait, accent)
   const [choice, setChoice] = useState(() => readColorChoice(colorKey))
   const [choiceKey, setChoiceKey] = useState(colorKey)
@@ -343,7 +346,7 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
     </div>
   )
 
-  if (!sidePanel) return card
+  if (!sidePanel || inTeam) return card
   return (
     <div className={classes.cardWithTabs}>
       <div className={classes.cardRow}>

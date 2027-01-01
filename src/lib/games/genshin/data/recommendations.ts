@@ -288,7 +288,9 @@ const REST: Record<string, GenshinRecommendation> = {
     bennett,
   ),
   Thoma: build(['hpPct', 'energyRecharge'], ['hpPct'], ['hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
-  Bennett: build(['energyRecharge', 'hpPct'], ['hpPct', 'pyroDmg'], ['healingBonus', 'hpPct', 'critRate'], [['NoblesseOblige']]),
+  Bennett: build(['energyRecharge', 'hpPct'], ['hpPct', 'pyroDmg'], ['healingBonus', 'hpPct', 'critRate'], [['NoblesseOblige'], [
+    'ScrollOfTheHeroOfCinderCity',
+  ]]),
   Dehya: {
     ...build(['atkPct', 'hpPct'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['CrimsonWitchOfFlames']]),
     offField: { label: 'Support (off field)', sets: [['TenacityOfTheMillelith'], ['GoldenTroupe']] },
@@ -448,7 +450,9 @@ const REST: Record<string, GenshinRecommendation> = {
   Odette: build(['atkPct'], ['atkPct', 'elementalMastery', 'cryoDmg'], CRIT, [['EpochalAdvent'], ['DisenchantmentInDeepShadow'], ['HeartOfTheFurnace']]),
 
   // Anemo
-  TravelerAnemo: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
+  TravelerAnemo: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer'], [
+    'ScrollOfTheHeroOfCinderCity',
+  ]]),
   Jean: build(['atkPct', 'energyRecharge'], ['atkPct', 'anemoDmg'], ['healingBonus', ...CRIT], [['ViridescentVenerer']]),
   Venti: build(['elementalMastery', 'atkPct', 'energyRecharge'], ['elementalMastery', 'anemoDmg'], ['elementalMastery', ...CRIT], [['ViridescentVenerer']]),
   Xiao: build(
@@ -460,9 +464,13 @@ const REST: Record<string, GenshinRecommendation> = {
     furina,
     member('Xianyun', 'ViridescentVenerer'),
   ),
-  Sucrose: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
-  KaedeharaKazuha: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer']]),
-  Sayu: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer']]),
+  Sucrose: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer'], ['ScrollOfTheHeroOfCinderCity']]),
+  KaedeharaKazuha: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer'], [
+    'ScrollOfTheHeroOfCinderCity',
+  ]]),
+  Sayu: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer'], [
+    'ScrollOfTheHeroOfCinderCity',
+  ]]),
   ShikanoinHeizou: build(['atkPct', 'elementalMastery'], ['anemoDmg'], CRIT, [['ViridescentVenerer'], ['GoldenTroupe']]),
   Wanderer: build(
     ['atkPct'],
@@ -480,7 +488,9 @@ const REST: Record<string, GenshinRecommendation> = {
   Xianyun: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct', 'healingBonus'], [['ViridescentVenerer'], ['NoblesseOblige']]),
   Chasca: build(['atkPct'], ['anemoDmg', 'atkPct'], CRIT, [['ObsidianCodex']], bennett, furina, member('Ororon')),
   LanYan: build(['atkPct', 'energyRecharge'], ['atkPct'], ['atkPct'], [['ViridescentVenerer'], ['TenacityOfTheMillelith']]),
-  Ifa: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer']]),
+  Ifa: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', 'healingBonus'], [['ViridescentVenerer'], [
+    'ScrollOfTheHeroOfCinderCity',
+  ]]),
   Vesna: build(['atkPct'], ['elementalMastery', 'atkPct', 'anemoDmg'], CRIT, [['ScarletProof'], ['ViridescentVenerer'], ['HeartOfTheFurnace']]),
 
   // Dendro

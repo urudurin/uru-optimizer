@@ -80,6 +80,13 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     expect(weights('1121', 'Defense')).toMatchObject({ [ZzzStats.DEF_P]: 1, [ZzzStats.CRIT_RATE]: 0.6, [ZzzStats.CRIT_DMG]: 0.6 })
   })
 
+  it('Genshin supports with one main set have Scroll as a second choice', () => {
+    for (const id of ['Bennett', 'KaedeharaKazuha', 'Sucrose', 'Sayu', 'TravelerAnemo', 'Ifa']) {
+      expect(GENSHIN_RECOMMENDATIONS[id].sets.map((s) => s[0]), id)
+        .toEqual([id === 'Bennett' ? 'NoblesseOblige' : 'ViridescentVenerer', 'ScrollOfTheHeroOfCinderCity'])
+    }
+  })
+
   it('Sandrone is compared with Disenchantment, not Epochal Advent (the user)', () => {
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets[0]).toEqual(['DisenchantmentInDeepShadow'])
     expect(GENSHIN_RECOMMENDATIONS.Sandrone.sets.flat()).not.toContain('EpochalAdvent')

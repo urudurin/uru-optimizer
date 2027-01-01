@@ -14,6 +14,7 @@ import {
 import {
   BuildRating,
   DPS_SCORE_LABEL,
+  EmptySlots,
 } from 'lib/games/shared/ui/BuildRating'
 import { CharacterMenu } from 'lib/games/shared/ui/CharacterMenu'
 import {
@@ -47,6 +48,8 @@ export type CharacterKind<Owner, Piece extends { id: string }> = {
   isSupport: (owner: Owner) => boolean,
   // What a support's gear gives the team (shared/supportScore.ts); undefined when none of it depends on their stats
   supportScore: (owner: Owner, worn: Piece[]) => SupportScore | undefined,
+  // The slots a DPS score still needs filled, e.g. 'slot 1' or 'goblet'. Left out where any gear gets a score (WuWa)
+  emptySlots?: (owner: Owner, worn: Piece[]) => string[],
   // The Scoring weights window: the substats in the game's order, and the weights now and by default
   scoring: (owner: Owner) => { stats: GearOption[], current: Record<string, number>, defaults: Record<string, number> },
   // The store's verbs (shared/gearStore.ts) and Equip
@@ -123,5 +126,12 @@ export function CharacterBuildRating<Owner, Piece extends { id: string }>({ kind
   const dpsScore = kind.isSupport(owner) || !kind.hasWeapon(owner)
     ? undefined
     : rememberedDamageScore(kind.game, kind.characterId(owner), worn.map((piece) => piece.id))
-  return <BuildRating score={dpsScore ?? kind.buildScore(owner, worn)} label={dpsScore ? DPS_SCORE_LABEL : kind.buildScoreLabel} />
+  // Without a piece at all the card already says so
+  const empty = worn.length > 0 ? kind.emptySlots?.(owner, worn) ?? [] : []
+  return (
+    <>
+      <BuildRating score={dpsScore ?? kind.buildScore(owner, worn)} label={dpsScore ? DPS_SCORE_LABEL : kind.buildScoreLabel} />
+      {empty.length > 0 && <EmptySlots slots={empty} gearNoun={kind.gearNoun} />}
+    </>
+  )
 }

@@ -15,11 +15,13 @@ import { useMemo } from 'react'
 const RANK_RARITY: Record<string, number> = { S: 5, A: 4, B: 3 }
 const RANK_ORDER = ['S', 'A', 'B']
 
-export function ZzzAgentSelect({ images, value, onChange, label }: {
+export function ZzzAgentSelect({ images, value, onChange, label, onClose }: {
   images: ZzzImages,
   value: string,
   onChange: (agentId: string) => void,
   label?: string,
+  // Only the window, see CardSelect
+  onClose?: () => void,
 }) {
   const options = useMemo<CardOption[]>(() =>
     Object.values(AGENTS)
@@ -44,6 +46,7 @@ export function ZzzAgentSelect({ images, value, onChange, label }: {
       options={options}
       filters={filters}
       onChange={(id) => id && onChange(id)}
+      onClose={onClose}
     />
   )
 }

@@ -22,12 +22,14 @@ import { useMemo } from 'react'
 
 const WEAPON_ORDER = Object.values(WEAPON_TYPES)
 
-export function WuwaCharacterSelect({ characters, art, value, onChange, label }: {
+export function WuwaCharacterSelect({ characters, art, value, onChange, label, onClose }: {
   characters: CharacterState[],
   art: Record<string, ResonatorArt>,
   value: string,
   onChange: (charId: string) => void,
   label?: string,
+  // Only the window, see CardSelect
+  onClose?: () => void,
 }) {
   const options = useMemo<CardOption[]>(() =>
     characters.map((c) => {
@@ -50,6 +52,7 @@ export function WuwaCharacterSelect({ characters, art, value, onChange, label }:
       options={options}
       filters={filters}
       onChange={(id) => id && onChange(id)}
+      onClose={onClose}
     />
   )
 }

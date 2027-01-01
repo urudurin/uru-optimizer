@@ -44,7 +44,7 @@ const STEPS: GuideStep[] = [
   {
     title: 'Compare',
     text:
-      'Benchmarks shows the builds a DPS score compares with. Teams keeps teams and scores each member with the others. Showcase (Genshin, ZZZ) looks up any UID without saving it.',
+      'Benchmarks shows the builds a DPS score compares with. Teams shows the cards of a team side by side, scores them together and saves teams. Showcase (Genshin, ZZZ) looks up any UID without saving it.',
   },
   {
     title: 'Your own presets',

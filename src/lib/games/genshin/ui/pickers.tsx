@@ -24,12 +24,14 @@ const WEAPON_ORDER = ['Sword', 'Claymore', 'Polearm', 'Bow', 'Catalyst']
 // Enka keys every Traveler as one character
 const baseId = (id: string) => (id.startsWith('Traveler') ? 'Traveler' : id)
 
-export function GenshinCharacterSelect({ characters, images, value, onChange, label }: {
+export function GenshinCharacterSelect({ characters, images, value, onChange, label, onClose }: {
   characters: GenshinCharacter[],
   images: GenshinImages,
   value: string,
   onChange: (id: string) => void,
   label?: string,
+  // Only the window, see CardSelect
+  onClose?: () => void,
 }) {
   const options = useMemo<CardOption[]>(() =>
     characters.map((c) => {
@@ -55,6 +57,7 @@ export function GenshinCharacterSelect({ characters, images, value, onChange, la
       options={options}
       filters={filters}
       onChange={(id) => id && onChange(id)}
+      onClose={onClose}
     />
   )
 }
