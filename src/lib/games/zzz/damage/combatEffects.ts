@@ -223,6 +223,12 @@ export const JANE_FLINCH_TICKS = JANE_FLINCH_SECONDS * 7.5
 // Lucy's Cheer On!: percent of her initial ATK plus a flat part, by EX Special level (her squad's is in team/buffs.ts)
 export const lucyCheerOn = (special: number): AtkShare => ({ share: 0.13 + 0.008 * special, flat: 40 + 4 * special, max: 600 })
 
+// What Hugo's Totalize adds to the skill that sets it off: both on a stunned enemy, from Mindscape 6 his EX Special on any
+const hugoTotalize = ({ enemyStunned, mindscape }: ZzzCombatContext, value: number) => ({
+  exSpecial: enemyStunned || mindscape >= 6 ? value : 0,
+  ult: enemyStunned ? value : 0,
+})
+
 const YIXUAN_LIGHTNING = 'PerfectAssistLightning:0'
 const YIXUAN_OWN_HITS = agentHits('1371').map(hitKey).filter((key) => key !== YIXUAN_LIGHTNING)
 
@@ -726,8 +732,14 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
   ],
   // Norma: in-game text at Core Skill level 7 (the user's screenshots, Oct 30 2026); GO's sheet is a placeholder. Not
-  // counted: her ATK from Sheer Force (she's a Stun agent, our stats give her none) and Preheated Chamber
+  // counted: Preheated Chamber. She has no Sheer Force of her own (her stat screen), only what the squad gives her (Lucia, Pan Yinhu)
   '1571': [
+    {
+      id: 'norma-core-sheer-atk',
+      label: 'Core Skill: ATK +1.25 per Sheer Force from her squad (up to 1,200)',
+      stats: () => [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'sheerForce', above: 0, per: 1.25, max: 1200 } }],
+      confidence: 'confirmed',
+    },
     {
       id: 'norma-core-crit-dmg',
       label: 'Core Skill: CRIT DMG +1.7% per 1% CRIT Rate above 50% (up to 85%)',
@@ -1241,17 +1253,17 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1011': [
     {
       id: 'anby-m2-basic',
-      label: 'Mindscape 2: Basic Attack DMG +30% against a stunned enemy (the Enemy card\'s Stunned switch)',
+      label: 'Mindscape 2: Thunderbolt DMG +30% against a stunned enemy (the Enemy card\'s Stunned switch)',
       minMindscape: 2,
-      kinds: ({ enemyStunned }) => ({ basic: enemyStunned ? 30 : 0 }),
+      skills: ({ enemyStunned }) => ({ BasicAttackThunderbolt: enemyStunned ? 30 : 0 }),
       confidence: 'sourced',
     },
     {
       id: 'anby-m6-charge',
-      label: 'Mindscape 6: Basic Attack and EX Special DMG +45% after spending a charge',
+      label: 'Mindscape 6: Basic and Dash Attack DMG +45%, each hit spending a Charge (8 per EX Special)',
       minMindscape: 6,
       toggle: { kind: 'switch', label: 'Charge spent' },
-      kinds: () => ({ basic: 45, exSpecial: 45 }),
+      kinds: () => ({ basic: 45, dash: 45 }),
       confidence: 'sourced',
     },
   ],
@@ -1826,25 +1838,26 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     {
       id: 'hugo-ability',
       byAbility: true,
-      label: 'Additional Ability: Chain Attack DMG +15% (+35% more against normal enemies); EX Special and Ultimate DMG +40% against a stunned enemy',
+      label:
+        'Additional Ability: Chain Attack DMG +15% (+35% more against normal enemies); EX Special and Ultimate DMG +40% when they set off Totalize (on a stunned enemy)',
       toggle: { kind: 'switch', label: 'Squad qualifies' },
-      kinds: ({ enemyStunned }) => ({ chain: 15, exSpecial: enemyStunned ? 40 : 0, ult: enemyStunned ? 40 : 0 }),
+      kinds: (context) => ({ chain: 15, ...hugoTotalize(context, 40) }),
       confidence: 'sourced',
     },
     {
       id: 'hugo-m1',
-      label: 'Mindscape 1: EX Special and Ultimate CRIT Rate +12% and CRIT DMG +30% against a stunned enemy',
+      label: 'Mindscape 1: EX Special and Ultimate CRIT Rate +12% and CRIT DMG +30% when they set off Totalize',
       minMindscape: 1,
       toggle: { kind: 'switch', label: 'Dark Abyss Reverb' },
-      kindCritRate: ({ enemyStunned }) => ({ exSpecial: enemyStunned ? 12 : 0, ult: enemyStunned ? 12 : 0 }),
-      kindCritDmg: ({ enemyStunned }) => ({ exSpecial: enemyStunned ? 30 : 0, ult: enemyStunned ? 30 : 0 }),
+      kindCritRate: (context) => hugoTotalize(context, 12),
+      kindCritDmg: (context) => hugoTotalize(context, 30),
       confidence: 'sourced',
     },
     {
       id: 'hugo-m2',
-      label: 'Mindscape 2: EX Special and Ultimate ignore 15% of a stunned enemy\'s DEF',
+      label: 'Mindscape 2: EX Special and Ultimate ignore 15% of DEF when they set off Totalize',
       minMindscape: 2,
-      kindDefIgnore: ({ enemyStunned }) => ({ exSpecial: enemyStunned ? 15 : 0, ult: enemyStunned ? 15 : 0 }),
+      kindDefIgnore: (context) => hugoTotalize(context, 15),
       confidence: 'sourced',
     },
     {
@@ -1857,14 +1870,14 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'hugo-m6',
-      label: 'Mindscape 6: EX Special and Ultimate DMG +60% against a stunned enemy',
+      label: 'Mindscape 6: EX Special and Ultimate DMG +60% when they set off Totalize',
       minMindscape: 6,
-      kinds: ({ enemyStunned }) => ({ exSpecial: enemyStunned ? 60 : 0, ult: enemyStunned ? 60 : 0 }),
+      kinds: (context) => hugoTotalize(context, 60),
       confidence: 'sourced',
     },
     {
       id: 'hugo-m6-unstunned',
-      label: 'Mindscape 6: the last hit of his EX Special gets +1,000% of ATK on an enemy that isn\'t stunned',
+      label: 'Mindscape 6: his EX Special sets off Totalize on an enemy that isn\'t stunned too, +1,000% of ATK on its last hit',
       minMindscape: 6,
       hitAdd: ({ enemyStunned }): HitScoped => (enemyStunned ? {} : { 'EXSpecialAttackSoulHunterPunishment:1': 1000 }),
       confidence: 'sourced',
@@ -2041,9 +2054,9 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'lycaon-m6',
-      label: 'Mindscape 6: DMG +10% per charged hit (up to 3)',
+      label: 'Mindscape 6: DMG +10% per charged hit (up to 5)',
       minMindscape: 6,
-      toggle: { kind: 'stacks', label: 'Charged hits', max: 3 },
+      toggle: { kind: 'stacks', label: 'Charged hits', max: 5 },
       stats: ({ setting }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 * Number(setting) }],
       confidence: 'sourced',
     },
@@ -2126,6 +2139,16 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
   ],
   // Piper
+  // Seth's own Shield of Firm Resolve; the squad's is in team/buffs.ts
+  '1271': [
+    {
+      id: 'seth-core',
+      label: 'Core Skill: Anomaly Proficiency +100 with his own shield',
+      toggle: { kind: 'switch', label: 'Shielded' },
+      stats: ({ core }) => [{ stat: ZzzStats.ANOMALY_PROFICIENCY, value: [50, 62, 75, 85, 90, 95, 100][core] }],
+      confidence: 'sourced',
+    },
+  ],
   '1281': [
     {
       id: 'piper-ability',
@@ -2137,10 +2160,13 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     },
     {
       id: 'piper-m2',
-      label: 'Mindscape 2: Physical DMG +10%, +1% per Power (up to 20, 30 at Mindscape 1)',
+      label: 'Mindscape 2: One Trillion Tons, Really Heavy and Ultimate DMG +10%, +1% per Power (up to 20, 30 at Mindscape 1)',
       minMindscape: 2,
       toggle: { kind: 'stacks', label: 'Power', max: 30 },
-      stats: ({ setting, mindscape }) => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 + Math.min(Number(setting), mindscape >= 1 ? 30 : 20) }],
+      skills: ({ setting, mindscape }) => {
+        const value = 10 + Math.min(Number(setting), mindscape >= 1 ? 30 : 20)
+        return { SpecialAttackOneTrillionTons: value, EXSpecialAttackReallyHeavy: value, UltimateHoldOnTight: value }
+      },
       confidence: 'sourced',
     },
   ],

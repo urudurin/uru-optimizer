@@ -672,10 +672,10 @@ const CORE_AGENT_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
     {
       id: 'dialyn-dmg',
-      label: 'Additional Ability: squad DMG +40% with Overwhelmingly Positive, with an Attack or Rupture agent (+15% with Malicious Complaint at Mindscape 2)',
+      label: 'Additional Ability: squad DMG +40% with Overwhelmingly Positive, with an Attack or Rupture agent',
       stat: ZzzStats.ELEMENT_DMG,
       toggle: { kind: 'switch', label: 'Overwhelmingly Positive' },
-      value: (c) => (switchOn(c) ? (dialynQualifies(c) ? 40 : 0) + (c.giver.mindscape >= 2 ? 15 : 0) : 0),
+      value: (c) => (switchOn(c) && dialynQualifies(c) ? 40 : 0),
       blockedBy: needsDialyn,
       confidence: 'sourced',
     },
@@ -1500,6 +1500,7 @@ const mindscapeBuff = (id: string, level: number, label: string, toggle: string 
 }
 
 const MINDSCAPE_BUFFS: Record<string, ZzzTeamBuff[]> = {
+  '1481': [mindscapeBuff('dialyn', 2, 'DMG +15% against an enemy with Malicious Complaint', 'Malicious Complaint', 15, { stat: ZzzStats.ELEMENT_DMG })],
   '1311': [mindscapeBuff('astra-daze', 4, 'a Stun agent\'s Quick Assist Daze +50% in Idyllic Cadenza', 'Idyllic Cadenza', 50, {
     stat: 'daze',
     dazeHits: ['quickAssist'],

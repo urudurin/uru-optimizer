@@ -207,10 +207,19 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1061': [
     at('corin', 2, 'the enemy\'s Physical RES -0.5% per hit (up to 20)', { toggle: stacks('Hits', 20), resIgnore: ({ setting }) => 0.5 * Number(setting) }),
-    at('corin', 6, 'her EX Special\'s detonation deals 3% of ATK more per Charge (up to 40)', {
-      toggle: stacks('Charge', 40, 20),
-      hitAdd: ({ setting }) => ({ 'EXSpecialAttackSkirtAlert:2': 3 * Number(setting) }),
-    }),
+    at(
+      'corin',
+      6,
+      'the chainsaw detonation of her Special, EX Special, Dodge Counter, Quick Assist and Assist Follow-Up deals 3% of ATK more per Charge (up to 40)',
+      {
+        toggle: stacks('Charge', 40, 20),
+        hitAdd: ({ setting }) =>
+          Object.fromEntries(
+            ['SpecialAttackCleanSweep:2', 'EXSpecialAttackSkirtAlert:2', 'DodgeCounterNope:0', 'QuickAssistEmergencyMeasures:0', 'AssistFollowUpQuickSweep:0']
+              .map((key) => [key, 3 * Number(setting)]),
+          ),
+      },
+    ),
   ],
   '1081': [
     at('billy', 4, 'EX Special CRIT Rate +32% up close', { toggle: sw('Up close'), kindCritRate: () => ({ exSpecial: 32 }) }),
@@ -252,7 +261,16 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       stats: () => [{ stat: ZzzStats.CRIT_RATE, value: 10 }],
     }),
     at('pulchra', 2, 'ATK +10% in Hunter\'s Gait', { toggle: sw('Hunter\'s Gait'), stats: () => [{ stat: ZzzStats.ATK_P, value: 10 }] }),
-    at('pulchra', 6, 'Nightmare Shadow DMG +15%', { skills: () => ({ SpecialAttackRendingClawNightmareShadow: 15 }) }, 'shadow'),
+    at('pulchra', 6, 'Nightmare Shadow DMG +15%, and it repeats 2 more times', {
+      skills: () => ({ SpecialAttackRendingClawNightmareShadow: 15 }),
+      // For each one in the rotation: each ends in one Finishing Move
+      extraHits: () => ({
+        key: 'SpecialAttackRendingClawNightmareShadow:0',
+        count: 2,
+        needs: ['SpecialAttackRendingClawNightmareShadow:1'],
+        each: true,
+      }),
+    }, 'shadow'),
     // The Binding Trap's 30% reaches all her damage, so it moves from the Aftershocks to every hit
     at('pulchra', 6, 'the Binding Trap\'s 30% counts for every hit', {
       byAbility: true,

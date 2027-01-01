@@ -543,7 +543,7 @@ describe('ZZZ damage', () => {
     const kit = resolveZzzCombat('1571', 0, {})
     expect(kit.stunBonus).toBe(30)
     expect(resolveZzzCombat('1571', 0, { 'norma-ability-tech-divide': 4 }).stunBonus).toBe(12)
-    const critDmg = kit.statEffects.find((e) => e.fromStat)!
+    const critDmg = kit.statEffects.find((e) => e.fromStat?.stat === 'critRate')!
     expect(metThresholds({ ...stats, critRate: 70 }, [critDmg])[0].value).toBeCloseTo(34, 6)
     expect(metThresholds({ ...stats, critRate: 100 }, [critDmg])[0].value).toBe(85)
     expect(metThresholds({ ...stats, critRate: 40 }, [critDmg])[0].value).toBe(0)

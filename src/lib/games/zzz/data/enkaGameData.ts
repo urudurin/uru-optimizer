@@ -72,6 +72,7 @@ const BASE_DEF = 13101
 // Sunbringer's and Claret's Core Skill, not in the store. Their stat screens count it (the user's screenshots, Dec 31 2026)
 const CRIT_RATE_FROM_CRIT_DMG: Record<string, number> = { '1601': 0.35, '1611': 0.35 }
 
+const NORMA_ID = '1571'
 const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1, '1531': 0.1 }
 
 export function agentFromEnka(id: string, entry: AvatarEntry, name: string): AgentData {
@@ -89,6 +90,8 @@ export function agentFromEnka(id: string, entry: AvatarEntry, name: string): Age
     // Rupture agents' Sheer Force from HP is a Core Passive, not in the store: 0.1 per HP for Banyue, Manato and Yidhari
     // (genshin-optimizer's core_hpSheerForce), none known for the rest
     ...(specialty === 'Rupture' ? { sheerForce: { fromAtk: 0.3, fromHp: HP_SHEER_FORCE[id] ?? 0 } } : {}),
+    // Norma has none of her own, but turns what the squad gives her into ATK
+    ...(id === NORMA_ID ? { sheerForce: { fromAtk: 0, fromHp: 0 } } : {}),
     ...(laceration ? { lacerationDmg: laceration / 100 } : {}),
     ...(CRIT_RATE_FROM_CRIT_DMG[id] ? { critRateFromCritDmg: CRIT_RATE_FROM_CRIT_DMG[id] } : {}),
     ...(refill ? { autoRefill: refill / 100 } : {}),
