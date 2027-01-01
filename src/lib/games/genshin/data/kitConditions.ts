@@ -5,8 +5,12 @@ import type { GenshinCharacter } from 'lib/games/genshin/types'
 // for a condition that never comes up; the toggle still sets it by hand. Kit texts: genshin-optimizer's locale files (MIT,
 // Copyright (c) 2020 frzyc; read Jan 1 2027). How often HP changes is our own estimate
 
-// Times a character changes their own HP within a stack's time. Hu Tao's Skill takes it once; the rest keep losing or regaining it
+// Times a character changes their own HP within a stack's time. Hu Tao's Skill takes it once. The Bond of Life users heal
+// themselves: Arlecchino's Burst and Clorinde's Impale the Night by their Bond, Sigewinne when her Bubblebalm ends. That counts
+// once, since HP that is already full doesn't change. The rest keep losing or regaining it
 const OWN_HP_CHANGES: Record<string, number> = {
+  Arlecchino: 1,
+  Clorinde: 1,
   Furina: 4,
   Gaming: 4,
   HuTao: 1,
@@ -14,6 +18,7 @@ const OWN_HP_CHANGES: Record<string, number> = {
   Lynette: 4,
   Lyney: 4,
   Neuvillette: 4,
+  Sigewinne: 1,
   TravelerHydro: 4,
   Wriothesley: 4,
   Xiao: 4,
@@ -30,8 +35,9 @@ export const othersHpChange = (most: number) => (character: GenshinCharacter, pa
   return hasFurina(party) ? most : Math.min(most, Math.max(...mates.map(({ id }) => OWN_HP_CHANGES[id] ?? 0)))
 }
 
-// Whose kit keeps gaining and clearing a Bond of Life, and weapons that give one
-export const BOND_OF_LIFE = new Set(['Arlecchino', 'Clorinde'])
+// Times a character's own Bond of Life changes within a stack's time (6s), and weapons that give one. Sigewinne's comes from the
+// two Sourcewater Droplets of her Skill; the other two keep gaining and spending theirs
+export const BOND_CHANGES: Record<string, number> = { Arlecchino: 3, Clorinde: 3, Sigewinne: 2 }
 export const BOND_WEAPONS = new Set(['CrimsonMoonsSemblance', 'FinaleOfTheDeep', 'FlowingPurity'])
 // No Energy to spend, and always at 0
 export const NO_ENERGY = new Set(['Mavuika', 'Skirk'])

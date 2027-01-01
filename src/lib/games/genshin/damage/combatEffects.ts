@@ -14,7 +14,7 @@ import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
 import { MORE_WEAPON_EFFECTS } from 'lib/games/genshin/damage/weaponEffects'
 import { healing } from 'lib/games/genshin/data/healers'
 import {
-  BOND_OF_LIFE,
+  BOND_CHANGES,
   BOND_WEAPONS,
   ELEMENTAL_SWORDS,
   hpChanges,
@@ -610,7 +610,7 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
       label: 'Stacks',
       max: 3,
       // A weapon gives one Bond of Life now and then
-      start: ({ id, weapon }, party) => party && (BOND_OF_LIFE.has(id) ? 3 : BOND_WEAPONS.has(weapon?.id ?? '') ? 1 : 0),
+      start: ({ id, weapon }, party) => party && (BOND_CHANGES[id] ?? (BOND_WEAPONS.has(weapon?.id ?? '') ? 1 : 0)),
     },
     premod: ({ setting }) => ({ allDmg: 18 * stacks(setting) }),
     confidence: 'sourced',

@@ -8,6 +8,7 @@ import type { SpecialKind } from 'lib/games/genshin/damage/damage'
 import { BURST_ENERGY_COST } from 'lib/games/genshin/damage/kitScalings'
 import { healing } from 'lib/games/genshin/data/healers'
 import {
+  BOND_CHANGES,
   hpChanges,
   othersHpChange,
 } from 'lib/games/genshin/data/kitConditions'
@@ -217,7 +218,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
       'DMG +16% each time a Bond of Life grows, up to 3',
       3,
       { allDmg: 16 },
-      ({ id }) => (['Clorinde', 'Arlecchino'].includes(id) ? 3 : 0),
+      ({ id }) => BOND_CHANGES[id] ?? 0,
     ),
   ],
   Azurelight: [
@@ -506,7 +507,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     {
       ...perStack('silvershower', 'Max HP +12/24/40% at 1/2/3 stacks (Skill, a Bond of Life, healing); at 3, Burst CRIT Rate +28%', 3, {}, (character) =>
         // Her droplets give her the Bond
-        1 + (character.id === 'Sigewinne' ? 1 : 0) + (healing(character) ? 1 : 0)),
+        1 + (BOND_CHANGES[character.id] ? 1 : 0) + (healing(character) ? 1 : 0)),
       premod: (c) => ({ hpPct: at([0, 12, 24, 40][count(c)] ?? 0, c.refinement) }),
       hits: (c) => (count(c) >= 3 ? [{ categories: ['burst'], critRate: at(28, c.refinement) }] : []),
     },

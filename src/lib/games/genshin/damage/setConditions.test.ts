@@ -68,7 +68,9 @@ describe('4-piece conditions', () => {
     expect(['Neuvillette', 'HuTao', 'Ganyu'].map((id) => start('MarechausseeHunter', id))).toEqual([3, 1, 0])
     // Furina drains everyone
     expect(start('MarechausseeHunter', 'Ganyu', ['Furina'])).toBe(3)
-    expect([start('FragmentOfHarmonicWhimsy', 'Clorinde'), start('FragmentOfHarmonicWhimsy', 'Diluc')]).toEqual([3, 0])
+    expect(['Arlecchino', 'Clorinde', 'Sigewinne', 'Diluc'].map((id) => start('FragmentOfHarmonicWhimsy', id))).toEqual([3, 3, 2, 0])
+    // Healed by their Bond of Life, or after it
+    expect(['Arlecchino', 'Clorinde', 'Sigewinne'].map((id) => start('MarechausseeHunter', id))).toEqual([1, 1, 1])
     expect([start('ObsidianCodex', 'Mualani'), start('ObsidianCodex', 'Diluc')]).toEqual([true, false])
     expect([start('ADayCarvedFromRisingWinds', 'Klee'), start('ADayCarvedFromRisingWinds', 'Diluc')]).toEqual([2, 1])
     expect([start('ShimenawasReminiscence', 'HuTao'), start('ShimenawasReminiscence', 'Mavuika')]).toEqual([true, false])
