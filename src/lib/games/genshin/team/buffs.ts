@@ -1812,6 +1812,10 @@ const GLEAMING_MOON: BuffToggle = {
   startWith: ({ moonsign, gleamingMoon = [] }) => (moonsign > 0 ? gleamingMoon.length : 0),
 }
 
+// Only an Anemo character can Swirl, and only a Geo one in the party makes Crystallize shards to pick up
+const cantSwirl = ({ giver }: BuffContext) => (giver.element && giver.element !== 'Anemo' ? `${giver.name} can't Swirl` : undefined)
+const noShards = ({ elements }: BuffContext) => (elements.includes('Geo') ? undefined : 'Needs a Geo character in the party')
+
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
   // The wearer's element +20% for the party; with 2 Hexerei members +40%, for the element on the field too
   CelestialGift: [
@@ -1904,7 +1908,8 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: ({ setting }) => (typeof setting === 'string' && SWIRL_ELEMENTS.includes(setting as Element) ? `resShred:${setting as Element}` : undefined),
-      value: () => 40,
+      value: (context) => (cantSwirl(context) ? 0 : 40),
+      blockedBy: cantSwirl,
       toggle: { kind: 'element', label: 'Swirled element', options: SWIRL_ELEMENTS },
       nonStacking: 'vv-4pc',
       confidence: 'sourced',
@@ -1987,7 +1992,8 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
       target: 'team',
       stage: 'premod',
       stat: ({ setting }) => (typeof setting === 'string' && SWIRL_ELEMENTS.includes(setting as Element) ? ELEMENT_DMG_STAT[setting as Element] : undefined),
-      value: () => 35,
+      value: (context) => (noShards(context) ? 0 : 35),
+      blockedBy: noShards,
       toggle: { kind: 'element', label: 'Crystallized element', options: SWIRL_ELEMENTS },
       nonStacking: 'petra',
       confidence: 'sourced',

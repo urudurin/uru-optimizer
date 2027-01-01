@@ -141,7 +141,7 @@ describe('pinned scores', () => {
         "HuTao": 73.7,
         "Neuvillette": 63.5,
         "Xiangling": 109.7,
-        "version": 66,
+        "version": 67,
       }
     `)
   })

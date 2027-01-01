@@ -136,6 +136,30 @@ describe('team buffs', () => {
     expect(Object.keys({ ...result.premod, ...result.total }).some((stat) => stat.includes('Shred'))).toBe(false)
   })
 
+  it('counts Viridescent Venerer only on an Anemo wearer, and Archaic Petra only with a Geo character in the party', () => {
+    const zhongli = character('Zhongli', { element: 'Geo' })
+    const ningguang = character('Ningguang', { element: 'Geo' })
+    const wears = (receiver: GenshinCharacter, mates: GenshinCharacter[], owner: string, fourPiece: string) => {
+      const result = teamBuffsFor(receiver, setup(mates.map((c) => c.id), { overrides: { [owner]: { fourPiece } } }), {
+        characters: [receiver, ...mates],
+        artifacts: [],
+      })
+      return { ...result, set: result.applied.find((a) => ['vv-4pc-shred', 'petra-4pc'].includes(a.buff.id))! }
+    }
+    expect(wears(xiangling, [sucrose], 'Sucrose', 'ViridescentVenerer').debuffs.resShred.Pyro).toBe(40)
+    const vv = wears(xiangling, [bennett, sucrose], 'Bennett', 'ViridescentVenerer')
+    expect(vv.debuffs.resShred.Pyro).toBeUndefined()
+    expect(vv.set).toMatchObject({ counted: false, reason: 'Bennett can\'t Swirl' })
+
+    expect(wears(xiangling, [zhongli], 'Zhongli', 'ArchaicPetra').premod.pyroDmg).toBe(35)
+    // Whoever is Geo, the wearer picks the shard up
+    expect(wears(xiangling, [furina, zhongli], 'Furina', 'ArchaicPetra').premod.pyroDmg).toBe(35)
+    expect(wears(ningguang, [furina], 'Furina', 'ArchaicPetra').set.counted).toBe(true)
+    const petra = wears(xiangling, [furina], 'Furina', 'ArchaicPetra')
+    expect(petra.premod.pyroDmg).toBeUndefined()
+    expect(petra.set).toMatchObject({ counted: false, reason: 'Needs a Geo character in the party' })
+  })
+
   it('gives the party Silken Moon\'s Serenade\'s Elemental Mastery and Lunar Reaction DMG, and Night of the Sky\'s once with it', () => {
     const flins = character('Flins', { element: 'Electro' })
     const wearing4 = (owner: string, setId: string): Artifact[] =>
