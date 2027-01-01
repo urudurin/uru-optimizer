@@ -60,6 +60,21 @@ describe('ZZZ default rotations', () => {
     expect(miyabi['BasicAttackShimotsuki:0']).toBeUndefined()
   })
 
+  it('count what supports do off the field, and only one version of a skill', () => {
+    const counts = (id: string) => defaultRotation(id).counts
+    // Astra Yao: three Tone Clusters for each Tremolo
+    expect(counts('1311')['Chord:1']).toBe(3 * counts('1311')['Chord:0'])
+    // Yuzuha: a Sugarburst Sparkles - Max for each Hard Candy Shot
+    expect(counts('1411')['BasicAttackSugarburstSparklesMax:0']).toBe(counts('1411')['BasicAttackHardCandyShot:0'])
+    // Robin: 20 Starglow an Aftershock, 120 for her Entry Skill
+    const robin = counts('1661')
+    expect(20 * (robin['SpecialAttackSongsInHarmony:0'] + robin['EXSpecialAttackSeismicChorus:0'])).toBe(120 * robin['EntrySkillMomentOfStarglow:0'])
+    // Seth charges his EX Special, Nicole taps hers, Caesar's counter is the blocked one
+    expect(counts('1271')['EXSpecialAttackThunderShieldRushHighVoltage:0']).toBeUndefined()
+    expect(counts('1031')['EXSpecialAttackStuffedSugarcoatedBullet:3']).toBeUndefined()
+    expect(counts('1071')['EXSpecialAttackParryCounter:0']).toBeUndefined()
+  })
+
   it('make Phoenix\'s Disorder a Vortex next to a Wind squadmate', () => {
     expect(defaultRotation('1641').counts['anomaly:disorder']).toBe(1)
     expect(defaultRotation('1641', 'Fire', ['Electric']).counts['anomaly:disorder']).toBe(1)

@@ -1,4 +1,4 @@
-// Default rotations for damage dealers and Stun agents (Dec 30 2026): our own estimates from the skill text, about 25 seconds on one enemy
+// Default rotations (Dec 30 2026, Support and Defense agents Dec 31): our own estimates from the skill text, about 25 seconds on one enemy
 // with one Chain Attack window and one Ultimate, unverified. Only one of two lines that exclude each other (charge levels,
 // Evelyn's two Ultimates). Anomaly agents count two of their own anomalies and one Disorder, more for those whose kit sets
 // off extra ones. Vivian's and Aria's Ablooms are on their own Corruption.
@@ -441,5 +441,118 @@ export const DEFAULT_ROTATIONS: Record<string, Record<string, number>> = {
     'EyeOfTheStorm:2': 1,
     'ChainAttackGaleBurialGreatHammer': 1,
     'UltimateRequiemForTheNightBurial': 1,
+  },
+
+  // Support and Defense agents (Dec 31 2026, unverified): what they do in the same 25 seconds while a squadmate has most of the
+  // field, for their own rotation damage. Their support score, for what they give the squad, doesn't use it. Two EX Specials
+  // unless it says otherwise, which is a guess. No Assist Follow-Ups, and their own anomalies aren't counted
+  // Nicole: tapped EX Specials (the Bombard and its Energy Field), then one string of the bullets they reload
+  '1031': {
+    'BasicAttackDoAsIPlease': 1,
+    'EXSpecialAttackStuffedSugarcoatedBullet:1': 2,
+    'EXSpecialAttackStuffedSugarcoatedBullet:2': 2,
+    'ChainAttackEtherShellacking': 1,
+    'UltimateEtherGrenade': 1,
+  },
+  // Caesar: one Parry Counter with a Perfect Block, whose Overpowered Shield Bash is free
+  '1071': {
+    'EXSpecialAttackParryCounter:2': 1,
+    'EXSpecialAttackOverpoweredShieldBash:0': 1,
+    'ChainAttackRoadRageSlam': 1,
+    'UltimateSavageSmash': 1,
+  },
+  // Ben: one EX Special that blocks (like the Block Counter his Mindscape 2 counts) and one that doesn't, each with its follow-up
+  '1121': {
+    BasicAttackDebtReconciliation: 1,
+    EXSpecialAttackCashflowCounter: 1,
+    ChainAttackSignedAndSealed: 1,
+    UltimateCompletePayback: 1,
+  },
+  // Soukaku: three Vortexes from two EX Specials and the Chain Attack, three from the Ultimate: a quick Fly the Flag for each, and a
+  // string with the Frosted Banner
+  '1131': {
+    'BasicAttackMakingRiceCakesFrostedBanner': 1,
+    'EXSpecialAttackFanningMosquitoes': 2,
+    'SpecialAttackRally:1': 2,
+    'ChainAttackPuddingSlash': 1,
+    'UltimateJumboPuddingSlash': 1,
+  },
+  // Rina: Drusilla and Anastella attack every 2.5s while she's away, the seventh time with Midnight Cleanup
+  '1211': {
+    BasicAttackMorningCleanup: 3,
+    BasicAttackMidnightCleanup: 1,
+    EXSpecialAttackDimwitDisappearingTrick: 2,
+    ChainAttackCodeOfConduct: 1,
+    UltimateTheQueensAttendants: 1,
+  },
+  // Seth: charged EX Specials, each with the Electrified string its Resolve pays for
+  '1271': {
+    'BasicAttackLightningStrikeElectrified': 2,
+    'EXSpecialAttackThunderShieldRushHighVoltage:1': 2,
+    'ChainAttackFinalJudgment': 1,
+    'UltimateJusticePrevails': 1,
+  },
+  // Astra Yao: three squadmates switch in with a Precise Assist (75 Energy): a Tremolo and three Tone Clusters each, and as much again
+  // from her Additional Ability
+  '1311': {
+    'SpecialAttackWindchimesOaths': 1,
+    'Chord:0': 6,
+    'Chord:1': 18,
+    'ChainAttackTipsyConcerto': 1,
+    'UltimateFantasianSonata': 1,
+  },
+  // Zhao: her Entry Skill from a full Frostbite gauge and one EX Special (her heal is once every 30s), each followed by a charged Final
+  // Verdict
+  '1341': {
+    BasicAttackFinalVerdict: 2,
+    EXSpecialAttackFrostflowTundra: 1,
+    EntrySkillBurstOfFrost: 1,
+    ChainAttackTemporaryAlliance: 1,
+    UltimateBunnyBarrage: 1,
+  },
+  // Yuzuha: Hard Candy Shot every 8s, each with Sugarburst Sparkles - Max, and a Sparkle every second of Sweet Scare (40s)
+  '1411': {
+    BasicAttackHardCandyShot: 3,
+    BasicAttackSugarburstSparkles: 25,
+    BasicAttackSugarburstSparklesMax: 3,
+    EXSpecialAttackCavityAlert: 1,
+    EXSpecialAttackCavityAlertRightNow: 1,
+    ChainAttackPrankAssault: 1,
+    UltimateSurrenderOrSufferTheMischief: 1,
+  },
+  // Pan Yinhu: three Touches of Death from the Break Force of each EX Special
+  '1421': {
+    BasicAttackUnyieldingStrikes: 1,
+    SpecialAttackTouchOfDeath: 2,
+    EXSpecialAttackMountainousPulseStrike: 2,
+    ChainAttackAnointedWithWokSteam: 1,
+    UltimateAFeastFitForAnEmperor: 1,
+  },
+  // Lucia: her 100 Dream Points pay for a Harmony fifth hit after each EX Special and two Aftershocks. The Ultimate's charge before its
+  // strike isn't counted
+  '1451': {
+    'BasicAttackOrbitalCombo:5': 2,
+    'SpecialAttackSymphonyOfTheReaperStorm:2': 2,
+    'EXSpecialAttackSymphonyOfTheReaperDaybreak': 2,
+    'ChainAttackStageOfBrilliance': 1,
+    'UltimateChargeGreatArmor:1': 1,
+  },
+  // Sunna: Bubblegum Barrage, then Special Photography Technique with Bubblegum. Off the field Bubblegum attacks when Cat's Gaze is
+  // gone: four times is a guess, from the 8 Claw Sharpeners of the Ether Veil and the Ultimate
+  '1491': {
+    'BasicAttackNaughtyCatSpotted': 4,
+    'EXSpecialAttackBubblegumBarrage:0': 1,
+    'EXSpecialAttackSpecialPhotographyTechnique': 1,
+    'ChainAttackDontMessWithTheCat': 1,
+    'UltimateSmashItAll': 1,
+  },
+  // Robin: in Backstage Concerto, six Aftershocks of 20 Starglow pay for one Entry Skill: two are Seismic Chorus
+  '1661': {
+    SpecialAttackAllVoicesSingWithMe: 1,
+    SpecialAttackSongsInHarmony: 4,
+    EXSpecialAttackSeismicChorus: 2,
+    ChainAttackBoomingBeat: 1,
+    UltimateStellarConcerto: 1,
+    EntrySkillMomentOfStarglow: 1,
   },
 }

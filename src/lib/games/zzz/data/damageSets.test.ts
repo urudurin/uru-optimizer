@@ -32,8 +32,8 @@ describe('ZZZ damage dealer sets', () => {
     expect(DAMAGE_SETS['1601'].every((set) => set.fourPiece === 'monument-of-the-star')).toBe(true)
   })
 
-  it('cover every damage dealer with a default rotation but Miyabi and Remielle (own presets); Stun agents have squad sets', () => {
-    expect(Object.keys(DEFAULT_ROTATIONS).filter((id) => !DAMAGE_SETS[id] && !SQUAD_SETS[id])).toEqual(['1091', '1581'])
+  it('cover every damage dealer with a default rotation but Miyabi, Sunna and Remielle (own presets); Stun, Support and Defense agents have squad sets', () => {
+    expect(Object.keys(DEFAULT_ROTATIONS).filter((id) => !DAMAGE_SETS[id] && !SQUAD_SETS[id])).toEqual(['1091', '1491', '1581'])
   })
 
   it('Shadow Harmony only for agents whose rotation has Aftershocks or Dash Attacks', () => {

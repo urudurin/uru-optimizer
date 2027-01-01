@@ -73,7 +73,7 @@ import {
 
 const NO_WUWA_OUTRO = 'chisa ciaccona galbrena jinhsi rover-aero rover-spectro yangyang yuanwu'
 const NO_OUTRO_REASON = 'the Outro does nothing for the next Resonator that we count'
-const NO_ZZZ_ROTATION = '1031 1071 1121 1131 1211 1271 1311 1341 1371 1381 1411 1421 1431 1451 1491 1661'
+const NO_ZZZ_ROTATION = '1371 1381 1431'
 const NO_ZZZ_SQUAD = '1031 1071 1121 1131 1151 1211 1271 1311 1341 1411 1421 1451 1491 1661'
 
 type Reasons = Record<string, string>
@@ -185,7 +185,7 @@ describe('ZZZ tables cover every agent', () => {
       hasOwnRotation,
       same(
         NO_ZZZ_ROTATION,
-        'every EX Special and Chain line once: supports, whose score is for what they give the squad, and Yixuan, Soldier 0 - Anby and Ye Shunguang',
+        'every EX Special and Chain line once: Yixuan, Soldier 0 - Anby and Ye Shunguang',
       ),
     )
     expectComplete(
