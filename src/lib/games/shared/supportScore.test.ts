@@ -1,9 +1,10 @@
 import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
-import { isSupport as isGenshinSupport } from 'lib/games/genshin/data/statPriorities'
+import { ratedAsSupport } from 'lib/games/genshin/data/metadata'
 import { SUPPORT_AMOUNTS as GENSHIN_AMOUNTS } from 'lib/games/genshin/data/supportAmounts'
 import { averageRoll } from 'lib/games/genshin/goodKeys'
 import { genshinScoringDefaults } from 'lib/games/genshin/optimizer/damageSetup'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
+import { genshinArtifactWeights } from 'lib/games/genshin/stats/artifactScore'
 import {
   type Artifact,
   ARTIFACT_SLOTS,
@@ -191,6 +192,29 @@ describe('Genshin support scores', () => {
     expect(genshinSupportScore(danica, atk, { ...defaults, onField: true })).toBeUndefined()
   })
 
+  it('rates five more as supports off the field, and never tells them to trade that for CRIT or damage', () => {
+    const builds: [string, GenshinCharacter['element'], GenshinStatKey, GenshinStatKey, string, number | undefined][] = [
+      ['Vodyanitsa', 'Hydro', 'hpPct', 'hydroDmg', 'buffs', 210],
+      ['Illuga', 'Geo', 'elementalMastery', 'geoDmg', 'buffs', 155],
+      // Shields, healing and buffs from their Skills need no Burst
+      ['Zhongli', 'Geo', 'hpPct', 'geoDmg', 'shields', undefined],
+      ['Sigewinne', 'Hydro', 'hpPct', 'hydroDmg', 'buffs and healing', undefined],
+      ['Jean', 'Anemo', 'atkPct', 'anemoDmg', 'healing', 190],
+    ]
+    for (const [id, element, main, damage, measures, need] of builds) {
+      const giver = character(id, element)
+      const settings = genshinScoringDefaults(id)
+      const own = genshinSupportScore(giver, artifacts(['hp', 'atk', main, main, main], main), settings)!
+      expect(own.measures, id).toBe(measures)
+      expect(own.energy?.need, id).toBe(need)
+      for (const mains of [[main, damage, main], [main, main, 'critRate']] as GenshinStatKey[][]) {
+        expect(genshinSupportScore(giver, artifacts(['hp', 'atk', ...mains], main), settings)!.percent, `${id} ${mains.join()}`).toBeLessThan(own.percent)
+      }
+      expect(genshinSupportScore(giver, artifacts(['hp', 'atk', main, main, main], main), { ...settings, onField: true }), id).toBeUndefined()
+      expect(genshinArtifactWeights(giver).critRate, id).toBeUndefined()
+    }
+  })
+
   it('has no score when nothing a support gives grows with their stats', () => {
     expect(genshinSupportScore(character('Gorou', 'Geo'), artifacts(['hp', 'atk', 'defPct', 'defPct', 'defPct'], 'defPct'))).toBeUndefined()
   })
@@ -261,5 +285,5 @@ describe('ZZZ support scores', () => {
 
 it('only has heals and shields for supports', () => {
   expect(Object.keys(WUWA_AMOUNTS).filter((id) => !isWuwaSupport(id))).toEqual([])
-  expect(Object.keys(GENSHIN_AMOUNTS).filter((id) => !isGenshinSupport(id))).toEqual([])
+  expect(Object.keys(GENSHIN_AMOUNTS).filter((id) => !ratedAsSupport(id, false))).toEqual([])
 })

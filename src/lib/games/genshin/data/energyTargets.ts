@@ -53,6 +53,10 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
   Nahida: target(100, 120, 110, 'Hyperbloom, on the field'),
   // The user's own number (Dec 31 2026)
   Danica: { ...target(220, 230, 220, 'as a support, off the field'), offFieldOnly: true },
+  // As a support their Burst gives the team nothing we count: his shield, her healing and buff are from their Skills (our own
+  // reading, Dec 31 2026)
+  Zhongli: { ...none('his shield comes from his Skill'), offFieldOnly: true },
+  Sigewinne: { ...none('her healing and buff come from her Skill'), offFieldOnly: true },
   // Our estimate fits what their guides ask for with a Burst every rotation
   Shenhe: { need: 195, note: 'our estimate, checked against KQM\'s guide' },
   Iansan: { need: 160, note: 'our estimate, checked against KQM\'s guide' },

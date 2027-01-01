@@ -11,7 +11,10 @@ import {
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import talentData from 'lib/games/genshin/data/generated/talents.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import {
+  genshinMetadata,
+  usuallyOnField,
+} from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { SET_2PC_BONUSES } from 'lib/games/genshin/data/setBonuses'
 import {
@@ -116,7 +119,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
         if (mate.fourPiece && !sets.has(mate.fourPiece)) problems.push(`${id}: teammate set ${mate.fourPiece}`)
       }
       const metadata = genshinMetadata(id)
-      if (!metadata.simulation || metadata.parts !== (rec.offField?.usual ? rec.offField.parts ?? rec.parts : rec.parts)) {
+      if (!metadata.simulation || metadata.parts !== (usuallyOnField(id) ? rec.parts : rec.offField?.parts ?? rec.parts)) {
         problems.push(`${id}: not in the metadata`)
       }
     }
@@ -155,8 +158,10 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
   it('keeps the two roles of dual-role characters apart: sets, main stats and where they start', () => {
     const role = (id: string, onField: boolean, ...teamSets: string[]) => genshinMetadata(id, 0, { onField, teamSets }).simulation!
     const dual = Object.keys(GENSHIN_RECOMMENDATIONS).filter((id) => GENSHIN_RECOMMENDATIONS[id].offField)
+    // Supports off the field with the same rotation in both roles, so no buttons for it
+    const sameRotation = ['Illuga', 'Jean', 'Sigewinne', 'Vodyanitsa', 'Zhongli']
     expect(dual.sort()).toEqual(
-      ['Anastasya', 'Danica', 'Dehya', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', 'Xilonen'],
+      ['Anastasya', 'Danica', 'Dehya', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', 'Xilonen', ...sameRotation].sort(),
     )
     // The user's ranking for Danica
     expect(role('Danica', true).sets).toEqual([['DisenchantmentInDeepShadow']])
@@ -174,10 +179,14 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(role('RaidenShogun', true).parts.goblet[0]).toBe('electroDmg')
     // Those usually off the field start there, with that build, and their rotation buttons agree
     for (const id of dual) {
-      const usual = ['Danica', 'Mitya', 'Xilonen'].includes(id)
+      const usual = ['Danica', 'Mitya', 'Xilonen', ...sameRotation].includes(id)
       expect(genshinDamageDefaults(id).onField, id).toBe(!usual)
       expect(genshinMetadata(id).simulation!.roles!.map((entry) => entry.active), id).toEqual([!usual, usual])
       const modes = rotationModes(id, ['Dendro', 'Hydro'], 6)
+      if (sameRotation.includes(id)) {
+        expect(modes, id).toEqual([])
+        continue
+      }
       expect(modes.map((mode) => mode.onField).sort(), id).toEqual([false, true])
       const keys = new Set(characterHits(id).map((hit) => hit.key))
       for (const mode of modes) {

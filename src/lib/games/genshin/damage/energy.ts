@@ -225,8 +225,8 @@ export function defaultEnergyRecharge(characterId: string, rotation: Rotation, t
   const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field)
   const sourced = ENERGY_TARGETS[characterId]
   if (!sourced || (sourced.offFieldOnly && field)) return estimate(teammates)
-  if (sourced.offFieldOnly) return sourced.need
   if (sourced.need === 0) return undefined
+  if (sourced.offFieldOnly) return sourced.need
   const usual = (GENSHIN_RECOMMENDATIONS[characterId]?.teammates ?? []).map((mate) => mate.id)
   if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return sourced.need
   const [here, there] = [estimate(teammates), estimate(usual)]

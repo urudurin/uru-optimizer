@@ -34,5 +34,9 @@ export const SUPPORT_AMOUNTS: Record<string, Amounts> = {
   LanYan: shield('atk', 470, 2350),
   Nicole: shield('atk', 376, 2820),
   Valeriy: shield('atk', 355.1, 2663),
+  // Supports off the field only (recommendations.ts offField.support); read Dec 31 2026
+  Zhongli: shield('hp', 21.76, 2506),
+  Jean: heal('atk', 427, 3132),
+  Sigewinne: heal('hp', 4.76, 548),
   Citlali: shield('elementalMastery', 979.2, 2820),
 }

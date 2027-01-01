@@ -31,8 +31,8 @@ export type GenshinRecommendation = {
     label?: string,
     usual?: boolean,
     // A support off the field: rated by what they give the team, with these substat weights, and ranked by sortOption in
-    // the optimizer
-    support?: { priority: StatPriority, sortOption: string },
+    // the optimizer. favoniusCrit: CRIT Rate counts fully with a Favonius weapon, whose energy comes from CRIT Hits
+    support?: { priority: StatPriority, sortOption: string, favoniusCrit?: boolean },
   },
   // Sets left out of either list when a teammate already wears them (their effect counts once)
   unlessInTeam?: string[],
@@ -204,7 +204,7 @@ const FIRST: Record<string, GenshinRecommendation> = {
       sets: [['TenacityOfTheMillelith'], ['HeartOfTheFurnace']],
       parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct'] },
       usual: true,
-      support: { priority: support('atk', { er: 1 }), sortOption: 'stat:atk' },
+      support: { priority: support('atk', { er: 1 }), sortOption: 'stat:atk', favoniusCrit: true },
     },
     unlessInTeam: ['HeartOfTheFurnace'],
   },
@@ -319,14 +319,32 @@ const REST: Record<string, GenshinRecommendation> = {
   Candace: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['NoblesseOblige'], ['EmblemOfSeveredFate']]),
   Neuvillette: build(['hpPct'], ['hydroDmg', 'hpPct'], CRIT, [['MarechausseeHunter']], furina, kazuha, zhongli),
   Furina: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], CRIT, [['GoldenTroupe']]),
-  Sigewinne: build(['hpPct'], ['hpPct', 'hydroDmg'], ['healingBonus', ...CRIT], [['OceanHuedClam'], ['SongOfDaysPast']]),
+  // She and Jean are usually there to heal; on the field they can be built for damage
+  Sigewinne: {
+    ...build(['hpPct'], ['hpPct', 'hydroDmg'], CRIT, [['OceanHuedClam'], ['SongOfDaysPast']]),
+    offField: {
+      label: 'Support (off field)',
+      sets: [['OceanHuedClam'], ['SongOfDaysPast']],
+      parts: { sands: ['hpPct', 'energyRecharge'], goblet: ['hpPct'], circlet: ['hpPct', 'healingBonus'] },
+      usual: true,
+      support: { priority: support('hp', { er: 0.5 }), sortOption: 'stat:hp' },
+    },
+  },
   Mualani: build(['hpPct', 'elementalMastery'], ['hydroDmg'], CRIT, [['ObsidianCodex']], member('Mavuika'), member('Xilonen'), member('Citlali')),
   Dahlia: build(['hpPct', 'energyRecharge'], ['hpPct'], ['hpPct'], [['NoblesseOblige'], ['TenacityOfTheMillelith']]),
   Aino: build(['energyRecharge', 'elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['SilkenMoonsSerenade'], ['Instructor']]),
   Columbina: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade']]),
-  Vodyanitsa: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['HeartOfTheFurnace'], [
-    'EmblemOfSeveredFate',
-  ]]),
+  Vodyanitsa: {
+    ...build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['HeartOfTheFurnace'], [
+      'EmblemOfSeveredFate',
+    ]]),
+    offField: {
+      label: 'Support (off field)',
+      sets: [['TenacityOfTheMillelith'], ['HeartOfTheFurnace']],
+      parts: { sands: ['hpPct', 'energyRecharge'], goblet: ['hpPct'], circlet: ['hpPct'] },
+      support: { priority: support('hp', { er: 1 }), sortOption: 'stat:hp' },
+    },
+  },
 
   // Electro
   TravelerElectro: build(['energyRecharge', 'atkPct'], ['electroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
@@ -464,7 +482,16 @@ const REST: Record<string, GenshinRecommendation> = {
   TravelerAnemo: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['ViridescentVenerer'], [
     'ScrollOfTheHeroOfCinderCity',
   ]]),
-  Jean: build(['atkPct', 'energyRecharge'], ['atkPct', 'anemoDmg'], ['healingBonus', ...CRIT], [['ViridescentVenerer']]),
+  Jean: {
+    ...build(['atkPct', 'energyRecharge'], ['anemoDmg', 'atkPct'], CRIT, [['ViridescentVenerer']]),
+    offField: {
+      label: 'Support (off field)',
+      sets: [['ViridescentVenerer']],
+      parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['healingBonus', 'atkPct'] },
+      usual: true,
+      support: { priority: support('atk', { er: 0.7 }), sortOption: 'stat:atk' },
+    },
+  },
   Venti: build(['elementalMastery', 'atkPct', 'energyRecharge'], ['elementalMastery', 'anemoDmg'], ['elementalMastery', ...CRIT], [['ViridescentVenerer']]),
   Xiao: build(
     ['atkPct'],
@@ -548,7 +575,15 @@ const REST: Record<string, GenshinRecommendation> = {
   // Geo
   TravelerGeo: build(['atkPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['EmblemOfSeveredFate'], ['ArchaicPetra']]),
   Ningguang: build(['atkPct'], ['geoDmg'], CRIT, [['NighttimeWhispersInTheEchoingWoods'], ['WanderersTroupe'], ['ArchaicPetra']]),
-  Zhongli: build(['hpPct'], ['hpPct', 'geoDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['ArchaicPetra']]),
+  Zhongli: {
+    ...build(['hpPct'], ['hpPct', 'geoDmg'], ['hpPct', ...CRIT], [['TenacityOfTheMillelith'], ['ArchaicPetra']]),
+    offField: {
+      label: 'Support (off field)',
+      sets: [['TenacityOfTheMillelith'], ['ArchaicPetra']],
+      parts: { sands: ['hpPct'], goblet: ['hpPct'], circlet: ['hpPct'] },
+      support: { priority: support('hp', { er: 0.5 }), sortOption: 'stat:hp' },
+    },
+  },
   Gorou: build(['energyRecharge', 'defPct'], ['defPct', 'geoDmg'], ['defPct', 'critRate'], [['NoblesseOblige'], ['HuskOfOpulentDreams']]),
   YunJin: build(['energyRecharge', 'defPct'], ['defPct'], ['defPct'], [['HuskOfOpulentDreams'], ['NoblesseOblige']]),
   Chiori: build(['defPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['HuskOfOpulentDreams']], member('AratakiItto'), member('Gorou'), member('Zhongli')),
@@ -568,7 +603,15 @@ const REST: Record<string, GenshinRecommendation> = {
     ...build(['defPct'], ['defPct', 'geoDmg'], CRIT, [['NightOfTheSkysUnveiling'], ['HuskOfOpulentDreams']], ...zibaiTeam),
     reviewed: '2026-12-30',
   },
-  Illuga: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', ...CRIT], [['SilkenMoonsSerenade'], ['Instructor']]),
+  Illuga: {
+    ...build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery', ...CRIT], [['SilkenMoonsSerenade'], ['Instructor']]),
+    offField: {
+      label: 'Support (off field)',
+      sets: [['SilkenMoonsSerenade'], ['Instructor']],
+      parts: { sands: ['elementalMastery', 'energyRecharge'], goblet: ['elementalMastery'], circlet: ['elementalMastery'] },
+      support: { priority: support('em', { er: 0.85 }), sortOption: 'stat:elementalMastery' },
+    },
+  },
   Linnea: build(['defPct', 'energyRecharge'], ['defPct', 'geoDmg'], CRIT, [['AubadeOfMorningstarAndMoon'], ['SilkenMoonsSerenade'], ['HuskOfOpulentDreams']]),
 }
 
