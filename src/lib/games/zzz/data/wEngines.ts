@@ -2,6 +2,7 @@ import type {
   StatEffect,
   WEngineData,
 } from 'lib/games/zzz/data/dataTypes'
+import { VEIL_OPENERS } from 'lib/games/zzz/data/triggers'
 import {
   ZzzStats,
   type ZzzStatsValues,
@@ -26,10 +27,11 @@ export const CLOUDCLEAVE_RADIANCE: WEngineData = {
         stat: ZzzStats.CRIT_DMG,
         value,
         when: 'veilTriggered',
+        needs: VEIL_OPENERS,
         source: 'Cloudcleave Radiance passive',
         confidence: refinement === 1 ? 'confirmed' : 'sourced',
       },
-      { stat: ZzzStats.ELEMENT_DMG, value, when: 'veilTriggered', source: 'Cloudcleave Radiance passive (DMG)', confidence: 'sourced' },
+      { stat: ZzzStats.ELEMENT_DMG, value, when: 'veilTriggered', needs: VEIL_OPENERS, source: 'Cloudcleave Radiance passive (DMG)', confidence: 'sourced' },
     ] satisfies StatEffect[]
   },
 }

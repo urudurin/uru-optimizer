@@ -8,6 +8,10 @@ import type {
 } from 'lib/games/zzz/data/dataTypes'
 import { SETS } from 'lib/games/zzz/data/sets'
 import {
+  ANOMALY_CRITS,
+  VEIL_OPENERS,
+} from 'lib/games/zzz/data/triggers'
+import {
   getSubstatValue,
   mainStatCounts,
 } from 'lib/games/zzz/discStats'
@@ -71,14 +75,11 @@ export function defaultConditions(): ActiveConditions {
   return { ...statScreenConditions(), onField: true }
 }
 
-// Agents who raise an Ether Veil (in-game text: Aria, Cissia, Lucia, Nangong Yu, Sunna, Ye Shunguang, Yidhari, Zhao)
-export const VEIL_AGENTS = ['1501', '1521', '1451', '1511', '1491', '1431', '1051', '1341']
-
 // What rotation damage counts until the user changes it: the agent on the field, the Ether Veil when someone in the squad
 // raises one, and each attribute's Anomaly only with an agent of that attribute (Freeze or Shatter with an Ice agent, Assault
 // with a Physical one). aftershockOrDash goes by the agent's rotation (optimizer/damageSetup.ts). Quick Assist stays off (Astral Voice's wearer rarely enters by one)
 export function fightingConditions(squad: { id: string, element?: string }[]): ActiveConditions {
-  const veil = squad.some((member) => VEIL_AGENTS.includes(member.id))
+  const veil = squad.some((member) => VEIL_OPENERS.agents.includes(member.id))
   const has = (element: string) => squad.some((member) => member.element === element)
   return {
     ...defaultConditions(),
@@ -90,6 +91,7 @@ export function fightingConditions(squad: { id: string, element?: string }[]): A
     shocked: has('Electric'),
     corruption: has('Ether'),
     mateExSpecial: squad.length > 1,
+    anomalyCrit: squad.some((member) => ANOMALY_CRITS.includes(member.id)),
   }
 }
 
@@ -107,6 +109,7 @@ export function statScreenConditions(): ActiveConditions {
     mateExSpecial: false,
     aftershockOrDash: false,
     quickAssist: false,
+    anomalyCrit: false,
   }
 }
 
@@ -134,6 +137,7 @@ export function effectApplies(effect: StatEffect, agent: AgentData, conditions: 
   if (effect.when && !conditions[effect.when]) return false
   if (effect.specialty && effect.specialty !== agent.specialty) return false
   if (effect.element && effect.element !== agent.element) return false
+  if (effect.needs && !effect.needs.agents.includes(agent.id)) return false
   return true
 }
 

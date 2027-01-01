@@ -315,7 +315,7 @@ describe('ZZZ damage', () => {
     expect(resolveZzzCombat('1261', 1, {}).defIgnore).toBe(0)
     // Timeweaver's Disorder multiplier and Crimson Thirst's Sharp DMG
     const timeweaver = resolveZzzCombat(MIYABI.id, 0, {}, { ...gear, wEngineId: '14122', specialty: 'Anomaly' })
-    expect(timeweaver.anomalyBonus.disorder).toEqual({ buff: 25 })
+    expect(timeweaver.anomalyBonus.disorder).toEqual({ buffAtAp: 25, buffApFrom: 375 })
     expect(resolveZzzCombat(MIYABI.id, 0, {}, { ...gear, wEngineId: '14161', specialty: 'Armorer', element: 'Electric' }).sharpDmg).toBe(10)
   })
 

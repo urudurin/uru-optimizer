@@ -1,4 +1,5 @@
 import type { ZzzCombatEffect } from 'lib/games/zzz/damage/combatEffects'
+import { AFTERSHOCKS } from 'lib/games/zzz/data/triggers'
 
 // What kits, W-Engines and disc sets add to Daze and Impact, for the stun buildup only (damage/daze.ts): none of it changes damage.
 // resolveZzzCombat adds these after an agent's damage effects, so the Own effects card shows them with their toggles. What squadmates
@@ -240,7 +241,10 @@ export const DAZE_W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCo
   '13020': engine('simmering-pot', 'The Simmering Pot', [7.2, 8.2, 9.2, 10.2, 11.5], ['all'], 'Daze +{} after an Assist Follow-Up', {
     toggle: sw('After an Assist Follow-Up'),
   }),
-  '13135': engine('box-cutter', 'Box Cutter', [10, 11.5, 13, 14.5, 16], ['all'], 'Daze +{} after an Aftershock', { toggle: sw('After an Aftershock') }),
+  '13135': engine('box-cutter', 'Box Cutter', [10, 11.5, 13, 14.5, 16], ['all'], 'Daze +{} after an Aftershock', {
+    needs: AFTERSHOCKS,
+    toggle: sw('After an Aftershock'),
+  }),
   '14003': engine('six-shooter', 'Six Shooter', [4, 4.6, 5.2, 5.8, 6.4], ['exSpecial'], 'EX Special Attack Daze +{} per charge (up to 6)', {
     toggle: stacks('Charges', 6),
   }),

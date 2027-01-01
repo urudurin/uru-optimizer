@@ -1,3 +1,4 @@
+import type { Trigger } from 'lib/games/zzz/data/triggers'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import type { ZzzStatsValues } from 'lib/games/zzz/types'
 
@@ -16,6 +17,7 @@ export type Condition =
   | 'mateExSpecial'
   | 'aftershockOrDash'
   | 'quickAssist'
+  | 'anomalyCrit'
 export type ActiveConditions = Record<Condition, boolean>
 
 // confirmed = matched against the in-game stat screen, sourced = from community data, unverified = single or older source
@@ -30,6 +32,8 @@ export type StatEffect = {
   specialty?: Specialty,
   // Only applies to agents of this element, used for element-specific DMG bonuses
   element?: string,
+  // Only applies to the agents who can set it off
+  needs?: Trigger,
   // Only applies when this final stat (before any effects like this one) reaches the value, e.g. 115 Anomaly Mastery
   minStat?: { stat: keyof FinalStats, atLeast: number },
   // Grows with a final stat (before effects like this one): value + per x (stat - above), at most max. Orphie's ATK

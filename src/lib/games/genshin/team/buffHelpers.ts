@@ -66,4 +66,7 @@ const REACTS: Record<Element, Element[]> = {
   Anemo: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
   Geo: ['Pyro', 'Hydro', 'Electro', 'Cryo'],
 }
+// Whether a reaction that character triggers can have one of these elements in it (a Hydro-related one)
+export const reactsAbout = (about: Element[], element: Element | undefined, party: Element[]) =>
+  element === undefined || REACTS[element].some((other) => party.includes(other) && (about.includes(element) || about.includes(other)))
 export const reactsWith = (element: Element | undefined, party: Element[]) => element === undefined || REACTS[element].some((other) => party.includes(other))

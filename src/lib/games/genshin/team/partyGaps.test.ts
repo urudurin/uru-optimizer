@@ -51,8 +51,13 @@ const statsOf = (c: GenshinCharacter) => computeGenshinStats(c, []).stats
 describe('teammates\' weapons', () => {
   it('follow the giver\'s refinement', () => {
     const wanderer = character('Wanderer')
-    expect(teamOf(wanderer, character('KaedeharaKazuha', 'FreedomSworn')).premod).toMatchObject({ atkPct: 20, normalDmg: 16, chargedDmg: 16, plungingDmg: 16 })
-    expect(teamOf(wanderer, character('KaedeharaKazuha', 'FreedomSworn', 5)).premod).toMatchObject({ atkPct: 40, normalDmg: 32 })
+    expect(teamOf(wanderer, character('KukiShinobu', 'FreedomSworn'), character('Bennett')).premod).toMatchObject({
+      atkPct: 20,
+      normalDmg: 16,
+      chargedDmg: 16,
+      plungingDmg: 16,
+    })
+    expect(teamOf(wanderer, character('KukiShinobu', 'FreedomSworn', 5), character('Bennett')).premod).toMatchObject({ atkPct: 40, normalDmg: 32 })
     expect(teamOf(wanderer, character('Xianyun', 'CranesEchoingCall', 2)).premod.plungingDmg).toBe(41)
     expect(teamOf(wanderer, character('Xianyun', 'CranesEchoingCall', 5)).premod.plungingDmg).toBe(80)
     const override = { teammates: ['Xianyun'], onField: true, settings: {}, overrides: { Xianyun: { refinement: 5 } } }
@@ -91,7 +96,7 @@ describe('teammates\' weapons', () => {
 
   it('reach the wearer too, once with a teammate\'s copy', () => {
     const itto = character('KaedeharaKazuha', 'FreedomSworn')
-    const party = { elements: ['Anemo' as const], moonsign: 0, reactions: [] }
+    const party = { elements: ['Anemo' as const, 'Pyro' as const], moonsign: 0, reactions: [] }
     const alone = resolveCombat(itto, { sets: [], settings: {}, party }, new Map())
     expect(alone.premod).toMatchObject({ atkPct: 20, normalDmg: 16, allDmg: 10 })
     const covered = resolveCombat(

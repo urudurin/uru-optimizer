@@ -134,7 +134,7 @@ export const WEAPON_TEAM_TRIGGERS: Record<string, Trigger> = {
   'kumokiri': (id, team) => inflictsAnyStatus(id) || inflictsErosion(id, team),
   'spectrum-blaster': inflictsTuneState,
   'starfield-calibrator': oneOf(HEALERS),
-  'forged-dwarf-star': oneOf(FUSION_BURST, TUNE_STRAIN),
+  'forged-dwarf-star': (id, team) => FUSION_BURST.has(id) || playsTuneStrain(id, team),
   'freeze-frame': oneOf(GLACIO_CHAFE),
   'firstlights-herald': (id) => GLACIO_CHAFE.has(id) && HEALERS.has(id),
   'blooming-jadehaven': oneOf(ELECTRO_FLARE, UNISON_RESPONSE),
@@ -172,6 +172,8 @@ export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
 // has something to respond to
 const PLAYS_TUNE_STRAIN = who('luuk-herssen', 'qingxiao')
 export const isStrainTeam = (team: string[]) => team.some((id) => PLAYS_TUNE_STRAIN.has(id))
+// Who inflicts it in this team, for weapons: Denia and Lynae only in that mode (Fusion Burst and Tune Rupture otherwise)
+export const playsTuneStrain = (id: string, team: string[]) => TUNE_STRAIN.has(id) && isStrainTeam([id, ...team])
 // "While <Resonator> is in the team, the max stack limit of Tune Strain - Interfered on a target is increased by 1"
 const ANSWERS_TUNE_STRAIN = who('lynae', 'mornye', 'luuk-herssen', 'denia', 'qingxiao')
 export const strainLimit = (team: string[]) => 1 + new Set(team.filter((id) => ANSWERS_TUNE_STRAIN.has(id))).size

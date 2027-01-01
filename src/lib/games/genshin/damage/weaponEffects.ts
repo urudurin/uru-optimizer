@@ -7,7 +7,16 @@ import type {
 import type { SpecialKind } from 'lib/games/genshin/damage/damage'
 import { BURST_ENERGY_COST } from 'lib/games/genshin/damage/kitScalings'
 import { healing } from 'lib/games/genshin/data/healers'
+import {
+  hpChanges,
+  othersHpChange,
+} from 'lib/games/genshin/data/kitConditions'
 import { makesShield } from 'lib/games/genshin/data/shielders'
+import {
+  NIGHTSOUL,
+  reactsAbout,
+  reactsWith,
+} from 'lib/games/genshin/team/buffHelpers'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -84,10 +93,23 @@ const others = ({ elements }: CombatParty, character: GenshinCharacter) => {
 const shielded: OnWith = ({ members = [] }) => members.some(makesShield)
 const healed: OnWith = ({ members = [] }) => members.some(healing)
 
-// Who changes their own HP again and again, and Furina, who changes everyone's
-const HP_CHANGERS = new Set(['Neuvillette', 'Furina', 'Wriothesley', 'HuTao', 'Arlecchino', 'Xiao', 'Sigewinne'])
-const hpChanges = (most: number) => (character: GenshinCharacter, party?: CombatParty) =>
-  HP_CHANGERS.has(character.id) || party?.members?.some(({ id }) => id === 'Furina') ? most : 0
+// What the wearer and this party can set off
+const reacts: OnWith = ({ elements }, { element }) => reactsWith(element, elements)
+// Electro and Hydro reactions, which Crystallize isn't listed with
+const reactsListed = (about: Element): OnWith => ({ elements }, { element }) => element !== 'Geo' && reactsAbout([about], element, elements)
+const CRYSTALLIZES: Element[] = ['Pyro', 'Hydro', 'Electro', 'Cryo']
+const crystallizes = ({ elements, reactions }: CombatParty) =>
+  reactions.includes('lunarcrystallize') || (elements.includes('Geo') && elements.some((element) => CRYSTALLIZES.includes(element)))
+// Anemo swirls; Stellar Swirl also comes from Cryo on an Anemo Polestar
+const swirls: OnWith = ({ elements, reactions }, { element }) =>
+  element === 'Anemo' ? reactsWith(element, elements) : element === 'Cryo' && reactions.includes('stellarswirl')
+// Someone who unlocks a Stellar kind, and the elements it takes: Cryo with Electro, or a Swirl
+const dealsStellar: OnWith = ({ elements, reactions }) =>
+  (reactions.includes('stellarconduct') && elements.includes('Cryo') && elements.includes('Electro'))
+  || (reactions.includes('stellarswirl') && elements.includes('Anemo') && reactsWith('Anemo', elements))
+const onTheField = ({ onField }: CombatParty) => onField !== false
+const offTheField = ({ onField }: CombatParty) => onField === false
+const hasTeammates = ({ elements }: CombatParty) => elements.length > 1
 
 const NATLAN = new Set(['Kachina', 'Mualani', 'Kinich', 'Xilonen', 'Chasca', 'Ororon', 'Citlali', 'Mavuika', 'Iansan', 'Varesa', 'Ifa'])
 const LIYUE = new Set([
@@ -140,11 +162,11 @@ const wavewalker = (id: string): CombatEffect[] => [{
   confidence: 'sourced',
 }]
 const moonsignEm = (id: string) => [
-  when(id, 'Elemental Mastery +60 after a reaction, +60 more at Ascendant Gleam', 'After a reaction', { elementalMastery: 60 }, undefined, {}),
+  when(id, 'Elemental Mastery +60 after a reaction, +60 more at Ascendant Gleam', 'After a reaction', { elementalMastery: 60 }, reacts),
   byParty(
     `${id}-gleam`,
     'Ascendant Gleam: Elemental Mastery +60 more',
-    ({ party, refinement }) => ({ elementalMastery: party.moonsign >= 2 ? at(60, refinement) : 0 }),
+    ({ character, party, refinement }) => ({ elementalMastery: party.moonsign >= 2 && reacts(party, character) ? at(60, refinement) : 0 }),
   ),
 ]
 const lithic = (id: string) => [byParty(id, 'Lithic Axiom: ATK +7% and CRIT Rate +3% per party member from Liyue', ({ character, party, refinement }) => {
@@ -181,7 +203,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   SummitShaper: goldenMajesty('summit-shaper'),
   SplendorOfTranquilWaters: [
     perStack('splendor-skill', 'Skill DMG +8% each time the wearer\'s HP changes, up to 3', 3, { skillDmg: 8 }, hpChanges(3)),
-    perStack('splendor-hp', 'Max HP +14% each time others\' HP changes, up to 2', 2, { hpPct: 14 }, hpChanges(2)),
+    perStack('splendor-hp', 'Max HP +14% each time others\' HP changes, up to 2', 2, { hpPct: 14 }, othersHpChange(2)),
   ],
   UrakuMisugiri: [
     byParty('uraku-misugiri', 'Normal Attack DMG +16% and Skill DMG +24%, twice that after Geo DMG from the party', ({ party, refinement }) => {
@@ -220,8 +242,8 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     },
   ],
   BeyondTheChrysalis: [
-    when('beyond-the-chrysalis-devotion', 'Devotion: CRIT DMG +56%', 'Devotion', { critDmg: [56, 72, 88, 104, 120] }),
-    when('beyond-the-chrysalis-defiance', 'Defiance: Stellar Swirl DMG +36%', 'Defiance', {}, undefined, {
+    when('beyond-the-chrysalis-devotion', 'Devotion: CRIT DMG +56%', 'Devotion', { critDmg: [56, 72, 88, 104, 120] }, onTheField),
+    when('beyond-the-chrysalis-defiance', 'Defiance: Stellar Swirl DMG +36%', 'Defiance', {}, onTheField, {
       reactions: ({ refinement }) => ({ stellarswirl: at(36, refinement) }),
     }),
   ],
@@ -234,13 +256,21 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     when('reed-sea-hit', 'ATK +20% after taking DMG', 'After taking DMG', { atkPct: 20 }, 'off'),
     when('reed-sea-hp', 'Max HP +32% without a shield', 'No shield', { hpPct: 32 }, (party, character) => !shielded(party, character)),
   ],
-  Verdict: [perStack('verdict', 'Skill DMG +18% per Seal, from Crystallize shards, up to 2', 2, { skillDmg: 18 })],
+  Verdict: [
+    perStack(
+      'verdict',
+      'Skill DMG +18% per Seal, from Crystallize shards or Lunar-Crystallize, up to 2',
+      2,
+      { skillDmg: 18 },
+      (_, party) => party && (crystallizes(party) ? 2 : 0),
+    ),
+  ],
   FangOfTheMountainKing: [
     // The Skill gives 1 per hit, a Burning or Burgeon reaction 3
     perStack('fang-of-the-mountain-king', 'Skill and Burst DMG +10% per Canopy\'s Favor, up to 6 (3 counted without Burning or Burgeon)', 6, {
       skillDmg: 10,
       burstDmg: 10,
-    }, (_, party) => party && !has('Pyro')(party, _) ? 3 : 6),
+    }, (character, party) => party && !(has('Pyro')(party, character) && has('Dendro')(party, character)) ? 3 : 6),
   ],
   AThousandBlazingSuns: [
     {
@@ -251,14 +281,20 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
         {},
       ),
       premod: ({ character, refinement }) => {
-        const times = NATLAN.has(character.id) ? 1.75 : 1
+        const times = NIGHTSOUL.has(character.id) ? 1.75 : 1
         return { critDmg: times * at(20, refinement), atkPct: times * at(28, refinement) }
       },
     },
   ],
   GestOfTheMightyWolf: [
     {
-      ...perStack('gest-of-the-mighty-wolf', 'DMG +7.5% per stack, up to 4; with 2 Hexerei members CRIT DMG +7.5% too', 4, {}),
+      ...perStack(
+        'gest-of-the-mighty-wolf',
+        'DMG +7.5% per stack, up to 4; with 2 Hexerei members CRIT DMG +7.5% too',
+        4,
+        {},
+        (_, party) => (party?.onField === false ? 0 : 4),
+      ),
       premod: (c) => {
         const value = count(c) * at([7.5, 9.5, 11.5, 13.5, 15.5], c.refinement)
         return { allDmg: value, ...(c.hexerei >= 2 ? { critDmg: value } : {}) }
@@ -273,6 +309,17 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   ],
 
   // 5 star polearms
+  StarsealedEdict: [
+    when('starsealed-edict', 'Crystal Compounding: Elemental Mastery +48 after the Skill', 'After the Skill', { elementalMastery: 48 }),
+    perStack(
+      'starsealed-edict-stacks',
+      'Law of Combustion: Elemental Mastery +24 and Stellar-Conduct CRIT DMG +12% per reaction in the party, up to 3',
+      3,
+      { elementalMastery: 24 },
+      (_, party) => party && (party.elements.some((element) => reactsWith(element, party.elements)) ? 3 : 0),
+      { specialCrit: (c) => ({ stellarconduct: { dmg: count(c) * at(12, c.refinement) } }) },
+    ),
+  ],
   VortexVanquisher: goldenMajesty('vortex-vanquisher'),
   StaffOfTheScarletSands: [
     {
@@ -319,7 +366,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   ],
   DisasterAndRemorse: [
     {
-      ...when('disaster-and-remorse', 'Normal, Charged, Skill and Burst DMG +40% (75% more with 2 Hexerei members)', 'Both states active', {}),
+      ...when('disaster-and-remorse', 'Normal, Charged, Skill and Burst DMG +40% (75% more with 2 Hexerei members)', 'Both states active', {}, onTheField),
       premod: ({ refinement, hexerei }) => {
         const value = at(40, refinement) * (hexerei >= 2 ? 1.75 : 1)
         return { normalDmg: value, chargedDmg: value, skillDmg: value, burstDmg: value }
@@ -354,7 +401,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     }),
   ],
   TulaytullahsRemembrance: [
-    when('tulaytullah', 'Normal Attack DMG up to +48% within a few seconds of the Skill', 'After the Skill', { normalDmg: 48 }),
+    when('tulaytullah', 'Normal Attack DMG up to +48% within a few seconds of the Skill', 'After the Skill', { normalDmg: 48 }, onTheField),
   ],
   CashflowSupervision: [
     perStack(
@@ -378,7 +425,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     }),
   ],
   SunnyMorningSleepIn: [
-    when('sunny-morning-swirl', 'Elemental Mastery +120 after a Swirl', 'After a Swirl', { elementalMastery: 120 }, (_, { element }) => element === 'Anemo'),
+    when('sunny-morning-swirl', 'Elemental Mastery +120 after a Swirl', 'After a Swirl', { elementalMastery: 120 }, swirls),
     when('sunny-morning-skill', 'Elemental Mastery +96 after the Skill hits', 'After the Skill', { elementalMastery: 96 }),
     when('sunny-morning-burst', 'Elemental Mastery +32 after the Burst hits', 'After the Burst', { elementalMastery: 32 }),
   ],
@@ -457,13 +504,15 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   ],
   SilvershowerHeartstrings: [
     {
-      ...perStack('silvershower', 'Max HP +12/24/40% at 1/2/3 stacks; at 3, Burst CRIT Rate +28%', 3, {}, ({ id }) => (id === 'Sigewinne' ? 3 : 2)),
+      ...perStack('silvershower', 'Max HP +12/24/40% at 1/2/3 stacks (Skill, a Bond of Life, healing); at 3, Burst CRIT Rate +28%', 3, {}, (character) =>
+        // Her droplets give her the Bond
+        1 + (character.id === 'Sigewinne' ? 1 : 0) + (healing(character) ? 1 : 0)),
       premod: (c) => ({ hpPct: at([0, 12, 24, 40][count(c)] ?? 0, c.refinement) }),
       hits: (c) => (count(c) >= 3 ? [{ categories: ['burst'], critRate: at(28, c.refinement) }] : []),
     },
   ],
   AstralVulturesCrimsonPlumage: [
-    when('astral-vultures-atk', 'ATK +24% after a Swirl', 'After a Swirl', { atkPct: 24 }, (_, { element }) => element === 'Anemo'),
+    when('astral-vultures-atk', 'ATK +24% after a Swirl', 'After a Swirl', { atkPct: 24 }, swirls),
     byParty('astral-vultures-dmg', 'Charged Attack DMG +20/48% and Burst DMG +10/24% with 1/2 members of another element', (c) => {
       const n = Math.min(2, others(c.party, c.character).different)
       return { chargedDmg: at([0, 20, 48][n], c.refinement), burstDmg: at([0, 10, 24][n], c.refinement) }
@@ -525,8 +574,10 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     }),
   ],
   SerenitysCall: [
-    when('serenitys-call', 'Max HP +16% after a reaction', 'After a reaction', { hpPct: 16 }),
-    byParty('serenitys-call-gleam', 'Ascendant Gleam: Max HP +16% more', ({ party, refinement }) => ({ hpPct: party.moonsign >= 2 ? at(16, refinement) : 0 })),
+    when('serenitys-call', 'Max HP +16% after a reaction', 'After a reaction', { hpPct: 16 }, reacts),
+    byParty('serenitys-call-gleam', 'Ascendant Gleam: Max HP +16% more', ({ character, party, refinement }) => ({
+      hpPct: party.moonsign >= 2 && reacts(party, character) ? at(16, refinement) : 0,
+    })),
   ],
   MoonweaversDawn: [{
     id: 'moonweavers-dawn',
@@ -539,13 +590,15 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   HereticsMoltenBlade: [
     {
-      ...perStack('heretics-molten-blade', 'ATK +18%, +1% more per stack up to 18 (9 counted, our estimate)', 18, {}, 9, { confidence: 'unverified' }),
-      premod: (c) => ({ atkPct: at(18 + count(c), c.refinement) }),
+      ...perStack('heretics-molten-blade', 'On the field: ATK +18%, +1% more per stack up to 18 (9 counted, our estimate)', 18, {}, 9, {
+        confidence: 'unverified',
+      }),
+      premod: (c): Stats => (c.onField ? { atkPct: at(18 + count(c), c.refinement) } : {}),
     },
   ],
   Emberwell: [
-    when('emberwell', 'ATK +16% after a reaction', 'After a reaction', { atkPct: 16 }),
-    when('emberwell-stellar', 'Stellar Glimmer DMG +16% after dealing it', 'After Stellar Glimmer', {}, isStellar, {
+    when('emberwell', 'ATK +16% after a reaction', 'After a reaction', { atkPct: 16 }, reacts),
+    when('emberwell-stellar', 'Stellar Glimmer DMG +16% after dealing it', 'After Stellar Glimmer', {}, dealsStellar, {
       reactions: ({ refinement }) => each(STELLAR, at(16, refinement)),
     }),
   ],
@@ -583,24 +636,53 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
       plungingDmg: 16,
     }),
   ],
-  EarthShaker: [when('earth-shaker', 'Skill DMG +16% after a Pyro reaction in the party', 'After a Pyro reaction', { skillDmg: 16 }, has('Pyro'))],
+  EarthShaker: [
+    when(
+      'earth-shaker',
+      'Skill DMG +16% after a Pyro reaction in the party',
+      'After a Pyro reaction',
+      { skillDmg: 16 },
+      ({ elements }) => elements.includes('Pyro') && elements.some((element) => element !== 'Pyro'),
+    ),
+  ],
   FlameForgedInsight: [
     when(
       'flame-forged-insight',
-      'Elemental Mastery +60 after Electro-Charged, Lunar-Charged, Bloom or Lunar-Bloom',
+      'Elemental Mastery +60 after Electro-Charged, Bloom, Crystallize or their Lunar kinds',
       'After one',
       { elementalMastery: 60 },
-      has('Hydro'),
+      (party) => crystallizes(party) || (party.elements.includes('Hydro') && party.elements.some((element) => element === 'Electro' || element === 'Dendro')),
     ),
   ],
   MasterKey: moonsignEm('master-key'),
   ForgedByTheGoldenMelody: [
-    when('golden-melody-atk', 'Movement: ATK +18%', 'Movement', { atkPct: 18 }, undefined, { confidence: 'unverified' }),
-    when('golden-melody-em', 'Contra-movement: Elemental Mastery +120', 'Contra-movement', { elementalMastery: 120 }, undefined, { confidence: 'unverified' }),
+    // One of the three at a time, 10s each in turn: a third of each
+    when(
+      'golden-melody',
+      'Harmonic Movement: ATK +18%, Elemental Mastery +120, then Stellar Glimmer DMG +28% (a third of each counted)',
+      'Movement',
+      {
+        atkPct: 6,
+        elementalMastery: 40,
+      },
+      undefined,
+      { reactions: ({ refinement }) => each(STELLAR, at(28 / 3, refinement)) },
+    ),
+    when(
+      'golden-melody-contrapuntal',
+      'Contrapuntal: the same again after a Stellar Glimmer reaction',
+      'After Stellar Glimmer',
+      {
+        atkPct: 6,
+        elementalMastery: 40,
+      },
+      dealsStellar,
+      { reactions: ({ refinement }) => each(STELLAR, at(28 / 3, refinement)) },
+    ),
   ],
   BladeOfAtonement: [
-    when('blade-of-atonement', 'Elemental Mastery +64 after a reaction', 'After a reaction', { elementalMastery: 64 }),
-    when('blade-of-atonement-stellar', 'ATK +16% after Stellar Glimmer DMG', 'After Stellar Glimmer', { atkPct: 16 }, isStellar),
+    when('blade-of-atonement', 'Elemental Mastery +64 after a reaction', 'After a reaction', { elementalMastery: 64 }, reacts),
+    when('blade-of-atonement-stellar', 'ATK +16% after Stellar Glimmer DMG', 'After Stellar Glimmer', { atkPct: 16 }, dealsStellar),
   ],
 
   // 4 star polearms
@@ -613,7 +695,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   KitainCrossSpear: [always('kitain-cross-spear', 'Skill DMG +6%', { skillDmg: 6 })],
   WavebreakersFin: wavewalker('wavebreakers-fin'),
   MissiveWindspear: [
-    when('missive-windspear', 'ATK +12% and Elemental Mastery +48 after a reaction', 'After a reaction', { atkPct: 12, elementalMastery: 48 }),
+    when('missive-windspear', 'ATK +12% and Elemental Mastery +48 after a reaction', 'After a reaction', { atkPct: 12, elementalMastery: 48 }, reacts),
   ],
   BalladOfTheFjords: [
     byParty('ballad-of-the-fjords', 'Elemental Mastery +120 with 3 different elements in the party', ({ party, refinement }) => ({
@@ -623,14 +705,22 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   ProspectorsDrill: marks('prospectors-drill'),
   MountainBracingBolt: [
     always('mountain-bracing-bolt', 'Skill DMG +12%', { skillDmg: 12 }),
-    when('mountain-bracing-bolt-team', 'Skill DMG +12% more after a teammate\'s Skill', 'After a teammate\'s Skill', { skillDmg: 12 }),
+    when('mountain-bracing-bolt-team', 'Skill DMG +12% more after a teammate\'s Skill', 'After a teammate\'s Skill', { skillDmg: 12 }, hasTeammates),
   ],
   FootprintOfTheRainbow: [when('footprint-of-the-rainbow', 'DEF +16% after the Skill', 'After the Skill', { defPct: 16 })],
   TamayurateiNoOhanashi: [when('tamayuratei', 'ATK +20% after the Skill', 'After the Skill', { atkPct: 20 })],
   ProspectorsShovel: lunarOf('prospectors-shovel', 'Swift and Sure', 'electrocharged', 'lunarcharged'),
   SacrificersStaff: [perStack('sacrificers-staff', 'ATK +8% and Energy Recharge +6% per Skill hit, up to 3', 3, { atkPct: 8, energyRecharge: 6 })],
-  Frostbreath: [when('frostbreath', 'ATK +20% after a reaction', 'After a reaction', { atkPct: 20 })],
-  SongOfTheVigil: [when('song-of-the-vigil', 'ATK +20% after Stellar Glimmer DMG', 'After Stellar Glimmer', { atkPct: 20 }, isStellar)],
+  Frostbreath: [
+    when(
+      'frostbreath',
+      'ATK +20% after a Cryo or Hydro reaction',
+      'After one',
+      { atkPct: 20 },
+      ({ elements }, { element }) => reactsAbout(['Cryo', 'Hydro'], element, elements),
+    ),
+  ],
+  SongOfTheVigil: [when('song-of-the-vigil', 'ATK +20% after Stellar Glimmer DMG', 'After Stellar Glimmer', { atkPct: 20 }, dealsStellar)],
 
   // 4 star catalysts
   TheWidsith: [
@@ -646,7 +736,9 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     when('solar-pearl-skill', 'Skill and Burst DMG +20% after Normal Attack hits', 'After Normal Attacks', { skillDmg: 20, burstDmg: 20 }),
     when('solar-pearl-normal', 'Normal Attack DMG +20% after Skill or Burst hits', 'After the Skill or Burst', { normalDmg: 20 }),
   ],
-  MappaMare: [perStack('mappa-mare', 'Elemental DMG +8% per reaction, up to 2', 2, { ownElement: 8 })],
+  MappaMare: [
+    perStack('mappa-mare', 'Elemental DMG +8% per reaction, up to 2', 2, { ownElement: 8 }, (character, party) => party && (reacts(party, character) ? 2 : 0)),
+  ],
   BlackcliffAgate: blackcliff('blackcliff-agate'),
   WineAndSong: [when('wine-and-song', 'ATK +20% after a sprint', 'After a sprint', { atkPct: 20 })],
   DodocoTales: [
@@ -656,12 +748,21 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   OathswornEye: [when('oathsworn-eye', 'Energy Recharge +24% after the Skill', 'After the Skill', { energyRecharge: 24 })],
   FruitOfFulfillment: [
     {
-      ...perStack('fruit-of-fulfillment', 'Elemental Mastery +24 and ATK -5% per reaction, up to 5', 5, {}),
+      ...perStack(
+        'fruit-of-fulfillment',
+        'Elemental Mastery +24 and ATK -5% per reaction, up to 5',
+        5,
+        {},
+        (character, party) => party && (reacts(party, character) ? 5 : 0),
+      ),
       premod: (c) => ({ elementalMastery: count(c) * at([24, 27, 30, 33, 36], c.refinement), atkPct: -5 * count(c) }),
     },
   ],
   SacrificialJade: [
-    when('sacrificial-jade', 'Max HP +32% and Elemental Mastery +40 after 5s off the field', 'Off the field before', { hpPct: 32, elementalMastery: 40 }),
+    when('sacrificial-jade', 'Max HP +32% and Elemental Mastery +40 after 5s off the field, for up to 10s on it', 'Off the field before', {
+      hpPct: 32,
+      elementalMastery: 40,
+    }, hasTeammates),
   ],
   FlowingPurity: [
     when('flowing-purity', 'Elemental DMG +8% after the Skill', 'After the Skill', { ownElement: 8 }),
@@ -696,8 +797,8 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   ],
   ClashOfKings: [when('clash-of-kings', 'ATK +20% and Elemental Mastery +100 after the Skill', 'After the Skill', { atkPct: 20, elementalMastery: 100 })],
   EchoesOfTheHeart: [
-    when('echoes-of-the-heart', 'Elemental Mastery +60 after a reaction', 'After a reaction', { elementalMastery: 60 }),
-    when('echoes-of-the-heart-stellar', 'Stellar Glimmer DMG +16% after dealing it', 'After Stellar Glimmer', {}, isStellar, {
+    when('echoes-of-the-heart', 'Elemental Mastery +60 after a reaction', 'After a reaction', { elementalMastery: 60 }, reacts),
+    when('echoes-of-the-heart-stellar', 'Stellar Glimmer DMG +16% after dealing it', 'After Stellar Glimmer', {}, dealsStellar, {
       reactions: ({ refinement }) => each(STELLAR, at(16, refinement)),
     }),
   ],
@@ -738,7 +839,9 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     when('hamayumi-full', 'Twice that at full Energy', 'At full Energy', { normalDmg: 16, chargedDmg: 12 }, 'off'),
   ],
   MouunsMoon: wavewalker('mouuns-moon'),
-  KingsSquire: [when('kings-squire', 'Elemental Mastery +60 after the Skill or Burst', 'After the Skill', { elementalMastery: [60, 80, 100, 120, 140] })],
+  KingsSquire: [
+    when('kings-squire', 'Elemental Mastery +60 after the Skill or Burst', 'After the Skill', { elementalMastery: [60, 80, 100, 120, 140] }, onTheField),
+  ],
   IbisPiercer: [perStack('ibis-piercer', 'Elemental Mastery +40 per Charged Attack hit, up to 2', 2, { elementalMastery: 40 })],
   ScionOfTheBlazingSun: [when('scion-of-the-blazing-sun', 'Charged Attack DMG +28% against the enemy its arrow hit', 'After the arrow', { chargedDmg: 28 })],
   SongOfStillness: [when('song-of-stillness', 'DMG +16% after being healed', 'Healed', { allDmg: 16 }, healed)],
@@ -754,7 +857,9 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     }),
   ],
   SnareHook: moonsignEm('snare-hook'),
-  RainbowSerpentsRainBow: [when('rainbow-serpents-rain-bow', 'ATK +28% after hitting from off the field', 'After an off-field hit', { atkPct: 28 })],
+  RainbowSerpentsRainBow: [
+    when('rainbow-serpents-rain-bow', 'ATK +28% after hitting from off the field', 'After an off-field hit', { atkPct: 28 }, offTheField),
+  ],
   JadeVista: [
     byParty(
       'jade-vista',
@@ -770,14 +875,14 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   // 3 star
   CoolSteel: baneOf('cool-steel', 'Hydro', 'Cryo', 12),
   HarbingerOfDawn: [when('harbinger-of-dawn', 'CRIT Rate +14% above 90% HP', 'Above 90% HP', { critRate: 14 })],
-  DarkIronSword: [when('dark-iron-sword', 'ATK +20% after an Electro reaction', 'After an Electro reaction', { atkPct: 20 }, has('Electro'))],
+  DarkIronSword: [when('dark-iron-sword', 'ATK +20% after an Electro reaction', 'After an Electro reaction', { atkPct: 20 }, reactsListed('Electro'))],
   SkyriderSword: [when('skyrider-sword', 'ATK +12% after the Burst', 'After the Burst', { atkPct: 12 })],
   FerrousShadow: [when('ferrous-shadow', 'Charged Attack DMG +30% below 70% HP', 'Below 70% HP', { chargedDmg: [30, 35, 40, 45, 50] }, 'off')],
   BloodtaintedGreatsword: baneOf('bloodtainted-greatsword', 'Pyro', 'Electro', 12),
   SkyriderGreatsword: [perStack('skyrider-greatsword', 'ATK +6% per hit, up to 4', 4, { atkPct: [6, 7, 8, 9, 10] })],
   WhiteTassel: [always('white-tassel', 'Normal Attack DMG +24%', { normalDmg: 24 })],
   MagicGuide: baneOf('magic-guide', 'Hydro', 'Electro', 12),
-  EmeraldOrb: [when('emerald-orb', 'ATK +20% after a Hydro reaction', 'After a Hydro reaction', { atkPct: 20 }, has('Hydro'))],
+  EmeraldOrb: [when('emerald-orb', 'ATK +20% after a Hydro reaction', 'After a Hydro reaction', { atkPct: 20 }, reactsListed('Hydro'))],
   RavenBow: baneOf('raven-bow', 'Hydro', 'Pyro', 12),
   Slingshot: [
     when('slingshot', 'Normal and Charged Attack DMG +36% hitting within 0.3s (-10% later, not counted)', 'Close by', {
@@ -836,13 +941,12 @@ export const WEAPONS_WITHOUT_EFFECTS: Record<string, string> = {
   ...Object.fromEntries(['PrimordialJadeCutter'].map((id) => [id, SCREEN])),
   ...Object.fromEntries(['BlackTassel', 'SharpshootersOath', 'TwinNephrite'].map((id) => [id, WEAK_POINT])),
   Predator: 'only works on PlayStation',
-  StarsealedEdict: 'its text isn\'t in the sources we read yet; only its CRIT DMG counts',
 }
 
 // What the page says it leaves out for this weapon: a proc that isn't counted, or a weapon newer than these lists
 export function weaponLeftOut(weapon: { id: string, name: string } | undefined, known: (id: string) => boolean): string[] {
   if (!weapon) return []
   const reason = WEAPONS_WITHOUT_EFFECTS[weapon.id]
-  if (reason) return [PROC, WEAK_POINT].includes(reason) || weapon.id === 'StarsealedEdict' ? [`${weapon.name}'s passive (${reason})`] : []
+  if (reason) return [PROC, WEAK_POINT].includes(reason) ? [`${weapon.name}'s passive (${reason})`] : []
   return known(weapon.id) ? [] : [`${weapon.name}'s passive (no entry yet)`]
 }

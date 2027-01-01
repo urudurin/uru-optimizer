@@ -1,6 +1,10 @@
 import type { ZzzCombatEffect } from 'lib/games/zzz/damage/combatEffects'
 import type { KindBonus } from 'lib/games/zzz/damage/damage'
 import type { WEngineData } from 'lib/games/zzz/data/dataTypes'
+import {
+  AFTERSHOCKS,
+  REFRINGE,
+} from 'lib/games/zzz/data/triggers'
 import { W_ENGINE_TEAM_BUFFS } from 'lib/games/zzz/team/buffs'
 import { ZzzStats } from 'lib/games/zzz/types'
 
@@ -255,6 +259,7 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     id: 'ode-of-resurrected-wings-anomaly',
     label: `Ode of Resurrected Wings: Anomaly DMG +${at([20, 23, 26, 29, 32], r)}% after Refringe (a multiplier of its own)`,
     specialty: 'Anomaly',
+    needs: REFRINGE,
     toggle: { kind: 'switch', label: 'After Refringe' },
     anomalies: () => ({ anomaly: { buff: at([20, 23, 26, 29, 32], r) } }),
     confidence: 'sourced',
@@ -325,8 +330,7 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
     id: 'timeweaver-disorder',
     label: `Timeweaver: Disorder DMG +${at([25, 27.5, 30, 32.5, 35], r)}% at 375+ Anomaly Proficiency (a multiplier of its own)`,
     specialty: 'Anomaly',
-    toggle: { kind: 'switch', label: '375+ Anomaly Proficiency' },
-    anomalies: () => ({ disorder: { buff: at([25, 27.5, 30, 32.5, 35], r) } }),
+    anomalies: () => ({ disorder: { buffAtAp: at([25, 27.5, 30, 32.5, 35], r), buffApFrom: 375 } }),
     confidence: 'sourced',
   }],
 
@@ -380,6 +384,8 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
   ],
   '14136': (r) => [
     ignoreEffect('spectral-gaze', 'Spectral Gaze', 'Stun', 'def', at([25, 28.75, 32.5, 36.25, 40], r), {
+      element: 'Electric',
+      needs: AFTERSHOCKS,
       toggle: { kind: 'switch', label: 'After an Electric Aftershock' },
     }),
   ],
@@ -389,14 +395,14 @@ export const W_ENGINE_EFFECTS: Record<string, (refinement: number) => ZzzCombatE
       toggle: { kind: 'switch', label: 'After spending Energy' },
     }),
   ],
-  '14130': (r) => [{
-    id: 'bellicose-blaze-aftershock',
-    label: `Bellicose Blaze: Fire Aftershock ignores ${at([15, 17.2, 19.5, 21.7, 24], r) * 2}% of the enemy's DEF (2 stacks)`,
-    specialty: 'Attack',
-    element: 'Fire',
-    aftershockDefIgnore: at([15, 17.2, 19.5, 21.7, 24], r) * 2,
-    confidence: 'sourced',
-  }],
+  // All the wearer's attacks by the text (English and Chinese); genshin-optimizer counts it for the Aftershocks only
+  '14130': (r) => [
+    ignoreEffect('bellicose-blaze-aftershock', 'Bellicose Blaze', 'Attack', 'def', at([15, 17.2, 19.5, 21.7, 24], r) * 2, {
+      element: 'Fire',
+      needs: AFTERSHOCKS,
+      toggle: { kind: 'switch', label: 'After 2 Fire Aftershocks' },
+    }),
+  ],
 
   // Sheer and Sharp DMG
   '14105': (r) => [sheerEffect('krakens-cradle', 'Kraken\'s Cradle', 'Ice', at([6, 7, 8, 9, 10], r), 3)],

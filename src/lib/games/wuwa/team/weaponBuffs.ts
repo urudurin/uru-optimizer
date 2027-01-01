@@ -2,7 +2,7 @@ import {
   gainsUnison,
   inflictsFusionBurst,
   inflictsNegativeStatus,
-  shiftsTuneStrain,
+  playsTuneStrain,
 } from 'lib/games/wuwa/damage/setTriggers'
 import type {
   WuwaBuffContext,
@@ -137,7 +137,7 @@ export const WEAPON_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'forged-dwarf-star': [weapon('forged-dwarf-star', {
     label: 'Forged Dwarf Star: ATK for Resonators who inflict Fusion Burst or Tune Strain',
     stat: 'atkPct',
-    offByDefault: (receiver) => !inflictsFusionBurst(receiver) && !shiftsTuneStrain(receiver),
+    offByDefault: (receiver, _, team) => !inflictsFusionBurst(receiver) && !playsTuneStrain(receiver, team),
     when: 'This Resonator inflicts Fusion Burst or Tune Strain',
     base: 24,
     step: 6,

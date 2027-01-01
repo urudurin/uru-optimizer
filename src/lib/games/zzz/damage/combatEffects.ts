@@ -31,6 +31,7 @@ import {
   type SkillLevels,
   TOP_SKILL_LEVELS,
 } from 'lib/games/zzz/data/skillLevels'
+import type { Trigger } from 'lib/games/zzz/data/triggers'
 import {
   ZzzStats,
   type ZzzStatsValues,
@@ -148,6 +149,8 @@ export type ZzzCombatEffect = {
   element?: string,
   // Only for one agent (Sol Exuvia's RES ignore), with their name for the page
   wearer?: { id: string, name: string },
+  // Only for the agents who can set it off
+  needs?: Trigger,
   // Only for agents who trigger Abloom
   needsAbloom?: boolean,
   confidence: 'confirmed' | 'sourced' | 'unverified',
@@ -2895,6 +2898,10 @@ export function resolveZzzCombat(
     }
     if (effect.element && gear && effect.element !== gear.element) {
       resolved.applied.push({ effect, setting, counted: false, reason: `Only for ${effect.element} agents` })
+      continue
+    }
+    if (effect.needs && !effect.needs.agents.includes(agentId)) {
+      resolved.applied.push({ effect, setting, counted: false, reason: `Only for ${effect.needs.label}` })
       continue
     }
     if (effect.needsAbloom && gear && !anomalyHits(agentId, gear.element).some((hit) => hit.kind === 'abloom')) {

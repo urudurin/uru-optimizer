@@ -20,6 +20,7 @@ export const CONDITION_LABELS: Record<Condition, string> = {
   mateExSpecial: 'Another squad member used an EX Special Attack',
   aftershockOrDash: 'Aftershock or Dash Attack hits of the agent\'s attribute',
   quickAssist: 'Entered the field by Quick Assist',
+  anomalyCrit: 'A squad member\'s anomaly landed a CRIT',
 }
 
 export const CORE_SKILL_OPTIONS = CORE_SKILL_NAMES.map((label, i) => ({ value: String(i), label: `Core Skill ${label}` }))

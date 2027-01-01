@@ -4,6 +4,10 @@ import {
 } from 'lib/games/genshin/damage/damage'
 import { healing } from 'lib/games/genshin/data/healers'
 import { makesShield } from 'lib/games/genshin/data/shielders'
+import {
+  reactsAbout,
+  reactsWith,
+} from 'lib/games/genshin/team/buffHelpers'
 import type {
   BuffContext,
   BuffToggle,
@@ -34,15 +38,18 @@ const elementDmg = ({ receiver }: BuffContext) => (receiver.element ? ELEMENT_DM
 const needsHealing = ({ giver }: BuffContext) => (healing(giver) ? undefined : `${giver.name} doesn't heal`)
 const needsShield = ({ giver }: BuffContext) => (makesShield(giver) ? undefined : `${giver.name} doesn't make a shield`)
 
+const needsReaction = ({ giver, elements }: BuffContext) => (reactsWith(giver.element, elements) ? undefined : `${giver.name} has no one to react with`)
+
 const NORMAL_KINDS: GenshinStatKey[] = ['normalDmg', 'chargedDmg', 'plungingDmg']
 const STELLAR: SpecialKind[] = ['stellarconduct', 'stellarswirl']
 const STELLAR_LABELS: Partial<Record<SpecialKind, string>> = { stellarconduct: 'Stellar-Conduct', stellarswirl: 'Stellar Swirl' }
 
 // The Millennial Movement weapons share their ATK bonus's group, whichever weapon it comes from
-const movementAtk = (id: string, name: string): TeamBuff =>
+const movementAtk = (id: string, name: string, needs?: (context: BuffContext) => string | undefined): TeamBuff =>
   buff({
     id,
     label: `${name}: Millennial Movement ATK%`,
+    needs,
     stat: 'atkPct',
     v: amount(20, 5),
     sw: 'Millennial Movement active',
@@ -51,11 +58,10 @@ const movementAtk = (id: string, name: string): TeamBuff =>
   })
 
 // A Leaf from the wearer's Dendro reactions, for whoever picks it up
-const LEAF_PARTNERS: Element[] = ['Pyro', 'Electro', 'Hydro']
 const LEAF: BuffToggle = {
   kind: 'switch',
   label: 'Leaf picked up',
-  onWith: ({ elements }) => elements.includes('Dendro') && elements.some((element) => LEAF_PARTNERS.includes(element)),
+  onWith: ({ elements }, { element }) => reactsAbout(['Dendro'], element, elements),
 }
 const leafOfConsciousness = (id: string, name: string): TeamBuff => ({
   ...buff({
@@ -114,8 +120,15 @@ export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
     target: 'active',
     stage: 'premod',
     stat: 'special:stellarconduct',
-    value: ({ giver, setting }) => (typeof setting === 'number' ? setting * byRefinement(20, 5)(giver) : 0),
-    toggle: { kind: 'stacks', label: '1 active, 2 enhanced', max: () => 2, step: 1 },
+    value: ({ giver, setting }) => (typeof setting === 'number' && giver.element === 'Electro' ? setting * byRefinement(20, 5)(giver) : 0),
+    blockedBy: ({ giver }) => (giver.element === 'Electro' ? undefined : 'Needs an Electro wearer'),
+    toggle: {
+      kind: 'stacks',
+      label: '1 active, 2 enhanced',
+      max: () => 2,
+      step: 1,
+      startWith: ({ elements, reactions }) => (reactions.includes('stellarconduct') && elements.includes('Cryo') ? 2 : 1),
+    },
     confidence: 'sourced',
   }],
   ThrillingTalesOfDragonSlayers: [
@@ -130,13 +143,14 @@ export const WEAPON_BUFFS: Record<string, TeamBuff[]> = {
     }),
   ],
   FreedomSworn: [
-    movementAtk('freedom-sworn-atk', 'Freedom-Sworn'),
+    movementAtk('freedom-sworn-atk', 'Freedom-Sworn', needsReaction),
     ...NORMAL_KINDS.map((kind, i) =>
       buff({
         id: i === 0 ? 'freedom-sworn-ncp' : `freedom-sworn-ncp-${kind}`,
         label: 'Freedom-Sworn: Millennial Movement Normal, Charged and Plunging Attack DMG',
         stat: kind,
         v: amount(16, 4),
+        needs: needsReaction,
         sw: 'Millennial Movement active',
         nonStacking: `millennial-movement-${kind}`,
         own: true,

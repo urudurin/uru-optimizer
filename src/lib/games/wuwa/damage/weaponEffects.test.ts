@@ -300,3 +300,10 @@ describe('the echo search with own weapon effects', () => {
     })
   }
 })
+
+describe('Tune Strain for weapons', () => {
+  it('comes from Denia only in the teams where she plays that mode', () => {
+    const counted = (team: string[]) => effects('jianxin', 'pulsation-bracer', { team }).applied.some((entry) => entry.counted)
+    expect([counted(['denia']), counted(['denia', 'qingxiao']), counted(['luuk-herssen'])]).toEqual([false, true, true])
+  })
+})

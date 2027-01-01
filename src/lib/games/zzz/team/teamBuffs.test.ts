@@ -251,12 +251,20 @@ describe('zzzTeamBuffsFor', () => {
     // Dreamlit Hearth (Support) and Pulchra stand-ins
     const DREAMLIT = '14145'
     const PULCHRA = '1351'
+    const SUNNA = '1491'
+    AGENTS[SUNNA] = { ...AGENTS[ASTRA], id: SUNNA, name: 'Sunna' }
     W_ENGINES[DREAMLIT] = { ...HAILSTORM_SHRINE, id: DREAMLIT, name: 'Dreamlit Hearth', specialty: 'Support' }
     AGENTS[PULCHRA] = { ...MIYABI, id: PULCHRA, name: 'Pulchra', element: 'Physical', specialty: 'Stun' }
     try {
-      const withEngine = [...builds.filter((b) => b.agentId !== ASTRA), { ...build(ASTRA, 'Astra Yao'), wEngineId: DREAMLIT, wEngineRefinement: 5 }]
-      const result = zzzTeamBuffsFor(MIYABI.id, { teammates: [ASTRA], settings: {} }, { builds: withEngine, discs })
-      expect(result.applied.find((a) => a.buff.id === 'dmg' && a.sourceName === 'Astra Yao\'s W-Engine')).toMatchObject({ value: 40, counted: true })
+      const wearing = (id: string) => [...builds.filter((b) => b.agentId !== id), { ...build(id, id), wEngineId: DREAMLIT, wEngineRefinement: 5 }]
+      const withEngine = wearing(ASTRA)
+      const engineDmg = (id: string) =>
+        zzzTeamBuffsFor(MIYABI.id, { teammates: [id], settings: {} }, { builds: wearing(id), discs }).applied.find((a) =>
+          a.buff.id === 'dmg' && a.sourceName.endsWith('W-Engine')
+        )
+      expect(engineDmg(SUNNA)).toMatchObject({ value: 40, counted: true })
+      // Astra Yao raises no Ether Veil
+      expect(engineDmg(ASTRA)).toMatchObject({ value: 0, counted: false, reason: 'Only worn by agents who raise an Ether Veil' })
 
       // A Stun agent wearing it gives nothing
       AGENTS[ASTRA] = { ...AGENTS[ASTRA], specialty: 'Stun' }
@@ -270,6 +278,7 @@ describe('zzzTeamBuffsFor', () => {
     } finally {
       delete W_ENGINES[DREAMLIT]
       delete AGENTS[PULCHRA]
+      delete AGENTS[SUNNA]
     }
   })
   it('genshin-optimizer givers: Ju Fufu\'s Chain Attack and Ultimate DMG, Lighter only for Fire and Ice, Roxy\'s Contamination', () => {

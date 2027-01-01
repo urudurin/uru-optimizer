@@ -1,7 +1,16 @@
 import type {
+  Condition,
   Specialty,
   StatEffect,
 } from 'lib/games/zzz/data/dataTypes'
+import {
+  AFTERSHOCKS,
+  REFRINGE,
+  SHIELDS,
+  SPENDS_HP,
+  type Trigger,
+  VEIL_OPENERS,
+} from 'lib/games/zzz/data/triggers'
 import {
   ZzzStats,
   type ZzzStatsValues,
@@ -13,22 +22,24 @@ import {
 // wEngines.ts they never show on the stat screen, so they count in combat ('onField'), conditions met and stacks full,
 // and only for agents of the engine's specialty (GO's cmpSpecialtyAndEquipped). Parts that buff some hits only are in
 // damage/gearEffects.ts, parts for the squad in team/buffs.ts W_ENGINE_TEAM_BUFFS. All-type DMG Bonus counts as Element DMG.
+// Parts only some agents can set off have an `element` or `needs` (data/triggers.ts), checked against the in-game texts Jan 1 2027.
 // Personal, non-commercial use.
 
-type Part = { stat: ZzzStatsValues, values: number[], note: string, element?: string }
+type Part = { stat: ZzzStatsValues, values: number[], note: string, element?: string, needs?: Trigger, when?: Condition }
 
 function passive(name: string, specialty: Specialty, parts: Part[]): (refinement: number) => StatEffect[] {
   return (refinement) =>
-    parts.flatMap(({ stat, values, note, element }) => {
+    parts.flatMap(({ stat, values, note, element, needs, when = 'onField' }) => {
       const value = values[refinement - 1]
       if (value === undefined) return []
       return [
         {
           stat,
           value,
-          when: 'onField',
+          when,
           specialty,
           ...(element ? { element } : {}),
+          ...(needs ? { needs } : {}),
           source: `${name} passive (${note})`,
           confidence: 'sourced',
         } satisfies StatEffect,
@@ -50,14 +61,17 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   ]),
   '14151': passive('Neon Fantasies', 'Stun', [
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [90, 103, 117, 130, 145], note: 'Anomaly Proficiency' },
-    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [60, 69, 78, 87, 96], note: '2 stacks' },
-    { stat: ZzzStats.ELEMENT_DMG, values: times([15, 17, 19.5, 21, 24], 2), note: 'squad DMG, 2 stacks' },
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [60, 69, 78, 87, 96], note: '2 stacks', element: 'Ether' },
+    { stat: ZzzStats.ELEMENT_DMG, values: times([15, 17, 19.5, 21, 24], 2), note: 'squad DMG, 2 stacks', element: 'Ether' },
   ]),
   '14155': passive('Sol Exuvia', 'Attack', [{ stat: ZzzStats.CRIT_RATE, values: [20, 20, 20, 20, 20], note: 'CRIT Rate' }]),
-  '14156': passive('Joyau Dore', 'Anomaly', [{ stat: ZzzStats.ANOMALY_PROFICIENCY, values: [70, 80, 90, 100, 110], note: 'Anomaly Proficiency' }]),
+  '14156': passive('Joyau Dore', 'Anomaly', [
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [70, 80, 90, 100, 110], note: 'Anomaly Proficiency' },
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [60, 69, 78, 87, 96], note: 'squad, 2 Wind EX Special stacks', element: 'Wind' },
+  ]),
   '14158': passive('Ode of Resurrected Wings', 'Anomaly', [
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [96, 105, 115, 125, 135], note: 'Anomaly Proficiency' },
-    { stat: ZzzStats.ELEMENT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad DMG after Refringe' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad DMG after Refringe', needs: REFRINGE },
   ]),
   // Dragonfire Mirage (Sunbringer's): R1 matches the user's screenshot
   '14160': passive('Dragonfire Mirage', 'Armorer', [
@@ -74,14 +88,14 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   ]),
   '14164': passive('Plume of Rebirth', 'Anomaly', [
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [90, 99, 108, 117, 126], note: 'Anomaly Proficiency' },
-    { stat: ZzzStats.ELEMENT_DMG, values: [40, 44, 48, 52, 56], note: 'Fire DMG after an anomaly CRIT', element: 'Fire' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [40, 44, 48, 52, 56], note: 'Fire DMG after an anomaly CRIT', element: 'Fire', when: 'anomalyCrit' },
   ]),
   '14165': passive('Requiem Araneae', 'Anomaly', [
     { stat: ZzzStats.ANOMALY_PROFICIENCY, values: times([30, 35, 39, 44, 48], 3), note: '3 Electric EX Special stacks', element: 'Electric' },
     { stat: ZzzStats.ELEMENT_DMG, values: [35, 40.3, 45.5, 50.8, 56], note: 'at 3 stacks', element: 'Electric' },
   ]),
   '14166': passive('Iridescent Starsong', 'Defense', [
-    { stat: ZzzStats.ELEMENT_DMG, values: times([8.5, 9.8, 11, 12.3, 13.6], 2), note: 'squad DMG, 2 Aftershocks' },
+    { stat: ZzzStats.ELEMENT_DMG, values: times([8.5, 9.8, 11, 12.3, 13.6], 2), note: 'squad DMG, 2 Aftershocks', needs: AFTERSHOCKS },
   ]),
 
   // B-rank
@@ -121,7 +135,7 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   ]),
   '13010': passive('Bunny Band', 'Defense', [
     { stat: ZzzStats.HP_P, values: [8, 9.2, 10.4, 11.6, 12.8], note: 'HP' },
-    { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'while shielded' },
+    { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'while shielded', needs: SHIELDS },
   ]),
   '13012': passive('Puzzle Sphere', 'Rupture', [{ stat: ZzzStats.CRIT_DMG, values: [16, 18.4, 20.8, 23.2, 25.6], note: 'launching an EX Special' }]),
   '13015': passive('Marcato Desire', 'Attack', [{
@@ -149,7 +163,12 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     note: 'Electric DMG',
     element: 'Electric',
   }]),
-  '13103': passive('The Vault', 'Support', [{ stat: ZzzStats.ELEMENT_DMG, values: [15, 17.5, 20, 22, 24], note: 'squad DMG after an Ether hit' }]),
+  '13103': passive('The Vault', 'Support', [{
+    stat: ZzzStats.ELEMENT_DMG,
+    values: [15, 17.5, 20, 22, 24],
+    note: 'squad DMG after an Ether hit',
+    element: 'Ether',
+  }]),
   '13106': passive('Housekeeper', 'Attack', [
     { stat: ZzzStats.ELEMENT_DMG, values: times([3, 3.5, 4, 4.4, 4.8], 15), note: 'Physical DMG, 15 EX Special stacks', element: 'Physical' },
   ]),
@@ -166,10 +185,11 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     values: [15, 17.3, 19.5, 21.8, 24],
     note: 'Physical DMG after an Aftershock',
     element: 'Physical',
+    needs: AFTERSHOCKS,
   }]),
   '13144': passive('Grill O\'Wisp', 'Rupture', [
     { stat: ZzzStats.ELEMENT_DMG, values: [15, 17.25, 19.5, 21.75, 24], note: 'Fire DMG', element: 'Fire' },
-    { stat: ZzzStats.CRIT_RATE, values: [15, 17.25, 19.5, 21.75, 24], note: 'after HP drops' },
+    { stat: ZzzStats.CRIT_RATE, values: [15, 17.25, 19.5, 21.75, 24], note: 'after HP drops', needs: SPENDS_HP },
   ]),
   '14001': passive('Cannon Rotor', 'Attack', [{ stat: ZzzStats.ATK_P, values: [7.5, 8.6, 9.7, 10.8, 12], note: 'ATK' }]),
   '14002': passive('Unfettered Game Ball', 'Support', [{ stat: ZzzStats.CRIT_RATE, values: [12, 13.5, 15.5, 17.5, 20], note: 'after an attribute counter' }]),
@@ -179,7 +199,7 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     { stat: ZzzStats.ELEMENT_DMG, values: [20, 25, 30, 35, 40], note: 'Physical DMG', element: 'Physical' },
   ]),
   '14104': passive('The Brimstone', 'Attack', [{ stat: ZzzStats.ATK_P, values: times([3.5, 4.4, 5.2, 6, 7], 8), note: '8 stacks' }]),
-  '14105': passive('Kraken\'s Cradle', 'Rupture', [{ stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'HP below 50%' }]),
+  '14105': passive('Kraken\'s Cradle', 'Rupture', [{ stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'HP below 50%', needs: SPENDS_HP }]),
   '14107': passive('Tusks of Fury', 'Defense', [{
     stat: ZzzStats.ELEMENT_DMG,
     values: [18, 22.5, 27, 31.5, 36],
@@ -218,14 +238,25 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   '14130': passive('Bellicose Blaze', 'Attack', [{ stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'CRIT Rate' }]),
   '14131': passive('Elegant Vanity', 'Support', [{ stat: ZzzStats.ELEMENT_DMG, values: times([10, 11.5, 13, 14.5, 16], 2), note: 'squad DMG, 2 stacks' }]),
   '14132': passive('Heartstring Nocturne', 'Attack', [{ stat: ZzzStats.CRIT_DMG, values: [50, 57.5, 65, 72.5, 80], note: 'CRIT DMG' }]),
-  '14133': passive('Flight of Fancy', 'Anomaly', [{ stat: ZzzStats.ANOMALY_PROFICIENCY, values: times([20, 23, 26, 29, 32], 6), note: '6 Ether DMG stacks' }]),
+  '14133': passive('Flight of Fancy', 'Anomaly', [{
+    stat: ZzzStats.ANOMALY_PROFICIENCY,
+    values: times([20, 23, 26, 29, 32], 6),
+    note: '6 Ether DMG stacks',
+    element: 'Ether',
+  }]),
   '14134': passive('Half-Sugar Bunny', 'Defense', [
     { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'squad ATK' },
     { stat: ZzzStats.HP_P, values: [10, 11.5, 13, 14.5, 16], note: 'squad HP' },
-    { stat: ZzzStats.CRIT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad, Ether Veil' },
+    { stat: ZzzStats.CRIT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad, Ether Veil', needs: VEIL_OPENERS },
   ]),
   '14136': passive('Spectral Gaze', 'Stun', [
-    { stat: ZzzStats.IMPACT, values: [8 + 12, 9.2 + 13.8, 10.4 + 15.6, 11.6 + 17.4, 12.8 + 19.2], note: '3 Spirit Lock stacks' },
+    {
+      stat: ZzzStats.IMPACT,
+      values: [8 + 12, 9.2 + 13.8, 10.4 + 15.6, 11.6 + 17.4, 12.8 + 19.2],
+      note: '3 Spirit Lock stacks',
+      element: 'Electric',
+      needs: AFTERSHOCKS,
+    },
   ]),
   '14139': passive('Roaring Furnace', 'Stun', [
     { stat: ZzzStats.ELEMENT_DMG, values: times([10, 11.5, 13, 14.5, 16], 2), note: 'squad DMG, 2 Fire Chain Attack or Ultimate stacks', element: 'Fire' },
@@ -235,22 +266,27 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
     { stat: ZzzStats.ELEMENT_DMG, values: times([20, 23, 26, 29, 32], 2), note: 'Physical DMG, 2 stacks', element: 'Physical' },
   ]),
   '14141': passive('Metanukimorphosis', 'Support', [
-    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [60, 69, 78, 87, 96], note: 'squad, after an Aftershock' },
+    { stat: ZzzStats.ANOMALY_PROFICIENCY, values: [60, 69, 78, 87, 96], note: 'squad, after an Aftershock', needs: AFTERSHOCKS },
     { stat: ZzzStats.ANOMALY_MASTERY_FLAT, values: [30, 34, 39, 43, 48], note: 'after a Physical EX Special or Ultimate', element: 'Physical' },
   ]),
   '14145': passive('Dreamlit Hearth', 'Support', [
-    { stat: ZzzStats.ELEMENT_DMG, values: [25, 28.8, 32.5, 36.3, 40], note: 'squad DMG, Ether Veil' },
-    { stat: ZzzStats.HP_P, values: [15, 17.3, 19.5, 21.8, 24], note: 'squad HP, Ether Veil' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [25, 28.8, 32.5, 36.3, 40], note: 'squad DMG, Ether Veil', needs: VEIL_OPENERS },
+    { stat: ZzzStats.HP_P, values: [15, 17.3, 19.5, 21.8, 24], note: 'squad HP, Ether Veil', needs: VEIL_OPENERS },
   ]),
   '14146': passive('Cordis Germina', 'Attack', [
     { stat: ZzzStats.CRIT_RATE, values: [15, 17, 19, 21, 23], note: 'CRIT Rate' },
     { stat: ZzzStats.ELEMENT_DMG, values: times([12.5, 14.5, 16.5, 18.5, 20], 2), note: 'Electric DMG, 2 stacks', element: 'Electric' },
   ]),
   '14147': passive('Wrathful Vajra', 'Rupture', [{ stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'CRIT Rate' }]),
-  '14148': passive('Yesterday Calls', 'Stun', [{ stat: ZzzStats.CRIT_DMG, values: [30, 34.5, 39, 43.5, 48], note: 'squad, 3 Physical EX Special stacks' }]),
+  '14148': passive('Yesterday Calls', 'Stun', [{
+    stat: ZzzStats.CRIT_DMG,
+    values: [30, 34.5, 39, 43.5, 48],
+    note: 'squad, 3 Physical EX Special stacks',
+    element: 'Physical',
+  }]),
   '14149': passive('Thoughtbop', 'Support', [
-    { stat: ZzzStats.ELEMENT_DMG, values: times([12.5, 14.3, 16.1, 17.9, 20], 2), note: 'squad DMG, 2 stacks' },
-    { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'squad ATK at 2 stacks' },
+    { stat: ZzzStats.ELEMENT_DMG, values: times([12.5, 14.3, 16.1, 17.9, 20], 2), note: 'squad DMG, 2 Physical EX Special stacks', element: 'Physical' },
+    { stat: ZzzStats.ATK_P, values: [10, 11.5, 13, 14.5, 16], note: 'squad ATK at 2 stacks', element: 'Physical' },
   ]),
   '14152': passive('Serpentine Seeker', 'Attack', [{ stat: ZzzStats.CRIT_RATE, values: [25, 28.8, 32.5, 36.3, 40], note: 'CRIT Rate' }]),
   '14153': passive('Starlight Rider Faceplate', 'Rupture', [{ stat: ZzzStats.CRIT_RATE, values: [20, 23, 26, 29, 32], note: 'CRIT Rate' }]),
@@ -268,6 +304,6 @@ export const W_ENGINE_PASSIVES: Record<string, (refinement: number) => StatEffec
   }]),
   '14162': passive('Crimson Moon Casket', 'Stun', [
     { stat: ZzzStats.CRIT_RATE, values: [24, 26, 28, 30, 32], note: 'CRIT Rate' },
-    { stat: ZzzStats.ELEMENT_DMG, values: [20, 23, 26, 29, 32], note: 'squad DMG after a Wind EX Special' },
+    { stat: ZzzStats.ELEMENT_DMG, values: [20, 23, 26, 29, 32], note: 'squad DMG after a Wind EX Special', element: 'Wind' },
   ]),
 }

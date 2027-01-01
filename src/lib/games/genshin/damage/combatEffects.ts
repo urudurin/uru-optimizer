@@ -13,6 +13,13 @@ import {
 import { MORE_KITS } from 'lib/games/genshin/damage/moreKits'
 import { MORE_WEAPON_EFFECTS } from 'lib/games/genshin/damage/weaponEffects'
 import { healing } from 'lib/games/genshin/data/healers'
+import {
+  BOND_OF_LIFE,
+  BOND_WEAPONS,
+  ELEMENTAL_SWORDS,
+  hpChanges,
+  NO_ENERGY,
+} from 'lib/games/genshin/data/kitConditions'
 import { SUB_DPS } from 'lib/games/genshin/data/recommendations'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
 import { makesShield } from 'lib/games/genshin/data/shielders'
@@ -177,31 +184,6 @@ const lunar = (bonus: number): Partial<Record<ReactionBonusKey, number>> => ({ l
 // Skill uses within the 10s a Crimson Witch stack lasts; one for everyone else
 const CRIMSON_WITCH_SKILLS: Record<string, number> = { Diluc: 3, Klee: 2, Bennett: 2, Gaming: 2 }
 
-// What 4-pieces need that not every wearer or party can do. Each starts its set's toggle at what this one can, so a set isn't
-// counted for a condition that never comes up; the toggle still sets it by hand. Kit texts: genshin-optimizer's locale files.
-// How often HP changes is our own estimate
-
-// Times a character changes their own HP within a stack's time. Hu Tao's Skill takes it once; the rest keep losing or regaining it
-const OWN_HP_CHANGES: Record<string, number> = {
-  Furina: 4,
-  Gaming: 4,
-  HuTao: 1,
-  KukiShinobu: 4,
-  Lynette: 4,
-  Lyney: 4,
-  Neuvillette: 4,
-  TravelerHydro: 4,
-  Wriothesley: 4,
-  Xiao: 4,
-}
-// Furina's Skill takes everyone's HP
-const hpChanges = (most: number) => (character: GenshinCharacter, party?: CombatParty) =>
-  party && Math.min(most, party.members?.some(({ id }) => id === 'Furina') ? most : OWN_HP_CHANGES[character.id] ?? 0)
-// Whose kit keeps gaining and clearing a Bond of Life, and weapons that give one
-const BOND_OF_LIFE = new Set(['Arlecchino', 'Clorinde'])
-const BOND_WEAPONS = new Set(['CrimsonMoonsSemblance', 'FinaleOfTheDeep', 'FlowingPurity'])
-// No Energy to spend, and always at 0
-const NO_ENERGY = new Set(['Mavuika', 'Skirk'])
 const reactsInParty = (party: CombatParty, character: GenshinCharacter) => reactsWith(character.element, party.elements)
 
 // Rosula Shardshot's damage by charges, against one shard's: 5, 7, 9 and 11 shards hitting, as an extra fraction
@@ -2083,6 +2065,10 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
 const refined = (r1: number, refinement: number) => r1 * (1 + 0.25 * (refinement - 1))
 const ownElementDmg = (character: GenshinCharacter, value: number): Stats => (character.element ? { [ELEMENT_DMG_STAT[character.element]]: value } : {})
 
+const electroConduct = (party: CombatParty, { element }: GenshinCharacter) =>
+  element === 'Electro' && party.elements.includes('Cryo') && party.reactions.includes('stellarconduct')
+const hasTeammates = (party: CombatParty) => party.elements.length > 1
+
 // Every 10s for 12s: ATK from the wearer's Elemental Mastery
 const evenstarOwn = (id: string): CombatEffect[] => [{
   id,
@@ -2106,22 +2092,27 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'torrents-atk',
       label: 'Attendant\'s Measure, enhanced by Stellar-Conduct: ATK +16% more',
-      toggle: { kind: 'switch', label: 'After Stellar-Conduct DMG' },
+      toggle: { kind: 'switch', label: 'After Stellar-Conduct DMG', onWith: electroConduct },
       premod: ({ refinement }) => ({ atkPct: refined(16, refinement) }),
       confidence: 'sourced',
     },
     {
       id: 'torrents-active',
       label: 'Attendant\'s Measure: the active member\'s Stellar-Conduct DMG +40% (when that is the wearer)',
-      toggle: { kind: 'switch', label: 'Wearer on the field', offByDefault: true },
+      toggle: {
+        kind: 'switch',
+        label: 'Wearer on the field',
+        offByDefault: true,
+        onWith: (party, character) => party.onField !== false && electroConduct(party, character),
+      },
       reactions: ({ refinement }) => ({ stellarconduct: refined(40, refinement) }),
       confidence: 'sourced',
     },
   ],
   BlazingLionfang: [{
     id: 'blazing-lionfang',
-    label: 'Revitalizing Spark: ATK +20% after 5s off the field (the switch-in hit isn\'t counted)',
-    toggle: { kind: 'switch', label: 'Revitalizing Spark' },
+    label: 'Revitalizing Spark: ATK +20% after 5s off the field, for up to 10s on it (the switch-in hit isn\'t counted)',
+    toggle: { kind: 'switch', label: 'Revitalizing Spark', onWith: hasTeammates },
     premod: ({ refinement }) => ({ atkPct: refined(20, refinement) }),
     confidence: 'sourced',
   }],
@@ -2135,7 +2126,8 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   StaffOfHoma: [{
     id: 'homa-low-hp',
     label: 'Reckless Cinnabar: ATK +1% of Max HP more below 50% HP',
-    toggle: { kind: 'switch', label: 'Below 50% HP' },
+    // Who is played there on purpose; anyone else is healed above it
+    toggle: { kind: 'switch', label: 'Below 50% HP', onWith: (_, { id }) => id === 'HuTao' },
     final: (s, { refinement }) => ({ atk: (s.hp ?? 0) * (1 + 0.2 * (refinement - 1)) / 100 }),
     confidence: 'sourced',
   }],
@@ -2179,18 +2171,19 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   KagurasVerity: [{
     id: 'kaguras-verity',
-    label: 'Kagura Dance of the Sacred Sakura: Skill DMG +12% per stack (3); at 3 elemental DMG +12%',
+    label: 'Kagura Dance of the Sacred Sakura: Skill and Stellar-Conduct DMG +12% per stack (3); at 3 elemental DMG +12%',
     toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
     premod: ({ character, setting, refinement }) => ({
       skillDmg: stacks(setting) * refined(12, refinement),
       ...(stacks(setting) >= 3 ? ownElementDmg(character, refined(12, refinement)) : {}),
     }),
+    reactions: ({ setting, refinement }) => ({ stellarconduct: stacks(setting) * refined(12, refinement) }),
     confidence: 'sourced',
   }],
   CalamityQueller: [{
     id: 'calamity-queller',
     label: 'Extinguishing Precept: ATK +3.2% per second after the Skill, up to 6 (doubled off-field, so up to 12)',
-    toggle: { kind: 'stacks', label: 'Stacks (12 off-field)', max: 12 },
+    toggle: { kind: 'stacks', label: 'Stacks (12 off-field)', max: 12, start: (_, party) => (party?.onField === false ? 12 : 6) },
     premod: ({ setting, refinement }) => ({ atkPct: stacks(setting) * refined(3.2, refinement) }),
     confidence: 'sourced',
   }],
@@ -2206,8 +2199,8 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   HaranGeppakuFutsu: [{
     id: 'haran',
-    label: 'Honed Flow: Normal Attack DMG +20% per Wavespike stack, up to 2',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+    label: 'Honed Flow: Normal Attack DMG +20% per Wavespike stack from teammates\' Skills, up to 2',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 2, start: (_, party) => party && Math.min(2, party.elements.length - 1) },
     premod: ({ setting, refinement }) => ({ normalDmg: stacks(setting) * refined(20, refinement) }),
     confidence: 'sourced',
   }],
@@ -2234,7 +2227,11 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   LightOfFoliarIncision: [{
     id: 'foliar-incision',
     label: 'Whitemoon Bristle: Normal Attack and Skill hits deal extra DMG of 120% of Elemental Mastery (28 hits per proc)',
-    toggle: { kind: 'switch', label: 'Thorny Benevolence active' },
+    toggle: {
+      kind: 'switch',
+      label: 'Thorny Benevolence active',
+      onWith: ({ reactions }, { id }) => ELEMENTAL_SWORDS.has(id) && (id !== 'TravelerCryo' || reactions.includes('stellarconduct')),
+    },
     hits: ({ refinement }) => [{ categories: ['normal', 'skill'], addTerms: { elementalMastery: refined(120, refinement) } }],
     confidence: 'sourced',
   }],
@@ -2255,8 +2252,8 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   PeakPatrolSong: [{
     id: 'peak-patrol-own',
-    label: 'Ode to Flowers: DEF +8% and elemental DMG +10% per stack after Normal or Plunging hits',
-    toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+    label: 'Ode to Flowers: DEF +8% and elemental DMG +10% per stack for 6s after Normal or Plunging hits',
+    toggle: { kind: 'stacks', label: 'Stacks', max: 2, start: (_, party) => (party?.onField === false ? 0 : 2) },
     premod: ({ character, setting, refinement }) => ({
       defPct: stacks(setting) * refined(8, refinement),
       ...ownElementDmg(character, stacks(setting) * refined(10, refinement)),

@@ -199,6 +199,8 @@ export type DamageSetup = {
   anomalyPerAp?: { atk: number, atkBonus: number, flat: number, flatBonus: number },
   // Anomaly damage that grows with Anomaly Mastery instead (Aria's Abloom), in percent of ATK per point of it
   anomalyPerAm?: { atk: number, atkBonus: number, above?: number },
+  // The same anomalies with the bonus a build gets from this much Anomaly Proficiency (Timeweaver), counted instead of the fields above
+  anomalyAtAp?: { from: number, part: AnomalyPart },
   // Anomalies with DEF ignore, RES ignore or a stun multiplier of their own (Kafka's Disorder, Promeia's Abloom), in percent, one group
   // per set of values; these are left out of the anomaly fields above. stun: the points Disorder gets on an enemy that isn't stunned,
   // and at least 100% + this on one that is
@@ -234,7 +236,7 @@ export type Luminize = {
   bonusPerAp: number,
 }
 
-export type AnomalyPart = Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm'>
+export type AnomalyPart = Pick<DamageSetup, 'anomalyMultiplier' | 'anomalyBonusMultiplier' | 'anomalyCrits' | 'anomalyPerAp' | 'anomalyPerAm' | 'anomalyAtAp'>
 
 // A hit's own DMG Bonus in percent, per point of a stat (Burnice's Afterburn from Anomaly Proficiency)
 export type BonusFromStat = { stat: keyof FinalStats, per: number, max: number }
@@ -373,7 +375,9 @@ function skillDamage(
 }
 
 // The anomalies of one part of the rotation, before RES, DMG taken and Stun
-function anomalyDamage(stats: FinalStats, setup: DamageSetup, f: Factors, part: AnomalyPart, def: number): number {
+function anomalyDamage(stats: FinalStats, setup: DamageSetup, f: Factors, given: AnomalyPart, def: number): number {
+  const atAp = given.anomalyAtAp
+  const part = atAp && stats.anomalyProficiency >= atAp.from ? atAp.part : given
   let hits = (part.anomalyMultiplier ?? 0) * f.dmgBonus + (part.anomalyBonusMultiplier ?? 0)
   for (const crit of part.anomalyCrits ?? []) {
     const fromAm = crit.critRatePerAm * Math.max(0, stats.anomalyMastery - crit.critRateAmAbove)
@@ -754,6 +758,9 @@ export function anomalyMultiplier(agentId: string, element: string, kind: Anomal
 export type AnomalyBonus = {
   dmg?: number,
   buff?: number,
+  // A buff a build only has from this much Anomaly Proficiency (Timeweaver)
+  buffAtAp?: number,
+  buffApFrom?: number,
   buffPerAm?: number,
   buffAmAbove?: number,
   defIgnore?: number,
@@ -842,6 +849,14 @@ export function polarityShareOf(agentId: string, hit: AnomalyHit): number {
 }
 
 function anomalyPart(agentId: string, element: string, rotation: Rotation, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[]): AnomalyPart {
+  const from = Math.max(0, ...hits.map(({ bonus }) => (bonus.buffAtAp ? bonus.buffApFrom ?? 0 : 0)))
+  const plain = anomalySums(agentId, element, rotation, hits)
+  if (!from) return plain
+  const raised = hits.map(({ hit, bonus }) => ({ hit, bonus: { ...bonus, buff: (bonus.buff ?? 0) + (bonus.buffAtAp ?? 0) } }))
+  return { ...plain, anomalyAtAp: { from, part: anomalySums(agentId, element, rotation, raised) } }
+}
+
+function anomalySums(agentId: string, element: string, rotation: Rotation, hits: { hit: AnomalyHit, bonus: AnomalyBonus }[]): AnomalyPart {
   let multiplier = 0
   let bonusMultiplier = 0
   const crits: AnomalyCrit[] = []

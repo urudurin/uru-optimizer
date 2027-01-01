@@ -29,6 +29,13 @@ import {
 } from 'lib/games/zzz/damage/potentialEffects'
 import type { Faction } from 'lib/games/zzz/data/factions'
 import type { SkillLevels } from 'lib/games/zzz/data/skillLevels'
+import {
+  AFTERSHOCKS,
+  REFRINGE,
+  SHIELDS,
+  type Trigger,
+  VEIL_OPENERS,
+} from 'lib/games/zzz/data/triggers'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import {
   ZzzStats,
@@ -1769,16 +1776,18 @@ export const SET_4PC_BUFFS: Record<string, ZzzTeamBuff[]> = {
 type EngineBuff = Omit<ZzzTeamBuff, 'value' | 'nonStacking' | 'confidence'> & {
   // R1-R5, times the stack count for stacks
   values: number[],
-  // The wearer must be of this attribute (Chief Sidekick, Joyau Dore)
+  // The wearer must be of this attribute (Chief Sidekick, Joyau Dore), or one of the agents who can set it off
   giverElement?: string,
+  needs?: Trigger,
 }
 
 function engineBuffs(name: string, specialty: string, buffs: EngineBuff[]): ZzzTeamBuff[] {
-  return buffs.map(({ values, giverElement, ...buff }) => ({
+  return buffs.map(({ values, giverElement, needs, ...buff }) => ({
     ...buff,
     label: `${name}: ${buff.label}`,
     value: (c) => {
       if (c.giver.specialty !== specialty || (giverElement && c.giver.element !== giverElement) || c.setting === false) return 0
+      if (needs && !needs.agents.includes(c.giver.agentId)) return 0
       const value = values[Math.min(5, Math.max(1, c.refinement)) - 1] ?? 0
       return buff.toggle?.kind === 'stacks' ? value * Number(c.setting) : value
     },
@@ -1787,6 +1796,8 @@ function engineBuffs(name: string, specialty: string, buffs: EngineBuff[]): ZzzT
         ? `Only when a ${specialty} agent wears it`
         : giverElement && c.giver.element !== giverElement
         ? `Only when a ${giverElement} agent wears it`
+        : needs && !needs.agents.includes(c.giver.agentId)
+        ? `Only worn by ${needs.label}`
         : undefined,
     nonStacking: `${name}:${buff.id}`,
     confidence: 'sourced',
@@ -1839,7 +1850,14 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
     { id: 'atk', label: 'ATK after a Chain Attack or Ultimate', stat: ZzzStats.ATK_P, toggle: after('After Chain or Ultimate'), values: [8, 9, 10, 11, 12] },
   ]),
   '13103': engineBuffs('The Vault', 'Support', [
-    { id: 'dmg', label: 'DMG Bonus after an Ether hit', stat: ZzzStats.ELEMENT_DMG, toggle: after('After an Ether hit'), values: [15, 17.5, 20, 22, 24] },
+    {
+      id: 'dmg',
+      label: 'DMG Bonus after an Ether hit',
+      stat: ZzzStats.ELEMENT_DMG,
+      giverElement: 'Ether',
+      toggle: after('After an Ether hit'),
+      values: [15, 17.5, 20, 22, 24],
+    },
   ]),
   '13113': engineBuffs('Bashful Demon', 'Support', [
     { id: 'atk', label: 'ATK per EX Special', stat: ZzzStats.ATK_P, toggle: stacks('EX Specials', 4), values: [2, 2.3, 2.6, 2.9, 3.2] },
@@ -1894,6 +1912,7 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       id: 'crit-dmg',
       label: 'CRIT DMG after activating or extending the Ether Veil',
       stat: ZzzStats.CRIT_DMG,
+      needs: VEIL_OPENERS,
       toggle: after('Ether Veil'),
       values: [30, 34.5, 39, 43.5, 48],
     },
@@ -1913,26 +1932,49 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       id: 'ap',
       label: 'Anomaly Proficiency after an Aftershock',
       stat: ZzzStats.ANOMALY_PROFICIENCY,
+      needs: AFTERSHOCKS,
       toggle: after('After an Aftershock'),
       values: [60, 69, 78, 87, 96],
     },
   ]),
   '14145': engineBuffs('Dreamlit Hearth', 'Support', [
-    { id: 'dmg', label: 'DMG Bonus in the Ether Veil', stat: ZzzStats.ELEMENT_DMG, toggle: after('Ether Veil'), values: [25, 28.8, 32.5, 36.3, 40] },
-    { id: 'hp', label: 'HP in the Ether Veil', stat: ZzzStats.HP_P, toggle: after('Ether Veil'), values: [15, 17.3, 19.5, 21.8, 24] },
+    {
+      id: 'dmg',
+      label: 'DMG Bonus in the Ether Veil',
+      stat: ZzzStats.ELEMENT_DMG,
+      needs: VEIL_OPENERS,
+      toggle: after('Ether Veil'),
+      values: [25, 28.8, 32.5, 36.3, 40],
+    },
+    { id: 'hp', label: 'HP in the Ether Veil', stat: ZzzStats.HP_P, needs: VEIL_OPENERS, toggle: after('Ether Veil'), values: [15, 17.3, 19.5, 21.8, 24] },
   ]),
   '14148': engineBuffs('Yesterday Calls', 'Stun', [
-    { id: 'crit-dmg', label: 'CRIT DMG at 3 Physical EX Special stacks', stat: ZzzStats.CRIT_DMG, toggle: after('3 stacks'), values: [30, 34.5, 39, 43.5, 48] },
+    {
+      id: 'crit-dmg',
+      label: 'CRIT DMG at 3 Physical EX Special stacks',
+      stat: ZzzStats.CRIT_DMG,
+      giverElement: 'Physical',
+      toggle: after('3 stacks'),
+      values: [30, 34.5, 39, 43.5, 48],
+    },
   ]),
   '14149': engineBuffs('Thoughtbop', 'Support', [
-    { id: 'dmg', label: 'DMG Bonus per Physical EX Special', stat: ZzzStats.ELEMENT_DMG, toggle: stacks('Stacks', 2), values: [12.5, 14.3, 16.1, 17.9, 20] },
-    { id: 'atk', label: 'ATK at 2 stacks', stat: ZzzStats.ATK_P, toggle: after('2 stacks'), values: [10, 11.5, 13, 14.5, 16] },
+    {
+      id: 'dmg',
+      label: 'DMG Bonus per Physical EX Special',
+      stat: ZzzStats.ELEMENT_DMG,
+      giverElement: 'Physical',
+      toggle: stacks('Stacks', 2),
+      values: [12.5, 14.3, 16.1, 17.9, 20],
+    },
+    { id: 'atk', label: 'ATK at 2 stacks', stat: ZzzStats.ATK_P, giverElement: 'Physical', toggle: after('2 stacks'), values: [10, 11.5, 13, 14.5, 16] },
   ]),
   '14151': engineBuffs('Neon Fantasies', 'Stun', [
     {
       id: 'dmg',
       label: 'DMG Bonus per Ether EX Special or Basic Attack',
       stat: ZzzStats.ELEMENT_DMG,
+      giverElement: 'Ether',
       toggle: stacks('Stacks', 2),
       values: [15, 17, 19.5, 21, 24],
     },
@@ -1958,13 +2000,22 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
     },
   ]),
   '14158': engineBuffs('Ode of Resurrected Wings', 'Anomaly', [
-    { id: 'dmg', label: 'DMG Bonus after Refringe', stat: ZzzStats.ELEMENT_DMG, toggle: after('After Refringe'), values: [30, 34.5, 39, 43.5, 48] },
+    {
+      id: 'dmg',
+      label: 'DMG Bonus after Refringe',
+      stat: ZzzStats.ELEMENT_DMG,
+      needs: REFRINGE,
+      toggle: after('After Refringe'),
+      values: [30, 34.5, 39, 43.5, 48],
+    },
   ]),
   '14136': engineBuffs('Spectral Gaze', 'Stun', [
     {
       id: 'def-shred',
       label: 'enemy DEF shred after an Electric Aftershock',
       stat: 'defShred',
+      giverElement: 'Electric',
+      needs: AFTERSHOCKS,
       toggle: after('After an Electric Aftershock'),
       values: [25, 28.75, 32.5, 36.25, 40],
     },
@@ -1974,6 +2025,7 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       id: 'dmg',
       label: 'DMG Bonus after a Wind EX Special',
       stat: ZzzStats.ELEMENT_DMG,
+      giverElement: 'Wind',
       toggle: after('After a Wind EX Special'),
       values: [20, 23, 26, 29, 32],
     },
@@ -1984,9 +2036,17 @@ export const W_ENGINE_TEAM_BUFFS: Record<string, ZzzTeamBuff[]> = {
       id: 'laceration',
       label: 'Laceration DMG after giving a Shield',
       stat: 'lacerationDmg',
+      needs: SHIELDS,
       toggle: after('Shield given'),
       values: [15, 17.3, 19.5, 21.8, 24],
     },
-    { id: 'dmg', label: 'DMG Bonus per Aftershock', stat: ZzzStats.ELEMENT_DMG, toggle: stacks('Aftershocks', 2), values: [8.5, 9.8, 11, 12.3, 13.6] },
+    {
+      id: 'dmg',
+      label: 'DMG Bonus per Aftershock',
+      stat: ZzzStats.ELEMENT_DMG,
+      needs: AFTERSHOCKS,
+      toggle: stacks('Aftershocks', 2),
+      values: [8.5, 9.8, 11, 12.3, 13.6],
+    },
   ]),
 }

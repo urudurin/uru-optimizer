@@ -23,10 +23,10 @@ import {
   inflictsHavocBane,
   inflictsNegativeStatus,
   inflictsSpectroFrazzle,
+  playsTuneStrain,
   shiftsHack,
   shiftsTuneConcord,
   shiftsTuneRupture,
-  shiftsTuneStrain,
   spendsConcerto,
   teamWeaponUntriggered,
 } from 'lib/games/wuwa/damage/setTriggers'
@@ -681,7 +681,7 @@ export const WEAPON_EFFECTS: Record<string, WeaponEntry> = {
     when('daybreakers-spine-strain', 'Basic Attack DMG Amplified and ignoring DEF for 6s after Tune Strain - Shifting', 'After Tune Strain - Shifting', {
       amplify: { basic: w.at(20, 5) },
       lineBuffs: lines(['basic'], { defIgnore: w.at(10, 2.5) }),
-    }, { needs: shiftsTuneStrain(w.id) }),
+    }, { needs: playsTuneStrain(w.id, w.team) }),
   ],
   // "Casting Intro Skill or Echo Skill grants 32% Echo Skill DMG Amplification for 15s. When dealing Echo Skill DMG, Aero DMG ignores
   // 10% of the target's DEF for 6s"
@@ -814,7 +814,7 @@ export const WEAPON_EFFECTS: Record<string, WeaponEntry> = {
     stacked('glint-of-clouds', 'Aero DMG per Tune Strain - Shifting inflicted, DEF ignored at 5', 5, (n) => ({
       bonus: { aeroDmg: w.at(11.2, 2.8) * n },
       ...(n >= 5 ? { lineBuffs: [{ defIgnore: w.at(10, 2.5) }] } : {}),
-    }), { element: 'aeroDmg', needs: shiftsTuneStrain(w.id) }),
+    }), { element: 'aeroDmg', needs: playsTuneStrain(w.id, w.team) }),
   ],
   // "When the wielder gains Unison ... they gain 30% Electro DMG Bonus for 30s ... and grant all Resonators in the team the Binding Mind
   // effect, granting 24% Electro DMG Bonus for 30s. When the wielder consumes fewer than 100 points of Concerto Energy, they remove
@@ -965,9 +965,9 @@ export const WEAPONS_WITHOUT_EFFECTS: Record<string, string> = {
 
 const triggersTeamPart = (w: Wielder, weaponId: string) => !teamWeaponUntriggered(weaponId, w.id, w.team)
 const erosionOnTarget = (w: Wielder) => [w.id, ...w.team].some((one) => inflictsAeroErosion(one, [w.id, ...w.team]))
-const tuneStrainOnTarget = (w: Wielder) => [w.id, ...w.team].some(shiftsTuneStrain)
+const tuneStrainOnTarget = (w: Wielder) => [w.id, ...w.team].some((one) => playsTuneStrain(one, [w.id, ...w.team]))
 const teamTuneBreaks = (w: Wielder) =>
-  [w.id, ...w.team].some((one) => shiftsTuneRupture(one) || shiftsTuneStrain(one) || shiftsTuneConcord(one) || shiftsHack(one))
+  [w.id, ...w.team].some((one) => shiftsTuneRupture(one) || playsTuneStrain(one, [w.id, ...w.team]) || shiftsTuneConcord(one) || shiftsHack(one))
 
 // All-Attribute DMG Bonus and "all DMG dealt", as the team's is counted (team/buffs.ts elementDmg)
 function ownElement(w: Wielder, amount: number): Gives['bonus'] {
