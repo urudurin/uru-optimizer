@@ -3,7 +3,10 @@ import {
   support,
 } from 'lib/games/genshin/data/statPriorities'
 import type { MainStatSlot } from 'lib/games/genshin/optimizer/artifactOptimizer'
-import type { GenshinStatKey } from 'lib/games/genshin/types'
+import type {
+  Element,
+  GenshinStatKey,
+} from 'lib/games/genshin/types'
 import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
 
 // Our own build recommendations per character (data/metadata.ts reads them): ideal main stats, the artifact sets the
@@ -29,6 +32,8 @@ export type GenshinRecommendation = {
     parts?: Partial<Record<MainStatSlot, GenshinStatKey[]>>,
     substats?: GenshinStatKey[],
     label?: string,
+    // Only in a team with all of these elements; off the field in any other they keep the on-field build
+    needs?: Element[],
     usual?: boolean,
     // A support off the field: rated by what they give the team, with these substat weights, and ranked by sortOption in
     // the optimizer
@@ -371,6 +376,8 @@ const REST: Record<string, GenshinRecommendation> = {
     ),
     offField: {
       label: 'Sub DPS (off field, Hyperbloom team)',
+      // The user (Jan 1 2027): she can be a main DPS or a sub DPS
+      needs: ['Dendro', 'Hydro'],
       sets: [['FlowerOfParadiseLost'], ['GildedDreams']],
       parts: { sands: ['elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery'] },
       substats: ['elementalMastery', 'energyRecharge'],

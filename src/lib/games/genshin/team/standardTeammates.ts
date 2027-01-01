@@ -1,9 +1,11 @@
+import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import {
   MAIN_STAT_SLOTS,
   MAX_MAIN_VALUE,
 } from 'lib/games/genshin/data/mainStatOptions'
 import {
   genshinMetadata,
+  type GenshinRole,
   usuallyOnField,
 } from 'lib/games/genshin/data/metadata'
 import {
@@ -116,8 +118,9 @@ export type StandardTeamSettings = {
 
 type Roster = { characters: GenshinCharacter[], artifacts: Artifact[] }
 
-function standardBuild(saved: GenshinCharacter, onField: boolean, teamSets: string[], named?: string): { character: GenshinCharacter, artifacts: Artifact[] } {
-  const metadata = genshinMetadata(saved.id, 0, { onField, teamSets })
+function standardBuild(saved: GenshinCharacter, role: GenshinRole, named?: string): { character: GenshinCharacter, artifacts: Artifact[] } {
+  const { teamSets } = role
+  const metadata = genshinMetadata(saved.id, 0, role)
   // Two teammates in one team set would waste its buff, so the second wears their next choice. A set that only helps its wearer can be
   // on both
   const options = (metadata.simulation?.sets ?? []).flatMap((option) => option.length === 1 ? option : [])
@@ -157,8 +160,9 @@ function standardBuild(saved: GenshinCharacter, onField: boolean, teamSets: stri
   }
 }
 
-// The roster with a standard build on every teammate when the settings ask for one, else as it is
-export function withStandardTeam<T extends Roster>(settings: StandardTeamSettings, roster: T): T {
+// The roster with a standard build on every teammate when the settings ask for one, else as it is. characterId: who it's the
+// team of
+export function withStandardTeam<T extends Roster>(settings: StandardTeamSettings, roster: T, characterId: string): T {
   const { teammates, teammateOverrides, onField, standardTeam } = settings
   if (!standardTeam || teammates.length === 0) return roster
   // The sets the team names, then each teammate's as they get one
@@ -169,7 +173,9 @@ export function withStandardTeam<T extends Roster>(settings: StandardTeamSetting
     const saved = roster.characters.find((c) => c.id === id)
     if (!saved) continue
     const named = teammateOverrides[id]?.fourPiece
-    const build = standardBuild(saved, onField ? false : usuallyOnField(id), teamSets, named === NO_SET ? undefined : named)
+    const teamElements = [characterId, ...teammates].filter((other) => other !== id).flatMap((other) => elementOfCharacter(other) ?? [])
+    const role = { onField: onField ? false : usuallyOnField(id), teamSets, teamElements }
+    const build = standardBuild(saved, role, named === NO_SET ? undefined : named)
     builds.set(id, build)
     if (!named) teamSets.push(build.artifacts[0].setId)
   }

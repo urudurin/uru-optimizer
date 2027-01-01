@@ -7,7 +7,10 @@ import {
   combatRole,
   CombatStats,
 } from 'lib/games/shared/ui/CombatStats'
-import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
+import {
+  isSubDps as isWuwaSubDps,
+  ROLE_SETS,
+} from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
@@ -51,11 +54,13 @@ describe('Combat Stats', () => {
     for (const id of ['Furina', 'Fischl', 'YaeMiko', 'Xiangling', 'Yelan']) expect(isSubDps(id, usuallyOnField(id)), id).toBe(true)
     for (const id of ['HuTao', 'Neuvillette', 'Sandrone', 'RaidenShogun']) expect(isSubDps(id, usuallyOnField(id)), id).toBe(false)
     expect(isSubDps('Furina', true)).toBe(false)
+    // Raiden is either (the user)
+    expect(isSubDps('RaidenShogun', false)).toBe(true)
   })
 
-  it('WuWa: the sub DPS are those with roles who are not rated as supports', () => {
-    expect(Object.keys(ROLE_SETS).filter((id) => !isSupport(id)).toSorted().join(' ')).toMatchInlineSnapshot(
-      `"aalto cantarella ciaccona danjin denia jianxin lucilla lumi lynae mortefi roccia sanhua suoming yangyang yinlin yuanwu zhezhi"`,
+  it('WuWa: the sub DPS are those with roles who are not rated as supports, but for Danjin (the user)', () => {
+    expect(Object.keys(ROLE_SETS).filter((id) => isWuwaSubDps(id) && !isSupport(id)).toSorted().join(' ')).toMatchInlineSnapshot(
+      `"aalto cantarella ciaccona denia jianxin lucilla lumi lynae mortefi roccia sanhua suoming yangyang yinlin yuanwu zhezhi"`,
     )
   })
 })

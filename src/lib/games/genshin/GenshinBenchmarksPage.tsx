@@ -100,7 +100,7 @@ export function GenshinBenchmarksPage() {
   const constellation = character?.constellation ?? 0
   const scoring = useScoringSetup('genshin', id, genshinScoringDefaults(id, constellation), genshinDamageDefaults(id, constellation))
   const metadata = character
-    ? genshinMetadata(id, constellation, genshinRole(scoring.settings, { characters: roster, artifacts }))
+    ? genshinMetadata(id, constellation, genshinRole(scoring.settings, { characters: roster, artifacts }, id))
     : undefined
   const worn = character ? Object.values(character.artifactIds).flatMap((artifactId) => artifacts.find((a) => a.id === artifactId) ?? []) : []
 

@@ -439,7 +439,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   // The Recommended build card: the character's metadata (with imported presets laid over it) and the picked set option
   presetImportStore('genshin')((s) => s.stored)
   presetImportStore('genshin')((s) => s.enabled)
-  const metadata = genshinMetadata(character.id, character.constellation, genshinRole(settings, { characters, artifacts }))
+  const metadata = genshinMetadata(character.id, character.constellation, genshinRole(settings, { characters, artifacts }, character.id))
   // A pick counts for the set list it was made on (main DPS and sub DPS lists differ)
   const setListKey = JSON.stringify(metadata.simulation?.sets ?? [])
   const [recommended, setRecommended] = useState({ setListKey, choice: 0 })

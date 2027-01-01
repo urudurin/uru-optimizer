@@ -15,6 +15,7 @@ import {
   stellarContribution,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
+import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import {
   energyRechargeNeed,
   partyWeapons,
@@ -93,11 +94,19 @@ export function genshinScoringDefaults(characterId: string, constellation = 0): 
 
 // The character's role in this setup, which some recommended sets depend on (data/metadata.ts)
 export function genshinRole(
-  settings: StandardTeamSettings,
+  settings: StandardTeamSettings & { rotation?: Rotation },
   data: { characters: GenshinCharacter[], artifacts: Artifact[] },
+  characterId: string,
 ): GenshinRole {
-  const { teammates, teammateOverrides, onField } = settings
-  return { onField, teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, withStandardTeam(settings, data)) }
+  const { teammates, teammateOverrides, onField, rotation } = settings
+  // A build for a reaction (Raiden's Hyperbloom) needs a rotation that has it too: her Burst against an Elemental Mastery
+  // build would score far too high
+  const reacts = !rotation || (rotation.counts['reaction:hyperbloom'] ?? 0) > 0
+  return {
+    onField,
+    teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, withStandardTeam(settings, data, characterId)),
+    teamElements: reacts ? teammates.flatMap((id) => elementOfCharacter(id) ?? []) : [],
+  }
 }
 
 function addByKey<K extends string>(own: Partial<Record<K, number>>, team: Partial<Record<K, number>>): Partial<Record<K, number>> {
@@ -127,7 +136,7 @@ export function genshinDamageSetup(
   const { teammates, onField, teamSettings, teammateOverrides, extraBuffs, enemy, rotation, combatSettings } = settings
   // What the team gives this character, the same for every build
   const team = { teammates, onField, settings: teamSettings, overrides: keepOverridesFor(teammateOverrides, teammates) }
-  const teamResult = teamBuffsFor(character, team, withStandardTeam(settings, data))
+  const teamResult = teamBuffsFor(character, team, withStandardTeam(settings, data, character.id))
   const teamBuffs = withGenshinExtraBuffs({ premod: teamResult.premod, total: teamResult.total }, extraBuffs)
   const teamElements = teamResult.members.flatMap((member) => member.element ?? [])
   // The Lunar and Stellar kinds this team can trigger; the page only offers those

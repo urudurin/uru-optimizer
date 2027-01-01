@@ -24,6 +24,7 @@ import { toGoodKey } from 'lib/games/genshin/goodKeys'
 import type { MainStatSlot } from 'lib/games/genshin/optimizer/artifactOptimizer'
 import { GENSHIN_TARGETS } from 'lib/games/genshin/optimizer/targets'
 import {
+  type Element,
   type GenshinStatKey,
   STAT_LABELS,
 } from 'lib/games/genshin/types'
@@ -106,8 +107,8 @@ export function genshinImports() {
 
 // The character's metadata, with the user's imported presets laid over it when there are some (shared/presetImports.ts)
 // role: whether they're on the field and the 4-pieces their teammates wear, for characters whose sets depend on it
-// (recommendations.ts offField); the usual one without it
-export type GenshinRole = { onField: boolean, teamSets: string[] }
+// (recommendations.ts offField), and the teammates' elements; the usual one without it
+export type GenshinRole = { onField: boolean, teamSets: string[], teamElements?: Element[] }
 
 export function genshinMetadata(characterId: string, constellation = 0, role?: GenshinRole): GenshinMetadata {
   return withImported(withRole(baseGenshinMetadata(characterId, constellation), role), genshinImports()?.byCharacter[characterId])
@@ -128,18 +129,20 @@ function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadat
   const simulation = metadata.simulation
   if (!recommended?.offField || !simulation) return metadata
   const { offField, unlessInTeam = [] } = recommended
-  const { onField, teamSets } = role ?? { onField: usuallyOnField(metadata.characterId), teamSets: [] }
+  const { onField, teamSets, teamElements = [] } = role ?? { onField: usuallyOnField(metadata.characterId), teamSets: [] }
+  // Whether the off-field build is the one in use
+  const isSub = !onField && (offField.needs ?? []).every((element) => teamElements.includes(element))
   const free = (sets: string[][]) => {
     const left = sets.filter((option) => !option.some((id) => unlessInTeam.includes(id) && teamSets.includes(id)))
     return left.length > 0 ? left : sets
   }
   const main = { sets: free(recommended.sets), parts: recommended.parts }
   const sub = { sets: free(offField.sets), parts: offField.parts ?? recommended.parts }
-  const active = onField ? main : sub
+  const active = isSub ? sub : main
   // A role's own substats, most wanted first, also stand in for the character's weights
-  const support = onField ? undefined : offField.support
+  const support = isSub ? offField.support : undefined
   const supportWeights = support && weightsFromPriority(support.priority)
-  const substats = supportWeights ? Object.keys(supportWeights) : onField ? recommended.substats : offField.substats
+  const substats = supportWeights ? Object.keys(supportWeights) : isSub ? offField.substats : recommended.substats
   return {
     ...metadata,
     ...(supportWeights
@@ -153,8 +156,8 @@ function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadat
       ...active,
       substats: substats ?? simulation.substats,
       roles: [
-        { label: 'Main DPS (on field)', ...main, active: onField },
-        { label: offField.label ?? 'Sub DPS (off field)', ...sub, active: !onField },
+        { label: offField.needs ? 'Main DPS, or sub DPS in other teams' : 'Main DPS (on field)', ...main, active: !isSub },
+        { label: offField.label ?? 'Sub DPS (off field)', ...sub, active: isSub },
       ],
     },
   }

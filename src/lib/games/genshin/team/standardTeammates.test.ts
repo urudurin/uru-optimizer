@@ -72,7 +72,7 @@ describe('standard builds for the Default team', () => {
     const problems = Object.keys(GENSHIN_RECOMMENDATIONS).filter((id) => id !== 'Zibai').flatMap((id) => {
       const settings = genshinScoringDefaults(id)
       const roster = { characters: settings.teammates.map((mate) => character(mate, { element: elementOfCharacter(mate) })), artifacts: [] }
-      const buffs = genshinRole(settings, roster).teamSets.filter((set) => SET_4PC_BUFFS[set])
+      const buffs = genshinRole(settings, roster, id).teamSets.filter((set) => SET_4PC_BUFFS[set])
       return new Set(buffs).size === buffs.length ? [] : [`${id}: ${buffs.join(', ')}`]
     })
     expect(problems).toEqual([])
@@ -162,10 +162,21 @@ describe('standard builds for the Default team', () => {
     expect(stellar(furnace, furnace).resolvedCombat.premod.atkPct).toBe(stellar('none', furnace).resolvedCombat.premod.atkPct)
   })
 
+  it('gives an off-field Raiden full Elemental Mastery in Hyperbloom teams only', () => {
+    const mains = (characterId: string, ...teammates: string[]) => {
+      const roster = { characters: teammates.map((mate) => character(mate, { element: elementOfCharacter(mate) })), artifacts: [] as Artifact[] }
+      const settings = { teammates, teammateOverrides: {}, onField: true, standardTeam: true }
+      const { artifacts } = withStandardTeam(settings, roster, characterId)
+      return artifacts.filter((a) => a.id.startsWith('standard-RaidenShogun')).map((a) => a.main.stat)
+    }
+    expect(mains('Eula', 'RaidenShogun', 'Rosaria')).not.toContain('elementalMastery')
+    expect(mains('Nahida', 'RaidenShogun', 'Xingqiu').filter((stat) => stat === 'elementalMastery')).toHaveLength(3)
+  })
+
   it('makes full builds, keeps what the team names and leaves everyone else alone', () => {
     const settings = genshinScoringDefaults('Diluc')
     const roster = { characters: [diluc, ...mates(), character('Zhongli')], artifacts: [] as Artifact[] }
-    const { characters, artifacts } = withStandardTeam(settings, roster)
+    const { characters, artifacts } = withStandardTeam(settings, roster, 'XX')
     expect(characters.map((c) => c.id)).toEqual(roster.characters.map((c) => c.id))
     expect(characters[0]).toBe(diluc)
     expect(characters[4]).toBe(roster.characters[4])
@@ -177,7 +188,7 @@ describe('standard builds for the Default team', () => {
     expect(worn.flatMap((a) => a.substats).reduce((sum, sub) => sum + sub.rolls, 0)).toBe(40)
     expect(worn.some((a) => a.substats.some((sub) => sub.stat === a.main.stat))).toBe(false)
     expect(computeGenshinStats(bennett, worn).stats.hp).toBeGreaterThan(20000)
-    expect(genshinRole(settings, roster).teamSets).toContain('NoblesseOblige')
+    expect(genshinRole(settings, roster, 'XX').teamSets).toContain('NoblesseOblige')
     const c6 = { ...settings, teammateOverrides: { ...settings.teammateOverrides, Bennett: { rank: 6 } } }
     expect(buffsOf(c6, mates()).total.atk).toBeGreaterThan(buffsOf(settings, mates()).total.atk ?? 0)
   })

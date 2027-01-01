@@ -61,7 +61,7 @@ type Roster = { characters: GenshinCharacter[], artifacts: Artifact[] }
 export function genshinPageScore(character: GenshinCharacter, worn: Artifact[], settings: GenshinDamageSettings, roster: Roster) {
   const setupFor = setupPerSets((pieces: Artifact[]) => genshinDamageSetup(character, settings, fourPieceSetsOf(pieces.map((a) => a.setId))[0], roster))
   const setup = setupFor(worn)
-  const metadata = genshinMetadata(character.id, 0, genshinRole(settings, roster))
+  const metadata = genshinMetadata(character.id, 0, genshinRole(settings, roster, character.id))
   const variants = genshinBenchmarkVariants(worn, metadata)
   const target = { kind: 'damage' as const, setup: setup.damageSetup }
   const score = genshinDamageScore(character, worn, target, setup.teamBuffs, setup.combat, variants, setupFor)
@@ -153,7 +153,7 @@ function analysisInput(
     ? [
       `Compared with builds in ${setName} too: what it gives the team isn't in this score.`,
       // Reactions with different elements can both count (Viridescent Venerer, Archaic Petra)
-      ...(genshinRole(settings, roster).teamSets.includes(teamSet) && !['ViridescentVenerer', 'ArchaicPetra'].includes(teamSet)
+      ...(genshinRole(settings, roster, character.id).teamSets.includes(teamSet) && !['ViridescentVenerer', 'ArchaicPetra'].includes(teamSet)
         ? [`A teammate in this setup wears ${setName} too, and the team gets it only once.`]
         : []),
     ]
@@ -189,7 +189,7 @@ function analysisInput(
       }
     },
     teammates: () => {
-      const team = withStandardTeam(settings, roster)
+      const team = withStandardTeam(settings, roster, character.id)
       const members = genshinOverrideMembers(character.id, settings.teammates, { ...team, images, setName: nameFromGoodKey })
       return teammateSetUpgrades(members, settings.teammateOverrides, damageWith, genshinTeammateChange(character.id, settings, team))
     },

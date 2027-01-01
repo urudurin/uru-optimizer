@@ -145,7 +145,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     const sets = (onField: boolean, fourPiece?: string) => {
       const teammateOverrides: TeammateOverrides = fourPiece ? { Danica: { fourPiece } } : {}
       const settings = { onField, teammates: ['Danica'], teammateOverrides }
-      const role = genshinRole(settings, { characters: [anastasya, danica], artifacts: [] })
+      const role = genshinRole(settings, { characters: [anastasya, danica], artifacts: [] }, 'Anastasya')
       return genshinMetadata('Anastasya', 0, role).simulation!.sets.map((option) => option.join('+'))
     }
     expect(sets(true)).toEqual(['EpochalAdvent', 'DisenchantmentInDeepShadow'])
@@ -170,9 +170,23 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(role('Danica', false).parts.circlet).toEqual(['atkPct'])
     expect(role('Danica', true).parts.circlet).toEqual(['critRate', 'critDmg'])
     // Hyperbloom Raiden: full Elemental Mastery, and the benchmark's substats follow
-    expect(role('RaidenShogun', false).parts.goblet).toEqual(['elementalMastery'])
-    expect(role('RaidenShogun', false).substats).toContain('elementalMastery')
-    expect(Object.keys(genshinMetadata('RaidenShogun', 0, { onField: false, teamSets: [] }).stats)[0]).toBe('elementalMastery')
+    const hyperbloom = genshinMetadata('RaidenShogun', 0, { onField: false, teamSets: [], teamElements: ['Dendro', 'Hydro'] })
+    expect(hyperbloom.parts.goblet).toEqual(['elementalMastery'])
+    expect(hyperbloom.simulation!.substats).toContain('elementalMastery')
+    expect(Object.keys(hyperbloom.stats)[0]).toBe('elementalMastery')
+    expect(hyperbloom.simulation!.roles!.map((entry) => entry.active)).toEqual([false, true])
+    // Only with a rotation that sets it off
+    const hyperbloomTeam = { ...genshinDamageDefaults('RaidenShogun'), onField: false, teammates: ['Nahida', 'Xingqiu'] }
+    const roleWith = (counts: Record<string, number>) =>
+      genshinRole({ ...hyperbloomTeam, rotation: { ...hyperbloomTeam.rotation, counts } }, { characters: [], artifacts: [] }, 'RaidenShogun').teamElements
+    expect(roleWith({ 'reaction:hyperbloom': 15 })).toEqual(['Dendro', 'Hydro'])
+    expect(roleWith({ 'burst:1-Hit DMG': 3 })).toEqual([])
+    // Off the field in any other team she's a sub DPS in her usual build
+    const sub = genshinMetadata('RaidenShogun', 0, { onField: false, teamSets: [], teamElements: ['Cryo', 'Geo'] })
+    expect(sub.simulation!.sets).toEqual([['EmblemOfSeveredFate']])
+    expect(sub.parts).toEqual(genshinMetadata('RaidenShogun').parts)
+    expect(sub.stats).toEqual(genshinMetadata('RaidenShogun').stats)
+    expect(sub.simulation!.roles!.map((entry) => entry.active)).toEqual([true, false])
     // Xilonen wants CRIT only on the field
     expect(role('Xilonen', true).substats).toContain('critRate')
     expect(role('Xilonen', false).substats).not.toContain('critRate')

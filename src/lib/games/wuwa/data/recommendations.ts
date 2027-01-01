@@ -70,8 +70,8 @@ export const ROLE_SETS: Record<string, SetRole[]> = {
 }
 
 // Resonators with roles of their own are on the team for its main DPS: a sub DPS on the card (shared/ui/CombatStats.tsx) unless
-// they're rated as a support
-export const isSubDps = (charId: string) => ROLE_SETS[charId] !== undefined
+// they're rated as a support. Danjin is a main DPS, and Lucilla, Lynae and Ciaccona are sub DPS (the user, Jan 1 2027)
+export const isSubDps = (charId: string) => charId !== 'danjin' && ROLE_SETS[charId] !== undefined
 
 export const RECOMMENDED_SETS: Record<string, string[][]> = {
   ...Object.fromEntries(Object.entries(ROLE_SETS).map(([id, roles]) => [id, roles.flatMap((role) => role.sets)])),
