@@ -116,6 +116,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Every run, so tests don't take the whole CPU
+    maxWorkers: 4,
     slowTestThreshold: 500,
     exclude: ['node_modules/**', 'tests/**', 'plans/**'],
     execArgv: ['--no-webstorage'],
