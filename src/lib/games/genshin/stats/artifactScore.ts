@@ -2,6 +2,7 @@ import { defaultEnergyRecharge } from 'lib/games/genshin/damage/energy'
 import {
   genshinMetadata,
   ratedAsSupport,
+  roleElements,
   usuallyOnField,
 } from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
@@ -46,14 +47,24 @@ export const isSupportNow = (character: GenshinCharacter) => ratedAsSupport(char
 // Favonius weapons make energy for the team on CRIT Hits
 export const hasFavonius = (character: GenshinCharacter) => character.weapon?.id.startsWith('Favonius') ?? false
 
-// The table's weights, before the user's own (the Scoring weights modal resets to these). Fixed per character, but for
-// those who are a support only off the field (recommendations.ts offField.support), who have weights for each. CRIT Rate
+// The metadata their artifacts are rated by. The same in every setup, but for those with a role that wants other stats (data/
+// recommendations.ts offField): supports off the field, and Raiden in a Hyperbloom setup (the user, Jan 1 2027)
+export function ratedMetadata(characterId: string) {
+  const { support, needs } = GENSHIN_RECOMMENDATIONS[characterId]?.offField ?? {}
+  if (!support && !needs) return genshinMetadata(characterId)
+  const { onField, teammates, rotation } = currentScoringSettings('genshin', characterId, {
+    onField: usuallyOnField(characterId),
+    teammates: [] as string[],
+    rotation: genshinMetadata(characterId).rotation,
+  })
+  return genshinMetadata(characterId, 0, { onField, teamSets: [], teamElements: roleElements(teammates, rotation) })
+}
+
+// The table's weights, before the user's own (the Scoring weights modal resets to these). Fixed per role (ratedMetadata). CRIT Rate
 // counts fully for anyone holding a Favonius weapon (the user's rule, Dec 31 2026), and Energy Recharge follows their goal
 // (energyWeight below; chosen with the user, Jan 1 2027)
 export function defaultArtifactWeights(character: GenshinCharacter): Record<string, number> {
-  const { stats } = GENSHIN_RECOMMENDATIONS[character.id]?.offField?.support
-    ? genshinMetadata(character.id, 0, { onField: onFieldNow(character.id), teamSets: [] })
-    : genshinMetadata(character.id)
+  const { stats } = ratedMetadata(character.id)
   const energyRecharge = energyWeight(character, stats.energyRecharge ?? 0)
   return {
     ...stats,

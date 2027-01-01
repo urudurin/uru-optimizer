@@ -124,6 +124,11 @@ export const ratedAsSupport = (characterId: string, onField: boolean) =>
 // Whether their own damage comes next to a main DPS's (the user's correction on Furina, Jan 1 2027): their role on the card (shared/ui/CombatStats.tsx)
 export const isSubDps = (characterId: string, onField: boolean) => !onField || SUB_DPS.has(characterId)
 
+// The teammates' elements for a build that needs some of them. Raiden's Hyperbloom one needs a rotation that has the reaction too:
+// her Burst against an Elemental Mastery build would score far too high. No rotation: not known, so the team decides
+export const roleElements = (teammates: string[], rotation?: Rotation): Element[] =>
+  rotation && !((rotation.counts['reaction:hyperbloom'] ?? 0) > 0) ? [] : teammates.flatMap((id) => elementOfCharacter(id) ?? [])
+
 function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
   const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]
   const simulation = metadata.simulation

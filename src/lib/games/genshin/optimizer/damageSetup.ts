@@ -15,7 +15,6 @@ import {
   stellarContribution,
   teamReactions,
 } from 'lib/games/genshin/damage/damage'
-import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import {
   energyRechargeNeed,
   partyWeapons,
@@ -23,6 +22,7 @@ import {
 import {
   genshinMetadata,
   type GenshinRole,
+  roleElements,
   usuallyOnField,
 } from 'lib/games/genshin/data/metadata'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
@@ -99,13 +99,10 @@ export function genshinRole(
   characterId: string,
 ): GenshinRole {
   const { teammates, teammateOverrides, onField, rotation } = settings
-  // A build for a reaction (Raiden's Hyperbloom) needs a rotation that has it too: her Burst against an Elemental Mastery
-  // build would score far too high
-  const reacts = !rotation || (rotation.counts['reaction:hyperbloom'] ?? 0) > 0
   return {
     onField,
     teamSets: teamFourPieces({ teammates, overrides: teammateOverrides }, withStandardTeam(settings, data, characterId)),
-    teamElements: reacts ? teammates.flatMap((id) => elementOfCharacter(id) ?? []) : [],
+    teamElements: roleElements(teammates, rotation),
   }
 }
 

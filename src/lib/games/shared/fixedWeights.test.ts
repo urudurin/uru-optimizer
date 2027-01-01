@@ -1,3 +1,4 @@
+import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { genshinArtifactWeights } from 'lib/games/genshin/stats/artifactScore'
 import type { GenshinCharacter } from 'lib/games/genshin/types'
@@ -83,6 +84,23 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     // It lowers her goal on the field, from 130% to 110%
     expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual({ ...bareWeights('Danica'), energyRecharge: 0.5 })
     scoringStore('genshin').setState({ modes: {}, overrides: { byCharacter: {} } })
+  })
+
+  it('Genshin: Raiden wants Elemental Mastery in a Hyperbloom setup, and her usual stats in every other', () => {
+    const usual = bareWeights('RaidenShogun')
+    expect(usual).toMatchObject({ critRate: 1, critDmg: 1 })
+    const weights = (onField: boolean, teammates: string[], counts: Record<string, number>) => {
+      const rotation = { ...genshinMetadata('RaidenShogun').rotation, counts }
+      scoringStore('genshin').setState({ modes: { RaidenShogun: 'custom' }, overrides: { byCharacter: { RaidenShogun: { onField, teammates, rotation } } } })
+      const result = bareWeights('RaidenShogun')
+      scoringStore('genshin').setState({ modes: {}, overrides: { byCharacter: {} } })
+      return result
+    }
+    const hyperbloom = { 'reaction:hyperbloom': 15 }
+    expect(weights(false, ['Nahida', 'Xingqiu'], hyperbloom)).toEqual({ elementalMastery: 1, energyRecharge: 0.9 })
+    expect(weights(false, ['Nahida', 'Xingqiu'], { 'burst:1-Hit DMG': 3 })).toEqual(usual)
+    expect(weights(false, ['Eula', 'Rosaria'], hyperbloom)).toEqual(usual)
+    expect(weights(true, ['Nahida', 'Xingqiu'], hyperbloom)).toEqual(usual)
   })
 
   it('ZZZ: only Miyabi among Anomaly agents wants CRIT, and PEN does nothing for Rupture', () => {

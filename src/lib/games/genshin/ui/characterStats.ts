@@ -1,5 +1,7 @@
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import { genshinArtifactWeights } from 'lib/games/genshin/stats/artifactScore'
+import {
+  genshinArtifactWeights,
+  ratedMetadata,
+} from 'lib/games/genshin/stats/artifactScore'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -51,7 +53,7 @@ export const ELEMENT_ACCENTS: Record<Element, string> = {
 export function genshinStatRows(character: GenshinCharacter, stats: GenshinCharacter['stats']): StatListRow[] {
   if (Object.keys(stats).length === 0) return []
   const weights = genshinArtifactWeights(character)
-  const { parts } = genshinMetadata(character.id)
+  const { parts } = ratedMetadata(character.id)
   const wanted = wantedStats(weights, parts)
   const elementStat = character.element ? ELEMENT_DMG_STAT[character.element] : undefined
   // Their element's goblet counts even as the second choice (Furina: HP% first); without recommended main stats, a crit damage
