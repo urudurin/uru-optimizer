@@ -1,3 +1,4 @@
+import { formatNumber } from 'lib/games/shared/format'
 import type { StatListRow } from 'lib/games/shared/ui/Showcase'
 import {
   statIcon,
@@ -8,7 +9,7 @@ import type { AgentData } from 'lib/games/zzz/data/dataTypes'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import {
   formatStat,
-  STAT_ROWS,
+  statRowsFor,
 } from 'lib/games/zzz/statLabels'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 import { zzzDiscWeights } from 'lib/games/zzz/stats/discScore'
@@ -56,13 +57,28 @@ const STAT_ICON_KINDS: Record<keyof FinalStats, StatIconKind> = {
 // Coloured: the stats this agent wants (shared/wantedStats.ts)
 export function zzzStatRows(display: FinalStats, agent: AgentData): StatListRow[] {
   const wanted = wantedStats(zzzDiscWeights(agent), zzzMetadata(agent).parts)
-  return STAT_ROWS
-    .filter((row) => !row.ruptureOnly || agent.specialty === 'Rupture')
+  const rows: StatListRow[] = statRowsFor(agent.specialty)
     .map((row) => ({
       key: row.key,
       icon: statIcon(STAT_ICON_KINDS[row.key]),
       label: row.label,
       value: formatStat(row, display[row.key]),
-      highlight: row.ruptureOnly === true || wanted.has(DISC_STATS[row.key] ?? ''),
+      highlight: row.key === 'sheerForce' || wanted.has(DISC_STATS[row.key] ?? ''),
     }))
+  // The same on every build, so not among the stats to rank or filter by
+  const fixed: StatListRow[] = [
+    ...(agent.lacerationDmg
+      ? [{ key: 'lacerationDmg', icon: statIcon('critDmg'), label: 'Laceration DMG', value: formatNumber(agent.lacerationDmg, '%'), highlight: false }]
+      : []),
+    ...(agent.autoRefill
+      ? [{
+        key: 'autoRefill',
+        icon: statIcon('energy'),
+        label: agent.specialty === 'Rupture' ? 'Auto Adrenaline' : 'Auto Sharpness',
+        value: formatNumber(agent.autoRefill),
+        highlight: false,
+      }]
+      : []),
+  ]
+  return [...rows, ...fixed]
 }

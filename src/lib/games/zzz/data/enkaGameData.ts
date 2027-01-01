@@ -5,6 +5,7 @@ import {
   corePercentEffects,
   MAX_AGENT_LEVEL,
   registerAvatar,
+  unreadAvatarStats,
 } from 'lib/games/zzz/data/agentLevels'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import type {
@@ -65,10 +66,16 @@ const SECONDARY_STATS: Record<number, { stat: ZzzStatsValues, scale: number }> =
   31402: { stat: ZzzStats.ANOMALY_MASTERY, scale: 100 },
 }
 
+const BASE_ATK = 12101
+const BASE_DEF = 13101
+
 const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1, '1531': 0.1 }
 
 export function agentFromEnka(id: string, entry: AvatarEntry, name: string): AgentData {
   const specialty = (entry.ProfessionType ?? 'Attack') as Specialty
+  const laceration = entry.BaseProps?.['21301']
+  // Adrenaline (Rupture) or Sharpness (Armorer) per second. Manato has neither in the store
+  const refill = entry.BaseProps?.['32001'] || entry.BaseProps?.['32401']
   return {
     id,
     name,
@@ -79,6 +86,8 @@ export function agentFromEnka(id: string, entry: AvatarEntry, name: string): Age
     // Rupture agents' Sheer Force from HP is a Core Passive, not in the store: 0.1 per HP for Banyue, Manato and Yidhari
     // (genshin-optimizer's core_hpSheerForce), none known for the rest
     ...(specialty === 'Rupture' ? { sheerForce: { fromAtk: 0.3, fromHp: HP_SHEER_FORCE[id] ?? 0 } } : {}),
+    ...(laceration ? { lacerationDmg: laceration / 100 } : {}),
+    ...(refill ? { autoRefill: refill / 100 } : {}),
     coreEffects: corePercentEffects(entry),
   }
 }
@@ -87,19 +96,34 @@ export function wEngineFromEnka(id: string, entry: WeaponEntry, name: string): W
   const main = entry.MainStat
   const secondary = entry.SecondaryStat ? SECONDARY_STATS[entry.SecondaryStat.PropertyId] : undefined
   if (!main || !secondary || !entry.SecondaryStat) return undefined
+  const base = Math.floor(main.PropertyValue * WEAPON_MAIN_SCALE)
   return {
     id,
     name,
     rarity: RARITIES[entry.Rarity ?? 4] ?? 'S',
     specialty: (entry.ProfessionType ?? 'Attack') as Specialty,
-    baseAtk: Math.floor(main.PropertyValue * WEAPON_MAIN_SCALE),
+    // Armorer W-Engines have base DEF instead
+    baseAtk: main.PropertyId === BASE_ATK ? base : 0,
+    ...(main.PropertyId === BASE_DEF ? { baseDef: base } : {}),
     subStat: { stat: secondary.stat, value: Math.floor((entry.SecondaryStat.PropertyValue * WEAPON_SECONDARY_SCALE) / secondary.scale * 10) / 10 },
     // Not in the store: passives come from data/wEnginePassives.ts where written, none otherwise
     passive: W_ENGINE_PASSIVES[id] ?? (() => []),
   }
 }
 
-export type ZzzGameDataResult = { agents: number, wEngines: number }
+// Enka property ids of a W-Engine's main and advanced stat that wEngineFromEnka can't read
+export function unreadWeaponStats(entry: WeaponEntry): string[] {
+  const { MainStat: main, SecondaryStat: secondary } = entry
+  return [
+    ...(main && main.PropertyId !== BASE_ATK && main.PropertyId !== BASE_DEF ? [String(main.PropertyId)] : []),
+    ...(secondary && !SECONDARY_STATS[secondary.PropertyId] ? [String(secondary.PropertyId)] : []),
+  ]
+}
+
+// unread: stats in Enka's data that nothing here reads, as "Name (property id)". The app shows them (ui/UnreadStatsNotice.tsx):
+// a skipped stat never crashes, it only makes someone's numbers wrong. That is how Robin lost 18% HP and Armorers their
+// W-Engine's base DEF
+export type ZzzGameDataResult = { agents: number, wEngines: number, unread: string[] }
 
 const loadStore = enkaStoreLoader(['zzz/avatars.json', 'zzz/weapons.json', 'zzz/locs.json'], (files) => files)
 
@@ -112,16 +136,22 @@ export async function loadZzzGameData(): Promise<ZzzGameDataResult | undefined> 
   const names = locs.en ?? {}
   let agents = 0
   let wEngines = 0
+  const unread: string[] = []
+  const report = (name: string, stats: string[]) => {
+    if (stats.length > 0) unread.push(`${name} (${stats.join(', ')})`)
+  }
   for (const [id, entry] of Object.entries(avatars)) {
     // Everyone's, hand-written agents too: base stats below level 60 or Core Skill F (data/agentLevels.ts)
     if (entry.BaseProps) registerAvatar(id, entry)
     const name = entry.Name ? names[entry.Name] : undefined
+    report(name ?? id, unreadAvatarStats(entry))
     if (AGENTS[id] || !name || !entry.BaseProps) continue
     AGENTS[id] = agentFromEnka(id, entry, name)
     agents++
   }
   for (const [id, entry] of Object.entries(weapons)) {
     const name = entry.ItemName ? names[entry.ItemName] : undefined
+    report(name ?? id, unreadWeaponStats(entry))
     if (W_ENGINES[id] || !name) continue
     const engine = wEngineFromEnka(id, entry, name)
     if (engine) {
@@ -129,7 +159,7 @@ export async function loadZzzGameData(): Promise<ZzzGameDataResult | undefined> 
       wEngines++
     }
   }
-  return { agents, wEngines }
+  return { agents, wEngines, unread }
 }
 
 // Loads the game data once and re-renders when it arrives; pages that read AGENTS or W_ENGINES call this

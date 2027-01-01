@@ -1,6 +1,9 @@
 import { formatNumber } from 'lib/games/shared/format'
 import { CORE_SKILL_NAMES } from 'lib/games/zzz/data/agentLevels'
-import type { Condition } from 'lib/games/zzz/data/dataTypes'
+import type {
+  Condition,
+  Specialty,
+} from 'lib/games/zzz/data/dataTypes'
 import type { FinalStats } from 'lib/games/zzz/stats/computeStats'
 
 // Labels shared by the stats panel and the disc optimizer
@@ -15,7 +18,7 @@ export const CONDITION_LABELS: Record<Condition, string> = {
 
 export const CORE_SKILL_OPTIONS = CORE_SKILL_NAMES.map((label, i) => ({ value: String(i), label: `Core Skill ${label}` }))
 
-export type StatRow = { key: keyof FinalStats, label: string, suffix?: string, ruptureOnly?: boolean }
+export type StatRow = { key: keyof FinalStats, label: string, suffix?: string, only?: Specialty[], notFor?: Specialty[] }
 
 export const STAT_ROWS: StatRow[] = [
   { key: 'hp', label: 'HP' },
@@ -26,12 +29,19 @@ export const STAT_ROWS: StatRow[] = [
   { key: 'critDmg', label: 'CRIT DMG', suffix: '%' },
   { key: 'anomalyMastery', label: 'Anomaly Mastery' },
   { key: 'anomalyProficiency', label: 'Anomaly Proficiency' },
-  { key: 'penRatio', label: 'PEN Ratio', suffix: '%' },
+  { key: 'penRatio', label: 'PEN Ratio', suffix: '%', notFor: ['Rupture'] },
   { key: 'pen', label: 'PEN' },
-  { key: 'energyRegen', label: 'Energy Regen' },
+  // Rupture agents use Adrenaline and Armorer agents Sharpness, which Energy Regen doesn't raise
+  { key: 'energyRegen', label: 'Energy Regen', notFor: ['Rupture', 'Armorer'] },
   { key: 'elementDmg', label: 'Element DMG', suffix: '%' },
-  { key: 'sheerForce', label: 'Sheer Force', ruptureOnly: true },
+  { key: 'sheerForce', label: 'Sheer Force', only: ['Rupture'] },
 ]
+
+// The rows an agent's stat screen has. In game, Sheer Force and Adrenaline take the place of PEN Ratio and Energy Regen for
+// Rupture agents (the user's Yixuan, Oct 25 2026); nobody checked an Armorer's screen yet
+export function statRowsFor(specialty: Specialty): StatRow[] {
+  return STAT_ROWS.filter((row) => (!row.only || row.only.includes(specialty)) && !row.notFor?.includes(specialty))
+}
 
 export function formatStat(row: StatRow, value: number): string {
   return formatNumber(value, row.suffix)

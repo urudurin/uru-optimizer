@@ -27,6 +27,18 @@ describe('the stats drawn in colour', () => {
     expect(zzz('1091', 'Anomaly')).toEqual(expect.arrayContaining(['atk', 'critDmg', 'critRate']))
   })
 
+  it('ZZZ: Rupture and Armorer agents have no Energy Regen', () => {
+    const keys = (agent: object) => zzzStatRows(ONES, agent as never).map((row) => row.key)
+    const rupture = keys({ id: '1371', specialty: 'Rupture', autoRefill: 2 })
+    expect(rupture).toEqual(expect.arrayContaining(['sheerForce', 'autoRefill']))
+    expect(rupture).not.toContain('energyRegen')
+    expect(rupture).not.toContain('penRatio')
+    const armorer = keys({ id: '1601', specialty: 'Armorer', autoRefill: 1.5, lacerationDmg: 150 })
+    expect(armorer).toEqual(expect.arrayContaining(['penRatio', 'lacerationDmg', 'autoRefill']))
+    expect(armorer).not.toContain('energyRegen')
+    expect(keys({ id: '1091', specialty: 'Anomaly' })).toEqual(expect.arrayContaining(['penRatio', 'energyRegen']))
+  })
+
   it('Genshin: HP and no ATK for Neuvillette, no CRIT for a Swirl support', () => {
     const genshin = (id: string, element: string) =>
       coloured(genshinStatRows({ id, element, stats: {} } as GenshinCharacter, { hp: 1, hydroDmg: 1, anemoDmg: 1 }))

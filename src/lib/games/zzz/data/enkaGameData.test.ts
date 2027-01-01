@@ -3,12 +3,15 @@ import {
   agentBaseStats,
   promotionOf,
   registerAvatar,
+  unreadAvatarStats,
 } from 'lib/games/zzz/data/agentLevels'
 import { MIYABI } from 'lib/games/zzz/data/agents'
 import {
   agentFromEnka,
+  unreadWeaponStats,
   wEngineFromEnka,
 } from 'lib/games/zzz/data/enkaGameData'
+import { wEngineAtLevel } from 'lib/games/zzz/data/wEngineLevels'
 import { HAILSTORM_SHRINE } from 'lib/games/zzz/data/wEngines'
 import {
   computeStats,
@@ -166,5 +169,48 @@ describe('ZZZ game data from Enka', () => {
     )
     expect(engine).toMatchObject({ rarity: 'S', baseAtk: HAILSTORM_SHRINE.baseAtk, subStat: { stat: ZzzStats.CRIT_RATE, value: 24 } })
     expect(engine?.passive(1)).toEqual([])
+  })
+
+  // Dragonfire Mirage's entry
+  const DRAGONFIRE = {
+    Rarity: 4,
+    ProfessionType: 'Armorer',
+    MainStat: { PropertyId: 13101, PropertyValue: 30 },
+    SecondaryStat: { PropertyId: 13102, PropertyValue: 1920 },
+  }
+
+  it('gives Armorer W-Engines base DEF, which counts as the agent\'s own', () => {
+    const engine = wEngineFromEnka('14160', DRAGONFIRE, 'Dragonfire Mirage')!
+    // 30 x 14.87
+    expect(engine).toMatchObject({ baseAtk: 0, baseDef: 446, subStat: { stat: ZzzStats.DEF_P, value: 48 } })
+    expect(wEngineAtLevel(engine, 0, 0)).toMatchObject({ baseAtk: 0, baseDef: 30 })
+    const input = { agent: { ...MIYABI, coreEffects: {} }, wEngineRefinement: 1, coreSkillLevel: 6, discs: [], conditions: statScreenConditions() }
+    const without = computeStats(input).stats
+    const stats = computeStats({ ...input, wEngine: { ...engine, passive: () => [] } }).stats
+    expect(stats.atk).toBe(without.atk)
+    expect(stats.def).toBeCloseTo((MIYABI.base.def + 446) * 1.48, 6)
+  })
+
+  it('reads an Armorer\'s Laceration DMG and what fills in for Energy', () => {
+    const own = (props: Record<string, number>, ProfessionType: string) =>
+      agentFromEnka('9999', { ...MIYABI_ENTRY, ProfessionType, BaseProps: { ...MIYABI_ENTRY.BaseProps, ...props } }, 'Someone')
+    expect(own({ 21301: 15000, 32401: 150 }, 'Armorer')).toMatchObject({ lacerationDmg: 150, autoRefill: 1.5 })
+    expect(own({ 32001: 200 }, 'Rupture')).toMatchObject({ autoRefill: 2 })
+    expect(own({}, 'Anomaly')).not.toHaveProperty('autoRefill')
+  })
+
+  it('names the stats nothing reads', () => {
+    expect(unreadAvatarStats(MIYABI_ENTRY)).toEqual([])
+    expect(
+      unreadAvatarStats({ ...MIYABI_ENTRY, BaseProps: { ...MIYABI_ENTRY.BaseProps, 99901: 5, 99902: 0 }, CoreEnhancementProps: [{ 11102: 1800, 12202: 300 }] }),
+    )
+      .toEqual(['99901', '12202'])
+    // A percentage in the base stats isn't read there
+    expect(unreadAvatarStats({ BaseProps: { 11102: 1800 } })).toEqual(['11102'])
+    expect(unreadWeaponStats(DRAGONFIRE)).toEqual([])
+    expect(unreadWeaponStats({ MainStat: { PropertyId: 11101, PropertyValue: 1 }, SecondaryStat: { PropertyId: 21303, PropertyValue: 1 } })).toEqual([
+      '11101',
+      '21303',
+    ])
   })
 })

@@ -4,7 +4,7 @@ import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 
 // W-Engines at their real level. W_ENGINES has them at level 60, fully modified. Enka's API docs, "W-Engine stats":
-// base ATK = main x (1 + level part + 0.8922 per modification), advanced stat = secondary x (1 + 0.3 per modification).
+// base ATK (base DEF for Armorer's) = main x (1 + level part + 0.8922 per modification), advanced stat = secondary x (1 + 0.3 per modification).
 // The level part is 9.409 at level 60 and grows evenly (genshin-optimizer's table has the same values). Passives depend
 // on the refinement only
 
@@ -26,11 +26,12 @@ export function wEngineAtLevel(engine: WEngineData, level = MAX_W_ENGINE_LEVEL, 
   // Modifications raise the level cap by 10 like promotions
   const modified = promotionOf(at, modification)
   // The level 1 values are whole numbers (main) and exact tenths of the level 60 ones (secondary), so they come back exactly
-  const main = Math.round(engine.baseAtk / mainScale(MAX_W_ENGINE_LEVEL, MAX_MODIFICATION))
+  const main = (top: number) => floorTo(Math.round(top / mainScale(MAX_W_ENGINE_LEVEL, MAX_MODIFICATION)) * mainScale(at, modified), 1)
   const sub = engine.subStat.value / subScale(MAX_MODIFICATION)
   return {
     ...engine,
-    baseAtk: floorTo(main * mainScale(at, modified), 1),
+    baseAtk: main(engine.baseAtk),
+    ...(engine.baseDef ? { baseDef: main(engine.baseDef) } : {}),
     subStat: { ...engine.subStat, value: floorTo(sub * subScale(modified), 10) },
   }
 }

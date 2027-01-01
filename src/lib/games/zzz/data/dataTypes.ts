@@ -51,6 +51,10 @@ export type AgentData = {
   base: AgentBaseStats,
   // Rupture agents only: Sheer Force per point of final ATK and max HP, each part rounded down (matched Yixuan's stat screen)
   sheerForce?: { fromAtk: number, fromHp: number },
+  // Armorer agents only: Laceration DMG in percent, before any bonus
+  lacerationDmg?: number,
+  // Rupture and Armorer agents have no Energy: the Adrenaline or Sharpness they gain per second
+  autoRefill?: number,
   // Core Skill effects by Core Skill level (0 = not enhanced, 1 = A ... 6 = F)
   coreEffects: Record<number, StatEffect[]>,
 }
@@ -61,6 +65,8 @@ export type WEngineData = {
   rarity: 'S' | 'A' | 'B',
   specialty: Specialty,
   baseAtk: number,
+  // Armorer W-Engines: their main stat is base DEF, and baseAtk is 0
+  baseDef?: number,
   subStat: { stat: ZzzStatsValues, value: number },
   passive: (refinement: number) => StatEffect[],
 }

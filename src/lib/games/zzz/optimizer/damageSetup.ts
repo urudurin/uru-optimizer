@@ -267,7 +267,7 @@ export function zzzDamageSetup(
           ...(kit.critScaleAt ? { critScaleAt: kit.critScaleAt } : {}),
           ...(kit.veilVulnerabilityCap > 0 ? { veilVulnerabilityCap: kit.veilVulnerabilityCap } : {}),
           scaling: agent.specialty === 'Rupture' ? 'sheer' : agent.specialty === 'Armorer' ? 'sharp' : 'atk',
-          lacerationDmg: 150 + kit.lacerationBonus + teamResult.lacerationDmg,
+          lacerationDmg: (agent.lacerationDmg ?? 150) + kit.lacerationBonus + teamResult.lacerationDmg,
           ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
           flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
           critRateFromCritDmg: kit.critRateFromCritDmg,

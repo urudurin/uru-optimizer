@@ -196,8 +196,8 @@ import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
 import {
   CONDITION_LABELS,
   formatStat,
-  STAT_ROWS,
   type StatRow,
+  statRowsFor,
 } from 'lib/games/zzz/statLabels'
 import {
   computeStats,
@@ -421,18 +421,23 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   const { running, result, setResult, selected, setSelected } = search
   const outcome: OptimizerOutcome | null = result?.outcome ?? null
 
+  // A rank or limit saved on a stat this agent doesn't have (Energy Regen for Rupture) would be out of sight, so it doesn't count
+  const statRows = useMemo(() => statRowsFor(character.specialty), [character.specialty])
+  const hasStat = (key: string) => statRows.some((row) => row.key === key)
+  const shown = (limits: ZzzOptimizerSettings['minStats']) => Object.fromEntries(Object.entries(limits).filter(([key]) => hasStat(key)))
+  const sortBy = settings.sortBy === 'damage' || hasStat(settings.sortBy) ? settings.sortBy : defaultRank(character.id)
+  const thenBy = settings.thenBy.filter(hasStat)
+  const minStats = shown(settings.minStats)
+  const maxStats = shown(settings.maxStats)
+
   const {
     loadout,
     coreSkill,
     conditions,
-    sortBy,
-    thenBy,
     presetChoice,
     fourPieceSet,
     twoPieceSet,
     mainStats,
-    minStats,
-    maxStats,
     excludeEquippedByOthers,
     priorityFilter,
     keepCurrent,
@@ -516,7 +521,6 @@ function useZzzOptimizerView({ character, data, settings, update: updateSettings
   presetImportStore('zzz')((s) => s.stored)
   const importsOn = presetImportStore('zzz')((s) => s.enabled)
 
-  const statRows = STAT_ROWS.filter((row) => !row.ruptureOnly || agent.specialty === 'Rupture')
   const imported = importedZzzPresets()
   const importedPreset = imported?.presets[agent.id]
   const preset = zzzMetadata(agent).preset
@@ -1317,5 +1321,5 @@ function resultColumnsFor(agent: AgentData, sortBy: RankKey, thenBy: (keyof Fina
     'hp',
     'def',
   ] as (keyof FinalStats)[]
-  return [...new Set(keys)].flatMap((key) => STAT_ROWS.filter((row) => row.key === key))
+  return [...new Set(keys)].flatMap((key) => statRowsFor(agent.specialty).filter((row) => row.key === key))
 }

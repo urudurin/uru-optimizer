@@ -19,6 +19,7 @@ import {
 } from 'lib/games/shared/ui/GameLayout'
 import { SampleNotice } from 'lib/games/shared/ui/SampleNotice'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
+import { UnreadStatsNotice } from 'lib/games/zzz/ui/UnreadStatsNotice'
 import { ZzzBenchmarksPage } from 'lib/games/zzz/ZzzBenchmarksPage'
 import { ZzzCharactersPage } from 'lib/games/zzz/ZzzCharactersPage'
 import { ZzzDataPage } from 'lib/games/zzz/ZzzDataPage'
@@ -70,9 +71,14 @@ export function ZzzApp() {
       active={characters.navActive}
       onNavigate={characters.navigate}
       settings={{ game: 'zzz', gearNoun: 'discs' }}
-      notice={sampleOnly
-        ? <SampleNotice onRemove={() => useZzzStore.getState().clear()} onImport={() => setPage('data')} />
-        : page !== 'data' && <BackupReminder game='zzz' hasData={hasData} onSave={() => setPage('data')} />}
+      notice={
+        <>
+          <UnreadStatsNotice />
+          {sampleOnly
+            ? <SampleNotice onRemove={() => useZzzStore.getState().clear()} onImport={() => setPage('data')} />
+            : page !== 'data' && <BackupReminder game='zzz' hasData={hasData} onSave={() => setPage('data')} />}
+        </>
+      }
     >
       {characters.shown && <CharactersTabs {...characters.tabs} characters={<ZzzCharactersPage />} teams={<ZzzTeamsPage />} />}
       {page === 'optimizer' && <ZzzOptimizerPage onImport={goToImport} />}

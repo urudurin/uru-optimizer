@@ -99,6 +99,9 @@ export const YIXUAN: AgentData = {
   // Core Passive: 0.1 Sheer Force per point of max HP, on top of the 0.3 per ATK every Rupture agent has.
   // A screenshot (ATK 2173, HP 20454, Sheer Force 2696) only matches when each part is rounded down: 651 + 2045
   sheerForce: { fromAtk: 0.3, fromHp: 0.1 },
+  // Automatic Adrenaline Accumulation on the same screen. Rupture agents have no Energy Regen: the 1.2 above is from the
+  // user's builds export, and never shown
+  autoRefill: 2,
   // Meditation after her Ultimate, needs a Stun, Support or Defense teammate, which rides on onField like Anby's
   coreEffects: coreEffectsAtEveryLevel([{
     stat: ZzzStats.CRIT_DMG,

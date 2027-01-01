@@ -70,6 +70,26 @@ export function corePercentEffects(entry: AvatarEntry, level = MAX_AGENT_LEVEL, 
   }))
 }
 
+// What's read of each part of an entry: the ids in agentBaseStats and corePercentEffects, and in BaseProps also Laceration
+// DMG and the Adrenaline and Sharpness gained over time (data/enkaGameData.ts agentFromEnka)
+const BASE_STAT_IDS = ['11101', '12101', '13101', '12201', '20101', '21101', '31401', '31201', '23101', '30501']
+const READ_BASE = new Set([...BASE_STAT_IDS, '21301', '32001', '32401'])
+const READ_LEVELS = new Set(BASE_STAT_IDS)
+const READ_CORE = new Set([...BASE_STAT_IDS, '11102', '12102', '13102'])
+
+// Enka property ids this agent has a value for that nothing reads
+export function unreadAvatarStats(entry: AvatarEntry): string[] {
+  const unread = (read: Set<string>, parts: (Record<string, number> | undefined)[]) =>
+    parts.flatMap((props) => Object.entries(props ?? {}).filter(([id, value]) => value && !read.has(id)).map(([id]) => id))
+  return [
+    ...new Set([
+      ...unread(READ_BASE, [entry.BaseProps]),
+      ...unread(READ_LEVELS, [entry.GrowthProps, ...(entry.PromotionProps ?? [])]),
+      ...unread(READ_CORE, entry.CoreEnhancementProps ?? []),
+    ]),
+  ]
+}
+
 const AVATARS = new Map<string, AvatarEntry>()
 
 export function registerAvatar(id: string, entry: AvatarEntry) {

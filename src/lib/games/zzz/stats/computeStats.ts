@@ -235,7 +235,8 @@ export function finalizeStats(agent: AgentData, wEngine: WEngineData | undefined
   return {
     hp,
     atk,
-    def: base.def * (1 + totals[I.DEF_P] / 100) + totals[I.DEF],
+    // A W-Engine's base DEF counts like base ATK (genshin-optimizer wengine/util.ts)
+    def: (base.def + (wEngine?.baseDef ?? 0)) * (1 + totals[I.DEF_P] / 100) + totals[I.DEF],
     impact: base.impact * (1 + totals[I.IMPACT] / 100) + totals[I.IMPACT_FLAT],
     anomalyMastery: base.anomalyMastery * (1 + totals[I.ANOMALY_MASTERY] / 100) + totals[I.ANOMALY_MASTERY_FLAT],
     anomalyProficiency: base.anomalyProficiency + totals[I.ANOMALY_PROFICIENCY],
