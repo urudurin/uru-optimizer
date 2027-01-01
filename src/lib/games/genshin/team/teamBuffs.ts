@@ -137,7 +137,7 @@ export type TeamBuffResult = TeamBuffTotals & {
   // The party as toggles read it, for the character's own effects too
   party: CombatParty,
   // Each teammate's level, element and own stats (for Stellar Swirl contribution ranking)
-  members: { id: string, level: number, element?: Element, stats: Partial<Record<GenshinStatKey, number>> }[],
+  members: { id: string, level: number, element?: Element, weapon?: string, stats: Partial<Record<GenshinStatKey, number>> }[],
   applied: AppliedBuff[],
   resonance: Element[],
 }
@@ -415,7 +415,13 @@ export function teamBuffsFor(
     const value = benedictionValue(benediction, giver.stats)
     for (const kind of benediction.kinds) baseBonus[kind] = (baseBonus[kind] ?? 0) + value
   }
-  const members = givers.map((g) => ({ id: g.character.id, level: g.character.level, element: g.character.element, stats: g.stats }))
+  const members = givers.map((g) => ({
+    id: g.character.id,
+    level: g.character.level,
+    element: g.character.element,
+    weapon: g.character.weapon?.id,
+    stats: g.stats,
+  }))
   return {
     ...totals,
     debuffs,

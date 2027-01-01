@@ -1,4 +1,8 @@
-import { estimatedEnergyRecharge } from 'lib/games/genshin/damage/energy'
+import {
+  defaultEnergyRecharge,
+  estimatedEnergyRecharge,
+} from 'lib/games/genshin/damage/energy'
+import { ENERGY_TARGETS as GENSHIN_TARGETS } from 'lib/games/genshin/data/energyTargets'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
 import {
   damageScore,
@@ -16,11 +20,14 @@ import {
   defaultRotation,
 } from 'lib/games/wuwa/damage/damage'
 import {
+  defaultEnergyRegen,
   energyRegenNeed,
   estimatedEnergyRegen,
   rotationEnergy,
 } from 'lib/games/wuwa/damage/energy'
+import { ENERGY_TARGETS as WUWA_TARGETS } from 'lib/games/wuwa/data/energyTargets'
 import skills from 'lib/games/wuwa/data/generated/skills.json'
+import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { wuwaScoreInputs } from 'lib/games/wuwa/optimizer/analysis'
 import {
   wuwaDamageSetup,
@@ -221,5 +228,78 @@ describe('the games\' DPS scores', () => {
     expect(short.score({})).toBeLessThan(none.score({}))
     expect(short.score({})).toBeGreaterThan(none.score({}) / 2)
     expect(short.score({ energyRegen: 100 })).toBeCloseTo(none.score({}), 6)
+  })
+})
+
+describe('energy targets and the substat ratings agree', () => {
+  it('asks Vesna for no Energy Recharge: she Bursts every other rotation instead', () => {
+    expect(defaultEnergyRecharge('Vesna', genshinMetadata('Vesna').rotation, ['Odette', 'Vodyanitsa', 'TravelerCryo'], true)).toBeUndefined()
+  })
+
+  it('asks Valeriy for less Energy Recharge the more Electro the party has', () => {
+    const need = (...team: string[]) => defaultEnergyRecharge('Valeriy', genshinMetadata('Valeriy').rotation, team, false)
+    expect(need('Mitya', 'Sucrose', 'Odette')).toBe(190)
+    expect(need('Mitya', 'YaeMiko', 'Odette')).toBe(150)
+    // Alone, or with more than three: the nearest number known
+    expect(need('Bennett', 'Sucrose', 'Odette')).toBe(190)
+    expect(need('Mitya', 'YaeMiko', 'Fischl')).toBe(150)
+  })
+
+  it('reads Anastasya\'s table: role, Cryo count, Silverdawn and the party\'s Favonius weapons', () => {
+    const [triple, double, solo] = [['Odette', 'KamisatoAyaka', 'Danica'], ['Odette', 'Danica', 'Mitya'], ['Danica', 'Mitya', 'Sucrose']]
+    const need = (team: string[], onField: boolean, own?: string, ...mates: string[]) =>
+      defaultEnergyRecharge('Anastasya', genshinMetadata('Anastasya').rotation, team, onField, { own, party: [own, ...mates] })
+    expect([triple, double].map((team) => need(team, true))).toEqual([105, 130])
+    expect([triple, double, solo].map((team) => need(team, false))).toEqual([125, 140, 180])
+    expect([double, solo].map((team) => need(team, false, 'Silverdawn'))).toEqual([110, 140])
+    expect(need(solo, false, 'Silverdawn', 'FavoniusGreatsword')).toBe(128)
+    // Nothing left to ask for
+    expect(need(double, true, 'Silverdawn')).toBeUndefined()
+  })
+
+  it('asks Mitya for Energy Recharge on the field at C0 only, by the Electro in the party', () => {
+    const need = (team: string[], constellation: number, onField = true) =>
+      defaultEnergyRecharge('Mitya', genshinMetadata('Mitya').rotation, team, onField, { party: [], constellation })
+    expect(need(['YaeMiko', 'Odette', 'Valeriy'], 0)).toBe(125)
+    expect(need(['Odette', 'Valeriy', 'Sucrose'], 0)).toBe(160)
+    expect(need(['Odette', 'Valeriy', 'Sucrose'], 1)).toBeUndefined()
+    // Off the field: our estimate
+    expect(need(['Odette', 'Valeriy', 'Sucrose'], 1, false)).toBeGreaterThan(100)
+  })
+
+  it('asks Jinhsi for Energy Regen without Zhezhi only', () => {
+    const need = (...team: string[]) => defaultEnergyRegen('jinhsi', defaultRotation('jinhsi'), team)
+    expect(need('zhezhi', 'the-shorekeeper')).toBeUndefined()
+    expect(need('yinlin', 'the-shorekeeper')).toBe(125)
+  })
+
+  it('asks Zhezhi for less Energy Regen on Moonlit Clouds', () => {
+    const need = (...sets: string[]) => defaultEnergyRegen('zhezhi', defaultRotation('zhezhi'), ['carlotta', 'the-shorekeeper'], sets)
+    expect([need('moonlit-clouds'), need('empyrean-anthem'), need()]).toEqual([116, 128, 128])
+  })
+
+  it('asks Aalto for Energy Regen as a support only, less with Iuno', () => {
+    const need = (mate: string, set: string) => defaultEnergyRegen('aalto', defaultRotation('aalto'), [mate, 'the-shorekeeper'], [set])
+    expect([need('jiyan', 'moonlit-clouds'), need('iuno', 'moonlit-clouds')]).toEqual([160, 145])
+    expect(need('jiyan', 'sierra-gale')).toBeUndefined()
+  })
+
+  // A target nobody's rating counts makes good pieces look bad (Cyno at 180% with a weight of 0.55)
+  it.each(
+    [
+      ['Genshin', GENSHIN_TARGETS, (id: string) => genshinMetadata(id).stats.energyRecharge, [130, 170]],
+      ['WuWa', WUWA_TARGETS, (id: string) => wuwaMetadata(id).stats.energyRegen, [130, 150]],
+    ] as const,
+  )('%s', (_, targets, weight, [some, much]) => {
+    const low = Object.entries(targets).filter(([id, { need }]) => (weight(id) ?? 0) < (need >= much ? 0.75 : need >= some ? 0.5 : 0))
+    expect(low.map(([id, { need }]) => `${id}: ${need}% at ${weight(id)}`)).toEqual([])
+  })
+
+  it('a Genshin target of 170% or more allows an Energy Recharge sands', () => {
+    const without = Object.entries(GENSHIN_TARGETS).filter(([id, { need }]) => {
+      const sands = genshinMetadata(id).parts.sands
+      return need >= 170 && sands && !sands.includes('energyRecharge')
+    })
+    expect(without.map(([id]) => id)).toEqual([])
   })
 })

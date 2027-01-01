@@ -131,6 +131,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
           <RotationCard
             charId={character.charId}
             teammates={custom.teammates}
+            energyDefault={setup.energyDefault}
             rotation={custom.rotation}
             mainEcho={worn[0]?.defId}
             damage={score?.damage}

@@ -65,21 +65,22 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'carlotta': dps(['skillDmg']),
   'zani': dps(['heavyDmg']),
   'lingyang': dps(['basicDmg']),
-  'sanhua': dps(['skillDmg'], { er: 0.5 }),
-  'mortefi': dps(['libDmg'], { er: 0.5 }),
+  'sanhua': dps(['skillDmg'], { er: 0.75 }),
+  'mortefi': dps(['libDmg'], { er: 0.75 }),
   'danjin': dps(['skillDmg'], { reviewed: REVIEWED_ROLLS }),
   'cartethyia': { scaling: 'hp', crit: true, dmgTypes: ['basicDmg'], confidence: 'sourced' },
   'verina': support('atk', { er: 1 }),
   'baizhi': support('hp', { er: 1 }),
   // The user's own words (Dec 30 2026): a healer, not a main DPS. Heals grow with ATK. (Kuro's guide, role_id=1408, builds Crit)
   'rover-aero': support('atk', { er: 1, reviewed: '2026-12-30' }),
-  'taoqi': support('def', { er: 0.5 }),
+  'taoqi': support('def', { er: 0.75 }),
   // Skill descriptions of the 4.0 datamine (Dec 29 2026)
-  'anna': dps(['basicDmg'], { reviewed: REVIEWED_4_0 }),
+  // WuWa Wiki ranks Energy Regen with Crit until 125%
+  'anna': dps(['basicDmg'], { er: 0.75, reviewed: REVIEWED_4_0 }),
   'hiyuki': dps(['libDmg'], { reviewed: REVIEWED_4_0 }),
   'yangyang-xuanling': dps(['heavyDmg'], { reviewed: REVIEWED_4_0 }),
   // His ATK, Fusion DMG and Heavy Attack multipliers grow with Max HP up to 50,000
-  'jingran': dps(['heavyDmg'], { scaling: 'hp', reviewed: REVIEWED_4_0 }),
+  'jingran': dps(['heavyDmg'], { scaling: 'hp', er: 0.5, reviewed: REVIEWED_4_0 }),
   // Healers whose team buffs and own Crit grow with Energy Regen, full at 260% (Mornye 250% on her screen)
   'lucielle': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
   'lily': support('hp', { er: 1.25, reviewed: REVIEWED_4_0 }),
@@ -139,7 +140,8 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'chixia': guide(['skillDmg', 'libDmg']),
   // role_id=1403 Aalto (WW Echoes): "Crit. Rate/Crit. DMG > ATK% > Resonance Skill DMG Bonus/Resonance Liberation DMG
   // Bonus/Basic Attack DMG Bonus"
-  'aalto': guide(['skillDmg', 'libDmg', 'basicDmg']),
+  // As a support, which needs 145% Energy Regen or more
+  'aalto': guide(['skillDmg', 'libDmg', 'basicDmg'], { er: 0.75, reviewed: REVIEWED_GUIDES }),
   // role_id=1405 Jianxin (WW Echoes): "Crit. Rate/Crit. DMG > ATK% > Energy Regen > Resonance Liberation DMG"
   'jianxin': guide(['libDmg'], { er: 0.5 }),
   // role_id=1606 Roccia (WW Echoes): "Crit. Rate > Crit. DMG > Heavy Attack DMG Bonus > ATK% > Energy Regen"
@@ -150,7 +152,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   'youhu': { scaling: 'atk', crit: false, er: 1.25, confidence: 'guide' },
   // role_id=1502 Spectro Rover (WW Echoes): "Crit. Rate/Crit. DMG > ATK% > Resonance Skill DMG Bonus > Resonance
   // Liberation DMG Bonus"
-  'rover-spectro': guide(['skillDmg', 'libDmg']),
+  'rover-spectro': guide(['skillDmg', 'libDmg'], { er: 0.5 }),
   // role_id=1604 Havoc Rover (WW Echoes): "Crit. Rate/Crit. DMG > ATK% > Resonance Liberation DMG Bonus > Basic
   // Attack/Heavy Attack DMG Bonus"
   'rover-havoc': guide(['libDmg', 'basicDmg', 'heavyDmg']),

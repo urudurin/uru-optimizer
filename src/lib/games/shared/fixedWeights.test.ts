@@ -50,6 +50,13 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     for (const id of ['Illuga', 'Vodyanitsa']) expect(bareWeights(id).critRate, id).toBeUndefined()
   })
 
+  it('Genshin: anyone holding a Favonius weapon wants CRIT Rate', () => {
+    const lance = { id: 'FavoniusLance', name: 'Favonius Lance', rarity: 4, level: 90, refinement: 1 }
+    for (const id of ['Illuga', 'Zhongli', 'Bennett', 'RaidenShogun']) {
+      expect(genshinArtifactWeights(genshin(id, { weapon: lance })), id).toEqual({ ...bareWeights(id), critRate: 1 })
+    }
+  })
+
   it('Genshin: Danica wants ATK and Energy Recharge as a support, CRIT on the field, and CRIT Rate for Favonius', () => {
     const favonius = { id: 'FavoniusGreatsword', name: 'Favonius Greatsword', rarity: 4, level: 90, refinement: 1 }
     expect(bareWeights('Danica')).toEqual({ atkPct: 1, atk: 0.4, energyRecharge: 1 })

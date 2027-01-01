@@ -35,6 +35,7 @@ import { defaultReaction } from 'lib/games/genshin/damage/defaultReactions'
 import {
   defaultEnergyRecharge,
   energyNotKnown,
+  partyWeapons,
 } from 'lib/games/genshin/damage/energy'
 import { ImportRotation } from 'lib/games/genshin/damage/ImportRotation'
 import type { BuffSetting } from 'lib/games/genshin/team/buffs'
@@ -77,10 +78,11 @@ export function EnemyCard({ enemy, debuffs, onChange }: {
   )
 }
 
-export function RotationCard({ character, teammates, onField, rotation, talents, damage, team, teamElements, onChange, onMode }: {
+export function RotationCard({ character, teammates, onField, rotation, talents, damage, team, teamElements, members, onChange, onMode }: {
   character: GenshinCharacter,
-  // For the Energy Recharge estimate
+  // For the Energy Recharge estimate, with the weapons they hold
   teammates: string[],
+  members?: { weapon?: string }[],
   onField: boolean,
   // The teammates' elements, for the default rotation's Swirl
   teamElements?: Element[],
@@ -96,7 +98,7 @@ export function RotationCard({ character, teammates, onField, rotation, talents,
   onMode: (mode: RotationMode, rotation: Rotation) => void,
 }) {
   const modes = rotationModes(character.id, teamElements, character.constellation)
-  const estimate = defaultEnergyRecharge(character.id, rotation, teammates, onField)
+  const estimate = defaultEnergyRecharge(character.id, rotation, teammates, onField, partyWeapons(character, members))
   // Bumped by an import, which saves rotations without the Saved list knowing
   const [imports, setImports] = useState(0)
   const hits = characterHits(character.id)

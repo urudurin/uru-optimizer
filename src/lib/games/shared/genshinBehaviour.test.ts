@@ -137,11 +137,11 @@ describe('pinned scores', () => {
     ]
     expect({ version: SCORE_VERSION, ...Object.fromEntries(builds.map(([id, set]) => [id, round(genshinScore(id, set))])) }).toMatchInlineSnapshot(`
       {
-        "Alhaitham": 96.8,
+        "Alhaitham": 98,
         "HuTao": 73.7,
-        "Neuvillette": 64.1,
+        "Neuvillette": 63.5,
         "Xiangling": 109.7,
-        "version": 61,
+        "version": 62,
       }
     `)
   })

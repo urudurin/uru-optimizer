@@ -14,7 +14,10 @@ import {
   mainEchoBonus,
   type Rotation,
 } from 'lib/games/wuwa/damage/damage'
-import { energyRegenNeed } from 'lib/games/wuwa/damage/energy'
+import {
+  defaultEnergyRegen,
+  energyRegenNeed,
+} from 'lib/games/wuwa/damage/energy'
 import { setEffectStarts } from 'lib/games/wuwa/damage/setTriggers'
 import { resolveWuwaWeaponEffects } from 'lib/games/wuwa/damage/weaponEffects'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -117,7 +120,7 @@ export function wuwaDamageSetup(
     charId: character.charId,
     characterLevel: character.level,
     rotation,
-    energyNeed: energyRegenNeed(character.charId, rotation, teammates),
+    energyNeed: energyRegenNeed(character.charId, rotation, teammates, shownSets),
     enemy: {
       ...enemy,
       defIgnore: enemy.defIgnore + kit.defIgnore + weapon.defIgnore + teamResult.defIgnore + extraEnemy.defIgnore,
@@ -151,7 +154,9 @@ export function wuwaDamageSetup(
     amplifyPerBoost: kit.amplifyPerBoost,
     baseAtk: prepareWuwaCharacter(character).baseAtk,
   }
-  return { teamResult, kit, weapon, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
+  // The need without a typed target, for the Rotation card
+  const energyDefault = defaultEnergyRegen(character.charId, rotation, teammates, shownSets)
+  return { energyDefault, teamResult, kit, weapon, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
 }
 
 export type WuwaSetup = ReturnType<typeof wuwaDamageSetup>

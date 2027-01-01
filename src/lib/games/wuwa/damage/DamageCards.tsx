@@ -29,10 +29,7 @@ import {
   SECTION_LABELS,
   statusStacksOf,
 } from 'lib/games/wuwa/damage/damage'
-import {
-  defaultEnergyRegen,
-  energyNotKnown,
-} from 'lib/games/wuwa/damage/energy'
+import { energyNotKnown } from 'lib/games/wuwa/damage/energy'
 import {
   modeRotation,
   type RotationMode,
@@ -104,10 +101,11 @@ const ECHO_OPTIONS = Object.values(ECHO_DEFINITIONS as Record<string, { id: stri
   .map((echo) => ({ value: echo.id, label: echo.name }))
   .sort((a, b) => a.label.localeCompare(b.label))
 
-export function RotationCard({ charId, rotation, teammates, mainEcho, damage, onChange, onMode }: {
+export function RotationCard({ charId, rotation, teammates, energyDefault: estimate, mainEcho, damage, onChange, onMode }: {
   charId: string,
-  // For the Energy Regen estimate
   teammates: string[],
+  // The Energy Regen asked for without a typed target
+  energyDefault?: number,
   rotation: Rotation,
   // The echo in the Resonator's main slot now, picked when the rotation hasn't chosen one
   mainEcho?: string,
@@ -119,7 +117,6 @@ export function RotationCard({ charId, rotation, teammates, mainEcho, damage, on
 }) {
   const hits = characterHits(charId)
   const modes = rotationModes(charId, teammates)
-  const estimate = defaultEnergyRegen(charId, rotation, teammates)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {
     const counts = { ...rotation.counts }

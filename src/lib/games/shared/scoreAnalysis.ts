@@ -98,6 +98,8 @@ export type ScoreAnalysisInput<Piece> = {
   },
   // The substat that is CRIT Rate
   critRateStat: string,
+  // Substats wanted for something the score doesn't count, such as CRIT Rate for a Favonius weapon's energy
+  wantedStats?: string[],
   // Worked out only for the whole analysis
   teammates?: () => TeammateUpgrades,
   notes?: string[],
@@ -292,7 +294,10 @@ export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalys
     builds: columns,
     // Not the energy a rotation needs, nor CRIT Rate that filled up to 100%
     idle: worn.stats
-      .filter((stat) => (ownRolls[stat] ?? 0) > 0.05 && !adds.get(stat) && stat !== worn.energy?.stat && !(stat === input.critRateStat && critOver > 0))
+      .filter((stat) =>
+        (ownRolls[stat] ?? 0) > 0.05 && !adds.get(stat) && stat !== worn.energy?.stat && !input.wantedStats?.includes(stat)
+        && !(stat === input.critRateStat && critOver > 0)
+      )
       .map((stat) => ({ stat, rolls: ownRolls[stat] }))
       .sort((a, b) => b.rolls - a.rolls),
     critOver: adds.get(input.critRateStat) ? 0 : critOver,

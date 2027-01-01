@@ -25,6 +25,7 @@ import {
   genshinSupportScore,
 } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
+import { hasFavonius } from 'lib/games/genshin/stats/artifactScore'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
 import { withStandardTeam } from 'lib/games/genshin/team/standardTeammates'
 import {
@@ -108,6 +109,7 @@ function analysisInput(
     slotLabel: (slot: string) => `${slot[0].toUpperCase()}${slot.slice(1)}`,
     statLabel: (stat: string) => statLabel(stat as GenshinStatKey),
     critRateStat: 'critRate',
+    ...(hasFavonius(character) ? { wantedStats: ['critRate'] } : {}),
   }
 
   const support = genshinSupportScore(character, worn, settings)

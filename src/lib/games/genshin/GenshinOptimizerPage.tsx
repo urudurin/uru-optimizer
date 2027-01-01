@@ -937,6 +937,7 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
               talents={talents}
               team={reactionsInTeam}
               teamElements={teamResult.members.flatMap((member) => member.element ?? [])}
+              members={teamResult.members}
               damage={currentDamage}
               onChange={(next) => {
                 setRotation(next)

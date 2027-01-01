@@ -42,15 +42,17 @@ const onFieldNow = (characterId: string) => currentScoringSettings('genshin', ch
 // Whether the Characters page rates them as a support now
 export const isSupportNow = (character: GenshinCharacter) => ratedAsSupport(character.id, onFieldNow(character.id))
 
+// Favonius weapons make energy for the team on CRIT Hits
+export const hasFavonius = (character: GenshinCharacter) => character.weapon?.id.startsWith('Favonius') ?? false
+
 // The table's weights, before the user's own (the Scoring weights modal resets to these). Fixed per character, but for
-// those who are a support only off the field (recommendations.ts offField.support), who have weights for each. Danica also
-// needs CRIT Rate as a support with a Favonius weapon
+// those who are a support only off the field (recommendations.ts offField.support), who have weights for each. CRIT Rate
+// counts fully for anyone holding a Favonius weapon (the user's rule, Dec 31 2026)
 export function defaultArtifactWeights(character: GenshinCharacter): Record<string, number> {
-  const support = GENSHIN_RECOMMENDATIONS[character.id]?.offField?.support
-  if (!support) return { ...genshinMetadata(character.id).stats }
-  const onField = onFieldNow(character.id)
-  const { stats } = genshinMetadata(character.id, 0, { onField, teamSets: [] })
-  return !onField && support.favoniusCrit && character.weapon?.id.startsWith('Favonius') ? { ...stats, critRate: 1 } : { ...stats }
+  const { stats } = GENSHIN_RECOMMENDATIONS[character.id]?.offField?.support
+    ? genshinMetadata(character.id, 0, { onField: onFieldNow(character.id), teamSets: [] })
+    : genshinMetadata(character.id)
+  return hasFavonius(character) ? { ...stats, critRate: 1 } : { ...stats }
 }
 
 export function genshinArtifactWeights(character: GenshinCharacter): Record<string, number> {

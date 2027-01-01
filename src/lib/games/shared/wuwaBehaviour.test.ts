@@ -82,8 +82,8 @@ describe('pinned scores', () => {
         "camellya": 114.3,
         "cartethyia": 64.5,
         "hsin": 119,
-        "jinhsi": 121.2,
-        "version": 61,
+        "jinhsi": 113.1,
+        "version": 62,
       }
     `)
   })

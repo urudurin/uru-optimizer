@@ -130,7 +130,8 @@ describe('why a score is what it is', () => {
     const over = wuwaScoreAnalysis(aemeath, echoes('trailblazing-star', ['critRate', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)!
     expect(over.critOver).toBeGreaterThan(0)
     expect(over.mains[0].label).toBe(`Cost 4: ${label('critRate')} ➔ ${label('critDmg')}`)
-    expect(over.idle.map((row) => row.stat).sort()).toEqual(['defFlat', 'energyRegen'])
+    // Not Energy Regen: she needs 120%
+    expect(over.idle.map((row) => row.stat)).toEqual(['defFlat'])
     expect(over.substats.find((row) => row.key === 'critRate')?.gain).toBe(0)
     const notes = scoreNotes(over, label, () => '')
     expect(notes[0]).toMatch(/^Crit Rate reaches 1\d\d/)
@@ -143,6 +144,16 @@ describe('why a score is what it is', () => {
     const fix = wuwaBiggestFix(aemeath, echoes('trailblazing-star', ['critRate', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)!
     expect(fix.waste).toMatch(/^Crit Rate reaches 1\d\d% in combat/)
     expect(fix.change).toEqual({ label: over.mains[0].label, score: over.mains[0].score })
+  })
+
+  it('goes by the worn full set for the Energy Regen goal (Zhezhi, Aalto)', () => {
+    const goal = (charId: string, weaponId: string, set: string) => {
+      const worn = echoes(set, ['critRate', 'atkPct', 'atkPct', 'atkPct', 'atkPct'], ['critRate', 'critDmg', 'atkPct'])
+      const own = resonator(charId, weaponId)
+      return wuwaPageScore(own, worn, wuwaScoringDefaults(charId), { characters: [own], echoes: [] }).score!.energy?.need
+    }
+    expect([goal('zhezhi', 'cosmic-ripples', 'moonlit-clouds'), goal('zhezhi', 'cosmic-ripples', 'empyrean-anthem')]).toEqual([116, 128])
+    expect([goal('aalto', 'static-mist', 'moonlit-clouds'), goal('aalto', 'static-mist', 'sierra-gale')]).toEqual([160, undefined])
   })
 
   it('offers the benchmark\'s sets when they beat the worn ones', () => {

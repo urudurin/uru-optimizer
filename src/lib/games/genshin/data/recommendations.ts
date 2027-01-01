@@ -31,8 +31,8 @@ export type GenshinRecommendation = {
     label?: string,
     usual?: boolean,
     // A support off the field: rated by what they give the team, with these substat weights, and ranked by sortOption in
-    // the optimizer. favoniusCrit: CRIT Rate counts fully with a Favonius weapon, whose energy comes from CRIT Hits
-    support?: { priority: StatPriority, sortOption: string, favoniusCrit?: boolean },
+    // the optimizer
+    support?: { priority: StatPriority, sortOption: string },
   },
   // Sets left out of either list when a teammate already wears them (their effect counts once)
   unlessInTeam?: string[],
@@ -110,7 +110,7 @@ const FIRST: Record<string, GenshinRecommendation> = {
   },
   SangonomiyaKokomi: {
     reviewed: '2026-12-29',
-    parts: { sands: ['hpPct'], goblet: ['hydroDmg', 'hpPct'], circlet: ['healingBonus'] },
+    parts: { sands: ['hpPct', 'energyRecharge'], goblet: ['hydroDmg', 'hpPct'], circlet: ['healingBonus'] },
     sets: [['OceanHuedClam'], ['HeartOfDepth']],
     offField: {
       label: 'Healer (off field)',
@@ -204,7 +204,7 @@ const FIRST: Record<string, GenshinRecommendation> = {
       sets: [['TenacityOfTheMillelith'], ['HeartOfTheFurnace']],
       parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct'] },
       usual: true,
-      support: { priority: support('atk', { er: 1 }), sortOption: 'stat:atk', favoniusCrit: true },
+      support: { priority: support('atk', { er: 1 }), sortOption: 'stat:atk' },
     },
     unlessInTeam: ['HeartOfTheFurnace'],
   },
@@ -389,7 +389,7 @@ const REST: Record<string, GenshinRecommendation> = {
   KukiShinobu: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['FlowerOfParadiseLost'], ['GildedDreams']]),
   Dori: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['NoblesseOblige'], ['OceanHuedClam']]),
   Cyno: build(
-    ['atkPct', 'elementalMastery'],
+    ['atkPct', 'elementalMastery', 'energyRecharge'],
     ['electroDmg'],
     CRIT,
     [['GildedDreams'], ['ThunderingFury'], ['ADayCarvedFromRisingWinds']],
@@ -558,7 +558,7 @@ const REST: Record<string, GenshinRecommendation> = {
     member('Xingqiu'),
   ),
   Yaoyao: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
-  Kaveh: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['FlowerOfParadiseLost'], ['GildedDreams']]),
+  Kaveh: build(['elementalMastery', 'energyRecharge'], ['elementalMastery'], ['elementalMastery'], [['FlowerOfParadiseLost'], ['GildedDreams']]),
   Baizhu: build(['hpPct', 'energyRecharge'], ['hpPct'], ['healingBonus', 'hpPct'], [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
   Kirara: build(['hpPct'], ['hpPct'], ['hpPct'], [['DeepwoodMemories'], ['TenacityOfTheMillelith']]),
   Lauma: build(['elementalMastery'], ['elementalMastery'], ['elementalMastery'], [['SilkenMoonsSerenade'], ['DeepwoodMemories']]),
@@ -589,7 +589,7 @@ const REST: Record<string, GenshinRecommendation> = {
   Chiori: build(['defPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['HuskOfOpulentDreams']], member('AratakiItto'), member('Gorou'), member('Zhongli')),
   Kachina: build(['defPct', 'energyRecharge'], ['geoDmg'], CRIT, [['HuskOfOpulentDreams'], ['GoldenTroupe']]),
   Xilonen: {
-    ...build(['defPct'], ['geoDmg', 'defPct'], CRIT, [['ObsidianCodex'], ['HuskOfOpulentDreams']]),
+    ...build(['defPct', 'energyRecharge'], ['geoDmg', 'defPct'], CRIT, [['ObsidianCodex'], ['HuskOfOpulentDreams']]),
     substats: [...CRIT, 'defPct', 'def', 'energyRecharge'],
     offField: {
       label: 'Support (off field)',

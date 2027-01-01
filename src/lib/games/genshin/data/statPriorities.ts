@@ -3,8 +3,8 @@
 // and whether crits matter, from the in-game talent descriptions. Our own table, edited by hand: never copied from guide
 // sites. Characters not listed are scored as ATK crit damage dealers.
 //
-// These weights are the whole rating: a weapon, constellation, team or artifact set never changes them, only the user's own
-// weights do (shared/scoreWeights.ts). Checked Dec 31 2026 against two published weight tables and our own damage calculation
+// These weights are the whole rating: a constellation, team or artifact set never changes them, and a weapon only when
+// it's a Favonius one, which wants CRIT Rate (stats/artifactScore.ts). The user's own weights do (shared/scoreWeights.ts). Checked Dec 31 2026 against two published weight tables and our own damage calculation
 // (DATA-SOURCES.md): where they agreed a weight was off, it moved to about the middle one, rounded to 0.05.
 //
 // confidence: 'sourced' = read from the talent descriptions; 'checked' = ours, then compared with guides; 'unverified' = not checked against the game yet, review it.
@@ -42,6 +42,8 @@ const checked = (extra: Partial<StatPriority> = {}): StatPriority => atkCrit({ c
 // Supports whose buffs, heals or shields don't crit
 export const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
 
+// Energy Recharge is at least 0.5 for a guide's target of 130% or more and 0.75 from 170% (data/energyTargets.ts, checked by
+// shared/energyNeed.test.ts), so a piece that helps meet it isn't rated as if it did nothing
 export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // HP scalers
   HuTao: hpCrit({ er: 0, em: 0.75, main: 0.8, also: { atkPct: 0.35 } }),
@@ -52,7 +54,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Mualani: hpCrit({ er: 0.3, em: 1, main: 0.95 }),
   Sigewinne: hpCrit({ er: 0.5, main: 1, critWeight: 0.5 }),
   Nilou: support('hp', { er: 0.3, em: 0.8 }),
-  SangonomiyaKokomi: support('hp', { er: 0.6, em: 0.3 }),
+  SangonomiyaKokomi: support('hp', { er: 0.75, em: 0.3 }),
   Baizhu: support('hp', { er: 1 }),
   Candace: support('hp', { er: 0.85 }),
   Dori: support('hp', { er: 0.95 }),
@@ -61,15 +63,15 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Barbara: support('hp', { er: 0.7 }),
   Diona: support('hp', { er: 0.75 }),
   Yaoyao: support('hp', { er: 0.95, em: 0.5 }),
-  Chevreuse: support('hp'),
+  Chevreuse: support('hp', { er: 0.75 }),
   Bennett: support('hp', { er: 1 }),
   Columbina: { scaling: 'hp', crit: true, confidence: 'unverified', er: 1, em: 0.5, main: 1 },
 
   // DEF scalers
-  Noelle: defCrit({ main: 1, critWeight: 0.9, also: { atkPct: 0.25 } }),
+  Noelle: defCrit({ er: 0.5, main: 1, critWeight: 0.9, also: { atkPct: 0.25 } }),
   AratakiItto: defCrit({ er: 0.4, main: 0.8, also: { atkPct: 0.3 } }),
-  Albedo: defCrit(),
-  Chiori: defCrit({ er: 0.45, main: 0.8, also: { atkPct: 0.25 } }),
+  Albedo: defCrit({ er: 0.5 }),
+  Chiori: defCrit({ er: 0.5, main: 0.8, also: { atkPct: 0.25 } }),
   Gorou: support('def', { er: 0.9 }),
   YunJin: support('def', { er: 0.75 }),
   Xilonen: support('def', { er: 1 }),
@@ -79,7 +81,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   KaedeharaKazuha: support('em', { er: 0.8 }),
   Sucrose: support('em', { er: 0.85 }),
   KukiShinobu: support('em', { also: { hpPct: 0.7 } }),
-  Sayu: support('em', { er: 0.5 }),
+  Sayu: support('em', { er: 0.75 }),
   YumemizukiMizuki: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.55, main: 1, critWeight: 0.2 },
   Citlali: support('em', { er: 0.9 }),
   Lauma: { scaling: 'em', crit: false, confidence: 'unverified', er: 0.9 },
@@ -90,7 +92,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Faruzan: support('atk', { er: 1, main: 0.75, critWeight: 0.6 }),
   KujouSara: support('atk', { er: 1, main: 0.75, critWeight: 0.5 }),
   Xianyun: support('atk', { er: 0.75 }),
-  Qiqi: support('atk'),
+  Qiqi: support('atk', { er: 0.75 }),
   LanYan: support('atk', { er: 0.8, em: 0.35, main: 0.75 }),
   Iansan: support('atk', { er: 1 }),
 
@@ -100,10 +102,10 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Xiangling: atkCrit({ er: 1, em: 0.75 }),
   Mona: atkCrit({ er: 0.85, em: 0.3, main: 0.6 }),
   Beidou: atkCrit({ er: 0.8, em: 0.2, main: 0.6 }),
-  Fischl: atkCrit({ er: 0.4, em: 0.4 }),
-  Cyno: atkCrit({ er: 0.55, em: 0.75, main: 0.6 }),
+  Fischl: atkCrit({ er: 0.5, em: 0.4 }),
+  Cyno: atkCrit({ er: 0.75, em: 0.75, main: 0.6 }),
   Tighnari: atkCrit({ er: 0.3, em: 0.9, main: 0.5 }),
-  Gaming: atkCrit({ er: 0.45, em: 0.75, main: 0.6 }),
+  Gaming: atkCrit({ er: 0.5, em: 0.75, main: 0.6 }),
   ShikanoinHeizou: atkCrit({ er: 0.3, em: 0.4 }),
   Jean: atkCrit({ er: 0.7, main: 0.8, critWeight: 0.6 }),
   Rosaria: atkCrit({ er: 0.75, em: 0.25 }),
@@ -119,7 +121,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // Uses no energy
   Mavuika: atkCrit({ er: 0, em: 0.8 }),
   Tartaglia: atkCrit({ em: 0.5 }),
-  KamisatoAyato: atkCrit({ er: 0.3, em: 0.1, also: { hpPct: 0.35 } }),
+  KamisatoAyato: atkCrit({ er: 0.5, em: 0.1, also: { hpPct: 0.35 } }),
   // Her Lunar-Charged hits grow with it (KQM: CRIT, then ATK%, then Elemental Mastery)
   Ineffa: atkCrit({ em: 0.5 }),
   Flins: atkCrit({ er: 0.5, em: 0.5 }),
@@ -135,7 +137,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Varka: atkCrit(),
   // Neither published table has EM; his default team Melts
   Lohen: atkCrit({ er: 0.4, em: 0.3 }),
-  Nicole: support('atk'),
+  Nicole: support('atk', { er: 0.75 }),
   Valeriy: support('atk', { er: 1 }),
   Prune: support('atk', { er: 0.95 }),
   Jahoda: support('atk', { er: 0.95 }),
@@ -143,12 +145,12 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // Dec 29 2026, from the talent multipliers (data/generated/talents.json) and what their heals, shields and buffs use
   Zibai: defCrit({ er: 0.4, em: 0.55 }),
   Linnea: defCrit({ er: 0.45, em: 0.45, main: 1 }),
-  Kachina: defCrit({ er: 0.7, main: 0.8, critWeight: 0.75 }),
+  Kachina: defCrit({ er: 0.75, main: 0.8, critWeight: 0.75 }),
   Illuga: { scaling: 'em', crit: true, confidence: 'sourced', er: 0.85, main: 1, critWeight: 0, also: { defPct: 0.4 } },
   Vodyanitsa: hpCrit({ er: 0.5, main: 1, critWeight: 0 }),
   Aino: support('em', { er: 1 }),
   Ifa: support('em', { er: 0.55, also: { atkPct: 0.4 } }),
-  Kaveh: support('em', { er: 0.7, main: 0.9, critWeight: 0.75, also: { atkPct: 0.4 } }),
+  Kaveh: support('em', { er: 0.75, main: 0.9, critWeight: 0.75, also: { atkPct: 0.4 } }),
   Mika: support('hp', { er: 1 }),
   Thoma: support('hp', { er: 1 }),
   Dahlia: support('hp', { er: 0.9 }),
@@ -163,7 +165,7 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Sandrone: atkCrit({ er: 0.5, em: 0.6, main: 0.85 }),
   Odette: atkCrit({ em: 0.75, main: 0.85 }),
   Alyosha: atkCrit({ er: 1, critWeight: 0.5 }),
-  Vesna: atkCrit({ er: 0.35, em: 0.55 }),
+  Vesna: atkCrit({ er: 0.25, em: 0.55 }),
 
   // From the talent multipliers (Dec 30 2026), then compared with what KQM's guides (keqingmains.com) rank first (Dec 31
   // 2026, from search summaries of them, so not every page was read in full). Energy Recharge: 0.5 where the guide wants a
@@ -200,12 +202,12 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Lynette: checked({ er: 0.85, main: 0.7, critWeight: 0.4 }),
   // The guides say not to build EM on Lyney, Emilie or Kinich
   Lyney: checked(),
-  Freminet: checked({ er: 0.45 }),
+  Freminet: checked({ er: 0.5 }),
   Wriothesley: checked({ er: 0.4, em: 0.5 }),
   // Often better without Energy Recharge at C0
   Navia: checked({ er: 0.5 }),
-  Clorinde: checked({ er: 0.3, em: 0.3 }),
-  Emilie: checked(),
+  Clorinde: checked({ er: 0.5, em: 0.3 }),
+  Emilie: checked({ er: 0.5 }),
   Kinich: checked(),
   // EM last, when her shots Melt or Vaporize
   Chasca: checked({ em: 0.25 }),

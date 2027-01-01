@@ -59,13 +59,19 @@ export function estimatedEnergyRegen(charId: string, rotation: Rotation, teammat
   return estimatedNeed({ cost: cost * casts, scaled: rotationEnergy(charId, rotation.counts) + team * casts })
 }
 
-export function energyRegenNeed(charId: string, rotation: Rotation, teammates: string[]): number | undefined {
-  return energyNeedOf(rotation.energyTarget, defaultEnergyRegen(charId, rotation, teammates))
+// fullSets: the complete set worn, or the one picked for the search, comes first
+export function energyRegenNeed(charId: string, rotation: Rotation, teammates: string[], fullSets: string[] = []): number | undefined {
+  return energyNeedOf(rotation.energyTarget, defaultEnergyRegen(charId, rotation, teammates, fullSets))
 }
 
 // The need without a typed target: what a guide asks for (data/energyTargets.ts), our estimate otherwise
-export const defaultEnergyRegen = (charId: string, rotation: Rotation, teammates: string[]): number | undefined =>
-  ENERGY_TARGETS[charId]?.need ?? estimatedEnergyRegen(charId, rotation, teammates)
+export function defaultEnergyRegen(charId: string, rotation: Rotation, teammates: string[], fullSets: string[] = []): number | undefined {
+  const sourced = ENERGY_TARGETS[charId]
+  if (!sourced) return estimatedEnergyRegen(charId, rotation, teammates)
+  const mate = teammates.find((id) => sourced.withMate?.[id] !== undefined)
+  const need = sourced.withSet?.[fullSets[0]] ?? (mate ? sourced.withMate![mate] : sourced.need)
+  return need > 100 ? need : undefined
+}
 
 // Whether the lack of a need means it isn't known, not that 100% is enough
 export const energyNotKnown = (charId: string): string | undefined => ENERGY_NOT_KNOWN[charId]

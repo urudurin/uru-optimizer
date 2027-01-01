@@ -7,6 +7,7 @@ import {
 } from 'lib/games/genshin/data/energyTargets'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
+import type { GenshinCharacter } from 'lib/games/genshin/types'
 import {
   energyNeedOf,
   estimatedNeed,
@@ -211,8 +212,23 @@ export function estimatedEnergyRecharge(characterId: string, rotation: Rotation,
   return estimatedNeed({ cost, scaled, flat: (OWN_REFUND[characterId] ?? 0) + mates.reduce((sum, mate) => sum + mate.refund, 0) })
 }
 
-export function energyRechargeNeed(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
-  return energyNeedOf(rotation.energyTarget, defaultEnergyRecharge(characterId, rotation, teammates, onField))
+// The weapons held, the character's own and the whole party's with it, and the character's constellation
+export type PartyWeapons = { own?: string, party: (string | undefined)[], constellation?: number }
+
+export const partyWeapons = (character: GenshinCharacter, mates: { weapon?: string }[] = []): PartyWeapons => ({
+  own: character.weapon?.id,
+  constellation: character.constellation,
+  party: [character.weapon?.id, ...mates.map((mate) => mate.weapon)],
+})
+
+export function energyRechargeNeed(
+  characterId: string,
+  rotation: Rotation,
+  teammates: string[],
+  onField: boolean,
+  weapons?: PartyWeapons,
+): number | undefined {
+  return energyNeedOf(rotation.energyTarget, defaultEnergyRecharge(characterId, rotation, teammates, onField, weapons))
 }
 
 const MOST = 260
@@ -220,14 +236,34 @@ const MOST = 260
 // The need without a typed target: what a guide asks for (data/energyTargets.ts), moved by as much as our estimate moves between
 // the Default team and this one; our estimate for everyone else. Supports never stay on the field, wherever the page's
 // switch is
-export function defaultEnergyRecharge(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
+export function defaultEnergyRecharge(
+  characterId: string,
+  rotation: Rotation,
+  teammates: string[],
+  onField: boolean,
+  weapons: PartyWeapons = { party: [] },
+): number | undefined {
   const field = onField && !isSupport(characterId)
   const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field)
   const sourced = ENERGY_TARGETS[characterId]
-  if (!sourced || (sourced.offFieldOnly && field)) return estimate(teammates)
+  if (!sourced || (sourced.offFieldOnly && field) || (sourced.onFieldOnly && !field)) return estimate(teammates)
+  if (sourced.freeFrom !== undefined && (weapons.constellation ?? 0) >= sourced.freeFrom) return undefined
   if (sourced.need === 0) return undefined
   if (sourced.offFieldOnly) return sourced.need
   const usual = (GENSHIN_RECOMMENDATIONS[characterId]?.teammates ?? []).map((mate) => mate.id)
+  if (sourced.bySameElement) {
+    const team = teammates.length > 0 ? teammates : usual
+    const same = 1 + team.filter((id) => elementOfCharacter(id) === elementOfCharacter(characterId)).length
+    const at = (numbers: Record<number, number> = { 1: 0 }) => {
+      const known = Object.keys(numbers).map(Number)
+      return numbers[Math.min(Math.max(same, Math.min(...known)), Math.max(...known))]
+    }
+    const favonius = weapons.party.filter((id) => id?.startsWith('Favonius')).length
+    const need = at((!field && sourced.offFieldBySameElement) || sourced.bySameElement)
+      - (sourced.ownWeapon && weapons.own === sourced.ownWeapon.id ? at(sourced.ownWeapon.less) : 0)
+      - favonius * at(sourced.favonius)
+    return need > 100 ? need : undefined
+  }
   if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return sourced.need
   const [here, there] = [estimate(teammates), estimate(usual)]
   if (!here || !there) return sourced.need

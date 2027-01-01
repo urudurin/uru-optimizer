@@ -14,7 +14,20 @@ export type EnergyTarget = {
   share?: number,
   // Only as an off-field support, and the same with any team; our estimate on the field
   offFieldOnly?: boolean,
+  // The need by how many of the team share their element, themselves included. Fewer or more than listed: the nearest
+  bySameElement?: BySameElement,
+  // Those numbers are for the field; our estimate off it
+  onFieldOnly?: boolean,
+  // From this constellation on, nothing is needed on the field
+  freeFrom?: number,
+  // The same off the field, where it differs
+  offFieldBySameElement?: BySameElement,
+  // What weapons take off it, by the same count: their own one, and each Favonius weapon in the party
+  ownWeapon?: { id: string, less: BySameElement },
+  favonius?: BySameElement,
 }
+
+type BySameElement = Record<number, number>
 
 const target = (low: number, high: number, need: number, note: string, share?: number): EnergyTarget => ({
   need,
@@ -25,6 +38,66 @@ const target = (low: number, high: number, need: number, note: string, share?: n
 const none = (note: string): EnergyTarget => ({ need: 0, note })
 
 export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
+  // The rest of KQM's quick guides, read Dec 31 2026. C0 unless it says otherwise, and for a weapon without energy where the
+  // guide splits them: a Favonius weapon lowers most of these by 20 to 40
+  Yelan: target(185, 230, 200, '2 Hydro, 1 Skill'),
+  Xingqiu: target(150, 220, 190, 'before C6, from Sacrificial to Favonius Sword'),
+  Charlotte: target(160, 230, 200, '2 Cryo'),
+  Dahlia: target(170, 230, 200, '2 Hydro, 1 Skill'),
+  Gorou: target(220, 250, 220, 'with Favonius Warbow; up to 250 without'),
+  YunJin: target(180, 225, 200, 'with another Geo'),
+  KujouSara: target(140, 200, 180, 'with Raiden Shogun'),
+  Sayu: target(150, 200, 170, 'Burst every other rotation off the field, or every one on it'),
+  Jahoda: target(165, 255, 200, '2 Anemo or 2 Electro'),
+  LanYan: target(160, 220, 180, 'solo Anemo, 2 Skills'),
+  Layla: target(120, 140, 130, '2 Cryo'),
+  Ifa: target(135, 195, 150, 'solo Anemo; above 150 the guide has him Burst every other rotation'),
+  Aino: target(155, 250, 190, '1 Skill'),
+  Kachina: target(165, 265, 215, '2 Geo'),
+  Ororon: target(160, 195, 180, 'solo Electro, 1 Skill'),
+  Lynette: target(140, 240, 180, 'solo Anemo'),
+  TravelerDendro: target(190, 230, 210, '2 Electro, 2 Skills'),
+  Kaveh: target(145, 245, 190, '2 Dendro'),
+  KamisatoAyaka: target(130, 150, 140, '2 Cryo'),
+  Neuvillette: target(100, 130, 115, 'with Furina, without his own weapon'),
+  Flins: target(120, 135, 125, 'with Ineffa'),
+  Varesa: target(120, 145, 130, '2 Electro, 2 short Bursts'),
+  Sandrone: target(120, 165, 130, 'above 140 it costs more than it gives'),
+  Kirara: target(100, 160, 120, '2 Dendro'),
+  Yaoyao: target(100, 150, 150, 'Burst every other rotation, never more than 150'),
+  Diona: target(145, 220, 180, '2 Cryo'),
+  Dori: target(140, 180, 170, '2 Electro'),
+  Candace: target(180, 250, 190, '2 Hydro, 2 Skills'),
+  Illuga: target(155, 185, 165, 'with Zibai; 125 to 140 from C1'),
+  Zibai: target(105, 145, 115, '3 Geo with Linnea'),
+  Chiori: target(120, 150, 135, 'with Itto, Gorou and Zhongli'),
+  Venti: target(115, 165, 145, '2 Anemo or 2 Skills'),
+  Durin: target(100, 150, 125, '1 Pyro teammate, off the field'),
+  Jean: target(140, 200, 150, '2 Anemo or with Raiden Shogun'),
+  Mika: target(175, 250, 200, 'before C4'),
+  Eula: target(110, 160, 140, '2 Cryo'),
+  Gaming: target(125, 145, 135, 'Vaporize with Bennett, before C4'),
+  Lyney: target(100, 150, 125, 'Burst every rotation; 100 for every other one'),
+  Alhaitham: target(105, 140, 125, 'with Nahida'),
+  Qiqi: target(220, 285, 220, 'with Sandrone and another Cryo; 135 to 190 from C1'),
+  Tartaglia: target(100, 130, 120, 'Ranged Burst'),
+  Freminet: target(110, 150, 130, '1 Cryo teammate'),
+  Albedo: target(120, 140, 130, '2 Geo'),
+  Noelle: target(120, 155, 130, '2 Geo teammates'),
+  Beidou: target(185, 250, 215, 'solo Electro'),
+  // A table the user sent (Dec 31 2026), the middle of each range. It gives nothing for the only Cryo on the field: as with two
+  Anastasya: {
+    ...target(100, 140, 130, '2 Cryo, on the field'),
+    bySameElement: { 2: 130, 3: 105 },
+    offFieldBySameElement: { 1: 180, 2: 140, 3: 125 },
+    ownWeapon: { id: 'Silverdawn', less: { 1: 40, 2: 30, 3: 25 } },
+    favonius: { 1: 12, 2: 10, 3: 10 },
+  },
+  // A table the user sent (Dec 31 2026), the middle of each range
+  Mitya: { ...target(120, 165, 160, '160 with 2 Electro, 125 with 3; 100 from C1'), bySameElement: { 2: 160, 3: 125 }, onFieldOnly: true, freeFrom: 1 },
+  // The user's own numbers (Dec 31 2026)
+  Valeriy: { ...target(150, 190, 190, '190 with 2 Electro, 150 with 3'), bySameElement: { 2: 190, 3: 150 } },
+
   // Supports and off-field damage
   Bennett: target(175, 220, 200, '2 Pyro'),
   Kaeya: target(150, 190, 170, '2 Cryo, off the field, 2 Skills'),
@@ -64,7 +137,6 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
 
   // Damage dealers who want their Burst every rotation
   Xiangling: target(220, 280, 220, 'with Bennett, before Favonius'),
-  Wanderer: target(180, 220, 200, 'with Faruzan before C6'),
   Cyno: target(180, 200, 180, 'solo Electro'),
   RaidenShogun: target(130, 190, 160, '2 Electro'),
   Clorinde: target(120, 140, 130, '2 Electro'),
@@ -77,6 +149,19 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
   TravelerPyro: target(150, 175, 160, 'on the field'),
 
   // The guide says not to build it
+  Wanderer: none('Energy Recharge only from C2 on; 180 to 220 then'),
+  Nilou: none('a Burst every other rotation'),
+  KukiShinobu: none('Hyperbloom comes from her Skill, and Elemental Mastery matters more'),
+  Ineffa: none('a Burst every other rotation does as much with Flins'),
+  Yanfei: none('a Burst every 2 rotations'),
+  Linnea: none('Burst when it happens to be ready'),
+  Sethos: none('100% is enough with Fischl'),
+  Barbara: none('her Burst is a last resort'),
+  TravelerHydro: none('the Burst isn\'t worth giving up damage for'),
+  // The user's own words (Dec 31 2026): above 130% she forgoes it for offensive substats
+  Vesna: none('244% as the only Anemo isn\'t worth it: a Burst every other rotation'),
+  // On the field it's "immensely high" without a number: our estimate
+  Dehya: { ...none('as a support she doesn\'t use her Burst'), offFieldOnly: true },
   HuTao: none('a Burst every other rotation; Energy Recharge costs more than it gives'),
   Yoimiya: none('a Burst every 2 to 3 rotations'),
   Mualani: none('Burst when it happens to be ready'),
@@ -93,9 +178,4 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
 }
 
 // No guide read and no damage line to go by: the page says the need isn't known
-export const ENERGY_NOT_KNOWN: Record<string, string> = {
-  Barbara: 'her Burst only heals',
-  Mika: 'no Burst line in his default rotation',
-  Sethos: 'no Burst line in his default rotation',
-  Linnea: 'no Burst line in her default rotation',
-}
+export const ENERGY_NOT_KNOWN: Record<string, string> = {}

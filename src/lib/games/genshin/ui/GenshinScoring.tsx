@@ -135,6 +135,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
             talents={setup.talents}
             team={setup.reactionsInTeam}
             teamElements={setup.teamResult.members.flatMap((member) => member.element ?? [])}
+            members={setup.teamResult.members}
             damage={score?.damage}
             onChange={(rotation) => edit({ rotation })}
             onMode={(mode, rotation) => edit({ rotation, onField: mode.onField, combatSettings: { ...custom.combatSettings, ...mode.combatSettings } })}

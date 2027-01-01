@@ -1,8 +1,10 @@
+import type { GenshinImages } from 'lib/games/genshin/data/images'
 import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
 import { ratedAsSupport } from 'lib/games/genshin/data/metadata'
 import { SUPPORT_AMOUNTS as GENSHIN_AMOUNTS } from 'lib/games/genshin/data/supportAmounts'
 import { averageRoll } from 'lib/games/genshin/goodKeys'
 import { genshinScoringDefaults } from 'lib/games/genshin/optimizer/damageSetup'
+import { genshinScoreAnalysis } from 'lib/games/genshin/optimizer/scoreAnalysis'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinArtifactWeights } from 'lib/games/genshin/stats/artifactScore'
 import {
@@ -164,6 +166,18 @@ describe('Genshin support scores', () => {
       substats: [{ stat: sub, value: averageRoll(sub) * 3, rolls: 3 }, { stat: 'energyRecharge', value: averageRoll('energyRecharge') * 3, rolls: 3 }],
     }))
 
+  it('never calls CRIT Rate useless to a support holding a Favonius weapon', () => {
+    const idle = (weapon: string) => {
+      const giver = { ...character('Illuga', 'Geo'), weapon: { id: weapon, name: weapon, rarity: 4, level: 90, refinement: 1 } }
+      const worn = artifacts(['hp', 'atk', 'elementalMastery', 'elementalMastery', 'elementalMastery'], 'critRate')
+      const images = { characters: {}, weapons: {}, artifacts: {}, characterInfo: {} } as unknown as GenshinImages
+      const analysis = genshinScoreAnalysis(giver, worn, genshinScoringDefaults('Illuga'), { characters: [giver], artifacts: worn }, images)!
+      return analysis.idle.map((entry) => entry.stat as string)
+    }
+    expect(idle('BlackTassel')).toContain('critRate')
+    expect(idle('FavoniusLance')).not.toContain('critRate')
+  })
+
   it('rates Kazuha by his Elemental Mastery and Barbara by her HP and Healing Bonus', () => {
     const em: GenshinStatKey[] = ['hp', 'atk', 'elementalMastery', 'elementalMastery', 'elementalMastery']
     const hp: GenshinStatKey[] = ['hp', 'atk', 'hpPct', 'hpPct', 'healingBonus']
@@ -195,11 +209,11 @@ describe('Genshin support scores', () => {
   it('rates five more as supports off the field, and never tells them to trade that for CRIT or damage', () => {
     const builds: [string, GenshinCharacter['element'], GenshinStatKey, GenshinStatKey, string, number | undefined][] = [
       ['Vodyanitsa', 'Hydro', 'hpPct', 'hydroDmg', 'buffs', 210],
-      ['Illuga', 'Geo', 'elementalMastery', 'geoDmg', 'buffs', 155],
+      ['Illuga', 'Geo', 'elementalMastery', 'geoDmg', 'buffs', 165],
       // Shields, healing and buffs from their Skills need no Burst
       ['Zhongli', 'Geo', 'hpPct', 'geoDmg', 'shields', undefined],
       ['Sigewinne', 'Hydro', 'hpPct', 'hydroDmg', 'buffs and healing', undefined],
-      ['Jean', 'Anemo', 'atkPct', 'anemoDmg', 'healing', 190],
+      ['Jean', 'Anemo', 'atkPct', 'anemoDmg', 'healing', 150],
     ]
     for (const [id, element, main, damage, measures, need] of builds) {
       const giver = character(id, element)
@@ -211,7 +225,7 @@ describe('Genshin support scores', () => {
         expect(genshinSupportScore(giver, artifacts(['hp', 'atk', ...mains], main), settings)!.percent, `${id} ${mains.join()}`).toBeLessThan(own.percent)
       }
       expect(genshinSupportScore(giver, artifacts(['hp', 'atk', main, main, main], main), { ...settings, onField: true }), id).toBeUndefined()
-      expect(genshinArtifactWeights(giver).critRate, id).toBeUndefined()
+      expect(genshinArtifactWeights({ ...giver, weapon: undefined }).critRate, id).toBeUndefined()
     }
   })
 
