@@ -3,8 +3,8 @@
 // and whether crits matter, from the in-game talent descriptions. Our own table, edited by hand: never copied from guide
 // sites. Characters not listed are scored as ATK crit damage dealers.
 //
-// These weights are the whole rating: a constellation, team or artifact set never changes them, and a weapon only when
-// it's a Favonius one, which wants CRIT Rate (stats/artifactScore.ts). The user's own weights do (shared/scoreWeights.ts). Checked Dec 31 2026 against two published weight tables and our own damage calculation
+// These weights are the whole rating: a team or artifact set never changes them. Two things do (stats/artifactScore.ts): a
+// Favonius weapon wants CRIT Rate, and Energy Recharge counts less where a constellation or Favonius weapon lowers the goal. The user's own weights do (shared/scoreWeights.ts). Checked Dec 31 2026 against two published weight tables and our own damage calculation
 // (DATA-SOURCES.md): where they agreed a weight was off, it moved to about the middle one, rounded to 0.05.
 //
 // confidence: 'sourced' = read from the talent descriptions; 'checked' = ours, then compared with guides; 'unverified' = not checked against the game yet, review it.

@@ -1,3 +1,4 @@
+import { defaultEnergyRecharge } from 'lib/games/genshin/damage/energy'
 import {
   genshinMetadata,
   ratedAsSupport,
@@ -47,12 +48,40 @@ export const hasFavonius = (character: GenshinCharacter) => character.weapon?.id
 
 // The table's weights, before the user's own (the Scoring weights modal resets to these). Fixed per character, but for
 // those who are a support only off the field (recommendations.ts offField.support), who have weights for each. CRIT Rate
-// counts fully for anyone holding a Favonius weapon (the user's rule, Dec 31 2026)
+// counts fully for anyone holding a Favonius weapon (the user's rule, Dec 31 2026), and Energy Recharge follows their goal
+// (energyWeight below; chosen with the user, Jan 1 2027)
 export function defaultArtifactWeights(character: GenshinCharacter): Record<string, number> {
   const { stats } = GENSHIN_RECOMMENDATIONS[character.id]?.offField?.support
     ? genshinMetadata(character.id, 0, { onField: onFieldNow(character.id), teamSets: [] })
     : genshinMetadata(character.id)
-  return hasFavonius(character) ? { ...stats, critRate: 1 } : { ...stats }
+  const energyRecharge = energyWeight(character, stats.energyRecharge ?? 0)
+  return {
+    ...stats,
+    ...(energyRecharge > 0 ? { energyRecharge } : {}),
+    ...(hasFavonius(character) ? { critRate: 1 } : {}),
+  }
+}
+
+// What Energy Recharge is worth to someone who needs none: about what data/statPriorities.ts gives them
+const NO_GOAL_WEIGHT = 0.25
+// The least it's worth with a goal, as in data/statPriorities.ts
+const goalWeight = (goal: number) => goal >= 170 ? 0.75 : goal >= 130 ? 0.5 : NO_GOAL_WEIGHT
+
+// The table's weight is for C0 without a Favonius weapon. Where the character's own constellation or Favonius weapon moves
+// their Energy Recharge goal (damage/energy.ts), the weight moves with it. The team never does: an artifact's rating stays the
+// same in any team
+function energyWeight(character: GenshinCharacter, usual: number): number {
+  const own = hasFavonius(character) ? character.weapon?.id : undefined
+  if (!own && character.constellation === 0) return usual
+  const { rotation } = genshinMetadata(character.id)
+  const goal = (constellation: number, weapon?: string) =>
+    defaultEnergyRecharge(character.id, rotation, [], onFieldNow(character.id), { own: weapon, party: [weapon], constellation }) ?? 100
+  const [before, now] = [goal(0), goal(character.constellation, own)]
+  if (now === before) return usual
+  if (now > before) return Math.max(usual, goalWeight(now))
+  if (usual <= NO_GOAL_WEIGHT) return usual
+  const left = NO_GOAL_WEIGHT + (usual - NO_GOAL_WEIGHT) * (now - 100) / (before - 100)
+  return Math.max(Math.min(usual, goalWeight(now)), Math.round(left * 20) / 20)
 }
 
 export function genshinArtifactWeights(character: GenshinCharacter): Record<string, number> {

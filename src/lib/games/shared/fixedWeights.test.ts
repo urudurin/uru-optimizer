@@ -35,7 +35,7 @@ const wuwa = (charId: string, more: Partial<CharacterState> = {}): CharacterStat
 })
 
 describe('gear score weights are fixed per character, like Fribbels\'', () => {
-  it('a weapon, constellation or scoring setup does not change them', () => {
+  it('a weapon, constellation or scoring setup does not change them, but for Energy Recharge and Favonius weapons', () => {
     const bare = genshinArtifactWeights(genshin('Anastasya'))
     const weapon = { id: 'BreezeborneRefrain', name: 'Breezeborne Refrain', rarity: 4, level: 90, refinement: 1 }
     scoringStore('genshin').setState({ modes: { Anastasya: 'custom' } })
@@ -53,8 +53,25 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
   it('Genshin: anyone holding a Favonius weapon wants CRIT Rate', () => {
     const lance = { id: 'FavoniusLance', name: 'Favonius Lance', rarity: 4, level: 90, refinement: 1 }
     for (const id of ['Illuga', 'Zhongli', 'Bennett', 'RaidenShogun']) {
-      expect(genshinArtifactWeights(genshin(id, { weapon: lance })), id).toEqual({ ...bareWeights(id), critRate: 1 })
+      const { energyRecharge, ...rest } = genshinArtifactWeights(genshin(id, { weapon: lance }))
+      const { energyRecharge: usual, ...bare } = bareWeights(id)
+      expect(rest, id).toEqual({ ...bare, critRate: 1 })
+      // It lowers the goal, for those who have one
+      if (id === 'Zhongli') expect(energyRecharge, id).toBe(usual)
+      else expect(energyRecharge, id).toBeLessThan(usual)
     }
+  })
+
+  it('Genshin: Energy Recharge counts less once a constellation lowers the goal, and nothing else changes', () => {
+    const er = (id: string, constellation: number) => genshinArtifactWeights(genshin(id, { constellation })).energyRecharge
+    expect([0, 1, 6].map((c) => er('Illuga', c))).toEqual([0.85, 0.55, 0.55])
+    expect([0, 3, 4].map((c) => er('Furina', c))).toEqual([0.9, 0.9, 0.5])
+    // No goal left: what someone who needs none gets
+    expect([1, 2].map((c) => er('Layla', c))).toEqual([0.7, 0.25])
+    // Wanderer needs it from C2 on only
+    expect([1, 2].map((c) => er('Wanderer', c))).toEqual([0.25, 0.75])
+    for (const id of ['HuTao', 'Bennett', 'Danica', 'Valeriy']) expect(er(id, 6), id).toBe(er(id, 0))
+    expect(genshinArtifactWeights(genshin('Illuga', { constellation: 6 }))).toEqual({ ...bareWeights('Illuga'), energyRecharge: 0.55 })
   })
 
   it('Genshin: Danica wants ATK and Energy Recharge as a support, CRIT on the field, and CRIT Rate for Favonius', () => {
@@ -63,7 +80,8 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual({ atkPct: 1, atk: 0.4, energyRecharge: 1, critRate: 1 })
     scoringStore('genshin').setState({ modes: { Danica: 'custom' }, overrides: { byCharacter: { Danica: { onField: true } } } })
     expect(bareWeights('Danica')).toMatchObject({ critRate: 1, critDmg: 1 })
-    expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual(bareWeights('Danica'))
+    // It lowers her goal on the field, from 130% to 110%
+    expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual({ ...bareWeights('Danica'), energyRecharge: 0.5 })
     scoringStore('genshin').setState({ modes: {}, overrides: { byCharacter: {} } })
   })
 
