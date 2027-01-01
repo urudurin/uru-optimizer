@@ -4,13 +4,17 @@ import {
   type ComputeInput,
   computeStats,
   defaultConditions,
+  emptyTotals,
+  finalizeStats,
+  STAT_INDEX,
   statScreenConditions,
   toDisplayStats,
 } from 'lib/games/zzz/stats/computeStats'
-import type {
-  Disc,
-  DiscSlot,
-  DiscSubstat,
+import {
+  type Disc,
+  type DiscSlot,
+  type DiscSubstat,
+  ZzzStats,
 } from 'lib/games/zzz/types'
 import {
   describe,
@@ -226,7 +230,27 @@ describe('computeStats for Ye Shunguang', () => {
 
 describe('toDisplayStats', () => {
   it('rounds down like the stat screen (Aria: Anomaly Mastery 151 x 1.68 = 253.68 shows as 253)', () => {
-    const stats = toDisplayStats({ ...computeStats(makeInput()).stats, anomalyMastery: 253.68, critRate: 57.8, energyRegen: 2.808, hp: 10974.69 })
+    const stats = toDisplayStats({ ...computeStats(makeInput()).stats, anomalyMastery: 253.68, critRate: 57.8, energyRegen: 2.808, hp: 10973.94 })
     expect([stats.anomalyMastery, stats.critRate, stats.energyRegen, stats.hp]).toEqual([253, 57.8, 2.8, 10974])
+  })
+
+  it.each([
+    // Base HP (Enka's, rounded down), HP% and flat HP of a build, and its HP in game: the user's stat screens
+    ['Aria', 7749, 6, 2760, 10974],
+    ['Velina', 7788, 9, 2536, 11025],
+    ['Nangong Yu', 8373, 3, 2312, 10937],
+    ['Soldier 0 - Anby', 7673, 18, 2200, 11255],
+    ['Trigger', 7923, 15, 2200, 11312],
+    ['Orphie', 7788, 12, 2200, 10923],
+    ['Pyrois', 7673, 6, 2200, 10334],
+    ['Remielle', 7482, 21, 2312, 11366],
+    ['Zhao', 9117, 118, 3432, 23308],
+    ['Sunna', 8477, 6, 2312, 11298],
+    ['Manato, level 20', 2648, 0, 0, 2648],
+  ])('rounds HP up: %s', (_, base, percent, flat, shown) => {
+    const totals = emptyTotals()
+    totals[STAT_INDEX.get(ZzzStats.HP_P)!] = percent
+    totals[STAT_INDEX.get(ZzzStats.HP)!] = flat
+    expect(toDisplayStats(finalizeStats({ ...YE_SHUNGUANG, base: { ...YE_SHUNGUANG.base, hp: base } }, undefined, totals)).hp).toBe(shown)
   })
 })

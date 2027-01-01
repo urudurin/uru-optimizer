@@ -33,14 +33,13 @@ export function promotionOf(level: number, known?: number): number {
   return known === undefined ? least : clamp(known, least, clamp(Math.floor(level / 10), least, 5))
 }
 
-// Base Total = BaseProps + Growth x (level - 1) / 10000 + Promotion + Core Enhancement, rounded down as Enka advises,
-// except HP: the game keeps its fraction (10 of the user's stat screens, Oct 30 2026, match only that way)
+// Base Total = BaseProps + Growth x (level - 1) / 10000 + Promotion + Core Enhancement, rounded down as Enka advises
 export function agentBaseStats(entry: AvatarEntry, level = MAX_AGENT_LEVEL, coreSkill = MAX_CORE_SKILL, promotion = promotionOf(level)): AgentBaseStats {
   const promoted = entry.PromotionProps?.[promotion] ?? {}
   const core = entry.CoreEnhancementProps?.[coreSkill] ?? {}
   const total = (id: string) => (entry.BaseProps?.[id] ?? 0) + ((entry.GrowthProps?.[id] ?? 0) * (level - 1)) / 10000 + (promoted[id] ?? 0) + (core[id] ?? 0)
   return {
-    hp: total('11101'),
+    hp: Math.floor(total('11101')),
     atk: Math.floor(total('12101')),
     def: Math.floor(total('13101')),
     impact: Math.floor(total('12201')),
@@ -54,16 +53,15 @@ export function agentBaseStats(entry: AvatarEntry, level = MAX_AGENT_LEVEL, core
 }
 
 // Core Skill bonuses that are a percentage, by Core Skill level: HP for Zhao, Manato and Robin (18%), ATK for Sunna (21%).
-// Everyone else's are flat and part of the base stats above. The HP is rounded down by itself: only then does the user's
-// Robin come out at the 26,018 HP of their stat screen (Dec 31 2026)
-export function corePercentEffects(entry: AvatarEntry, level = MAX_AGENT_LEVEL, promotion = promotionOf(level)): Record<number, StatEffect[]> {
-  const hp = agentBaseStats(entry, level, 0, promotion).hp
+// Everyone else's are flat and part of the base stats above. They add to the other percentages: the user's stat screens of
+// Zhao, Robin and Sunna match that way (Jan 1 2027)
+export function corePercentEffects(entry: AvatarEntry): Record<number, StatEffect[]> {
   return Object.fromEntries(CORE_SKILL_NAMES.map((name, core) => {
     const props = entry.CoreEnhancementProps?.[core] ?? {}
     const effect = (stat: StatEffect['stat'], value: number): StatEffect => ({ stat, value, source: `Core Skill ${name}`, confidence: 'sourced' })
     return [core, [
       // Hundredths of a percent
-      ...(props['11102'] ? [effect(ZzzStats.HP, Math.floor(hp * props['11102'] / 10000))] : []),
+      ...(props['11102'] ? [effect(ZzzStats.HP_P, props['11102'] / 100)] : []),
       ...(props['12102'] ? [effect(ZzzStats.ATK_P, props['12102'] / 100)] : []),
       ...(props['13102'] ? [effect(ZzzStats.DEF_P, props['13102'] / 100)] : []),
     ]]
@@ -118,7 +116,5 @@ export function agentAtBuild(agent: AgentData, build: LevelledBuild | undefined)
   for (const key of Object.keys(base) as (keyof AgentBaseStats)[]) {
     if (real[key] !== top[key]) base[key] = agent.base[key] === top[key] ? real[key] : agent.base[key] + real[key] - top[key]
   }
-  // The HP of a percentage depends on the level
-  const percent = corePercentEffects(entry, level, promotionOf(level, build.promotion))
-  return { ...agent, level, base, ...(percent[MAX_CORE_SKILL].length > 0 ? { coreEffects: percent } : {}) }
+  return { ...agent, level, base }
 }

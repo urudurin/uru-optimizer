@@ -56,8 +56,8 @@ const MIYABI_ENTRY = {
 describe('agents at their own level and Core Skill', () => {
   it('works out base stats at level 50 with Core Skill B', () => {
     const base = agentBaseStats(MIYABI_ENTRY, 50, 2)
-    // 617 + 83.7238 x 49 + 1694
-    expect(base.hp).toBeCloseTo(6413.4662, 4)
+    // 617 + 83.7238 x 49 + 1694 = 6413.47
+    expect(base.hp).toBe(6413)
     // 127 + 7.6728 x 49 + 181 + 25 = 708.97
     expect(base.atk).toBe(708)
     expect(base.anomalyProficiency).toBe(178)
@@ -81,7 +81,7 @@ describe('agents at their own level and Core Skill', () => {
     expect(agentAtBuild(fitted, undefined)).toBe(fitted)
     const real = agentAtBuild(fitted, { level: 50, coreSkillLevel: 2 })
     expect(real.level).toBe(50)
-    expect(real.base.hp).toBeCloseTo(6413.9662, 4)
+    expect(real.base.hp).toBe(6413.5)
     expect(real.base).toMatchObject({ atk: 708, anomalyProficiency: 178, critDmg: 50 })
   })
 })
@@ -131,14 +131,13 @@ describe('Core Skills that raise a stat by a percentage', () => {
       ).hp
     expect(hpAt(6)).toBe(26018)
     // What it was without the Core Skill's 18%
-    expect(hpAt(0)).toBe(24443)
+    expect(hpAt(0)).toBe(24442)
   })
 
-  it('works the HP out at the build\'s level', () => {
+  it('keeps the percentage at the build\'s level', () => {
     const robin = agentFromEnka('1661', ROBIN_ENTRY, 'Robin')
     registerAvatar('1661', ROBIN_ENTRY)
-    // (704 + 95.5238 x 49 + 1932) x 12% = 877.9999
-    expect(agentAtBuild(robin, { level: 50, coreSkillLevel: 3 }).coreEffects[3]).toMatchObject([{ stat: 'HP', value: 877 }])
+    expect(agentAtBuild(robin, { level: 50, coreSkillLevel: 3 }).coreEffects[3]).toMatchObject([{ stat: 'HP%', value: 12 }])
   })
 
   it('reads ATK in percent and leaves agents with flat bonuses alone', () => {

@@ -1,4 +1,7 @@
-import { roundDown } from 'lib/games/shared/format'
+import {
+  roundDown,
+  roundUp,
+} from 'lib/games/shared/format'
 import type {
   ActiveConditions,
   AgentData,
@@ -113,10 +116,11 @@ export function statScreenConditions(): ActiveConditions {
   }
 }
 
-// Rounds the way the stat screen shows values
+// Rounds the way the stat screen shows values: HP up, the rest down. With base HP rounded down first (data/agentLevels.ts) that
+// gives the HP of all 16 stat screens the user sent (Jan 1 2027)
 export function toDisplayStats(stats: FinalStats): FinalStats {
   return {
-    hp: roundDown(stats.hp),
+    hp: roundUp(stats.hp),
     atk: roundDown(stats.atk),
     def: roundDown(stats.def),
     impact: roundDown(stats.impact),

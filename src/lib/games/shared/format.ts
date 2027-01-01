@@ -14,6 +14,11 @@ export function roundDown(value: number, digits = 0): number {
   return Math.floor(value * factor + 1e-6) / factor
 }
 
+// Rounded up to a whole number, the way ZZZ's stat screen shows HP; the epsilon keeps 8800.000000001 from showing as 8801
+export function roundUp(value: number): number {
+  return Math.ceil(value - 1e-6)
+}
+
 // Thousands separators in the language HSR's picker chose (lib/utils/i18nUtils.ts currentLocale), up to 3 decimals
 export function formatNumber(value: number, suffix = ''): string {
   return `${value.toLocaleString(currentLocale(), { maximumFractionDigits: 3 })}${suffix}`
