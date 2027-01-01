@@ -6,63 +6,6 @@
   gap: 14px;
 }
 
-/* A three-member team leaves the fourth cell of the 2 x 2 grid: the team's name and faces, in the screenshot too */
-.summary {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 36px;
-  padding: 60px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  color: rgba(255, 255, 255, 0.92);
-  /* Solid: the text is white, and screenshots keep see-through parts */
-  background: var(--layer-inset);
-}
-
-.summaryName {
-  max-width: 100%;
-  overflow: hidden;
-  font-size: 56px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
-  text-overflow: ellipsis;
-}
-
-.faces {
-  display: flex;
-  gap: 36px;
-}
-
-.face {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: 200px;
-  font-size: 24px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.face img,
-.faceInitials {
-  width: 170px;
-  height: 170px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.faceInitials {
-  display: grid;
-  place-items: center;
-  font-size: 48px;
-}
-
-
 .emptyCard {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;

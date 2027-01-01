@@ -17,8 +17,9 @@ import {
 // scored with (HSR's benchmarkSnapshot). Members can be null for an empty slot
 export type SavedTeamEntry = { id: string, name: string, members: TeamSlots, synced?: TeammateOverrides }
 
-// The team on the Team Showcase tab, and the saved team it was loaded from or saved as; kept while the site is open
-export type WorkingTeam = { slots: TeamSlots, synced?: TeammateOverrides, savedId?: string }
+// The team on the Team Showcase tab, and the saved team it was loaded from or saved as; kept while the site is open.
+// name: typed before it was saved
+export type WorkingTeam = { slots: TeamSlots, name?: string, synced?: TeammateOverrides, savedId?: string }
 
 const isObject = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value)
 

@@ -32,11 +32,15 @@ import {
   withSlot,
 } from 'lib/games/shared/teamSlots'
 import { SavedTeamsGallery } from 'lib/games/shared/ui/SavedTeamsGallery'
-import { initials } from 'lib/games/shared/ui/Showcase'
 import {
   type TeamCard,
   TeamCardContext,
 } from 'lib/games/shared/ui/teamCard'
+import {
+  type Face,
+  TeamCutIn,
+  TeamNameEditor,
+} from 'lib/games/shared/ui/TeamCutIn'
 import classes from 'lib/games/shared/ui/TeamsView.module.css'
 import { useScreenshotAction } from 'lib/hooks/useScreenshotAction'
 import { Message } from 'lib/interactions/message'
@@ -72,7 +76,7 @@ import {
 // The Team Showcase tab of every game, after HSR's (lib/tabs/tabTeamShowcase), whose drag, buttons, card controls and styles
 // it uses: the members' cards in a 2 x 2 grid that can be copied or downloaded as one picture, a gallery of saved teams
 // (shared/savedTeams.ts), and Sync benchmark teams, which scores the members with each other as they were when it was
-// pressed. Teams of three have a card with the team's name in the fourth place. Not from HSR: its sync also scores slots
+// pressed. Teams of three have a cut-in of the members in the fourth place (TeamCutIn.tsx). Not from HSR: its sync also scores slots
 // 2-4 as sub DPS, a setting these games don't have.
 
 const GRID_ID = 'uru-team-grid'
@@ -86,9 +90,16 @@ const slotScoringOf = (mode: ScoringMode): SlotScoring => ({
   value: MODES.indexOf(mode) as ScoringType,
 })
 
-export type TeamMemberInfo = { name: string, icon?: string, art?: string }
+export type TeamMemberInfo = {
+  name: string,
+  icon?: string,
+  art?: string,
+  // For teams of three (TeamCutIn.tsx)
+  color?: string,
+  face?: Face,
+}
 
-export function TeamsView({ game, size, ids, saved, member, card, rosterOf, picker }: {
+export function TeamsView({ game, size, ids, saved, member, card, rosterOf, picker, loadCutOut }: {
   game: string,
   // Members per team (Genshin 4, ZZZ and WuWa 3)
   size: number,
@@ -103,6 +114,8 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
   rosterOf: (id: string) => TeammateRoster | undefined,
   // The game's character picker, as a window
   picker: (props: { value: string, onChange: (id: string) => void, onClose: () => void }) => ReactNode,
+  // Full art with a see-through background for the cut-in, when it isn't the member's art
+  loadCutOut?: (id: string) => Promise<string | undefined>,
 }) {
   const store = teamsStore(game)
   const teams = store((s) => s.teams)
@@ -130,10 +143,19 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
   }
 
   // Any other team is no longer the one that was synced
-  const setSlot = (index: number, id: string | null) => setWorking({ slots: withSlot(slots, index, id, bringsAlong) })
+  const setSlot = (index: number, id: string | null) => setWorking({ slots: withSlot(slots, index, id, bringsAlong), name: working.name })
+
+  // On the cut-in: the saved team's name, or one typed for a team that isn't saved yet
+  const title = members.length > 0 ? active?.name ?? working.name : undefined
+
+  function rename(name: string) {
+    if (!active) setWorking({ ...working, name: name || undefined })
+    // A saved team keeps its name when the box is emptied
+    else if (name) store.getState().save({ ...active, name })
+  }
 
   function save() {
-    const team = { id: `team-${Date.now()}`, name: `Team ${teams.length + 1}`, members: slots, ...(synced ? { synced } : {}) }
+    const team = { id: `team-${Date.now()}`, name: working.name ?? `Team ${teams.length + 1}`, members: slots, ...(synced ? { synced } : {}) }
     store.getState().save(team)
     setWorking({ slots, synced, savedId: team.id })
   }
@@ -155,7 +177,7 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
       snapshot[id] = { rank: roster.rank, weaponId: roster.weaponId, refinement: roster.refinement, fourPiece: roster.fourPiece ?? NO_SET }
     }
     if (active) store.getState().save({ ...active, synced: snapshot })
-    setWorking({ slots, synced: snapshot, savedId: active?.id })
+    setWorking({ slots, synced: snapshot, savedId: active?.id, name: working.name })
   }
 
   const busy = shooting !== null
@@ -207,11 +229,13 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
               card={card}
               summary={size < COLUMNS * 2
                 && (
-                  <TeamSummary
-                    name={active?.name ?? (members.map((id) => member(id).name).join(' / ') || 'New team')}
-                    members={members.map(member)}
+                  <TeamCutIn
+                    title={title}
+                    members={slots.map((id) => (id === null ? null : cutInMember(id, member(id))))}
+                    loadArt={loadCutOut}
                   />
                 )}
+              summaryControls={members.length > 0 && <TeamNameEditor key={active?.id} name={title} scale={DISPLAY_SCALE} onRename={rename} />}
               interactions={interactions}
               locked={busy}
               scoringOf={(id) => slotScoringOf(modes[id] ?? 'default')}
@@ -232,11 +256,15 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
   )
 }
 
-function TeamGrid({ slots, synced, card, summary, interactions, locked, scoringOf, onScoring, onReorder, onRemove }: {
+const cutInMember = (id: string, { name, art, color = '#4f6bd8', face = [0.5, 0.25, 0.25] }: TeamMemberInfo) => ({ id, name, art, color, face })
+
+function TeamGrid({ slots, synced, card, summary, summaryControls, interactions, locked, scoringOf, onScoring, onReorder, onRemove }: {
   slots: TeamSlots,
   synced?: TeammateOverrides,
   card: (id: string) => ReactNode,
   summary: ReactNode,
+  // Over the summary, not in the screenshot
+  summaryControls: ReactNode,
   interactions: SlotInteractions,
   locked: boolean,
   scoringOf: (id: string) => SlotScoring,
@@ -295,6 +323,7 @@ function TeamGrid({ slots, synced, card, summary, interactions, locked, scoringO
                 />
               </DragCell>
             ))}
+            {summary && <div className={gridStyles.overlayCell}>{summaryControls}</div>}
           </div>
         )}
       </div>
@@ -306,22 +335,6 @@ function MemberCard({ teammates, synced, children }: { teammates: string[], sync
   const key = teammates.join()
   const value = useMemo<TeamCard>(() => (synced ? { synced: { teammates: key.split(','), overrides: synced } } : {}), [key, synced])
   return <TeamCardContext value={value}>{children}</TeamCardContext>
-}
-
-function TeamSummary({ name, members }: { name: string, members: TeamMemberInfo[] }) {
-  return (
-    <div className={classes.summary} style={{ height: parentH }}>
-      <div className={classes.summaryName}>{name}</div>
-      <div className={classes.faces}>
-        {members.map((info) => (
-          <div key={info.name} className={classes.face}>
-            {info.icon ? <img src={info.icon} alt='' draggable={false} /> : <span className={classes.faceInitials}>{initials(info.name)}</span>}
-            <span>{info.name}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 // HSR's SlotDragCell (TeamCardGrid.tsx): the drop target stays put while its inner cell moves
