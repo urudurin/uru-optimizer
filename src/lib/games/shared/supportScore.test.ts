@@ -191,7 +191,7 @@ describe('Genshin support scores', () => {
       .toBeGreaterThan(genshinSupportScore(barbara, artifacts(em, 'elementalMastery'))!.percent)
   })
 
-  it('rates Danica as a support off the field only: ATK over CRIT, and about 220% Energy Recharge', () => {
+  it('rates Danica as a support off the field only: ATK over CRIT, and Energy Recharge by the party\'s Electro', () => {
     const danica: GenshinCharacter = {
       ...character('Danica', 'Electro'),
       weapon: { id: 'TorrentsOfSpring', name: 'Torrents of Spring', rarity: 5, level: 90, refinement: 1 },
@@ -199,10 +199,10 @@ describe('Genshin support scores', () => {
     const atk = artifacts(['hp', 'atk', 'atkPct', 'atkPct', 'atkPct'], 'critDmg')
     const crit = artifacts(['hp', 'atk', 'atkPct', 'atkPct', 'critRate'], 'critDmg')
     const score = genshinSupportScore(danica, atk)!
-    expect(score).toMatchObject({ measures: 'buffs', energy: { need: 220 } })
+    expect(score).toMatchObject({ measures: 'buffs', energy: { need: 150 } })
     expect(score.percent).toBeGreaterThan(genshinSupportScore(danica, crit)!.percent)
     const defaults = genshinScoringDefaults('Danica')
-    expect(genshinSupportScore(danica, atk, { ...defaults, teammates: ['Fischl'] })!.energy).toMatchObject({ need: 220 })
+    expect(genshinSupportScore(danica, atk, { ...defaults, teammates: ['Bennett'] })!.energy).toMatchObject({ need: 225 })
     expect(genshinSupportScore(danica, atk, { ...defaults, onField: true })).toBeUndefined()
   })
 

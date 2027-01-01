@@ -1,4 +1,5 @@
 import { defaultEnergyRecharge } from 'lib/games/genshin/damage/energy'
+import { ENERGY_TARGETS } from 'lib/games/genshin/data/energyTargets'
 import {
   genshinMetadata,
   ratedAsSupport,
@@ -83,6 +84,9 @@ const goalWeight = (goal: number) => goal >= 170 ? 0.75 : goal >= 130 ? 0.5 : NO
 // same in any team
 function energyWeight(character: GenshinCharacter, usual: number): number {
   const own = hasFavonius(character) ? character.weapon?.id : undefined
+  // Someone who needs some on the field and none off it (Mitya)
+  const offField = ENERGY_TARGETS[character.id]?.offFieldBySameElement
+  if (offField && !onFieldNow(character.id) && Object.values(offField).every((need) => need <= 100)) return Math.min(usual, NO_GOAL_WEIGHT)
   if (!own && character.constellation === 0) return usual
   const { rotation } = genshinMetadata(character.id)
   const goal = (constellation: number, weapon?: string) =>

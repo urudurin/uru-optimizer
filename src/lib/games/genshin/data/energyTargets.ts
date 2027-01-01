@@ -13,14 +13,14 @@ export type EnergyTarget = {
   note: string,
   // The part of the damage that needs the Burst, for Bursts without a damage line of their own (our estimate)
   share?: number,
-  // Only as an off-field support, and the same with any team; our estimate on the field
+  // Only as an off-field support; our estimate on the field
   offFieldOnly?: boolean,
   // The need by how many of the team share their element, themselves included. Fewer or more than listed: the nearest
   bySameElement?: BySameElement,
-  // Those numbers are for the field; our estimate off it
-  onFieldOnly?: boolean,
-  // From this constellation on, nothing is needed on the field
-  freeFrom?: number,
+  // The same from a constellation on
+  bySameElementAt?: Record<number, BySameElement>,
+  // The same at C0 with this teammate
+  withTeammate?: Record<string, BySameElement>,
   // What the guide asks for from a constellation on, for the same team. 100: nothing
   atConstellation?: Record<number, number>,
   // Already for someone holding a Favonius weapon
@@ -99,10 +99,21 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
     ownWeapon: { id: 'Silverdawn', less: { 1: 40, 2: 30, 3: 25 } },
     favonius: { 1: 12, 2: 10, 3: 10 },
   },
-  // A table the user sent (Dec 31 2026), the middle of each range
-  Mitya: { ...target(120, 165, 160, '160 with 2 Electro, 125 with 3; 100 from C1'), bySameElement: { 2: 160, 3: 125 }, onFieldOnly: true, freeFrom: 1 },
-  // The user's own numbers (Dec 31 2026)
-  Valeriy: { ...target(150, 190, 190, '190 with 2 Electro, 150 with 3'), bySameElement: { 2: 190, 3: 150 } },
+  // A table the user sent (Dec 31 2026), the middle of each range. Off the field he needs none (the user, Jan 1 2027): no Burst
+  // with Sandrone, only when it's ready with the Cryo Traveler, and next to nothing with Cyno
+  Mitya: {
+    ...target(120, 165, 160, 'on the field: 160 with 2 Electro, 125 with 3; 100 from C1. None off it'),
+    bySameElement: { 2: 160, 3: 125 },
+    bySameElementAt: { 1: { 2: 100 } },
+    offFieldBySameElement: { 2: 100 },
+  },
+  // A table the user sent (Jan 1 2027). It asks for 20 to 25 more (15 to 20 from C1) when he funnels Particles to an ally,
+  // which isn't counted: type that target on the Rotation card
+  Valeriy: {
+    ...target(150, 190, 190, '190 with 2 Electro, 150 with 3; 145 and 115 from C1'),
+    bySameElement: { 2: 190, 3: 150 },
+    bySameElementAt: { 1: { 2: 145, 3: 115 } },
+  },
 
   // Supports and off-field damage
   Bennett: target(175, 220, 200, '2 Pyro'),
@@ -130,8 +141,16 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
   Lisa: target(100, 160, 145, '2 Electro'),
   Lauma: target(140, 175, 160, '2 Dendro, without Nefer', { 4: 120 }),
   Nahida: target(100, 120, 110, 'Hyperbloom, on the field'),
-  // The user's own number (Dec 31 2026)
-  Danica: { ...target(220, 230, 220, 'as a support, off the field'), offFieldOnly: true },
+  // A table the user sent (Jan 1 2027), the middle of each range, and one trigger per Favonius weapon in the party. Not counted:
+  // 125 to 130 when Mitya funnels Particles to her
+  Danica: {
+    ...target(105, 230, 225, 'as a support: 225 as the only Electro, 150 with 2, 110 with 3; 155 and none from C1'),
+    offFieldOnly: true,
+    bySameElement: { 1: 225, 2: 150, 3: 110 },
+    bySameElementAt: { 1: { 1: 155, 2: 100 } },
+    withTeammate: { Alyosha: { 2: 140 } },
+    favonius: { 1: 20, 2: 10, 3: 10 },
+  },
   // As a support their Burst gives the team nothing we count: his shield, her healing and buff are from their Skills (our own
   // reading, Dec 31 2026)
   Zhongli: { ...none('his shield comes from his Skill'), offFieldOnly: true },

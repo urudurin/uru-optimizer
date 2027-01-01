@@ -310,12 +310,10 @@ export function defaultEnergyRecharge(
   const field = onField && !isSupport(characterId)
   const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field, weapons.constellation)
   const sourced = ENERGY_TARGETS[characterId]
-  if (!sourced || (sourced.offFieldOnly && field) || (sourced.onFieldOnly && !field)) return withFavonius(estimate(teammates), weapons)
-  if (sourced.freeFrom !== undefined && (weapons.constellation ?? 0) >= sourced.freeFrom) return undefined
+  if (!sourced || (sourced.offFieldOnly && field)) return withFavonius(estimate(teammates), weapons)
   const atConstellation = reached(sourced.atConstellation, weapons.constellation)
   const asked = atConstellation ?? sourced.need
   if (asked === 0) return undefined
-  if (sourced.offFieldOnly) return sourced.need
   const usual = (GENSHIN_RECOMMENDATIONS[characterId]?.teammates ?? []).map((mate) => mate.id)
   if (sourced.bySameElement) {
     const team = teammates.length > 0 ? teammates : usual
@@ -325,7 +323,12 @@ export function defaultEnergyRecharge(
       return numbers[Math.min(Math.max(same, Math.min(...known)), Math.max(...known))]
     }
     const favonius = weapons.party.filter((id) => id?.startsWith('Favonius')).length
-    const need = at((!field && sourced.offFieldBySameElement) || sourced.bySameElement)
+    const mate = team.find((id) => sourced.withTeammate?.[id]?.[same])
+    const numbers = (!field && sourced.offFieldBySameElement)
+      || reached(sourced.bySameElementAt, weapons.constellation)
+      || (mate && sourced.withTeammate?.[mate])
+      || sourced.bySameElement
+    const need = at(numbers)
       - (sourced.ownWeapon && weapons.own === sourced.ownWeapon.id ? at(sourced.ownWeapon.less) : 0)
       - favonius * at(sourced.favonius)
     return need > 100 ? need : undefined

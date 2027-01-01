@@ -237,12 +237,15 @@ describe('energy targets and the substat ratings agree', () => {
   })
 
   it('asks Valeriy for less Energy Recharge the more Electro the party has', () => {
-    const need = (...team: string[]) => defaultEnergyRecharge('Valeriy', genshinMetadata('Valeriy').rotation, team, false)
+    const at = (constellation: number) => (...team: string[]) =>
+      defaultEnergyRecharge('Valeriy', genshinMetadata('Valeriy').rotation, team, false, { party: [], constellation })
+    const need = at(0)
     expect(need('Mitya', 'Sucrose', 'Odette')).toBe(190)
     expect(need('Mitya', 'YaeMiko', 'Odette')).toBe(150)
     // Alone, or with more than three: the nearest number known
     expect(need('Bennett', 'Sucrose', 'Odette')).toBe(190)
     expect(need('Mitya', 'YaeMiko', 'Fischl')).toBe(150)
+    for (const c of [1, 6]) expect([at(c)('Mitya', 'Sucrose', 'Odette'), at(c)('Cyno', 'YaeMiko', 'Odette')]).toEqual([145, 115])
   })
 
   it('reads Anastasya\'s table: role, Cryo count, Silverdawn and the party\'s Favonius weapons', () => {
@@ -263,8 +266,19 @@ describe('energy targets and the substat ratings agree', () => {
     expect(need(['YaeMiko', 'Odette', 'Valeriy'], 0)).toBe(125)
     expect(need(['Odette', 'Valeriy', 'Sucrose'], 0)).toBe(160)
     expect(need(['Odette', 'Valeriy', 'Sucrose'], 1)).toBeUndefined()
-    // Off the field: our estimate
-    expect(need(['Odette', 'Valeriy', 'Sucrose'], 1, false)).toBeGreaterThan(100)
+    // None off the field
+    for (const c of [0, 1]) expect(need(['Odette', 'Valeriy', 'Sucrose'], c, false)).toBeUndefined()
+  })
+
+  it('reads Danica\'s table: Electro count, C1, Alyosha and the party\'s Favonius weapons', () => {
+    const need = (team: string[], constellation = 0, ...party: string[]) =>
+      defaultEnergyRecharge('Danica', genshinMetadata('Danica').rotation, team, false, { own: party[0], party, constellation })
+    const solo = ['Anastasya', 'Odette', 'Bennett']
+    const [mitya, alyosha, triple] = [['Anastasya', 'Mitya', 'Odette'], ['Anastasya', 'Alyosha', 'Odette'], ['Mitya', 'YaeMiko', 'Odette']]
+    expect([solo, mitya, alyosha, triple].map((team) => need(team))).toEqual([225, 150, 140, 110])
+    expect([solo, mitya, alyosha, triple].map((team) => need(team, 1))).toEqual([155, undefined, undefined, undefined])
+    expect([solo, mitya].map((team) => need(team, 0, 'FavoniusGreatsword'))).toEqual([205, 140])
+    expect(need(solo, 1, 'FavoniusGreatsword', 'FavoniusCodex')).toBe(115)
   })
 
   describe('constellations and Favonius weapons', () => {
@@ -300,8 +314,7 @@ describe('energy targets and the substat ratings agree', () => {
     })
 
     it('keep the user\'s own numbers as they are', () => {
-      expect(need('Danica', 1, { own: 'FavoniusGreatsword' })).toBe(220)
-      expect(need('Valeriy', 1, { own: 'FavoniusLance' })).toBe(need('Valeriy'))
+      expect(need('Valeriy', 1, { own: 'FavoniusLance' })).toBe(need('Valeriy', 1))
     })
   })
 
