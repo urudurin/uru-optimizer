@@ -153,7 +153,7 @@ export function settingKey(buff: TeamBuff, giverId?: string): string {
 export function defaultSetting(buff: TeamBuff, giver: GenshinCharacter | undefined, receiver: GenshinCharacter, party?: CombatParty): BuffSetting {
   const toggle = buff.toggle
   if (!toggle) return true
-  if (toggle.kind === 'switch') return party && toggle.onWith ? toggle.onWith(party, giver ?? receiver) : !toggle.offByDefault
+  if (toggle.kind === 'switch') return party && toggle.onWith ? toggle.onWith(party, giver ?? receiver, receiver) : !toggle.offByDefault
   if (toggle.kind === 'stacks') {
     if (!giver) return 0
     return (party && toggle.startWith?.(party, giver)) ?? toggle.start?.(giver) ?? toggle.max(giver)

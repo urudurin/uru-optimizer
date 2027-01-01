@@ -188,7 +188,7 @@ describe('kit review: hand-worked numbers', () => {
     const clorinde = character('Clorinde', 'Electro')
     const key = 'skill:Swift Hunt DMG (1)'
     const extra = (atk: number) =>
-      damage(setupFor(clorinde), { [key]: 1 }, { atk }) - damage(setupFor(clorinde, [], { 'clorinde-a1': 0 }), { [key]: 1 }, { atk })
+      damage(setupFor(clorinde, [], { 'clorinde-a1': 3 }), { [key]: 1 }, { atk }) - damage(setupFor(clorinde, [], { 'clorinde-a1': 0 }), { [key]: 1 }, { atk })
     expect(extra(2000)).toBeCloseTo(1200 * DEF * RES, 4)
     expect(extra(4000)).toBeCloseTo(1800 * DEF * RES, 4)
   })

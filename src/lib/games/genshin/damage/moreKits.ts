@@ -15,6 +15,26 @@ import {
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
 import { ascensionOf } from 'lib/games/genshin/team/buffHelpers'
 import { YUN_JIN_A4 } from 'lib/games/genshin/team/moreBuffs'
+import {
+  ABSORBED,
+  chaliceParty,
+  crystallizes,
+  dealsStellarConduct,
+  dealsStellarSwirl,
+  draconicGlories,
+  durinLight,
+  durinLightReacts,
+  has,
+  hasAbsorbed,
+  makesConstruct,
+  nightsoulBursts,
+  notFromFontaine,
+  offTheField,
+  onTheField,
+  type PartyCondition,
+  reacts,
+  rescueEssentials,
+} from 'lib/games/genshin/team/partyConditions'
 import type {
   Element,
   GenshinStatKey,
@@ -49,7 +69,9 @@ type Kit = {
   off?: string,
   st?: [label: string, max: number, start?: number],
   // Whether a switch starts on, from the party
-  onWith?: (party: CombatContext['party']) => boolean,
+  onWith?: PartyCondition,
+  // How many stacks it starts with, from the party
+  start?: (party: CombatContext['party'], character: CombatContext['character']) => number,
   // Fixed stats are per stack
   stats?: Fixed<Stats>,
   hits?: Fixed<HitBuff[]>,
@@ -82,7 +104,16 @@ function kit(spec: Kit): CombatEffect {
   const part = <T extends object>(value: Fixed<T> | undefined, none: T) =>
     value === undefined ? undefined : (context: CombatContext): T => !counts(context) ? none : typeof value === 'function' ? value(read(context)) : value
   const toggle: EffectToggle | undefined = st
-    ? { kind: 'stacks', label: st[0], max: st[1], ...(st[2] === undefined ? {} : { start: () => st[2] }) }
+    ? {
+      kind: 'stacks',
+      label: st[0],
+      max: st[1],
+      ...(spec.start
+        ? { start: (character, party) => party && spec.start!(party, character) }
+        : st[2] === undefined
+        ? {}
+        : { start: () => st[2] }),
+    }
     : sw ?? off
     ? { kind: 'switch', label: (sw ?? off)!, ...(off ? { offByDefault: true } : {}), ...(spec.onWith ? { onWith: spec.onWith } : {}) }
     : undefined
@@ -250,6 +281,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       a: 1,
       kind: ['stellarconduct'],
       sw: 'Radiance: Stellar-Conduct',
+      onWith: dealsStellarConduct,
       hits: [{ categories: ATTACKS, addTerms: { atk: 80 } }],
     }),
     kit({
@@ -290,7 +322,14 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
     kit({ id: 'xiao-a1', label: 'Conqueror of Evil: DMG +5%, +5% every 3s in the Burst (up to 25%)', a: 1, st: ['Stacks', 5], stats: { allDmg: 5 } }),
     kit({ id: 'xiao-a4', label: 'Dissolution Eon: Skill DMG +15% per use (up to 3)', a: 4, st: ['Skill uses', 3], stats: { skillDmg: 15 } }),
-    kit({ id: 'xiao-c2', label: 'C2: Energy Recharge +25% while off the field', c: 2, off: 'Off the field', stats: { energyRecharge: 25 } }),
+    kit({
+      id: 'xiao-c2',
+      label: 'C2: Energy Recharge +25% while off the field',
+      c: 2,
+      off: 'Off the field',
+      onWith: offTheField,
+      stats: { energyRecharge: 25 },
+    }),
   ],
   Klee: [
     kit({
@@ -312,6 +351,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C4 (Hexerei): Sparkly Explosion DMG +100% while she is on the field',
       c: 4,
       sw: 'On the field',
+      onWith: onTheField,
       hits: [{ labels: ['C4: Sparkly Explosion DMG'], dmgBonus: 100 }],
     }),
     kit({ id: 'klee-c6-own', label: 'C6 (Hexerei): her own Pyro DMG +50% after her Burst', c: 6, sw: 'After her Burst', stats: { pyroDmg: 50 } }),
@@ -481,7 +521,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
         addHits: 30,
       }],
     }),
-    kit({ id: 'yunjin-c4', label: 'C4: DEF +20% after a Crystallize reaction', c: 4, sw: 'After Crystallize', stats: { defPct: 20 } }),
+    kit({ id: 'yunjin-c4', label: 'C4: DEF +20% after a Crystallize reaction', c: 4, sw: 'After Crystallize', onWith: crystallizes, stats: { defPct: 20 } }),
   ],
   KukiShinobu: [
     kit({
@@ -490,9 +530,24 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       a: 4,
       hits: [{ categories: ['skill'], addTerms: { elementalMastery: 25 } }],
     }),
-    kit({ id: 'kuki-c6', label: 'C6: Elemental Mastery +150 when her HP drops below 25%', c: 6, sw: 'Dropped below 25% HP', stats: { elementalMastery: 150 } }),
+    kit({
+      id: 'kuki-c6',
+      label: 'C6: Elemental Mastery +150 when her HP drops below 25%',
+      c: 6,
+      off: 'Dropped below 25% HP',
+      stats: { elementalMastery: 150 },
+    }),
   ],
-  Collei: [kit({ id: 'collei-c1', label: 'C1: Energy Recharge +20% while off the field', c: 1, sw: 'Off the field', stats: { energyRecharge: 20 } })],
+  Collei: [
+    kit({
+      id: 'collei-c1',
+      label: 'C1: Energy Recharge +20% while off the field',
+      c: 1,
+      sw: 'Off the field',
+      onWith: offTheField,
+      stats: { energyRecharge: 20 },
+    }),
+  ],
   Dori: [
     kit({
       id: 'dori-c6',
@@ -545,12 +600,20 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
         { categories: ['charged'], talent: 'auto', scale: S.wandererCharged[level('skill')] / 100 },
       ],
     }),
-    kit({ id: 'wanderer-a1-pyro', label: 'Jade-Claimed Flower: ATK +30% when the Skill touches Pyro', a: 1, off: 'Touched Pyro', stats: { atkPct: 30 } }),
+    kit({
+      id: 'wanderer-a1-pyro',
+      label: 'Jade-Claimed Flower: ATK +30% when the Skill touches Pyro',
+      a: 1,
+      off: 'Touched Pyro',
+      onWith: has('Pyro'),
+      stats: { atkPct: 30 },
+    }),
     kit({
       id: 'wanderer-a1-cryo',
       label: 'Jade-Claimed Flower: CRIT Rate +20% when the Skill touches Cryo',
       a: 1,
       off: 'Touched Cryo',
+      onWith: has('Cryo'),
       stats: { critRate: 20 },
     }),
     kit({ id: 'wanderer-c2', label: 'C2: Burst DMG +4% per Kuugoryoku point used (up to 200%)', c: 2, st: ['Points used', 50], stats: { burstDmg: 4 } }),
@@ -595,6 +658,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Props Positively Prepped: Burst DMG +15% after the Bogglecat Box changes element',
       a: 4,
       sw: 'Changed element',
+      onWith: hasAbsorbed,
       stats: { burstDmg: 15 },
     }),
     kit({
@@ -635,11 +699,26 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Parallel Condensers: Shattering Pressure DMG +40% after he triggers Shatter',
       a: 4,
       sw: 'After Shatter',
+      onWith: has('Hydro'),
       hits: [{ labels: PRESSURE, dmgBonus: 40 }],
     }),
     kit({ id: 'freminet-c1', label: 'C1: Shattering Pressure CRIT Rate +15%', c: 1, hits: [{ labels: PRESSURE, critRate: 15 }] }),
-    kit({ id: 'freminet-c4', label: 'C4: ATK +9% per Frozen, Shatter or Superconduct (up to 2)', c: 4, st: ['Stacks', 2], stats: { atkPct: 9 } }),
-    kit({ id: 'freminet-c6', label: 'C6: CRIT DMG +12% per Frozen, Shatter or Superconduct (up to 3)', c: 6, st: ['Stacks', 3], stats: { critDmg: 12 } }),
+    kit({
+      id: 'freminet-c4',
+      label: 'C4: ATK +9% per Frozen, Shatter or Superconduct (up to 2)',
+      c: 4,
+      st: ['Stacks', 2],
+      start: (party) => (has('Hydro', 'Electro')(party) ? 2 : 0),
+      stats: { atkPct: 9 },
+    }),
+    kit({
+      id: 'freminet-c6',
+      label: 'C6: CRIT DMG +12% per Frozen, Shatter or Superconduct (up to 3)',
+      c: 6,
+      st: ['Stacks', 3],
+      start: (party) => (has('Hydro', 'Electro')(party) ? 3 : 0),
+      stats: { critDmg: 12 },
+    }),
   ],
   Wriothesley: [
     kit({
@@ -681,6 +760,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C2: outside Radiance, Normal Attacks deal x1.25 and Charged Attacks x1.3',
       c: 2,
       off: 'Outside Radiance',
+      onWith: (party) => !dealsStellarConduct(party),
       hits: [{ categories: ['normal'], talent: 'auto', scale: 0.25 }, { categories: ['charged'], talent: 'auto', scale: 0.3 }],
     }),
     kit({
@@ -697,9 +777,17 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Diversified Investigation: Cryo DMG +5% per non-Fontaine member',
       a: 4,
       st: ['Non-Fontaine members', 3],
+      start: notFromFontaine,
       stats: { cryoDmg: 5 },
     }),
-    kit({ id: 'charlotte-c2', label: 'C2: ATK +10/20/30% after the Skill hits 1/2/3 enemies', c: 2, st: ['Enemies hit', 3], stats: { atkPct: 10 } }),
+    kit({
+      id: 'charlotte-c2',
+      label: 'C2: ATK +10/20/30% after the Skill hits 1/2/3 enemies',
+      c: 2,
+      st: ['Enemies hit', 3],
+      start: () => 1,
+      stats: { atkPct: 10 },
+    }),
     kit({ id: 'charlotte-c4', label: 'C4: Burst DMG +10% against marked enemies', c: 4, sw: 'Enemy marked', stats: { burstDmg: 10 } }),
   ],
   Xianyun: [
@@ -726,6 +814,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'The Finishing Touch: Geo DMG +20% after a member makes a Geo construct',
       a: 4,
       sw: 'Geo construct made',
+      onWith: makesConstruct,
       stats: { geoDmg: 20 },
     }),
     kit({ id: 'chiori-c6', label: 'C6: Normal Attacks add 235% of DEF', c: 6, hits: [{ categories: ['normal'], addTerms: { def: 235 } }] }),
@@ -768,6 +857,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Dark-Shattering Flame: Night Watch attacks and the Burst add 20% of ATK per stack (up to 1,800; C2: 30%, up to 2,700)',
       a: 1,
       st: ['Stacks', 3],
+      start: (party) => (party.elements.some((element) => element !== 'Electro') ? 3 : 0),
       hits: ({ n, con }) =>
         [NIGHT_WATCH, undefined].map((labels) => ({
           ...(labels ? { labels } : { categories: ['burst'] }),
@@ -815,6 +905,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Natlan\'s Greatest Guide: the Burst adds 15% of Max HP per Wavechaser\'s Exploits stack',
       a: 4,
       st: ['Stacks', 3],
+      start: (party) => Math.min(3, Math.ceil(nightsoulBursts(party, 20))),
       hits: ({ n }) => [{ categories: ['burst'], addTerms: { hp: 15 * n } }],
     }),
     kit({
@@ -837,7 +928,14 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
         return [{ labels: ['Shining Shadowhunt Shell DMG'], dmgBonus: [0, 15, 35, 65][Math.min(3, elements + (con >= 2 ? 1 : 0))] }]
       },
     }),
-    kit({ id: 'chasca-c6', label: 'C6: Multitarget shots\' CRIT DMG +120%', c: 6, sw: 'Fatal Rounds', hits: [{ labels: CHASCA_SHELLS, critDmg: 120 }] }),
+    kit({
+      id: 'chasca-c6',
+      label: 'C6: Multitarget shots\' CRIT DMG +120%',
+      c: 6,
+      sw: 'Fatal Rounds',
+      onWith: hasAbsorbed,
+      hits: [{ labels: CHASCA_SHELLS, critDmg: 120 }],
+    }),
   ],
   Ororon: [
     kit({
@@ -852,6 +950,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C2: Electro DMG +8% after the Burst, +8% more per enemy hit (up to 40%)',
       c: 2,
       st: ['Enemies hit', 4],
+      start: () => 1,
       stats: ({ n }) => ({ electroDmg: 8 + 8 * n }),
     }),
   ],
@@ -915,10 +1014,18 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'In his Burst field',
       final: (s, { level, con }) => ({ atk: s('baseAtk') * (S.bennettAtk[level('burst')] + (con >= 1 ? 0.2 : 0)) }),
     }),
-    kit({ id: 'bennett-c2', label: 'C2: Energy Recharge +30% below 70% HP', c: 2, sw: 'Below 70% HP', stats: { energyRecharge: 30 } }),
+    kit({
+      id: 'bennett-c2',
+      label: 'C2: Energy Recharge +30% below 70% HP',
+      c: 2,
+      off: 'Below 70% HP',
+      // Nothing of his own takes his HP; Furina's Skill does
+      onWith: ({ members = [] }) => members.some(({ id }) => id === 'Furina'),
+      stats: { energyRecharge: 30 },
+    }),
   ],
   Keqing: [
-    kit({ id: 'keqing-c4', label: 'C4: ATK +25% after an Electro reaction', c: 4, sw: 'After an Electro reaction', stats: { atkPct: 25 } }),
+    kit({ id: 'keqing-c4', label: 'C4: ATK +25% after an Electro reaction', c: 4, sw: 'After an Electro reaction', onWith: reacts, stats: { atkPct: 25 } }),
     kit({
       id: 'keqing-c6',
       label: 'C6: Electro DMG +6% each for a Normal Attack, Charged Attack, Skill and Burst',
@@ -1070,7 +1177,14 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'After his Burst',
       stats: { elementalMastery: 125 },
     }),
-    kit({ id: 'albedo-c6-own', label: 'C6: DMG +17% while shielded in his Solar Isotoma field', c: 6, sw: 'Shielded, in the field', stats: { allDmg: 17 } }),
+    kit({
+      id: 'albedo-c6-own',
+      label: 'C6: DMG +17% while shielded in his Solar Isotoma field',
+      c: 6,
+      sw: 'Shielded, in the field',
+      onWith: crystallizes,
+      stats: { allDmg: 17 },
+    }),
     kit({
       id: 'albedo-a1-hexerei',
       label: 'A1 (Hexerei): Transient Blossoms add 240% of DEF',
@@ -1233,6 +1347,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Golden Chalice\'s Bounty: Elemental Mastery +100 after being hit by Dendro attacks',
       a: 1,
       off: 'Hit by Dendro',
+      onWith: chaliceParty,
       stats: { elementalMastery: 100 },
     }),
     kit({ id: 'nilou-c1', label: 'C1: Luminous Illusion DMG +65%', c: 1, hits: [{ labels: ['Luminous Illusion Wheel DMG'], dmgBonus: 65 }] }),
@@ -1276,6 +1391,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C4: Elemental Mastery +100/120/140/160 with 1/2/3/4 marked enemies',
       c: 4,
       st: ['Marked enemies', 4],
+      start: () => 1,
       stats: ({ n }) => ({ elementalMastery: 80 + 20 * n }),
     }),
     kit({
@@ -1322,6 +1438,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C2: Equitable Judgment CRIT DMG +14% per Past Draconic Glory (up to 3)',
       c: 2,
       st: ['Draconic Glories', 3],
+      start: draconicGlories,
       hits: ({ n }) => [{ labels: ['Charged Attack: Equitable Judgment'], critDmg: 14 * n }],
     }),
   ],
@@ -1330,6 +1447,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'furina-members',
       label: 'Salon Members deal x1.1/1.2/1.3/1.4 with 1/2/3/4 members above 50% HP to draw from',
       st: ['Members losing HP', 4],
+      start: ({ elements }) => Math.min(4, elements.length),
       hits: ({ n }) => [{ labels: FURINA_MEMBERS, scale: 0.1 * n }],
     }),
     kit({
@@ -1408,6 +1526,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Netotiliztli\'s Echoes: Normal and Plunging Attack DMG +30% with fewer than 2 converted Samples',
       a: 1,
       off: 'Fewer than 2 converted',
+      // Each Pyro, Hydro, Electro or Cryo member converts one
+      onWith: (party) => members(party, ...ABSORBED) < 2,
       stats: { normalDmg: 30, plungingDmg: 30 },
     }),
     kit({ id: 'xilonen-a4', label: 'Portable Armored Sheath: DEF +20% after a Nightsoul Burst', a: 4, sw: 'After a Nightsoul Burst', stats: { defPct: 20 } }),
@@ -1454,6 +1574,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'iansan-burst-own',
       label: 'The Three Principles of Power: ATK +27% of her ATK at 42 Nightsoul points, while she is on the field (capped by Burst level)',
       sw: 'On the field, Kinetic Energy at 42',
+      onWith: onTheField,
       final: (s, { level }) => ({ atk: Math.min(S.iansanCap[level('burst')], 0.27 * s('atk')) }),
     }),
     kit({
@@ -1463,7 +1584,14 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'After Swift Stormflight',
       stats: { atkPct: 20 },
     }),
-    kit({ id: 'iansan-c6-own', label: 'C6: DMG +25% while she is on the field (Extreme Force)', c: 6, sw: 'Extreme Force', stats: { allDmg: 25 } }),
+    kit({
+      id: 'iansan-c6-own',
+      label: 'C6: DMG +25% while she is on the field (Extreme Force)',
+      c: 6,
+      sw: 'Extreme Force',
+      onWith: onTheField,
+      stats: { allDmg: 25 },
+    }),
   ],
   YumemizukiMizuki: [
     kit({
@@ -1516,6 +1644,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'A1: Lunar-Charged DMG +0.2% and Stellar Swirl DMG +0.24% per Rescue Essential (up to 150, 200 at C2)',
       a: 1,
       st: ['Rescue Essentials', 200],
+      start: (party) => rescueEssentials(party, 200),
       reactions: ({ n, con }) => {
         const points = Math.min(n, con >= 2 ? 200 : 150)
         return { lunarcharged: 0.2 * points, stellarswirl: 0.24 * points }
@@ -1573,6 +1702,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'C6: Lunar Reaction DMG +15% after her Burst (+20% more at Moonsign: Ascendant Gleam), while she is on the field',
       c: 6,
       sw: 'On the field, after her Burst',
+      onWith: onTheField,
       reactions: ({ party }) => lunar(party.moonsign >= 2 ? 35 : 15),
     }),
   ],
@@ -1583,7 +1713,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       a: 1,
       off: 'Light form',
       // The default rotation's form (defaultRotations.ts Durin)
-      onWith: ({ elements }) => !elements.includes('Hydro') && !elements.includes('Cryo'),
+      onWith: (party) => durinLight(party) && durinLightReacts(party),
       debuffs: ({ hexerei }) => ({ resShred: { Pyro: hexerei >= 2 ? 35 : 20 } }),
     }),
   ],
@@ -1687,6 +1817,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Lead Vocal: her own Hydro hits add 140 DMG per 1,000 Max HP above 40,000 (up to 3,500), 25 hits',
       a: 4,
       sw: 'On the field',
+      onWith: (party) => onTheField(party) && !dealsStellarSwirl(party),
       hits: [{ categories: ALL_KINDS, elementalOnly: true, addFromStat: { stat: 'hp', per: 0.14, over: 40000, cap: 3500 }, addHits: 25 }],
     }),
   ],

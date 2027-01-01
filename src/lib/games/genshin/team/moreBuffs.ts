@@ -10,14 +10,27 @@ import {
 } from 'lib/games/genshin/damage/kitScalings'
 import {
   ascensionOf,
+  NIGHTSOUL,
   receiverElement,
 } from 'lib/games/genshin/team/buffHelpers'
 import type {
   BuffContext,
   BuffStat,
   BuffTarget,
+  BuffToggle,
   TeamBuff,
 } from 'lib/games/genshin/team/buffs'
+import {
+  chaliceParty,
+  dealsStellarConduct,
+  dealsStellarSwirl,
+  durinLightReacts,
+  has,
+  hypersenseStacks,
+  onTheField,
+  reacts,
+  rescueEssentials,
+} from 'lib/games/genshin/team/partyConditions'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -47,6 +60,9 @@ type Spec =
     // A switch that starts on (sw) or off (off), or stacks that multiply v (per) or that v reads itself (count)
     sw?: string,
     off?: string,
+    // Whether a switch starts on, or how many stacks, from the party
+    onWith?: Extract<BuffToggle, { kind: 'switch' }>['onWith'],
+    startWith?: Extract<BuffToggle, { kind: 'stacks' }>['startWith'],
     per?: [label: string, max: number | ((giver: GenshinCharacter) => number), step?: number],
     count?: [label: string, max: number | ((giver: GenshinCharacter) => number), step?: number],
   }
@@ -65,7 +81,7 @@ function missing(spec: Spec, context: BuffContext): string | undefined {
 export const stackCount = (context: { setting: BuffContext['setting'] }) => (typeof context.setting === 'number' ? context.setting : 0)
 
 export function buff(spec: Spec): TeamBuff {
-  const { v, a, c, hex, gleam, kind, els, needs: _, sw, off, per, count, ...rest } = spec
+  const { v, a, c, hex, gleam, kind, els, needs: _, sw, off, onWith, startWith, per, count, ...rest } = spec
   const stacked = per ?? count
   const max = stacked?.[1] ?? 0
   return {
@@ -79,8 +95,18 @@ export function buff(spec: Spec): TeamBuff {
       return per ? value * stackCount(context) : value
     },
     blockedBy: (context) => missing(spec, context),
-    ...(stacked ? { toggle: { kind: 'stacks', label: stacked[0], max: typeof max === 'function' ? max : () => max, step: stacked[2] ?? 1 } } : {}),
-    ...(sw ?? off ? { toggle: { kind: 'switch', label: (sw ?? off)!, ...(off ? { offByDefault: true } : {}) } } : {}),
+    ...(stacked
+      ? {
+        toggle: {
+          kind: 'stacks',
+          label: stacked[0],
+          max: typeof max === 'function' ? max : () => max,
+          step: stacked[2] ?? 1,
+          ...(startWith ? { startWith } : {}),
+        },
+      }
+      : {}),
+    ...(sw ?? off ? { toggle: { kind: 'switch', label: (sw ?? off)!, ...(off ? { offByDefault: true } : {}), ...(onWith ? { onWith } : {}) } } : {}),
   }
 }
 
@@ -232,6 +258,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 9,
       c: 1,
       off: 'In Nightsoul\'s Blessing',
+      onWith: (_, giver, receiver = giver) => NIGHTSOUL.has(receiver.id),
       own: true,
     }),
   ],
@@ -517,6 +544,8 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 10,
       a: 1,
       per: ['Detector stacks', (giver) => 3 + (ascensionOf(giver) >= 4 ? 1 : 0) + (giver.constellation >= 6 ? 1 : 0)],
+      // The first three take more enemies, A4's a CRIT hit
+      startWith: (_, giver) => (ascensionOf(giver) >= 4 ? 1 : 0),
       own: true,
     }),
     buff({
@@ -584,6 +613,8 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: (c) => [0, 4, 6, 8, 10][stackCount(c)] ?? 0,
       a: 1,
       count: ['Storm Pinion stacks', 4],
+      // One for each enemy hit
+      startWith: () => 1,
       own: true,
     }),
   ],
@@ -630,14 +661,25 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       label: 'C4: DEF +8/12/16/20% in her Burst field with 1/2/3/4 enemies',
       target: 'active',
       stat: 'defPct',
-      v: (c) => [0, 8, 12, 16, 20][new Set(c.elements).size] ?? 0,
+      v: (c) => [0, 8, 12, 16, 20][stackCount(c)] ?? 0,
       c: 4,
       count: ['Enemies in the field', 4],
+      startWith: () => 1,
       own: true,
     }),
   ],
   Ororon: [
-    buff({ id: 'ororon-c6', label: 'C6: ATK +10% per Hypersense trigger', target: 'active', stat: 'atkPct', v: 10, c: 6, per: ['Stacks', 3], own: true }),
+    buff({
+      id: 'ororon-c6',
+      label: 'C6: ATK +10% per Hypersense trigger',
+      target: 'active',
+      stat: 'atkPct',
+      v: 10,
+      c: 6,
+      per: ['Stacks', 3],
+      startWith: hypersenseStacks,
+      own: true,
+    }),
   ],
   LanYan: [
     buff({ id: 'lanyan-c4', label: 'C4: Elemental Mastery +60 after her Burst', stat: 'elementalMastery', v: 60, c: 4, sw: 'After her Burst', own: true }),
@@ -895,6 +937,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 10,
       c: 4,
       per: ['Marked enemies', 4],
+      startWith: () => 1,
       own: true,
     }),
   ],
@@ -916,6 +959,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 60,
       c: 4,
       per: ['1 after the Burst, 2 after a reaction', 2],
+      startWith: (party, giver) => (reacts(party, giver) ? 2 : 1),
       own: true,
     }),
   ],
@@ -928,6 +972,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       c: 2,
       els: ['Hydro', 'Dendro'],
       off: 'Golden Chalice\'s Bounty',
+      onWith: chaliceParty,
       own: true,
     }),
   ],
@@ -941,6 +986,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       c: 1,
       kind: 'stellarconduct',
       sw: 'Radiance: Stellar-Conduct',
+      onWith: dealsStellarConduct,
       own: true,
     }),
     buff({
@@ -972,6 +1018,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 30,
       c: 2,
       sw: 'After Quicken',
+      onWith: has('Electro'),
       own: true,
     }),
   ],
@@ -1194,6 +1241,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 1.5,
       a: 1,
       per: ['Rescue Essentials', (giver) => (giver.constellation >= 2 ? 200 : 150), 10],
+      startWith: (party, giver) => rescueEssentials(party, giver.constellation >= 2 ? 200 : 150),
       own: true,
     }),
   ],
@@ -1289,6 +1337,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       a: 1,
       els: ['Pyro', 'Dendro', 'Electro', 'Anemo', 'Geo'],
       sw: 'Light form (Pyro or the reacted element)',
+      onWith: durinLightReacts,
     }),
     buff({
       id: 'durin-c1-light',
@@ -1308,6 +1357,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 50,
       c: 2,
       sw: 'After his Burst and a Pyro reaction (Pyro or the reacted element)',
+      onWith: (party) => party.elements.some((element) => element !== 'Pyro'),
       own: true,
     }),
     buff({ id: 'durin-c6-light', label: 'C6: in his light form, the enemy\'s DEF -30%', stat: 'defShred', v: 30, c: 6, sw: 'Light form' }),
@@ -1470,6 +1520,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       c: 2,
       els: ['Hydro', 'Cryo'],
       sw: 'On the field, or C6, without a Wandering Vortex',
+      onWith: (party, giver) => !dealsStellarSwirl(party) && (onTheField(party) || giver.constellation >= 6),
       own: true,
     }),
     buff({
@@ -1479,6 +1530,7 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
       v: 60,
       c: 2,
       off: 'On the field, or C6, with a Wandering Vortex',
+      onWith: (party, giver) => dealsStellarSwirl(party) && (onTheField(party) || giver.constellation >= 6),
       own: true,
     }),
     buff({

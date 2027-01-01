@@ -19,6 +19,15 @@ import {
   reactsWith,
 } from 'lib/games/genshin/team/buffHelpers'
 import {
+  crystallizes,
+  dealsStellar,
+  has,
+  hasTeammates,
+  offTheField,
+  onTheField,
+  reacts,
+} from 'lib/games/genshin/team/partyConditions'
+import {
   type Element,
   ELEMENT_DMG_STAT,
   type GenshinCharacter,
@@ -81,7 +90,6 @@ const perStack = (
 // From the party alone
 const byParty = (id: string, label: string, premod: NonNullable<CombatEffect['premod']>): CombatEffect => ({ id, label, premod, confidence: 'sourced' })
 
-const has = (...elements: Element[]): OnWith => ({ elements: members }) => members.some((element) => elements.includes(element))
 const triggers = (...kinds: SpecialKind[]): OnWith => ({ reactions }) => kinds.some((kind) => reactions.includes(kind))
 const LUNAR: SpecialKind[] = ['lunarcharged', 'lunarbloom', 'lunarcrystallize']
 const STELLAR: SpecialKind[] = ['stellarconduct', 'stellarswirl']
@@ -95,22 +103,11 @@ const shielded: OnWith = ({ members = [] }) => members.some(makesShield)
 const healed: OnWith = ({ members = [] }) => members.some(healing)
 
 // What the wearer and this party can set off
-const reacts: OnWith = ({ elements }, { element }) => reactsWith(element, elements)
 // Electro and Hydro reactions, which Crystallize isn't listed with
 const reactsListed = (about: Element): OnWith => ({ elements }, { element }) => element !== 'Geo' && reactsAbout([about], element, elements)
-const CRYSTALLIZES: Element[] = ['Pyro', 'Hydro', 'Electro', 'Cryo']
-const crystallizes = ({ elements, reactions }: CombatParty) =>
-  reactions.includes('lunarcrystallize') || (elements.includes('Geo') && elements.some((element) => CRYSTALLIZES.includes(element)))
 // Anemo swirls; Stellar Swirl also comes from Cryo on an Anemo Polestar
 const swirls: OnWith = ({ elements, reactions }, { element }) =>
   element === 'Anemo' ? reactsWith(element, elements) : element === 'Cryo' && reactions.includes('stellarswirl')
-// Someone who unlocks a Stellar kind, and the elements it takes: Cryo with Electro, or a Swirl
-const dealsStellar: OnWith = ({ elements, reactions }) =>
-  (reactions.includes('stellarconduct') && elements.includes('Cryo') && elements.includes('Electro'))
-  || (reactions.includes('stellarswirl') && elements.includes('Anemo') && reactsWith('Anemo', elements))
-const onTheField = ({ onField }: CombatParty) => onField !== false
-const offTheField = ({ onField }: CombatParty) => onField === false
-const hasTeammates = ({ elements }: CombatParty) => elements.length > 1
 
 const NATLAN = new Set(['Kachina', 'Mualani', 'Kinich', 'Xilonen', 'Chasca', 'Ororon', 'Citlali', 'Mavuika', 'Iansan', 'Varesa', 'Ifa'])
 const LIYUE = new Set([
@@ -271,7 +268,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     perStack('fang-of-the-mountain-king', 'Skill and Burst DMG +10% per Canopy\'s Favor, up to 6 (3 counted without Burning or Burgeon)', 6, {
       skillDmg: 10,
       burstDmg: 10,
-    }, (character, party) => party && !(has('Pyro')(party, character) && has('Dendro')(party, character)) ? 3 : 6),
+    }, (character, party) => party && !(has('Pyro')(party) && has('Dendro')(party)) ? 3 : 6),
   ],
   AThousandBlazingSuns: [
     {
@@ -352,7 +349,7 @@ export const MORE_WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
       'DMG +18% per stack from Burning, up to 2',
       2,
       { allDmg: [18, 23, 28, 33, 38] },
-      (character, party) => party && !(has('Pyro')(party, character) && has('Dendro')(party, character)) ? 0 : 2,
+      (character, party) => party && !(has('Pyro')(party) && has('Dendro')(party)) ? 0 : 2,
     ),
   ],
   SymphonistOfScents: [

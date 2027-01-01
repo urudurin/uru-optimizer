@@ -37,6 +37,18 @@ import {
 } from 'lib/games/genshin/team/buffHelpers'
 import { MORE_BUFFS } from 'lib/games/genshin/team/moreBuffs'
 import {
+  chaliceParty,
+  crystallizes,
+  dealsStellarConduct,
+  dealsStellarSwirl,
+  has,
+  hasAbsorbed,
+  makesConstruct,
+  reacts,
+  rescueEssentials,
+  witchingReaction,
+} from 'lib/games/genshin/team/partyConditions'
+import {
   type Element,
   ELEMENT_DMG_STAT,
   type GenshinCharacter,
@@ -62,8 +74,9 @@ export type BuffTarget =
 
 export type BuffToggle =
   // offByDefault: starts off (it depends on something the page can't tell, like who is a Moonsign character)
-  // onWith: whether it starts on, from the party (it wins over offByDefault where the party is known)
-  | { kind: 'switch', label: string, offByDefault?: boolean, onWith?: (party: CombatParty, giver: GenshinCharacter) => boolean }
+  // onWith: whether it starts on, from the party (it wins over offByDefault where the party is known). receiver: who gets
+  // it, left out for the giver's own share
+  | { kind: 'switch', label: string, offByDefault?: boolean, onWith?: (party: CombatParty, giver: GenshinCharacter, receiver?: GenshinCharacter) => boolean }
   // A count from 0 to max (Fanfare points), beginning at max unless start says otherwise. startWith: where it begins in
   // a known party (how many Geo members there are)
   | {
@@ -384,7 +397,7 @@ const DANICA_BUFFS: TeamBuff[] = [
     stat: 'resShred:Electro',
     value: ({ giver }) => (ascensionOf(giver) >= 1 ? 15 : 0),
     blockedBy: needsAscension(1),
-    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance', onWith: dealsStellarConduct },
     confidence: 'sourced',
   },
   {
@@ -395,7 +408,7 @@ const DANICA_BUFFS: TeamBuff[] = [
     stat: 'resShred:Cryo',
     value: ({ giver }) => (ascensionOf(giver) >= 1 ? 30 : 0),
     blockedBy: needsAscension(1),
-    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+    toggle: { kind: 'switch', label: 'Storm Anchor and Radiance', onWith: dealsStellarConduct },
     confidence: 'sourced',
   },
   {
@@ -447,7 +460,7 @@ const VARKA_BUFFS: TeamBuff[] = [
     stat: 'anemoDmg',
     value: ({ giver }) => (giver.constellation >= 4 ? 20 : 0),
     blockedBy: needsConstellation(4),
-    toggle: { kind: 'switch', label: 'After he Swirls' },
+    toggle: { kind: 'switch', label: 'After he Swirls', onWith: hasAbsorbed },
     confidence: 'sourced',
   },
   {
@@ -472,7 +485,7 @@ const LOHEN_BUFFS: TeamBuff[] = [
     stat: 'atkPct',
     value: ({ giver }) => (ascensionOf(giver) >= 4 ? 15 : 0),
     blockedBy: needsAscension(4),
-    toggle: { kind: 'switch', label: 'After such a reaction' },
+    toggle: { kind: 'switch', label: 'After such a reaction', onWith: (party, giver, receiver = giver) => reacts(party, receiver) },
     confidence: 'sourced',
   },
   {
@@ -789,13 +802,12 @@ const countOf = (party: CombatParty, elements: Element[]) => party.elements.filt
 
 // Nightingale's Song: 21 stacks from Illuga's Burst and 5 per Geo Construct, up to 15 more, with someone who makes them.
 // Its Geo and Lunar-Crystallize hits use the same stacks
-const CONSTRUCT_MAKERS = new Set(['Albedo', 'AratakiItto', 'Kachina', 'Ningguang', 'TravelerGeo', 'Zhongli'])
 const SONG_STACKS: BuffToggle = {
   kind: 'stacks',
   label: 'Nightingale\'s Song stacks',
   max: () => 36,
   step: 1,
-  startWith: ({ members = [] }) => (members.some(({ id }) => CONSTRUCT_MAKERS.has(id)) ? 36 : 21),
+  startWith: (party) => (makesConstruct(party) ? 36 : 21),
 }
 const HYDRO_GEO: BuffToggle = {
   kind: 'stacks',
@@ -1034,7 +1046,7 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'special:lunarcharged',
       value: ({ giver, setting }) => (ascensionOf(giver) >= 1 && typeof setting === 'number' ? 0.2 * setting : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10 },
+      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10, startWith: (party) => rescueEssentials(party, 150) },
       confidence: 'sourced',
     },
     {
@@ -1045,7 +1057,7 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'special:stellarswirl',
       value: ({ giver, setting }) => (ascensionOf(giver) >= 1 && typeof setting === 'number' ? 0.24 * setting : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10 },
+      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10, startWith: (party) => rescueEssentials(party, 150) },
       confidence: 'sourced',
     },
   ],
@@ -1056,10 +1068,6 @@ const needsOverloadParty = ({ elements }: BuffContext) =>
   elements.every((element) => element === 'Pyro' || element === 'Electro') && elements.includes('Pyro') && elements.includes('Electro')
     ? undefined
     : 'Needs a party of only Pyro and Electro, one of each at least'
-
-// Nilou's Golden Chalice's Bounty
-const chaliceParty = ({ elements }: CombatParty) =>
-  elements.every((element) => element === 'Dendro' || element === 'Hydro') && elements.includes('Dendro') && elements.includes('Hydro')
 
 export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
   // Mona's Hexerei: Secret Rite, from the user's screenshots (Oct 30 2026)
@@ -1223,7 +1231,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'allDmg',
       value: ({ giver }) => (giver.constellation >= 6 ? 17 : 0),
       blockedBy: needsConstellation(6),
-      toggle: { kind: 'switch', label: 'Shielded, in the field' },
+      toggle: { kind: 'switch', label: 'Shielded, in the field', onWith: crystallizes },
       confidence: 'sourced',
     },
   ],
@@ -1273,7 +1281,13 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     flatElements: ['Pyro', 'Hydro', 'Electro', 'Cryo', 'Anemo', 'Geo', 'Dendro', 'Physical'],
     value: ({ giver, giverStats }) => (giver.constellation >= 1 ? 2 * (giverStats.elementalMastery ?? 0) : 0),
     blockedBy: needsConstellation(1),
-    toggle: { kind: 'stacks', label: 'Stellar Blades (10, +3 after Frozen or Melt)', max: () => 13, step: 1 },
+    toggle: {
+      kind: 'stacks',
+      label: 'Stellar Blades (10, +3 after Frozen or Melt)',
+      max: () => 13,
+      step: 1,
+      startWith: (party) => (has('Pyro', 'Hydro')(party) ? 13 : 10),
+    },
     confidence: 'confirmed',
   }, {
     id: 'citlali-a1',
@@ -1350,7 +1364,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     stat: ({ setting }) => (setting === 1 ? 'atkPct' : setting === 2 ? 'elementalMastery' : undefined),
     value: ({ giver, setting, hexerei }) => (hexerei < 2 ? 0 : (setting === 1 ? 22.5 : 90) * (giver.constellation >= 6 ? 2 : 1)),
     blockedBy: ({ hexerei }) => (hexerei < 2 ? 'Needs 2 Hexerei characters in the party' : undefined),
-    toggle: { kind: 'stacks', label: '1 ATK (Overloaded), 2 EM (Electro-Charged)', max: () => 2, step: 1 },
+    toggle: { kind: 'stacks', label: '1 ATK (Overloaded), 2 EM (Electro-Charged)', max: () => 2, step: 1, startWith: witchingReaction },
     confidence: 'sourced',
   }],
   Prune: [{
@@ -1361,7 +1375,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     stat: 'allDmg',
     value: (context) => (ascensionOf(context.giver) >= 4 ? Math.min(50, Math.max(0, pruneAtk(context) - 2000) * 0.025) : 0),
     blockedBy: ({ giver }) => (ascensionOf(giver) < 4 ? 'Needs Prune at ascension 4' : 'Needs Prune above 2,000 ATK'),
-    toggle: { kind: 'switch', label: 'After her elemental Oathhammer hits' },
+    toggle: { kind: 'switch', label: 'After her elemental Oathhammer hits', onWith: hasAbsorbed },
     confidence: 'sourced',
   }, {
     id: 'prune-c6',
@@ -1371,7 +1385,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
     stat: 'atk',
     value: ({ giver }) => (giver.constellation >= 6 && ascensionOf(giver) >= 4 ? 350 : 0),
     blockedBy: needsConstellation(6),
-    toggle: { kind: 'switch', label: 'After such a reaction' },
+    toggle: { kind: 'switch', label: 'After such a reaction', onWith: hasAbsorbed },
     confidence: 'sourced',
   }, {
     id: 'prune-hexerei',
@@ -1386,7 +1400,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
         : receiver.element !== 'Anemo' || !HEXEREI.has(receiver.id)
         ? 'Only for Hexerei Anemo members'
         : undefined,
-    toggle: { kind: 'switch', label: 'After they Swirl with Tolling Rally' },
+    toggle: { kind: 'switch', label: 'After they Swirl with Tolling Rally', onWith: hasAbsorbed },
     confidence: 'sourced',
   }],
   Gorou: [
@@ -1577,7 +1591,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'allDmg',
       value: ({ hexerei }) => (hexerei >= 2 ? 50 : 0),
       blockedBy: ({ hexerei }) => (hexerei < 2 ? 'Needs 2 Hexerei characters in the party' : undefined),
-      toggle: { kind: 'switch', label: 'Burst swirled an element' },
+      toggle: { kind: 'switch', label: 'Burst swirled an element', onWith: hasAbsorbed },
       confidence: 'sourced',
     },
     {
@@ -1614,7 +1628,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       flatElements: ['Hydro', 'Cryo'],
       value: ({ giver, giverStats }) => (ascensionOf(giver) >= 4 ? Math.min(3500, Math.max(0, (giverStats.hp ?? 0) - 40000) / 1000 * 140) : 0),
       blockedBy: needsAscension(4),
-      toggle: { kind: 'stacks', label: 'Lead Vocal hits', max: () => 25, step: 1 },
+      toggle: { kind: 'stacks', label: 'Lead Vocal hits', max: () => 25, step: 1, startWith: (party) => (dealsStellarSwirl(party) ? 0 : 25) },
       confidence: 'confirmed',
     },
     {
@@ -1623,9 +1637,18 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       target: 'active',
       stage: 'premod',
       stat: 'specialFlat:stellarswirl',
-      value: ({ giver, giverStats }) => (ascensionOf(giver) >= 4 ? Math.min(6500, Math.max(0, (giverStats.hp ?? 0) - 40000) / 1000 * 260) : 0),
+      capsHits: true,
+      value: (
+        { giver, giverStats, setting },
+      ) => (ascensionOf(giver) >= 4 && setting !== 0 ? Math.min(6500, Math.max(0, (giverStats.hp ?? 0) - 40000) / 1000 * 260) : 0),
       blockedBy: needsAscension(4),
-      toggle: { kind: 'switch', label: 'Wandering Vortex', offByDefault: true },
+      toggle: {
+        kind: 'stacks',
+        label: 'Lead Vocal hits with a Wandering Vortex',
+        max: () => 25,
+        step: 1,
+        startWith: (party) => (dealsStellarSwirl(party) ? 25 : 0),
+      },
       confidence: 'confirmed',
     },
     {
@@ -1636,7 +1659,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'resShred:Anemo',
       value: ({ giver }) => (ascensionOf(giver) >= 1 ? 35 : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'switch', label: 'Wandering Vortex', offByDefault: true },
+      toggle: { kind: 'switch', label: 'Wandering Vortex', offByDefault: true, onWith: dealsStellarSwirl },
       confidence: 'confirmed',
     },
   ],

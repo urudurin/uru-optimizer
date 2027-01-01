@@ -4,6 +4,7 @@ import {
   type HitBuff,
   type HitFlat,
   makesSuperconduct,
+  MOONSIGN,
   type OwnSpecialFlat,
   type ReactionFromStat,
   type SpecialKind,
@@ -39,6 +40,17 @@ import {
   ownShares,
   ownWeaponShares,
 } from 'lib/games/genshin/team/ownShare'
+import {
+  dealsStellarConduct,
+  draconicGlories,
+  durinLight,
+  has,
+  hasAbsorbed,
+  hasTeammates,
+  nightsoulBursts,
+  onTheField,
+  witchingReaction,
+} from 'lib/games/genshin/team/partyConditions'
 import {
   type Element,
   ELEMENT_DMG_STAT,
@@ -119,6 +131,8 @@ const elementCount = (party: CombatParty, elements: Element[]) => party.elements
 const moonsignStart = countStart((party) => Math.min(2, party.moonsign))
 const makesLunar = ({ reactions }: CombatParty) => reactions.some((kind) => kind.startsWith('lunar'))
 const makesStellar = ({ reactions }: CombatParty) => reactions.some((kind) => kind.startsWith('stellar'))
+// Gravity Interference takes a Lunar Reaction, which Columbina unlocks for Electro, Dendro and Geo members
+const makesMoonlight = has('Electro', 'Dendro', 'Geo')
 // Intent is only on a wearer on the field, after a Lunar Reaction
 const gainsIntent = (party: CombatParty) => party.onField !== false && party.moonsign > 0 && makesLunar(party)
 const gleamStart = (own: 'intent' | 'devotion') =>
@@ -865,7 +879,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'danica-a1-radiance',
       label: 'Hymn of Ancient Waves in Radiance: Stellar-Conduct: Electro RES -15% more, Cryo RES -30%',
-      toggle: { kind: 'switch', label: 'Storm Anchor and Radiance' },
+      toggle: { kind: 'switch', label: 'Storm Anchor and Radiance', onWith: dealsStellarConduct },
       debuffs: ({ character }) => (ascended(character, 1) ? { resShred: { Electro: 15, Cryo: 30 } } : {}),
       confidence: 'sourced',
     },
@@ -898,14 +912,14 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'columbina-a1',
       label: 'A1: CRIT Rate +5% per stack (up to 3)',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
+      toggle: { kind: 'stacks', label: 'Stacks', max: 3, start: countStart((party) => (makesMoonlight(party) ? 3 : 0)) },
       premod: ({ character, setting }) => (ascended(character, 1) ? { critRate: 5 * stacks(setting) } : {}),
       confidence: 'sourced',
     },
     {
       id: 'columbina-c2',
       label: 'C2: Max HP +40% with Brilliance',
-      toggle: { kind: 'switch', label: 'Brilliance' },
+      toggle: { kind: 'switch', label: 'Brilliance', onWith: makesMoonlight },
       premod: ({ character }) => (character.constellation >= 2 ? { hpPct: 40 } : {}),
       confidence: 'sourced',
     },
@@ -951,7 +965,11 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'linnea-a4',
       label: 'A4: Elemental Mastery +5% of DEF while the active member isn\'t a Moonsign character',
-      toggle: { kind: 'switch', label: 'Active member isn\'t Moonsign' },
+      toggle: {
+        kind: 'switch',
+        label: 'Active member isn\'t Moonsign',
+        onWith: (party) => party.onField === false && (party.members ?? []).some(({ id }) => !MOONSIGN.has(id)),
+      },
       final: (s, { character }) => (ascended(character, 4) ? { elementalMastery: (s.def ?? 0) * 0.05 } : {}),
       confidence: 'sourced',
     },
@@ -1168,7 +1186,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'emilie-a4',
       label: 'Rectification: DMG +15% per 1,000 ATK against burning enemies (up to 36%)',
-      toggle: { kind: 'switch', label: 'Enemy burning' },
+      toggle: { kind: 'switch', label: 'Enemy burning', onWith: has('Pyro') },
       final: (s, { character }) => (ascended(character, 4) ? { allDmg: Math.min(36, (s.atk ?? 0) / 1000 * 15) } : {}),
       confidence: 'sourced',
     },
@@ -1197,7 +1215,11 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'gaming-c2',
       label: 'C2: ATK +20% after he is healed past Max HP',
-      toggle: { kind: 'switch', label: 'Overhealed' },
+      toggle: {
+        kind: 'switch',
+        label: 'Overhealed',
+        onWith: ({ members = [] }) => members.some((member) => healing(member) === 'full' && member.id !== 'Bennett'),
+      },
       premod: ({ character }) => (character.constellation >= 2 ? { atkPct: 20 } : {}),
       confidence: 'sourced',
     },
@@ -1211,9 +1233,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Fischl: [{
     id: 'fischl-hexerei',
     label: 'Hexerei: with 2 Hexerei in the party, ATK +22.5% after Overloaded, or Elemental Mastery +90 after Electro-Charged or Lunar-Charged (x2 at C6)',
-    toggle: { kind: 'stacks', label: '1 ATK (Overloaded), 2 EM (Electro-Charged)', max: 2 },
+    toggle: { kind: 'stacks', label: '1 ATK (Overloaded), 2 EM (Electro-Charged)', max: 2, start: countStart(witchingReaction) },
     premod: ({ character, setting, hexerei }) => {
-      if (hexerei < 2) return {}
+      if (hexerei < 2 || stacks(setting) === 0) return {}
       const c6 = character.constellation >= 6 ? 2 : 1
       return stacks(setting) === 1 ? { atkPct: 22.5 * c6 } : { elementalMastery: 90 * c6 }
     },
@@ -1243,7 +1265,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'varka-a4',
       label: 'Azure Fang\'s Oath: Sturm und Drang hits deal +7.5% DMG per stack (C6: CRIT DMG +20% per stack too)',
-      toggle: { kind: 'stacks', label: 'Stacks (Swirls by the party)', max: 4 },
+      toggle: { kind: 'stacks', label: 'Stacks (Swirls by the party)', max: 4, start: countStart((party) => (hasAbsorbed(party) ? 4 : 0)) },
       hits: ({ character, setting }) => (ascended(character, 4) ? [{ labels: VARKA_HITS, dmgBonus: 7.5 * stacks(setting) }] : []),
       premod: ({ character, setting }) => (character.constellation >= 6 && ascended(character, 4) ? { critDmg: 20 * stacks(setting) } : {}),
       confidence: 'sourced',
@@ -1251,7 +1273,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'varka-c4',
       label: 'C4: Anemo DMG and the swirled element\'s DMG +20% after he Swirls',
-      toggle: { kind: 'switch', label: 'After he Swirls' },
+      toggle: { kind: 'switch', label: 'After he Swirls', onWith: hasAbsorbed },
       premod: ({ character, party }) => {
         if (character.constellation < 4) return {}
         const element = PARTY_ELEMENTS.find((e) => party.elements.includes(e))
@@ -1366,7 +1388,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'mitya-c1',
       label: 'C1: CRIT DMG +40% while he is on the field with a Detection Core',
-      toggle: { kind: 'switch', label: 'Mitya on the field', offByDefault: true },
+      toggle: { kind: 'switch', label: 'Mitya on the field', offByDefault: true, onWith: onTheField },
       premod: ({ character }) => (character.constellation >= 1 ? { critDmg: 40 } : {}),
       confidence: 'sourced',
     },
@@ -1411,7 +1433,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   }, {
     id: 'lohen-a4',
     label: 'A4: ATK +15% after a teammate triggers a Cryo reaction in Masterstroke',
-    toggle: { kind: 'switch', label: 'After such a reaction' },
+    toggle: { kind: 'switch', label: 'After such a reaction', onWith: has('Pyro', 'Hydro', 'Electro', 'Anemo', 'Geo') },
     premod: ({ character }) => (ascended(character, 4) ? { atkPct: 15 } : {}),
     confidence: 'sourced',
   }, {
@@ -1442,22 +1464,28 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   }, {
     id: 'prune-c6',
     label: 'C6: ATK +350 after a member with Tolling Rally triggers a reaction',
-    toggle: { kind: 'switch', label: 'After such a reaction' },
+    toggle: { kind: 'switch', label: 'After such a reaction', onWith: hasAbsorbed },
     premod: ({ character }) => (character.constellation >= 6 && ascended(character, 4) ? { atk: 350 } : {}),
     confidence: 'sourced',
   }, {
     id: 'prune-hexerei',
     label: 'Hexerei: with 2 Hexerei in the party, ATK +60% after a Hexerei member with Tolling Rally triggers a reaction',
-    toggle: { kind: 'switch', label: 'After such a reaction' },
+    toggle: { kind: 'switch', label: 'After such a reaction', onWith: hasAbsorbed },
     premod: ({ character, hexerei }) => (hexerei >= 2 && ascended(character, 4) ? { atkPct: 60 } : {}),
     confidence: 'sourced',
   }],
   Kinich: [
     {
       id: 'kinich-a4',
-      label: 'Hail to the Almighty Dragonlord: Scalespiker Cannon adds 320% of ATK per stack (up to 2)',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
-      hits: ({ character, setting }) => ascended(character, 4) ? [{ labels: ['Scalespiker Cannon DMG'], addTerms: { atk: 320 * stacks(setting) } }] : [],
+      label: 'Hail to the Almighty Dragonlord: Scalespiker Cannon adds 320% of ATK for each stack it uses, about one for every Nightsoul Burst',
+      toggle: {
+        kind: 'stacks',
+        label: 'Stacks used in the rotation',
+        max: 4,
+        start: countStart((party) => Math.min(4, Math.round(nightsoulBursts(party, 20)))),
+      },
+      hits: ({ character, setting }) =>
+        ascended(character, 4) ? [{ labels: ['Scalespiker Cannon DMG'], addTerms: { atk: 320 }, addHits: stacks(setting) }] : [],
       confidence: 'sourced',
     },
     {
@@ -1584,7 +1612,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'razor-c2',
       label: 'C2: CRIT Rate +10% against enemies below 30% HP',
-      toggle: { kind: 'switch', label: 'Enemy below 30% HP' },
+      toggle: { kind: 'switch', label: 'Enemy below 30% HP', offByDefault: true },
       premod: ({ character }) => (character.constellation >= 2 ? { critRate: 10 } : {}),
       confidence: 'sourced',
     },
@@ -1606,7 +1634,12 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'skirk-void',
       label: 'Havoc: Ruin: Normal Attack DMG Bonus (her Seven-Phase Flash attacks too) by Void Rifts absorbed (1-3)',
-      toggle: { kind: 'stacks', label: 'Void Rifts absorbed', max: 3 },
+      toggle: {
+        kind: 'stacks',
+        label: 'Void Rifts absorbed',
+        max: 3,
+        start: countStart((party) => (party.elements.includes('Cryo') && has('Hydro', 'Electro', 'Anemo', 'Geo')(party) ? 3 : 0)),
+      },
       hits: ({ character, setting }) => {
         const n = stacks(setting)
         return n > 0 ? [{ categories: ['normal'], dmgBonus: SKIRK_VOID_NORMAL[n - 1][burstLevel(character, 3) - 1] }] : []
@@ -1626,7 +1659,12 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'skirk-a4',
       label: 'Return to Oblivion: Seven-Phase Flash hits x1.1/1.2/1.7 and Burst x1.05/1.15/1.6 with 1/2/3 Death\'s Crossing stacks; C4: ATK +10/20/40%',
-      toggle: { kind: 'stacks', label: 'Death\'s Crossing stacks', max: 3 },
+      toggle: {
+        kind: 'stacks',
+        label: 'Death\'s Crossing stacks',
+        max: 3,
+        start: countStart((party) => Math.min(3, elementCount(party, ['Hydro', 'Cryo']) - 1)),
+      },
       hits: ({ character, setting }) => {
         const n = stacks(setting)
         if (!ascended(character, 4) || n === 0) return []
@@ -1645,7 +1683,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   YumemizukiMizuki: [{
     id: 'mizuki-a4',
     label: 'Thoughts by Day Bring Dreams by Night: in Dreamdrifter, Elemental Mastery +100 when other members hit with Pyro, Hydro, Cryo or Electro attacks',
-    toggle: { kind: 'switch', label: 'Teammates\' elemental hits' },
+    toggle: { kind: 'switch', label: 'Teammates\' elemental hits', onWith: hasAbsorbed },
     premod: ({ character }) => (ascended(character, 4) ? { elementalMastery: 100 } : {}),
     confidence: 'confirmed',
   }, {
@@ -1723,7 +1761,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'durin-c6-light',
       label: 'C6: in his light form, the enemy\'s DEF -30% after his Burst and Dragon of White Flame hit',
-      toggle: { kind: 'switch', label: 'Light form, hit' },
+      toggle: { kind: 'switch', label: 'Light form, hit', onWith: durinLight },
       debuffs: ({ character }) => (character.constellation >= 6 ? { defShred: 30 } : {}),
       confidence: 'confirmed',
     },
@@ -1731,9 +1769,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Venti: [{
     id: 'venti-hexerei',
     label: 'Hexerei: with 2 Hexerei in the party, after his Burst swirls, it deals x1.35 and he gets DMG +50% while on the field',
-    toggle: { kind: 'switch', label: 'Burst swirled an element' },
+    toggle: { kind: 'switch', label: 'Burst swirled an element', onWith: hasAbsorbed },
     hits: ({ hexerei }) => (hexerei >= 2 ? [{ categories: ['burst'], scale: 0.35 }] : []),
-    premod: ({ hexerei }) => (hexerei >= 2 ? { allDmg: 50 } : {}),
+    premod: ({ hexerei, onField }) => (hexerei >= 2 && onField ? { allDmg: 50 } : {}),
     confidence: 'sourced',
   }],
   Varesa: [
@@ -1753,7 +1791,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'varesa-a4',
       label: 'Arising From the Ashes: ATK +35% per Nightsoul Burst stack (up to 2)',
-      toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
+      toggle: { kind: 'stacks', label: 'Stacks', max: 2, start: countStart((party) => Math.min(2, Math.ceil(nightsoulBursts(party, 12)))) },
       premod: ({ character, setting }) => (ascended(character, 4) ? { atkPct: 35 * stacks(setting) } : {}),
       confidence: 'sourced',
     },
@@ -1963,7 +2001,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Neuvillette: [{
     id: 'neuvillette-a1',
     label: 'Heir to the Ancient Sea: Equitable Judgment DMG x110/125/160% at 1/2/3 Past Draconic Glories',
-    toggle: { kind: 'stacks', label: 'Draconic Glories', max: 3 },
+    toggle: { kind: 'stacks', label: 'Draconic Glories', max: 3, start: (character, party) => party && draconicGlories(party, character) },
     hits: ({ character, setting }) =>
       ascended(character, 1) ? [{ labels: ['Charged Attack: Equitable Judgment'], scale: [0, 0.1, 0.25, 0.6][stacks(setting)] ?? 0 }] : [],
     confidence: 'sourced',
@@ -2067,7 +2105,6 @@ const ownElementDmg = (character: GenshinCharacter, value: number): Stats => (ch
 
 const electroConduct = (party: CombatParty, { element }: GenshinCharacter) =>
   element === 'Electro' && party.elements.includes('Cryo') && party.reactions.includes('stellarconduct')
-const hasTeammates = (party: CombatParty) => party.elements.length > 1
 
 // Every 10s for 12s: ATK from the wearer's Elemental Mastery
 const evenstarOwn = (id: string): CombatEffect[] => [{

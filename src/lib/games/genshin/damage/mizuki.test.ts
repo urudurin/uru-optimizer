@@ -56,7 +56,11 @@ const keyOf = (label: string) => characterHits('YumemizukiMizuki').find((hit) =>
 // One line of the rotation, with the kit's effects (A4 EM, Dreamdrifter, C1, C2 on)
 function lineDamage(constellation: number, counts: Record<string, number>, teamReactions: ('stellarswirl')[] = []) {
   const character = mizuki(constellation)
-  const settings = { ...genshinDamageDefaults(character.id), rotation: { counts, infusion: false, reaction: 'none' as const, reactionShare: 100 } }
+  const settings = {
+    ...genshinDamageDefaults(character.id),
+    combatSettings: { 'mizuki-a4': true },
+    rotation: { counts, infusion: false, reaction: 'none' as const, reactionShare: 100 },
+  }
   const setup = genshinDamageSetup(character, settings, 'ScarletProof', { characters: [character], artifacts })
   const stats = computeGenshinStats(character, artifacts, {}, setup.teamBuffs, setup.combat).stats
   return { damage: rotationDamage(stats, { ...setup.damageSetup, teamReactions }), stats }
