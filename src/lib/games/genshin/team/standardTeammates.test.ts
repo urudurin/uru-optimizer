@@ -102,12 +102,14 @@ describe('standard builds for the Default team', () => {
   it('gives the main damage dealers a full team, with the reactions their kit needs', () => {
     const teamOf = (id: string) => genshinScoringDefaults(id).teammates
     for (
-      const id of ['Skirk', 'Kinich', 'Varesa', 'Nahida', 'YumemizukiMizuki', 'Razor', 'Ningguang', 'Sethos', 'ShikanoinHeizou', 'Dehya', 'Freminet']
+      const id of ['Skirk', 'Kinich', 'Varesa', 'Nahida', 'YumemizukiMizuki', 'Razor', 'Ningguang', 'Sethos', 'ShikanoinHeizou', 'Freminet']
         .concat('Sandrone', 'Odette', 'Lohen', 'Vesna', 'TravelerCryo')
     ) {
       expect(new Set(teamOf(id)).size, id).toBe(3)
       expect(teamOf(id), id).not.toContain(id)
     }
+    // The user's team for Dehya
+    expect(teamOf('Dehya')).toEqual(['Kinich', 'Emilie', 'Bennett'])
     // Skirk only works with Hydro and Cryo teammates, Vesna's Spirit Blades need a Cryo one
     expect(teamOf('Skirk').every((id) => ['Hydro', 'Cryo'].includes(elementOfCharacter(id) ?? ''))).toBe(true)
     expect(teamOf('Vesna').some((id) => elementOfCharacter(id) === 'Cryo')).toBe(true)

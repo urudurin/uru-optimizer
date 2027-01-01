@@ -9,6 +9,7 @@ import {
   genshinMetadata,
   ratedAsSupport,
 } from 'lib/games/genshin/data/metadata'
+import { EQUAL_CIRCLETS } from 'lib/games/genshin/data/recommendations'
 import { SUPPORT_AMOUNTS } from 'lib/games/genshin/data/supportAmounts'
 import {
   averageRoll,
@@ -23,6 +24,7 @@ import {
   type GenshinDamageSettings,
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
+import { hasFavonius } from 'lib/games/genshin/stats/artifactScore'
 import {
   computeGenshinStats,
   prepareCharacter,
@@ -106,6 +108,26 @@ function supportParts(giver: GenshinCharacter, ownStats: Stats): SupportPart<Sta
   ]
 }
 
+// The worn circlet's main stat, when it's as good a choice as the character's others (data/recommendations.ts EQUAL_CIRCLETS)
+export function wornEqualCirclet(character: GenshinCharacter, worn: Artifact[]): string | undefined {
+  const equal = EQUAL_CIRCLETS[character.id]
+  const main = worn.find((artifact) => artifact.slot === 'circlet')?.main.stat
+  return equal && main && [...equal.any, ...(hasFavonius(character) ? equal.favonius : [])].includes(main) ? main : undefined
+}
+
+// The metadata their support score is judged by: only the worn circlet when it's one of several good ones
+export function supportMetadata(character: GenshinCharacter, worn: Artifact[]) {
+  const metadata = genshinMetadata(character.id)
+  const circlet = wornEqualCirclet(character, worn)
+  if (!circlet) return metadata
+  const { simulation } = metadata
+  return {
+    ...metadata,
+    parts: { ...metadata.parts, circlet: [circlet] },
+    ...(simulation ? { simulation: { ...simulation, parts: { ...simulation.parts, circlet: [circlet] } } } : {}),
+  }
+}
+
 // The setup that says what energy they need and whether they're off the field
 type SupportSettings = Pick<GenshinDamageSettings, 'rotation' | 'teammates' | 'onField'>
 
@@ -139,7 +161,7 @@ export function genshinSupportInput(
   return {
     parts: supportParts(character, statsWith(worn, {})),
     pieces: worn,
-    variants: genshinBenchmarkVariants(worn, genshinMetadata(character.id), false),
+    variants: genshinBenchmarkVariants(worn, supportMetadata(character, worn), false),
     params: GENSHIN_SCORE_PARAMS,
     stats: SUBSTAT_STATS,
     roll: (stat, kind) => (kind === 'max' ? maxRoll : averageRoll)(stat as GenshinStatKey),

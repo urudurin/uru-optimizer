@@ -768,15 +768,13 @@ const DEFAULT_COUNTS: Record<string, (teamElements: Element[], constellation: nu
     'skill:Tri-Karma Purification DMG': 8,
     ...(constellation >= 6 ? { 'skill:C6: Tri-Karma Purification: Karmic Oblivion DMG': 6 } : {}),
   }),
-  // The 4s Burst with fast presses (10 fists and the kick), both Skill uses and the field every 2.5s for 12s
+  // Support: both Skill uses and the field, which strikes at most every 2.5s. No Burst: it takes the field away
   Dehya: () => ({
     'skill:Indomitable Flame DMG': 1,
     'skill:Ranging Flame DMG': 1,
-    'skill:Field DMG': 4,
-    'burst:Flame-Mane\'s Fist DMG': 10,
-    'burst:Incineration Drive DMG': 1,
+    'skill:Field DMG': 5,
   }),
-  // Usually support: Rush, the two hits that fill her Nightsoul points (45 + 2 x 35 of 90), and the Burst
+  // Support: Rush, the two hits that fill her Nightsoul points (45 + 2 x 35 of 90), and the Burst
   Xilonen: () => ({
     'skill:Rush DMG': 1,
     'auto:Blade Roller 1-Hit DMG': 1,
@@ -1010,53 +1008,6 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
         onField: false,
         counts: { 'skill:Hold DMG': 1, 'skill:Tri-Karma Purification DMG': 8 },
         combatSettings: { 'nahida-a1-own': false },
-      },
-    ]
-  }
-  if (characterId === 'Dehya') {
-    return [
-      {
-        id: 'on-field',
-        label: 'On field',
-        description: 'Her Burst\'s fists and kick, with her field before and after',
-        onField: true,
-        counts: standard(),
-        combatSettings: {},
-      },
-      {
-        id: 'off-field',
-        label: 'Off field',
-        description: 'Fiery Sanctum protects the others and strikes with them; no Burst',
-        onField: false,
-        counts: { 'skill:Indomitable Flame DMG': 1, 'skill:Ranging Flame DMG': 1, 'skill:Field DMG': 5 },
-        combatSettings: {},
-      },
-    ]
-  }
-  if (characterId === 'Xilonen') {
-    // With 2 or more Pyro, Hydro, Electro or Cryo teammates she loses the 30% and the Burst's two extra beats
-    const geo = teamElements.filter((element) => ['Pyro', 'Hydro', 'Electro', 'Cryo'].includes(element)).length < 2
-    return [
-      {
-        id: 'on-field',
-        label: 'On field',
-        description: 'Blade Roller Normal Attacks for 9s; strongest with fewer than 2 Pyro, Hydro, Electro or Cryo teammates',
-        onField: true,
-        counts: {
-          'skill:Rush DMG': 1,
-          ...Object.fromEntries([1, 2, 3, 4].map((n) => [`auto:Blade Roller ${n}-Hit DMG`, 4])),
-          'burst:Skill DMG': 1,
-          ...(geo ? { 'burst:Follow-Up Beat DMG': 2 } : {}),
-        },
-        combatSettings: { 'xilonen-a1': geo },
-      },
-      {
-        id: 'off-field',
-        label: 'Off field',
-        description: 'Support: Rush, two hits to activate her Samples, and the Burst',
-        onField: false,
-        counts: standard(),
-        combatSettings: { 'xilonen-a1': false },
       },
     ]
   }

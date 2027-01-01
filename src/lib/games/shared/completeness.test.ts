@@ -103,6 +103,7 @@ describe('Genshin tables cover every character', () => {
       Dahlia: 'only gives ATK SPD, which our rotations don\'t count',
     })
     expectComplete('data/supportAmounts.ts, or a buff', ids.filter(isGenshinSupport), (id) => id in GENSHIN_AMOUNTS || id in CHARACTER_BUFFS, {
+      Dehya: 'takes the team\'s damage herself: no heal or shield',
       KukiShinobu: 'built for Elemental Mastery, not her heal',
       Sayu: 'built for Elemental Mastery, not her heal',
     })

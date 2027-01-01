@@ -65,6 +65,8 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Yaoyao: support('hp', { er: 0.95, em: 0.5 }),
   Chevreuse: support('hp', { er: 0.75 }),
   Bennett: support('hp', { er: 1 }),
+  // Doesn't use her Burst as a support, so Energy Recharge does little (the user: a support, Jan 1 2027)
+  Dehya: support('hp', { er: 0.25 }),
   Columbina: { scaling: 'hp', crit: true, confidence: 'unverified', er: 1, em: 0.5, main: 1 },
 
   // DEF scalers
@@ -112,7 +114,6 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   Venti: atkCrit({ er: 0.5, em: 0.45, main: 0.85 }),
   Lisa: atkCrit({ er: 0.85, em: 0.5, main: 0.55, critWeight: 0.25 }),
   Collei: atkCrit({ er: 0.95, em: 0.3, main: 0.2, critWeight: 0.25 }),
-  Dehya: atkCrit({ er: 0.55, em: 0.7, main: 0.5, also: { hpPct: 0.75 } }),
   // They Vaporize or Melt in their usual team (damage/defaultReactions.ts), so EM counts
   Yoimiya: atkCrit({ em: 0.5 }),
   Yanfei: atkCrit({ em: 0.5 }),

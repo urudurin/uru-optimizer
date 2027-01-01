@@ -132,15 +132,17 @@ export const roleElements = (teammates: string[], rotation?: Rotation): Element[
 function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
   const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]
   const simulation = metadata.simulation
-  if (!recommended?.offField || !simulation) return metadata
+  if (!recommended || !simulation) return metadata
   const { offField, unlessInTeam = [] } = recommended
   const { onField, teamSets, teamElements = [] } = role ?? { onField: usuallyOnField(metadata.characterId), teamSets: [] }
-  // Whether the off-field build is the one in use
-  const isSub = !onField && (offField.needs ?? []).every((element) => teamElements.includes(element))
   const free = (sets: string[][]) => {
     const left = sets.filter((option) => !option.some((id) => unlessInTeam.includes(id) && teamSets.includes(id)))
     return left.length > 0 ? left : sets
   }
+  // One role (Xilonen): only the sets depend on the team
+  if (!offField) return unlessInTeam.length > 0 ? { ...metadata, simulation: { ...simulation, sets: free(recommended.sets) } } : metadata
+  // Whether the off-field build is the one in use
+  const isSub = !onField && (offField.needs ?? []).every((element) => teamElements.includes(element))
   const main = { sets: free(recommended.sets), parts: recommended.parts }
   const sub = { sets: free(offField.sets), parts: offField.parts ?? recommended.parts }
   const active = isSub ? sub : main

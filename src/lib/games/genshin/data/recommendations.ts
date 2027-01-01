@@ -308,8 +308,9 @@ const REST: Record<string, GenshinRecommendation> = {
     'ScrollOfTheHeroOfCinderCity',
   ]]),
   Dehya: {
-    ...build(['atkPct', 'hpPct'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['CrimsonWitchOfFlames']]),
-    offField: { label: 'Support (off field)', sets: [['TenacityOfTheMillelith'], ['GoldenTroupe']] },
+    // An off-field support with a little damage of her own, not a DPS (the user, Jan 1 2027). The damage she takes for the
+    // others goes by her HP
+    ...build(['hpPct'], ['hpPct'], ['hpPct'], [['TenacityOfTheMillelith'], ['GoldenTroupe']]),
     unlessInTeam: ['TenacityOfTheMillelith'],
   },
   Lyney: build(['atkPct'], ['pyroDmg'], CRIT, [['MarechausseeHunter']], bennett, member('Xiangling'), kazuha),
@@ -596,14 +597,8 @@ const REST: Record<string, GenshinRecommendation> = {
   Chiori: build(['defPct'], ['geoDmg'], CRIT, [['GoldenTroupe'], ['HuskOfOpulentDreams']], member('AratakiItto'), member('Gorou'), member('Zhongli')),
   Kachina: build(['defPct', 'energyRecharge'], ['geoDmg'], CRIT, [['HuskOfOpulentDreams'], ['GoldenTroupe']]),
   Xilonen: {
-    ...build(['defPct', 'energyRecharge'], ['geoDmg', 'defPct'], CRIT, [['ObsidianCodex'], ['HuskOfOpulentDreams']]),
-    substats: [...CRIT, 'defPct', 'def', 'energyRecharge'],
-    offField: {
-      label: 'Support (off field)',
-      sets: [['ScrollOfTheHeroOfCinderCity'], ['ArchaicPetra']],
-      parts: { sands: ['defPct', 'energyRecharge'], goblet: ['defPct'], circlet: ['healingBonus', 'defPct'] },
-      usual: true,
-    },
+    // A support and healer, never an on-field DPS (the user, Jan 1 2027)
+    ...build(['defPct', 'energyRecharge'], ['defPct'], ['healingBonus', 'defPct'], [['ScrollOfTheHeroOfCinderCity'], ['ArchaicPetra']]),
     unlessInTeam: ['ScrollOfTheHeroOfCinderCity', 'ArchaicPetra'],
   },
   Zibai: {
@@ -628,12 +623,12 @@ const REST: Record<string, GenshinRecommendation> = {
 // (Chongyun, Xinyan, Aloy, Sigewinne, the Geo and Hydro Travelers). Which is which is our own reading, unverified (Dec 31 2026)
 export const OFF_FIELD = new Set(
   ('Fischl YaeMiko Ororon Ineffa Alyosha Emilie Collei TravelerDendro TravelerPyro Durin Furina Columbina Vodyanitsa Escoffier Lynette Venti '
-    + 'Albedo Chiori Zhongli Kachina Illuga Linnea').split(' '),
+    + 'Albedo Chiori Zhongli Kachina Illuga Linnea Xilonen Dehya').split(' '),
 )
 
 // Sub DPS who start on the field all the same, because they cast under its buffs and keep them, or aren't in the list above
 // for another reason. Only names their role on the card. Our own reading, unverified (Jan 1 2027)
-export const SUB_DPS = new Set('Xiangling Xingqiu Beidou Yelan Rosaria Kaeya Lisa Mona Nahida Dehya TravelerElectro'.split(' '))
+export const SUB_DPS = new Set('Xiangling Xingqiu Beidou Yelan Rosaria Kaeya Lisa Mona Nahida TravelerElectro'.split(' '))
 
 // Damage dealers who are there for their own damage: next to a better set of theirs, a team 4-piece from their list is no
 // reason to judge them in it (optimizer/analysis.ts wornTeamSet). Everyone else who lists one may wear it for the team.
@@ -657,7 +652,8 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   Ningguang: [bennett, member('Xiangling'), zhongli],
   Sethos: [member('Nahida', 'DeepwoodMemories'), member('Fischl', 'GoldenTroupe'), zhongli],
   ShikanoinHeizou: [member('Xiangling'), bennett, member('Xingqiu')],
-  Dehya: [bennett, member('Xingqiu'), kazuha],
+  // The user's team (Jan 1 2027): Pyro and Dendro, with Kinich as its main DPS
+  Dehya: [member('Kinich'), member('Emilie'), bennett],
   Freminet: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
   // The newest characters: the team most public guides name (read Dec 30 2026, listed in DATA-SOURCES.md), not our model's
   // pick. Odette is mostly played off the field for Sandrone
@@ -718,3 +714,10 @@ export const GENSHIN_RECOMMENDATIONS: Record<string, GenshinRecommendation> = {
 
 // Characters whose listed 4-pieces are equally good: whoever wears one is compared with builds in it, and isn't told to swap
 export const EQUAL_SETS: ReadonlySet<string> = new Set(['Varesa'])
+
+// Supports whose circlets each have a purpose the support score can't weigh against the others: whoever wears one is compared
+// with builds in it. Xilonen (the user, Jan 1 2027): Healing Bonus for the most healing; DEF% helps healing and the cap of her
+// signature's passive; CRIT Rate sets off a Favonius weapon's
+export const EQUAL_CIRCLETS: Record<string, { any: string[], favonius: string[] }> = {
+  Xilonen: { any: ['healingBonus', 'defPct'], favonius: ['critRate'] },
+}

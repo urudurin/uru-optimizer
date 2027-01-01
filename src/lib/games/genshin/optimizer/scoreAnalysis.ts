@@ -26,6 +26,8 @@ import {
 import {
   genshinSupportInput,
   genshinSupportScore,
+  supportMetadata,
+  wornEqualCirclet,
 } from 'lib/games/genshin/optimizer/supportScore'
 import { genshinTeammateChange } from 'lib/games/genshin/optimizer/teammateChange'
 import { hasFavonius } from 'lib/games/genshin/stats/artifactScore'
@@ -127,9 +129,13 @@ function analysisInput(
   const support = genshinSupportScore(character, worn, settings, mates)
   const supportInput = support && genshinSupportInput(character, worn, settings, mates)
   if (support && supportInput) {
-    const metadata = genshinMetadata(character.id)
+    const metadata = supportMetadata(character, worn)
+    const circlet = wornEqualCirclet(character, worn)
     return {
       ...common,
+      ...(circlet
+        ? { notes: [`Compared with builds on a ${statLabel(circlet as GenshinStatKey)} circlet too: it's a good choice for ${character.name}.`] }
+        : {}),
       kind: 'support',
       score: support,
       variants: supportInput.variants,

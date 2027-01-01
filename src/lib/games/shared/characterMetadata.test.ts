@@ -13,6 +13,7 @@ import talentData from 'lib/games/genshin/data/generated/talents.json'
 import { MAIN_STAT_OPTIONS } from 'lib/games/genshin/data/mainStatOptions'
 import {
   genshinMetadata,
+  ratedAsSupport,
   usuallyOnField,
 } from 'lib/games/genshin/data/metadata'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
@@ -161,7 +162,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     // Supports off the field with the same rotation in both roles, so no buttons for it
     const sameRotation = ['Illuga', 'Jean', 'Sigewinne', 'Vodyanitsa', 'Zhongli']
     expect(dual.sort()).toEqual(
-      ['Anastasya', 'Danica', 'Dehya', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', 'Xilonen', ...sameRotation].sort(),
+      ['Anastasya', 'Danica', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', ...sameRotation].sort(),
     )
     // The user's ranking for Danica
     expect(role('Danica', true).sets).toEqual([['DisenchantmentInDeepShadow']])
@@ -187,13 +188,25 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(sub.parts).toEqual(genshinMetadata('RaidenShogun').parts)
     expect(sub.stats).toEqual(genshinMetadata('RaidenShogun').stats)
     expect(sub.simulation!.roles!.map((entry) => entry.active)).toEqual([true, false])
-    // Xilonen wants CRIT only on the field
-    expect(role('Xilonen', true).substats).toContain('critRate')
-    expect(role('Xilonen', false).substats).not.toContain('critRate')
+    // Xilonen is a support in any setup (the user), and leaves a set a teammate wears
+    for (const onField of [true, false]) {
+      expect(role('Xilonen', onField).roles).toBeUndefined()
+      expect(role('Xilonen', onField).substats).not.toContain('critRate')
+      expect(role('Xilonen', onField).parts.circlet).toEqual(['healingBonus', 'defPct'])
+    }
+    expect(role('Xilonen', false, 'ScrollOfTheHeroOfCinderCity').sets).toEqual([['ArchaicPetra']])
+    // Dehya too, on HP
+    expect(genshinMetadata('Dehya').stats).toEqual({ hpPct: 1, hp: 0.4, energyRecharge: 0.25 })
+    expect(genshinMetadata('Dehya').parts).toEqual({ sands: ['hpPct'], goblet: ['hpPct'], circlet: ['hpPct'] })
+    for (const id of ['Xilonen', 'Dehya']) {
+      expect(genshinDamageDefaults(id).onField, id).toBe(false)
+      expect(rotationModes(id, ['Geo']), id).toEqual([])
+      expect(ratedAsSupport(id, true), id).toBe(true)
+    }
     expect(role('RaidenShogun', true).parts.goblet[0]).toBe('electroDmg')
     // Those usually off the field start there, with that build, and their rotation buttons agree
     for (const id of dual) {
-      const usual = ['Danica', 'Mitya', 'Xilonen', ...sameRotation].includes(id)
+      const usual = ['Danica', 'Mitya', ...sameRotation].includes(id)
       expect(genshinDamageDefaults(id).onField, id).toBe(!usual)
       expect(genshinMetadata(id).simulation!.roles!.map((entry) => entry.active), id).toEqual([!usual, usual])
       const modes = rotationModes(id, ['Dendro', 'Hydro'], 6)
@@ -213,18 +226,12 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
       const ids = new Set(kitEffectsOf(id).map((effect) => effect.id))
       for (const mode of rotationModes(id)) for (const key of Object.keys(mode.combatSettings)) expect(ids.has(key), `${id} ${key}`).toBe(true)
     }
-    // The default rotation is the usual role's: Ganyu's arrows on the field, Xilonen's support hits off it
+    // The default rotation is the usual role's: Ganyu's arrows on the field
     expect(genshinMetadata('Ganyu').rotation.counts['auto:Frostflake Arrow Bloom DMG']).toBe(6)
-    expect(genshinMetadata('Xilonen').rotation.counts).toEqual(rotationModes('Xilonen').find((mode) => !mode.onField)!.counts)
     // Constellation hits come in with their constellation, on the field only
     const fish = (constellation: number) => rotationModes('SangonomiyaKokomi', [], constellation).map((mode) => mode.counts['auto:C1: swimming fish DMG'])
     expect(fish(0)).toEqual([undefined, undefined])
     expect(fish(1)).toEqual([5, undefined])
-    // Xilonen's extra beats and 30% need fewer than 2 converted Samples
-    const xilonen = (...elements: Element[]) => rotationModes('Xilonen', elements).find((mode) => mode.onField)!
-    expect(xilonen('Geo', 'Geo', 'Hydro')).toMatchObject({ counts: { 'burst:Follow-Up Beat DMG': 2 }, combatSettings: { 'xilonen-a1': true } })
-    expect(xilonen('Pyro', 'Hydro').counts['burst:Follow-Up Beat DMG']).toBeUndefined()
-    expect(xilonen('Pyro', 'Hydro').combatSettings).toEqual({ 'xilonen-a1': false })
   })
 
   it('counts Scroll of the Hero of Cinder City for the elements that react, more from Natlan', () => {

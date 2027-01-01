@@ -19,7 +19,6 @@ const REACTING_SHARE: Record<string, number> = {
   Diluc: 50,
   // Hits 1, 4 and 7 of the 7 in her string
   Yoimiya: 45,
-  Dehya: 40,
   Arlecchino: 35,
   // About half of her cyclic Charged Attacks in the Burst
   Mavuika: 50,

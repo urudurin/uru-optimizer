@@ -244,6 +244,24 @@ describe('Genshin support scores', () => {
     expect(need(0, [{ weapon: 'FavoniusSword' }, { weapon: 'FavoniusCodex' }])).toBe(145)
   })
 
+  it('judges each of Xilonen\'s circlets against builds on the same one, CRIT Rate only with a Favonius weapon', () => {
+    const giver = (weapon: string): GenshinCharacter => ({
+      ...character('Xilonen', 'Geo'),
+      weapon: { id: weapon, name: weapon, rarity: 4, level: 90, refinement: 1 },
+    })
+    const score = (weapon: string, circlet: GenshinStatKey) => {
+      const worn = artifacts(['hp', 'atk', 'defPct', 'defPct', circlet], 'def')
+      return genshinSupportScore(giver(weapon), worn, genshinScoringDefaults('Xilonen'))!.percent
+    }
+    for (const weapon of ['PeakPatrolSong', 'FavoniusSword']) {
+      for (const circlet of ['healingBonus', 'defPct'] as const) {
+        expect(score(weapon, circlet), `${weapon} ${circlet}`).toBeGreaterThan(score(weapon, 'critDmg') + 30)
+      }
+    }
+    expect(score('FavoniusSword', 'critRate')).toBeGreaterThan(score('FavoniusSword', 'critDmg') + 30)
+    expect(score('PeakPatrolSong', 'critRate')).toBe(score('PeakPatrolSong', 'critDmg'))
+  })
+
   it('has no score when nothing a support gives grows with their stats', () => {
     expect(genshinSupportScore(character('Gorou', 'Geo'), artifacts(['hp', 'atk', 'defPct', 'defPct', 'defPct'], 'defPct'))).toBeUndefined()
   })
