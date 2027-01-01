@@ -86,7 +86,9 @@ describe('Small WuWa effects', () => {
   it('Suisui\'s Undulating Mist starts on for Xuanling, who spends Havoc Bane', () => {
     const counted = (charId: string) => setupOf(charId, 'suisui', echoes(12)).teamResult.applied.find(({ buff }) => buff.id === 'undulating-mist')!.counted
     expect(counted('yangyang-xuanling')).toBe(true)
-    expect(counted('hsin')).toBe(false)
+    // Alone with Suisui, Hsin plays Electro Flare and spends Electro Rage
+    expect(counted('hsin')).toBe(true)
+    expect(counted('chisa')).toBe(false)
   })
 
   it('Law of Harmony raises its wearer\'s Echo Skill DMG, once with a teammate in the same set', () => {
@@ -108,7 +110,9 @@ describe('Small WuWa effects', () => {
         .teamResult.applied.find(({ buff }) => buff.id === 'set-law-of-harmony')!.setting
     expect(stacks('galbrena', 'lucilla')).toBe(4)
     expect(stacks('hiyuki', 'lucilla')).toBe(1)
-    expect(stacks('galbrena', 'qiuyuan')).toBe(1)
+    // His To Teach, To Save and To Sacrifice count as three more
+    expect(stacks('galbrena', 'qiuyuan')).toBe(4)
+    expect(stacks('galbrena', 'the-shorekeeper')).toBe(1)
     const modes = rotationModes('lucilla', [])
     expect(modes.map(({ combatSettings }) => combatSettings['set-law-of-harmony-echo'])).toEqual([1, 4])
   })

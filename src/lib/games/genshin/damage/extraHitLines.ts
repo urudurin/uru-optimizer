@@ -15,13 +15,17 @@ const DATA = talentData.characters as unknown as Record<string, { hits: { label:
 type Talent = ExtraHit['talent']
 type Category = TalentHit['category']
 
+// How many hits a line stands for, from its name ("DMG ×4"). Its multiplier is all of them together, as in the talent data; the
+// percents written here are one hit's
+const hitsIn = (label: string) => Number(/×(\d+)$/.exec(label)?.[1] ?? 1)
+
 const line = (label: string, talent: Talent, category: Category, terms: Partial<Record<ScalingStat, number | number[]>>, minConstellation = 0): ExtraHit => ({
   label,
   talent,
   category,
   terms: (Object.entries(terms) as [ScalingStat, number | number[]][]).map(([stat, value]) => [
     stat,
-    typeof value === 'number' ? Array.from({ length: 15 }, () => value) : value,
+    (typeof value === 'number' ? Array.from({ length: 15 }, () => value) : value).map((percent) => percent * hitsIn(label)),
   ]),
   defaultCount: 0,
   minConstellation,
@@ -30,7 +34,16 @@ const line = (label: string, talent: Talent, category: Category, terms: Partial<
 // Another line again, at a share of its multiplier
 function copy(id: string, source: [talent: Talent, label: string], share: number, label: string, category: Category, minConstellation = 0): ExtraHit {
   const terms = DATA[id]?.hits.find((hit) => hit.talent === source[0] && hit.label === source[1])?.terms ?? []
-  return { ...line(label, source[0], category, {}, minConstellation), terms: terms.map(([stat, values]) => [stat, values.map((value) => value * share)]) }
+  return {
+    ...line(label, source[0], category, {}, minConstellation),
+    terms: terms.map(([stat, values]) => [stat, values.map((value) => value * share * hitsIn(label))]),
+  }
+}
+
+// Venti's six shots (eight arrows) as Windsunder Arrows, as the average arrow; extra: C1's two more per shot at 20%
+const windsunder = (share: number) => {
+  const arrows = DATA.Venti?.hits.filter((hit) => hit.talent === 'auto' && /^\d-Hit/.test(hit.label)).map((hit) => hit.terms[0][1]) ?? []
+  return S.ventiWindsunder.map((percent, level) => arrows.reduce((sum, values) => sum + values[level], 0) / arrows.length * percent / 100 * share)
 }
 
 export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
@@ -141,6 +154,8 @@ export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
   Noelle: [line('C4: shield explosion DMG', 'skill', 'skill', { atk: 400 }, 4)],
   Keqing: [line('C1: Stellar Restoration blink DMG ×2', 'skill', 'other', { atk: 50 }, 1)],
   Venti: [
+    line('Hexerei: Windsunder Arrow DMG ×8', 'auto', 'normal', { atk: windsunder(1) }),
+    line('C1: extra Windsunder Arrow DMG ×12', 'auto', 'normal', { atk: windsunder(0.2) }, 1),
     copy('Venti', ['auto', 'Aimed Shot'], 0.33, 'C1: split Aimed Shot DMG ×2', 'charged', 1),
     copy('Venti', ['auto', 'Fully-Charged Aimed Shot'], 0.33, 'C1: split Fully-Charged Aimed Shot DMG ×2', 'charged', 1),
     copy('Venti', ['skill', 'Press DMG'], 3, 'C2: Press extra DMG (Hexerei)', 'skill', 2),

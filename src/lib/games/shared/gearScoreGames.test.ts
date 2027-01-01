@@ -71,10 +71,14 @@ describe('gear scores per game', () => {
       main: { stat: 'hp', value: 4780 },
       substats,
     })
-    const venti = genshinArtifactWeights(character('Venti'))
-    const crit = scoreArtifact(artifact([{ stat: 'critRate', value: 3.89 * 4, rolls: 4 }, { stat: 'critDmg', value: 7.77 * 3, rolls: 3 }]), venti, 'Venti')
-    const def = scoreArtifact(artifact([{ stat: 'def', value: 23.15 * 4, rolls: 4 }, { stat: 'defPct', value: 7.29 * 3, rolls: 3 }]), venti, 'Venti')
-    expect(venti).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.85, atk: 0.34 })
+    const anastasya = genshinArtifactWeights(character('Anastasya'))
+    const crit = scoreArtifact(
+      artifact([{ stat: 'critRate', value: 3.89 * 4, rolls: 4 }, { stat: 'critDmg', value: 7.77 * 3, rolls: 3 }]),
+      anastasya,
+      'Anastasya',
+    )
+    const def = scoreArtifact(artifact([{ stat: 'def', value: 23.15 * 4, rolls: 4 }, { stat: 'defPct', value: 7.29 * 3, rolls: 3 }]), anastasya, 'Anastasya')
+    expect(anastasya).toMatchObject({ critRate: 1, critDmg: 1, atkPct: 0.8, atk: 0.32 })
     expect(crit!.percent).toBeGreaterThan(80)
     expect(def?.rating ?? '?').toBe('?')
 

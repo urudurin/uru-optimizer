@@ -1773,6 +1773,11 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     hits: ({ hexerei }) => (hexerei >= 2 ? [{ categories: ['burst'], scale: 0.35 }] : []),
     premod: ({ hexerei, onField }) => (hexerei >= 2 && onField ? { allDmg: 50 } : {}),
     confidence: 'sourced',
+  }, {
+    id: 'venti-windsunder',
+    label: 'Windsunder Arrows: only with 2 Hexerei in the party',
+    hits: ({ hexerei }) => (hexerei >= 2 ? [] : [{ labels: ['Hexerei: Windsunder Arrow DMG ×8', 'C1: extra Windsunder Arrow DMG ×12'], scale: -1 }]),
+    confidence: 'sourced',
   }],
   Varesa: [
     {

@@ -1,4 +1,7 @@
-import { hsinFlareSettings } from 'lib/games/wuwa/damage/combatEffects'
+import {
+  hsinFlareSettings,
+  LUCILLA_ECHO_SETTINGS,
+} from 'lib/games/wuwa/damage/combatEffects'
 import {
   ANNA_CONCORD_LINE,
   ANNA_RUPTURE_LINE,
@@ -6,6 +9,7 @@ import {
   CONCORD_STACKS,
   defaultRotation,
   hsinFlareRotation,
+  LUCILLA_ECHO_CHAFE,
   type Rotation,
   rotationFrom,
 } from 'lib/games/wuwa/damage/damage'
@@ -37,7 +41,7 @@ const standard = (charId: string): RotationMode['rotation'] => {
 }
 
 const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
-  lucilla: () => {
+  lucilla: (): RotationMode[] => {
     const { counts } = defaultRotation('lucilla')
     return [
       {
@@ -59,15 +63,9 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
         id: 'echo',
         label: 'Echo',
         description: 'Resonance Mode - Echo: Clear As Day, Letting It Go and Oblivion are Echo Skill DMG, with buffs for a team that deals it',
-        // Only Clip It still inflicts Glacio Chafe. Zoom fills up as the Photos are used, so 3 stacks on average
-        rotation: { counts: { ...counts, 'status:chafe': 1 }, statusStacks: { chafe: 1 } },
+        rotation: { counts: { ...counts, ...LUCILLA_ECHO_CHAFE.counts }, statusStacks: LUCILLA_ECHO_CHAFE.statusStacks },
         combatSettings: {
-          'lucilla-clear-as-day': false,
-          'lucilla-slow-motion': false,
-          'lucilla-echo-mode': true,
-          'lucilla-slow-motion-echo': true,
-          'lucilla-zoom': 3,
-          'lucilla-s2': true,
+          ...LUCILLA_ECHO_SETTINGS,
           // The main echo and three Oblivions, each a different Echo Skill
           'set-law-of-harmony-echo': 4,
         },

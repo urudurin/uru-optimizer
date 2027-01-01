@@ -13,10 +13,13 @@ import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import {
   answersTuneRupture,
   bloodthirstPerRotation,
-  castsEchoSkills,
+  dealsEchoSkillDmg,
+  differentEchoSkills,
+  hasCoordinatedAttacks,
   inflictsElectroFlare,
   inflictsGlacioChafe,
   inflictsHavocBane,
+  inflictsSpectroFrazzle,
   isFlareTeam,
   isStrainTeam,
   NOT_TRIGGERED,
@@ -54,6 +57,8 @@ export type WuwaCombatEffect = {
   toggle?: WuwaEffectToggle,
   // Starts off: the effect belongs to a mode or state the Resonator isn't usually in
   offByDefault?: boolean,
+  // Does something at 0 stacks too (Glory's own 3%)
+  worksAtZero?: boolean,
   minSequence?: number,
   bonus?: (context: WuwaCombatContext) => Bonus,
   amplify?: (context: WuwaCombatContext) => Partial<Record<AmplifyKind, number>>,
@@ -640,6 +645,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       id: 'lupa-glory',
       label: 'Glory: Fusion RES ignored 3% +3% per other Fusion Resonator (9% max), and 6% more with 3 Fusion Resonators; always 15% at Sequence 3',
       toggle: { kind: 'stacks', label: 'Other Fusion Resonators', max: 2 },
+      worksAtZero: true,
       resShred: ({ sequence, setting }) => (sequence >= 3 ? 15 : [3, 6, 15][stacks(setting)] ?? 0),
       confidence: 'sourced',
     },
@@ -912,13 +918,14 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     {
       id: 'sigrika-soliskin-vitality',
       label: 'Soliskin Vitality: Runic Outburst, Chain Whip and Soliskin DMG Multipliers +50% for 30 points each (10 per different Echo Skill the team casts)',
-      toggle: { kind: 'switch', label: '30 points for each cast' },
-      lineScale: () => [{ labelStart: 'Runic', scale: 0.5 }],
+      toggle: { kind: 'stacks', label: 'Casts with 30 points (of 2)', max: 2 },
+      // The rotation's two casts on average. It used to be a switch, so a saved one is both casts
+      lineScale: ({ setting }) => [{ labelStart: 'Runic', scale: 0.25 * (setting === true ? 2 : stacks(setting)) }],
       confidence: 'sourced',
     },
     {
       id: 'sigrika-innate-gift',
-      label: 'Innate Gift?: Learn My True Name DMG Amplified 30% per stack, up to 2; the Runic attacks that build the stacks get half on average',
+      label: 'Innate Gift stack: Learn My True Name DMG Amplified 30% per stack, up to 2; the Runic attacks that build the stacks get half on average',
       toggle: { kind: 'stacks', label: 'Stacks', max: 2 },
       lineBuffs: ({ setting }) => [
         { labelStart: 'Forte Circuit - Learn My True Name', amplify: 30 * stacks(setting) },
@@ -1290,26 +1297,61 @@ export const hsinFlareSettings = (teammates: string[]): Record<string, boolean |
   'hsin-s3-flare': true,
 })
 
+// Lucilla's toggles in Resonance Mode - Echo. Zoom fills up as the Photos are used, so 3 stacks on average
+export const LUCILLA_ECHO_SETTINGS: Record<string, boolean | number> = {
+  'lucilla-clear-as-day': false,
+  'lucilla-slow-motion': false,
+  'lucilla-echo-mode': true,
+  'lucilla-slow-motion-echo': true,
+  'lucilla-zoom': 3,
+  'lucilla-s2': true,
+}
+
+// What a team changes about how a Resonator's effects start. Without teammates picked they start as in a full team.
 // Cartethyia's stacks go as far as the target's Aero Erosion limit, which some teammates raise. The damage she adds per stack
 // starts at the stacks her default rotation keeps up, the ones her Liberation removes at the most it can
 function kitStarts(charId: string, sequence: number, teammates: string[]): Record<string, boolean | number> {
   const team = [charId, ...teammates]
   const bane: Record<string, number> = team.some(inflictsHavocBane) ? { 'havoc-bane': baneLimit(charId, sequence, teammates) } : {}
-  // Fine Snow: a stack per Resonator who applies Glacio Chafe or Havoc Bane, herself included
-  if (charId === 'hiyuki') return { ...bane, 'hiyuki-snow-rust': Math.min(3, team.filter((id) => inflictsGlacioChafe(id) || inflictsHavocBane(id)).length) }
+  // Fine Snow: a stack per Resonator who applies Glacio Chafe or Havoc Bane, herself included, and one more from Sequence 3
+  if (charId === 'hiyuki') {
+    const rust = team.filter((id) => inflictsGlacioChafe(id) || inflictsHavocBane(id)).length
+    return { ...bane, 'hiyuki-snow-rust': Math.min(3, rust + (sequence >= 3 ? 1 : 0)) }
+  }
+  // She plays Resonance Mode - Echo for Resonators who deal that damage, as her team buffs do
+  if (charId === 'lucilla' && teammates.some(dealsEchoSkillDmg)) return { ...bane, ...LUCILLA_ECHO_SETTINGS }
   // A stack per Resonator who inflicts or deals Tune Rupture, and 10 Rupturous Trail per response (three each a rotation, up to 30:
   // our estimate). In the Fusion Burst mode the page's buttons set them
   if (charId === 'aemeath' && teammates.length > 0) {
     const rupture = team.filter((id) => shiftsTuneRupture(id, team) || answersTuneRupture(id)).length
     return { ...bane, 'aemeath-between-the-stars': Math.min(3, rupture), 'aemeath-rupturous-trail': Math.min(30, 10 * rupture) }
   }
-  // 8 Afterflame per different Echo Skill: a teammate whose own skills count as Echo Skills adds more than the main echo
+  // 8 Afterflame per different Echo Skill, also for the Sequences that grow with it
   if (charId === 'galbrena' && teammates.length > 0) {
-    return { ...bane, 'galbrena-afterflame': Math.min(40, 24 + 8 * teammates.filter(castsEchoSkills).length) }
+    const afterflame = Math.min(40, 8 * differentEchoSkills(team))
+    return { ...bane, 'galbrena-afterflame': afterflame, 'galbrena-s1': afterflame, 'galbrena-s6-2': afterflame }
   }
-  // Pack Hunt's second 10% needs three Fusion Resonators; without a team it starts met, like her Glory
+  // A Blessing of Runes per different Echo Skill, and 10 Soliskin Vitality: every 30 boost one of her two Runic casts and give
+  // an Innate Gift stack
+  if (charId === 'sigrika' && teammates.length > 0) {
+    const casts = differentEchoSkills(team)
+    const boosted = Math.min(2, Math.floor(casts / 3))
+    return { ...bane, 'sigrika-blessing-of-runes': Math.min(6, casts), 'sigrika-soliskin-vitality': boosted, 'sigrika-innate-gift': boosted }
+  }
+  // Pack Hunt's second 10% needs three Fusion Resonators, and Glory counts the others
   if (charId === 'lupa' && teammates.length > 0) {
-    return { ...bane, 'lupa-pack-hunt-fusion': teammates.filter((id) => CHARACTER_INFO[id]?.element === 'fusionDmg').length >= 2 ? 2 : 1 }
+    const fusion = Math.min(2, teammates.filter((id) => id !== charId && CHARACTER_INFO[id]?.element === 'fusionDmg').length)
+    return { ...bane, 'lupa-pack-hunt-fusion': fusion >= 2 ? 2 : 1, 'lupa-glory': fusion }
+  }
+  // Without a teammate's Spectro Frazzle she has one Ember of her own and the Blaze of Rekindle and Targeted Action, about 60
+  // for three Nightfalls (70 more at Sequence 6): our own estimate
+  if (charId === 'zani' && teammates.length > 0 && !teammates.some(inflictsSpectroFrazzle)) {
+    const blaze = sequence >= 6 ? 40 : 20
+    return { ...bane, 'zani-beacon': 1, 'zani-blaze': blaze, 'zani-s3': 3 * blaze, 'zani-s6-2': blaze }
+  }
+  // Coordinated Attacks give most of the 50; without them about 30 a rotation, 22 from her own hits (our own estimate)
+  if (charId === 'jinhsi' && teammates.length > 0 && !teammates.some(hasCoordinatedAttacks)) {
+    return { ...bane, 'jinhsi-incandescence': 30, 'jinhsi-s6-2': 30 }
   }
   // Her Forte needs the stacks on the target, so it goes as far as they do
   if (charId === 'yangyang-xuanling') return { ...bane, 'xuanling-unbroken-vow': bane['havoc-bane'] }
@@ -1327,8 +1369,11 @@ function kitStarts(charId: string, sequence: number, teammates: string[]): Recor
       'denia-etched-colors': false,
       'denia-tune-boost': true,
       'denia-tune-rate': Math.min(40, 0.8 * (offTuneRate(team) - 100)),
+      'denia-s6-burst': false,
     }
   }
+  // Resonance Mode - Fusion Burst otherwise, as the Rotation card's button sets it
+  if (charId === 'denia') return { ...bane, 'denia-s2': true, 'denia-s2-2': 2 }
   if (charId !== 'cartethyia') return bane
   const limit = erosionLimit(teammates)
   return { ...bane, 'cartethyia-imprint': limit > 3 ? limit - 1 : limit, 'cartethyia-howling-squall': Math.min(5, limit) }
@@ -1736,7 +1781,7 @@ export function resolveEffects(
       resolved.applied.push({ effect, setting, counted: false, reason: `Needs Sequence ${effect.minSequence}` })
       continue
     }
-    const counted = setting !== false && setting !== 0
+    const counted = setting !== false && (setting !== 0 || Boolean(effect.worksAtZero))
     resolved.applied.push({
       effect,
       setting,

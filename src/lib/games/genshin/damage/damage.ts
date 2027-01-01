@@ -1025,6 +1025,35 @@ export function rotationModes(characterId: string, teamElements: Element[] = [],
       },
     ]
   }
+  if (characterId === 'Venti') {
+    return [
+      // His shots keep the Stormeye up 2s longer, so 10s of it, about 8 of them shooting: two and a half strings. C2: the second
+      // Skill deals three times its damage. Our estimate
+      {
+        id: 'on-field',
+        label: 'On field',
+        description: 'Windsunder Arrows during his Burst, with another Hexerei character',
+        onField: true,
+        counts: {
+          ...standard(),
+          'auto:Hexerei: Windsunder Arrow DMG ×8': 2.5,
+          ...(constellation >= 1 ? { 'auto:C1: extra Windsunder Arrow DMG ×12': 2.5 } : {}),
+          ...(constellation >= 2 ? { 'skill:Press DMG': 1, 'skill:C2: Press extra DMG (Hexerei)': 1 } : {}),
+          'burst:DoT': 25,
+          'burst:Additional Elemental DMG': 19,
+        },
+        combatSettings: {},
+      },
+      {
+        id: 'off-field',
+        label: 'Off field',
+        description: 'Skill and Burst, then someone else takes the field',
+        onField: false,
+        counts: standard(),
+        combatSettings: {},
+      },
+    ]
+  }
   // Hyperbloom needs Dendro and Hydro teammates; without them she has only her Default
   if (characterId === 'RaidenShogun' && teamElements.includes('Dendro') && teamElements.includes('Hydro')) {
     return [

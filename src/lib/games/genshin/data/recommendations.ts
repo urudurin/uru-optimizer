@@ -500,7 +500,18 @@ const REST: Record<string, GenshinRecommendation> = {
       support: { priority: support('atk', { er: 0.7 }), sortOption: 'stat:atk' },
     },
   },
-  Venti: build(['elementalMastery', 'atkPct', 'energyRecharge'], ['elementalMastery', 'anemoDmg'], ['elementalMastery', ...CRIT], [['ViridescentVenerer']]),
+  // Main stats and substats by role: the user's chart (Jan 1 2027). A Day Carved From Rising Winds on the field: public guides
+  // (DATA-SOURCES.md)
+  Venti: {
+    ...build(['atkPct'], ['anemoDmg', 'atkPct'], CRIT, [['ADayCarvedFromRisingWinds'], ['ViridescentVenerer']]),
+    reviewed: '2027-01-01',
+    offField: {
+      label: 'Support (off field)',
+      sets: [['ViridescentVenerer']],
+      parts: { sands: ['energyRecharge', 'elementalMastery'], goblet: ['elementalMastery'], circlet: ['elementalMastery'] },
+      support: { priority: support('em', { er: 0.85, critWeight: 0.5 }), sortOption: 'stat:elementalMastery' },
+    },
+  },
   Xiao: build(
     ['atkPct'],
     ['anemoDmg'],

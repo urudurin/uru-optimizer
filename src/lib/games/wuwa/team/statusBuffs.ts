@@ -62,6 +62,7 @@ export const STATUS_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       'burst',
       60,
       'Fusion Burst Outro',
+      { offByDefault: (receiver, _, team) => isStrainTeam([receiver, ...team]) },
     ),
     boost('etched-colors-tune', 'Etched Colors: Tune Break Boost +10 (Resonance Mode - Tune Strain)', 10, 'Tune Strain mode, Entropy Shift', {
       // On with her Tune Strain Outro (team/buffs.ts)

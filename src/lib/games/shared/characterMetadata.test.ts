@@ -162,7 +162,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     // Supports off the field with the same rotation in both roles, so no buttons for it
     const sameRotation = ['Illuga', 'Jean', 'Sigewinne', 'Vodyanitsa', 'Zhongli']
     expect(dual.sort()).toEqual(
-      ['Anastasya', 'Danica', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', ...sameRotation].sort(),
+      ['Anastasya', 'Danica', 'Ganyu', 'Mavuika', 'Mitya', 'Nahida', 'RaidenShogun', 'SangonomiyaKokomi', 'Venti', ...sameRotation].sort(),
     )
     // The user's ranking for Danica
     expect(role('Danica', true).sets).toEqual([['DisenchantmentInDeepShadow']])
@@ -170,6 +170,11 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(role('Danica', false, 'HeartOfTheFurnace').sets).toEqual([['TenacityOfTheMillelith']])
     expect(role('Danica', false).parts.circlet).toEqual(['atkPct'])
     expect(role('Danica', true).parts.circlet).toEqual(['critRate', 'critDmg'])
+    // Venti by the user's chart (Jan 1 2027)
+    expect(role('Venti', true).parts).toEqual({ sands: ['atkPct'], goblet: ['anemoDmg', 'atkPct'], circlet: ['critRate', 'critDmg'] })
+    expect(role('Venti', false).parts.circlet).toEqual(['elementalMastery'])
+    expect(genshinMetadata('Venti').stats).toEqual({ critRate: 0.5, critDmg: 0.5, elementalMastery: 1, energyRecharge: 0.85 })
+    expect([ratedAsSupport('Venti', false), ratedAsSupport('Venti', true)]).toEqual([true, false])
     // Hyperbloom Raiden: full Elemental Mastery, and the benchmark's substats follow
     const hyperbloom = genshinMetadata('RaidenShogun', 0, { onField: false, teamSets: [], teamElements: ['Dendro', 'Hydro'] })
     expect(hyperbloom.parts.goblet).toEqual(['elementalMastery'])
@@ -206,7 +211,7 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(role('RaidenShogun', true).parts.goblet[0]).toBe('electroDmg')
     // Those usually off the field start there, with that build, and their rotation buttons agree
     for (const id of dual) {
-      const usual = ['Danica', 'Mitya', ...sameRotation].includes(id)
+      const usual = ['Danica', 'Mitya', 'Venti', ...sameRotation].includes(id)
       expect(genshinDamageDefaults(id).onField, id).toBe(!usual)
       expect(genshinMetadata(id).simulation!.roles!.map((entry) => entry.active), id).toEqual([!usual, usual])
       const modes = rotationModes(id, ['Dendro', 'Hydro'], 6)

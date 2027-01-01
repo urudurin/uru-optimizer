@@ -11,10 +11,14 @@ import type {
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import {
+  annaInConcord,
   answersUnison,
   dealsEchoSkillDmg,
   gainsShields,
   inflictsNegativeStatus,
+  setsOffSuisuiCrit,
+  shiftsHack,
+  shiftsTuneStrain,
 } from 'lib/games/wuwa/damage/setTriggers'
 import { dealsStatus } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -913,6 +917,8 @@ const SEQUENCES: Record<string, Entry[]> = {
     }),
     all(2, 'All DMG Amplified 15% for 30s for Resonators inflicting Hack - Shifting', {
       toggle: 'After Hack - Shifting',
+      off: (receiverId) => !shiftsHack(receiverId),
+      ownOn: true,
       stat: 'amplify:all',
       value: 15,
     }),
@@ -1010,6 +1016,8 @@ const SEQUENCES: Record<string, Entry[]> = {
   'suisui': [
     all(2, 'Crit DMG +50% for 30s in the Ceaseless Landscape after inflicting a Negative Status or consuming Havoc Bane', {
       toggle: 'After a Negative Status',
+      off: (receiverId, _, team) => !setsOffSuisuiCrit(receiverId, team) && !dealsStatus(receiverId),
+      ownOn: true,
       stat: 'critDmg',
       value: 50,
     }),
@@ -1034,6 +1042,8 @@ const SEQUENCES: Record<string, Entry[]> = {
     }),
     all(4, 'ATK +20% for 8s for Resonators inflicting Tune Strain - Shifting', {
       toggle: 'After Tune Strain - Shifting',
+      off: (receiverId) => !shiftsTuneStrain(receiverId),
+      ownOn: true,
       stat: 'atkPct',
       value: 20,
     }),
@@ -1179,7 +1189,7 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(1, 'Crescent Moon Waltz DMG Multiplier +100%', { scale: scaled(1, 'Basic Attack - Crescent Moon Waltz') }),
     others(2, 'Bloodbathed: DMG +1% more per Bloodthirst consumed, up to 40% (Resonance Mode - Tune Rupture)', {
       toggle: ['Bloodthirst consumed (0-40)', 40],
-      off: true,
+      off: (receiverId, _, team) => annaInConcord([receiverId, ...team]),
       stat: 'elementDmg',
       value: (n) => n,
     }),

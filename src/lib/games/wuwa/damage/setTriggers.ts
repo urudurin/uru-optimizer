@@ -50,6 +50,9 @@ const NO_ENERGY = who('phrolova', 'lucilla')
 const ECHO_SKILL_DMG = who('galbrena', 'phrolova', 'qiuyuan', 'sigrika')
 // Skills "considered as casting Echo Skill"; anyone else casts one now and then, for a few seconds of effect
 const ECHO_SKILL_CASTS = who('cantarella', 'phrolova', 'qiuyuan', 'lucilla')
+// How many more different Echo Skills each casts in a rotation besides their main echo: Qiuyuan's To Teach, To Save and To
+// Sacrifice each count as one (Wutheringlab's Galbrena guide says so too), Lucilla's three Oblivions only in her Echo mode
+const MORE_ECHO_SKILLS: Record<string, number> = { qiuyuan: 3, lucilla: 3, cantarella: 2, phrolova: 1 }
 const ECHO_AND_HEAVY = who('galbrena', 'qiuyuan')
 const COORDINATED = who(
   'verina',
@@ -151,6 +154,11 @@ export const spendsSnowfall = (id: string) => LIBERATION_DMG.has(id)
 
 // Whose damage is mostly Echo Skill DMG: Lucilla plays Resonance Mode - Echo for them, Glacio Chafe for everyone else
 export const dealsEchoSkillDmg = (id: string) => ECHO_SKILL_DMG.has(id)
+// How many different Echo Skills one Resonator casts in this team: their main echo's, and the ones above
+export const echoSkillsOf = (id: string, team: string[]) =>
+  1 + (id === 'lucilla' && !team.some((other) => other !== id && dealsEchoSkillDmg(other)) ? 0 : MORE_ECHO_SKILLS[id] ?? 0)
+// The whole team's, for "echoes with the same name can only trigger this effect once"
+export const differentEchoSkills = (team: string[]) => [...new Set(team)].reduce((sum, id) => sum + echoSkillsOf(id, team), 0)
 
 // Who gains Unison themselves, and who also answers it (Unison Response): only those hold Unison Boon
 export const gainsUnison = (id: string) => UNISON.has(id)
@@ -164,6 +172,9 @@ export const gainsShields = (id: string) => SHIELDED.has(id)
 export const inflictsNegativeStatus = (id: string, team: string[]) =>
   id !== 'zani' && (inflictsAnyStatus(id) || inflictsErosion(id, team.filter((other) => other !== id)))
 export const inflictsHavocBane = (id: string) => HAVOC_BANE.has(id)
+// "Inflicting Spectro Frazzle, Fusion Burst, Glacio Chafe, Aero Erosion, and Electro Flare", or "consuming Havoc Bane", which
+// only Yangyang: Xuanling does (Suisui's Sequence 2)
+export const setsOffSuisuiCrit = (id: string, team: string[]) => id === 'yangyang-xuanling' || (id !== 'chisa' && inflictsNegativeStatus(id, team))
 export const inflictsFusionBurst = (id: string) => FUSION_BURST.has(id)
 // Who inflicts each "- Shifting" themselves
 export const shiftsTuneRupture = (id: string, team: string[] = []) => inflictsRupture(id, team.filter((other) => other !== id))
@@ -188,8 +199,12 @@ export const bloodthirstPerRotation = (others: string[]) => {
   return 40 + 10 * (1 + others.filter((id) => answers.has(id)).length)
 }
 // Hsin plays Resonance Mode - Electro Flare with the others who inflict it, Unison with Suoming (or nobody)
-export const isFlareTeam = (team: string[]) =>
-  team.includes('hsin') && !team.includes('suoming') && team.some((id) => id === 'rover-electro' || id === 'buling')
+// A Manifold Unison needs someone else's Unison, so she plays Electro Flare with teammates who never gain it as well
+export const isFlareTeam = (team: string[]) => {
+  const others = team.filter((id) => id !== 'hsin')
+  if (!team.includes('hsin') || others.length === 0 || others.includes('suoming')) return false
+  return others.some((id) => id === 'rover-electro' || id === 'buling') || !others.some(gainsUnison)
+}
 export const shiftsHack = (id: string) => HACK.has(id)
 
 // More of the lists above, for weapons' conditions (damage/weaponEffects.ts)
@@ -219,6 +234,7 @@ export function setEffectStarts(charId: string, teammates: string[]): Record<str
   const starts: Record<string, boolean | number> = {}
   for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team)) starts[id] = false
   if (HEALERS.has(charId) && !UNISON.has(charId)) starts['set-flower-of-tinged-yearning'] = 1
+  starts['set-law-of-harmony-echo'] = Math.min(4, echoSkillsOf(charId, team))
   return starts
 }
 

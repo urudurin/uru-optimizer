@@ -106,11 +106,17 @@ export function settingKey(buff: WuwaTeamBuff, giverId: string): string {
 const DAMAGE_STATS = ['echoDmg', 'echoCritDmg', 'defIgnore', 'resShred', 'tuneBreakBoost'] as const
 const isDamageStat = (stat: string): stat is (typeof DAMAGE_STATS)[number] => (DAMAGE_STATS as readonly string[]).includes(stat)
 
-function defaultSetting(buff: WuwaTeamBuff, untriggered: boolean, receiverId: string, giverId: string, team: string[]): WuwaBuffSetting {
-  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId, team) : buff.offByDefault
+function defaultSetting(
+  buff: WuwaTeamBuff,
+  untriggered: boolean,
+  receiverId: string,
+  { charId: giverId, sequence }: CharacterState,
+  team: string[],
+): WuwaBuffSetting {
+  const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId, team, sequence) : buff.offByDefault
   if (off || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   if (buff.toggle?.kind !== 'stacks') return true
-  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId), giverId) ?? buff.toggle.start ?? buff.toggle.max
+  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId), giverId, sequence) ?? buff.toggle.start ?? buff.toggle.max
 }
 
 // The sets these echoes complete (5 different ones, or 3 / 1 for the smaller sets), those with team buffs first
@@ -253,7 +259,7 @@ export function wuwaTeamBuffsFor(
       const team = [receiver.charId, ...setup.teammates]
       const untriggered = (setId !== undefined && teamSetUntriggered(buff.id, id, team))
         || (weaponId !== undefined && teamWeaponUntriggered(weaponId, id, team))
-      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, id, setup.teammates)
+      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, giver, setup.teammates)
       const base = { buff, setId, weaponId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })

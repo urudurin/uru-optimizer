@@ -111,7 +111,9 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
   ShikanoinHeizou: atkCrit({ er: 0.3, em: 0.4 }),
   Jean: atkCrit({ er: 0.7, main: 0.8, critWeight: 0.6 }),
   Rosaria: atkCrit({ er: 0.75, em: 0.25 }),
-  Venti: atkCrit({ er: 0.5, em: 0.45, main: 0.85 }),
+  // On the field: Energy Recharge met, then CRIT, then ATK% (the user, Jan 1 2027); his support weights are in recommendations.ts
+  // (offField.support)
+  Venti: atkCrit({ er: 0.5, main: 0.85 }),
   Lisa: atkCrit({ er: 0.85, em: 0.5, main: 0.55, critWeight: 0.25 }),
   Collei: atkCrit({ er: 0.95, em: 0.3, main: 0.2, critWeight: 0.25 }),
   // They Vaporize or Melt in their usual team (damage/defaultReactions.ts), so EM counts

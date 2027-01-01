@@ -3,6 +3,8 @@ import {
   annaInConcord,
   answersUnison,
   dealsEchoSkillDmg,
+  differentEchoSkills,
+  echoSkillsOf,
   gainsShields,
   gainsUnison,
   inflictsFusionBurst,
@@ -62,9 +64,9 @@ export type WuwaTeamBuff = {
   label: string,
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
-  offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[]) => boolean),
+  offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[], giverSequence: number) => boolean),
   // Where its stacks start when that depends on the team (the receiver and the giver's other teammate)
-  startWith?: (others: string[], giverId: string) => number,
+  startWith?: (others: string[], giverId: string, giverSequence: number) => number,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only for "the incoming Resonator", so only the teammate who leaves right before can give it (teamBuffs.ts)
@@ -106,6 +108,9 @@ const critAbove = (c: WuwaBuffContext, per: number, max: number) => Math.min(max
 
 // A buff that grows with the giver's Energy Regen above a threshold and is worth max after range more points
 const erAbove = (c: WuwaBuffContext, above: number, range: number, max: number) => max * Math.min(1, Math.max(0, c.giverStats.energyRegen - above) / range)
+
+// Sigrika's Blessing of Runes: one per different Echo Skill the team casts
+const runesOf = (others: string[], giverId: string) => Math.min(6, differentEchoSkills([...others, giverId]))
 
 const dealsOrInflictsStatus = (id: string, team: string[]) => dealsStatus(id) || inflictsNegativeStatus(id, team)
 
@@ -283,6 +288,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     stat: 'aeroDmg',
     element: 'aeroDmg',
     toggle: { kind: 'stacks', label: 'Blessing of Runes (0-6)', max: 6 },
+    startWith: runesOf,
     value: (c) => 3 * stacks(c),
     confidence: 'sourced',
   }, {
@@ -290,6 +296,7 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
     label: 'Blessing of Runes: Echo Skill DMG Bonus per stack',
     stat: 'echoDmg',
     toggle: { kind: 'stacks', label: 'Blessing of Runes (0-6)', max: 6 },
+    startWith: runesOf,
     value: (c) => 3 * stacks(c),
     confidence: 'sourced',
   }],
@@ -412,8 +419,9 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
         'Heartforge - Synchrony: ATK from her Energy Regen (20% at 260%), after they inflict Tune Rupture - Shifting or anyone inflicts Tune Concord - Shifting',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'With a Tune Rupture or Tune Concord team' },
-      offByDefault: (receiver, _, team) =>
-        !shiftsTuneRupture(receiver, [receiver, ...team]) && ![receiver, ...team].some((id) => isInConcord(id, [receiver, ...team])),
+      // Sequence 1: her Liberation gives it to everyone
+      offByDefault: (receiver, _, team, sequence) =>
+        sequence < 1 && !shiftsTuneRupture(receiver, [receiver, ...team]) && ![receiver, ...team].some((id) => isInConcord(id, [receiver, ...team])),
       value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
       confidence: 'sourced',
     },
@@ -422,7 +430,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Heartforge - Pursuit: ATK from her Energy Regen (20% at 260%), only after they inflict the Shifting themselves',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'They inflict Tune Rupture or Tune Concord - Shifting' },
-      offByDefault: (receiver, _, team) => !shiftsTuneRupture(receiver, [receiver, ...team]) && !isInConcord(receiver, [receiver, ...team]),
+      offByDefault: (receiver, _, team, sequence) =>
+        sequence < 1 && !shiftsTuneRupture(receiver, [receiver, ...team]) && !isInConcord(receiver, [receiver, ...team]),
       value: (c) => (on(c) ? erAbove(c, 100, 160, 20) : 0),
       confidence: 'sourced',
     },
@@ -436,6 +445,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Dream Aroma: ATK from her Energy Regen (7% per stack at 260%), a stack per Intro Skill during Cradle Lullaby',
       stat: 'atkPct',
       toggle: { kind: 'stacks', label: 'Dream Aroma stacks (0-4)', max: 4 },
+      // One Intro Skill each before Lily is back, two stacks for each from Sequence 1. Two who gain Unison swap more often
+      startWith: (others, _, sequence) => (sequence >= 1 || (others.length > 0 && others.every(gainsUnison)) ? 4 : 2),
       value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
       confidence: 'sourced',
     },
@@ -486,7 +497,9 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
         'Interfered Marker: DMG from her Energy Regen (40% at 250%, plus Blueprint\'s 10%), 8s after a Tune Break, on Tune Rupture or Tune Strain - Interfered targets',
       stat: 'amplify:all',
       toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
-      offByDefault: (receiver, _, team) => ![receiver, ...team].some((id) => shiftsTuneRupture(id, [receiver, ...team]) || shiftsTuneStrain(id)),
+      // Sequence 1: on any target with the marker
+      offByDefault: (receiver, _, team, sequence) =>
+        sequence < 1 && ![receiver, ...team].some((id) => shiftsTuneRupture(id, [receiver, ...team]) || shiftsTuneStrain(id)),
       // Sequence 1: it lasts 150% longer
       value: (c) => erAbove(c, 90, 160, 40) * Math.min(100, stacks(c) * (c.giver.sequence >= 1 ? 2.5 : 1)) / 100,
       confidence: 'unverified',
@@ -509,8 +522,11 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Undulating Mist: ATK from her Energy Regen (50% at 260%), 6s after consuming Negative Status or Electro Rage stacks',
       stat: 'atkPct',
       toggle: { kind: 'switch', label: 'They consume Negative Status stacks' },
-      // Xuanling spends Havoc Bane, which sets off Ceaseless Landscape below too
-      offByDefault: (receiver) => receiver !== 'yangyang-xuanling',
+      // Xuanling spends Havoc Bane, which sets off Ceaseless Landscape below too, and Hsin Electro Rage in her Electro Flare mode.
+      // Cartethyia only spends Aero Erosion with her last hit. Sequence 1: inflicting or dealing a Negative Status is enough
+      offByDefault: (receiver, _, team, sequence) =>
+        receiver !== 'yangyang-xuanling' && !(receiver === 'hsin' && isFlareTeam([receiver, ...team]))
+        && !(sequence >= 1 && dealsOrInflictsStatus(receiver, team)),
       value: (c) => (on(c) ? erAbove(c, 200, 60, 50) : 0),
       confidence: 'sourced',
     },
@@ -634,9 +650,9 @@ export const SET_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
       label: 'Law of Harmony 3pc: Echo Skill DMG +4% for the team per different Echo Skill they cast, up to 4',
       stat: 'echoDmg',
       toggle: { kind: 'stacks', label: 'Stacks', max: 4, start: 1 },
-      // The main echo, and in Lucilla's Echo mode three Oblivions ("Each cast of Oblivion is considered as casting a different
-      // Echo Skill")
-      startWith: (others, giver) => (giver === 'lucilla' && others.some(dealsEchoSkillDmg) ? 4 : 1),
+      // The main echo, and skills that count as casting another one: Lucilla's three Oblivions in her Echo mode, Qiuyuan's To
+      // Teach, To Save and To Sacrifice
+      startWith: (others, giver) => Math.min(4, echoSkillsOf(giver, others)),
       value: (c) => 4 * Math.min(4, stacks(c)),
       confidence: 'sourced',
     },

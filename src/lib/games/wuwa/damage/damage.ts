@@ -6,6 +6,7 @@ import {
 import { OUTRO_HITS } from 'lib/games/wuwa/damage/outroHits'
 import {
   annaInConcord,
+  dealsEchoSkillDmg,
   isFlareTeam,
   isStrainTeam,
 } from 'lib/games/wuwa/damage/setTriggers'
@@ -374,8 +375,15 @@ export function defaultRotation(charId: string, teammates: string[] = []): Rotat
     counts[`status:${kind}`] = line.count
     statusStacks[kind] = defaultStacks(kind, line.stacks, [charId, ...teammates])
   }
+  if (charId === 'lucilla' && teammates.some(dealsEchoSkillDmg)) {
+    Object.assign(counts, LUCILLA_ECHO_CHAFE.counts)
+    Object.assign(statusStacks, LUCILLA_ECHO_CHAFE.statusStacks)
+  }
   return { counts, skillLevel: DEFAULT_SKILL_LEVEL, ...(Object.keys(statusStacks).length > 0 ? { statusStacks } : {}) }
 }
+
+// Lucilla in Resonance Mode - Echo: only Clip It still inflicts Glacio Chafe
+export const LUCILLA_ECHO_CHAFE = { counts: { 'status:chafe': 1 }, statusStacks: { chafe: 1 } }
 
 // Resonance Mode - Tune Concord: a Tune Break puts 5 stacks of Tune Concord - Interfered on the target, and Anna responds once
 // to each, instead of the one Tune Rupture Response
