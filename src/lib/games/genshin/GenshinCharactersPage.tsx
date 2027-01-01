@@ -54,12 +54,14 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { formatNumber } from 'lib/games/shared/format'
+import { countSets } from 'lib/games/shared/scoreAnalysis'
 import { scoringStore } from 'lib/games/shared/scoringOverrides'
 import {
   CharacterBuildRating,
   type CharacterKind,
   CharacterKindMenu,
 } from 'lib/games/shared/ui/CharacterKind'
+import { ScoreArea } from 'lib/games/shared/ui/ScoreArea'
 import {
   RosterLayout,
   ShowcaseCard,
@@ -183,7 +185,7 @@ export function SavedCharacter({ character, images }: { character: GenshinCharac
   const fromGame = Object.keys(character.stats).length > 0
   const computed = fromGame ? undefined : computeGenshinStats(character, worn)
   const rows = genshinStatRows(character, computed?.stats ?? character.stats)
-  const source = fromGame ? `From the game, ${character.statsDate}` : rows.length > 0 ? 'Calculated from base stats, weapon and artifacts' : ''
+  const source = fromGame ? `From the game, ${character.statsDate}` : 'Calculated from base stats, weapon and artifacts'
   const art = images.characters[character.id]
 
   return (
@@ -204,7 +206,19 @@ export function SavedCharacter({ character, images }: { character: GenshinCharac
           })),
           farming: farmingLine(a, artifactWeights),
         })),
-        rolls: sumRolls(worn.flatMap((a) => a.substats.map((s) => ({ stat: s.stat, rolls: s.rolls ?? 0 }))), statLabel, artifactWeights),
+        rolls: sumRolls(
+          worn.flatMap((a) =>
+            a.substats.flatMap((s) => {
+              const most = maxRoll(s.stat)
+              // Without a count (an older import): what the value takes in average rolls
+              return most > 0 ? [{ stat: s.stat, rolls: s.value / most, total: s.rolls ?? Math.max(1, Math.round(s.value / most / 0.85)) }] : []
+            })
+          ),
+          statLabel,
+          artifactWeights,
+        ),
+        sets: countSets(worn, 4).map(({ id, count }) => ({ id, count, name: nameFromGoodKey(id), icon: images.artifacts[id]?.flower })),
+        support: GENSHIN_CHARACTER_KIND.isSupport(character),
         rollUnit: 'rolls',
         farmingNote: FARMING_NOTE,
         benchmark: (pieces) => (
@@ -243,7 +257,6 @@ export function SavedCharacter({ character, images }: { character: GenshinCharac
               {character.element && <Badge size='sm' variant='light' color={elementColor(character.element)}>{character.element}</Badge>}
               <Text size='xs' c='dimmed'>{`Lv ${character.level} · C${character.constellation}`}</Text>
             </Group>
-            {source && <Text size='xs' c='dimmed' mt={4}>{source}</Text>}
           </div>
           {editing && (
             <CharacterForm
@@ -259,20 +272,26 @@ export function SavedCharacter({ character, images }: { character: GenshinCharac
             />
           )}
           {rows.length > 0
-            ? <StatList rows={rows} />
+            ? (
+              <div title={source}>
+                <StatList rows={rows} />
+              </div>
+            )
             : (
               <Text size='sm' c='dimmed'>
                 No stats yet. Put this character in your in-game showcase and import from Enka.Network to see their stat screen numbers.
               </Text>
             )}
-          <GenshinScoring
-            character={character}
-            worn={worn}
-            roster={roster}
-            artifacts={artifacts}
-            images={images}
-            fallback={<CharacterBuildRating kind={GENSHIN_CHARACTER_KIND} owner={character} worn={worn} />}
-          />
+          <ScoreArea>
+            <GenshinScoring
+              character={character}
+              worn={worn}
+              roster={roster}
+              artifacts={artifacts}
+              images={images}
+              fallback={<CharacterBuildRating kind={GENSHIN_CHARACTER_KIND} owner={character} worn={worn} />}
+            />
+          </ScoreArea>
           {computed?.missing.map((note) => <Text key={note} size='xs' c='yellow'>{note}</Text>)}
         </>
       }

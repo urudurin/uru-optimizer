@@ -26,7 +26,7 @@ export type SupportPart<Stats> = { kind: SupportKind, label: string, value: (sta
 
 export const SUPPORT_SCORE_LABEL = 'Support score'
 
-const KIND_NAMES: Record<SupportKind, string> = { buff: 'buffs', heal: 'healing', shield: 'shields' }
+export const KIND_NAMES: Record<SupportKind, string> = { buff: 'buffs', heal: 'healing', shield: 'shields' }
 
 // parts: the buffs, heal and shield as a percent of the benchmark build's, with what they are. measures: 'buffs and healing'
 export type SupportScore = DamageScore & { measures: string, parts: { kind: SupportKind, names: string[], ofBenchmark: number }[] }

@@ -10,6 +10,7 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { formatNumber } from 'lib/games/shared/format'
+import { countSets } from 'lib/games/shared/scoreAnalysis'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -18,6 +19,7 @@ import {
 import {
   Notices,
 } from 'lib/games/shared/ui/GameLayout'
+import { ScoreArea } from 'lib/games/shared/ui/ScoreArea'
 import {
   RosterLayout,
   ShowcaseCard,
@@ -215,7 +217,9 @@ export function SavedResonator({ character, images }: { character: CharacterStat
           farming: levellingLine(e, echoWeights),
         })),
         // Echo substats roll once, so they add up in max rolls (value / its highest roll)
-        rolls: sumRolls(loadout.flatMap((e) => e.substats.map((s) => ({ stat: s.stat, rolls: s.value / maxRoll(s.stat) }))), statLabel, echoWeights),
+        rolls: sumRolls(loadout.flatMap((e) => e.substats.map((s) => ({ stat: s.stat, rolls: s.value / maxRoll(s.stat), total: 1 }))), statLabel, echoWeights),
+        sets: countSets(loadout).map(({ id, count }) => ({ id, count, name: SONATA_SETS[id]?.name ?? id, icon: images.sets[id] })),
+        support: isSupport(character.charId),
         rollUnit: 'max rolls',
         farmingNote: LEVELLING_NOTE,
         benchmark: (pieces) => (
@@ -264,15 +268,17 @@ export function SavedResonator({ character, images }: { character: CharacterStat
             />
           )}
           <StatList rows={rows} />
-          <WuwaScoring
-            character={character}
-            worn={loadout}
-            roster={roster}
-            echoes={echoes}
-            art={images.characters}
-            fallback={<CharacterBuildRating kind={WUWA_CHARACTER_KIND} owner={character} worn={loadout} />}
-          />
-          <Text size='xs' c={cost > MAX_LOADOUT_COST ? 'red' : 'dimmed'}>{`Echo cost ${cost} / ${MAX_LOADOUT_COST} · main echo first`}</Text>
+          <ScoreArea>
+            <WuwaScoring
+              character={character}
+              worn={loadout}
+              roster={roster}
+              echoes={echoes}
+              images={images}
+              fallback={<CharacterBuildRating kind={WUWA_CHARACTER_KIND} owner={character} worn={loadout} />}
+            />
+          </ScoreArea>
+          {cost > MAX_LOADOUT_COST && <Text size='xs' c='red'>{`Echo cost ${cost} / ${MAX_LOADOUT_COST}`}</Text>}
           <Notices messages={[...warnings, ...validateLoadout(loadout)]} />
         </>
       }

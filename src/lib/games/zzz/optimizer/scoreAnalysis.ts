@@ -2,10 +2,8 @@ import { setupPerSets } from 'lib/games/shared/benchmarkVariants'
 import { splitDamage } from 'lib/games/shared/damageBreakdown'
 import {
   analyseScore,
-  biggestFix,
   type ScoreAnalysis,
   type ScoreAnalysisInput,
-  type ScoreFix,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
 import { supportScoreInputs } from 'lib/games/shared/supportScore'
@@ -98,12 +96,6 @@ export function zzzCombatStats(agent: AgentData, input: ReturnType<typeof zzzPag
 export function zzzScoreAnalysis(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysis | undefined {
   const input = analysisInput(scored, worn, settings, roster)
   return input && analyseScore(input)
-}
-
-// The line under the score (shared/scoreAnalysis.ts)
-export function zzzBiggestFix(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreFix | undefined {
-  const input = analysisInput(scored, worn, settings, roster)
-  return input && biggestFix(input, (setId) => SETS[setId]?.name ?? setId)
 }
 
 function analysisInput(scored: ScoredAgent, worn: Disc[], settings: ZzzDamageSettings, roster: Roster): ScoreAnalysisInput<Disc> | undefined {

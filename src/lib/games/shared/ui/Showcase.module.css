@@ -404,28 +404,6 @@
   width: var(--card-width);
 }
 
-.tabPanel {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: 6px;
-  background: var(--layer-2);
-}
-
-.breakdownRow {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 150px;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.breakdownRow[data-unwanted] {
-  opacity: 0.45;
-}
-
 .bar {
   height: 10px;
   border-radius: 5px;
@@ -437,11 +415,6 @@
   height: 100%;
   border-radius: 5px;
   background: var(--mantine-color-primary-filled);
-}
-
-.breakdownValue {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Phones: the roster is a short list above the card, which keeps its fixed size and scrolls sideways on its own */

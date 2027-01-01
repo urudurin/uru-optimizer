@@ -118,10 +118,10 @@
 /* The build's rating under the stat block (BuildRating.tsx), after HSR's DPS Benchmark summary */
 
 .buildRating {
-  padding: 10px 8px;
+  padding: 4px 8px 8px;
   text-align: center;
   color: #f0a64a;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .buildRatingValue {
@@ -130,7 +130,8 @@
 }
 
 .buildRatingLabel {
-  font-size: 14px;
+  font-size: 18px;
+  font-weight: 500;
 }
 
 .buildRatingNote {

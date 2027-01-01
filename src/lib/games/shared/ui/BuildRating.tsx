@@ -13,15 +13,14 @@ const GEAR_TITLE =
   'The equipped pieces against a benchmark build, on the HSR scale: 100% is the benchmark (SS), 200% perfect. Empty slots count as 0. "?": unfinished, or below 40%'
 const DPS_TITLE = 'HSR\'s DPS score, from rotation damage: 0% has no '
   + 'substats, 100% (SS) the benchmark number of average rolls placed where they add the most damage, 200% every roll '
-  + 'a max roll. "?": below 40%. Main stats, sets and the team count too, which the scores of the pieces leave out. Under it, the damage as a '
-  + 'plain share of the benchmark build\'s'
+  + 'a max roll. "?": below 40%. Main stats, sets and the team count too, which the scores of the pieces leave out'
 const SUPPORT_TITLE = 'What this support gives the team, on HSR\'s scale: buffs that grow with their stats, healing and '
   + 'shields, each counting the same. 0% has no substats, 100% (SS) the benchmark number of '
-  + 'average rolls placed where they add the most, 200% every roll a max roll. "?": below 40%. Under it, the same as a plain share of the benchmark build\'s'
-const SUPPORT_ENERGY_TITLE = 'Too little to have the Burst or Liberation back every rotation, so the support score takes off half of what\'s '
-  + 'missing. An estimate from the rotation and the team: change it on the Rotation card'
-const ENERGY_TITLE = 'Too little to have the Burst or Liberation back every rotation, so the DPS score leaves '
-  + 'out the part of its damage that comes late; the benchmark has to pay for its energy too. An estimate from the rotation and the team: change it on the Rotation card'
+  + 'average rolls placed where they add the most, 200% every roll a max roll. "?": below 40%. Set effects aren\'t in it'
+
+// Its name on the card, as HSR's (DPS / Buffer / Heal / Shield Benchmark). measures: what a support score is made of
+const SUPPORT_BENCHMARKS: Record<string, string> = { buffs: 'Buffer Benchmark', healing: 'Heal Benchmark', shields: 'Shield Benchmark' }
+export const benchmarkTitle = (measures?: string) => (measures ? SUPPORT_BENCHMARKS[measures] ?? 'Support Benchmark' : 'DPS Benchmark')
 
 // A character saved without a weapon: their DPS or support score would be far too low (a weapon's base ATK and stats are
 // missing), so BuildRating says so instead and shows the gear score, which doesn't need one
@@ -59,20 +58,16 @@ export function BuildRating({ score, label, noWeapon, waiting }: { score?: GearS
       </div>
     )
   }
-  // DPS and support scores lead with the score and grade, as HSR's card does. The scale starts at a build without substats,
-  // which already does most of the benchmark's damage, so the plain share under it is closer to 100%
+  // DPS and support scores: the score, its grade and its name, as HSR's card does. The rest is in the analysis under the card
+  // (shared/ui/ScoreAnalysisPanel.tsx)
   if (score.ofBenchmark !== undefined) {
-    const missing = score.energy && score.energy.have < score.energy.need ? score.energy : undefined
     return (
-      <div className={gear.buildRating} title={score.measures ? SUPPORT_TITLE : DPS_TITLE}>
+      <div
+        className={gear.buildRating}
+        title={`${score.measures ? SUPPORT_TITLE : DPS_TITLE}. This build: ${score.ofBenchmark.toFixed(1)}% of the benchmark's ${score.measures ?? 'damage'}`}
+      >
         <div className={gear.buildRatingValue}>{`${score.percent.toFixed(1)}% · ${score.rating}`}</div>
-        <div className={gear.buildRatingLabel}>{label}</div>
-        <div className={gear.buildRatingNote}>{`${score.ofBenchmark.toFixed(1)}% of the benchmark's ${score.measures ?? 'damage'}`}</div>
-        {missing && (
-          <div className={gear.buildRatingNote} title={score.measures ? SUPPORT_ENERGY_TITLE : ENERGY_TITLE}>
-            {`${missing.label} ${missing.have.toFixed(0)}%, needs about ${missing.need}%`}
-          </div>
-        )}
+        <div className={gear.buildRatingLabel}>{benchmarkTitle(score.measures)}</div>
       </div>
     )
   }

@@ -12,6 +12,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+.row[data-short] {
+  color: #ff9a9a;
+}
+
 .row svg {
   flex-shrink: 0;
 }

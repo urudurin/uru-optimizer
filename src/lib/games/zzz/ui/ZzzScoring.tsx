@@ -5,6 +5,7 @@ import {
 } from 'lib/games/shared/scoreQueue'
 import {
   CharacterScoringPanel,
+  scoringTeammates,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
 import { combatRole } from 'lib/games/shared/ui/CombatStats'
@@ -24,6 +25,7 @@ import type {
 import type { ZzzImages } from 'lib/games/zzz/data/images'
 import { zzzMetadata } from 'lib/games/zzz/data/metadata'
 import { SETS } from 'lib/games/zzz/data/sets'
+import { W_ENGINES } from 'lib/games/zzz/data/wEngines'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
 import {
   withSquadConditions,
@@ -36,12 +38,12 @@ import {
   zzzBuildScore,
 } from 'lib/games/zzz/optimizer/discWeights'
 import {
-  zzzBiggestFix,
   zzzCombatStats,
   zzzPageScore,
   zzzScoreAnalysis,
 } from 'lib/games/zzz/optimizer/scoreAnalysis'
 import { zzzSupportScore } from 'lib/games/zzz/optimizer/supportScore'
+import { withStandardSquad } from 'lib/games/zzz/team/standardSquad'
 import { zzzTeamEntries } from 'lib/games/zzz/team/teamEntries'
 import { typicalSquadText } from 'lib/games/zzz/team/typicalSquad'
 import type { Disc } from 'lib/games/zzz/types'
@@ -75,11 +77,6 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   )
   const later = useScoresLater()
   const { parts, simulation } = zzzMetadata(agent)
-  const fix = useMemoLater(
-    build.id,
-    () => (worn.length >= 6 && build.wEngineId ? zzzBiggestFix({ agent, wEngine, build }, worn, scoring.settings, { builds: roster, discs }) : undefined),
-    [agent, wEngine?.id, build, worn.map((disc) => disc.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, discs],
-  )
   if (worn.length < 6) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -97,6 +94,7 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
   const nameOf = (id: string) => teammateOptions.find((o) => o.value === id)?.label ?? AGENTS[id]?.name ?? id
 
   const typical = typicalSquadText(agent)
+  const squad = withStandardSquad(settings, { builds: roster, discs })
 
   return (
     <CharacterScoringPanel
@@ -106,14 +104,17 @@ export function ZzzScoring({ agent, wEngine, build, worn, roster, discs, images,
       gearRating={isSupportAgent(agent) && page.value ? { score: gearScore, label: 'Disc score' } : undefined}
       noWeapon={build.wEngineId ? undefined : { weapon: 'W-Engine', gear: gearScore, gearLabel: 'Disc score' }}
       supportRating={page.value?.support}
-      fix={fix.waiting ? undefined : fix.value}
       combatStats={{
         role: combatRole({ support: isSupportAgent(agent), supportScore: page.value?.support, subDps: false }),
         ...zzzCombatStats(agent, input),
       }}
       scoring={scoring}
       slots={2}
-      teammates={settings.teammates.map((id) => ({ id, name: nameOf(id), icon: images.agents[id]?.circle }))}
+      teammates={scoringTeammates(settings, zzzOverrideMembers(agent.id, settings.teammates, squad.builds, squad.discs), 'M', {
+        mate: (id) => ({ name: nameOf(id), icon: images.agents[id]?.circle }),
+        weapon: (id) => ({ name: W_ENGINES[id]?.name ?? id, icon: images.wEngines[id] }),
+        set: (id) => ({ name: SETS[id]?.name ?? id, icon: images.sets[id] }),
+      })}
       defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended squad and rotation, with a standard build on each squadmate (Mindscape 0, level 60). Custom uses your own squadmates.'
         : typical

@@ -1,0 +1,31 @@
+.roll {
+  font-size: 13px;
+}
+
+.roll[data-unwanted] {
+  opacity: 0.5;
+}
+
+.label {
+  gap: 6px;
+}
+
+.track {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+/* One block per roll, in the card's colour as HSR's are */
+.fill {
+  display: flex;
+  gap: 1px;
+  height: 100%;
+}
+
+.fill > div {
+  flex: 1;
+  background: color-mix(in oklch, var(--showcase-seed, #647bb0) 45%, white);
+}

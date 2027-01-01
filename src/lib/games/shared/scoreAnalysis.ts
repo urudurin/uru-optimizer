@@ -143,7 +143,7 @@ function critCappedOf<Piece extends { setId: string }>(input: ScoreAnalysisInput
 export const critCappedText = (critRate: string, { rate, share }: CritCapped) =>
   `${critRate} reaches ${rate.toFixed(0)}% on ${share.toFixed(0)}% of the damage, with bonuses only those hits get: what's above 100% does nothing`
 
-function countSets(pieces: { setId: string }[], most = Infinity): BuildColumn['sets'] {
+export function countSets(pieces: { setId: string }[], most = Infinity): BuildColumn['sets'] {
   const counts = new Map<string, number>()
   for (const { setId } of pieces) if (setId) counts.set(setId, (counts.get(setId) ?? 0) + 1)
   return [...counts].map(([id, count]) => ({ id, count: Math.min(count, most) })).filter(({ count }) => count > 1 || counts.size === 1).sort((a, b) =>
@@ -207,46 +207,6 @@ function compareScore<Piece extends { setId: string }>(input: ScoreAnalysisInput
     if (row.scoreChange > 0.1 && clear) set = { ...row, sets: countSets(swapped, input.setPieces) }
   }
   return { worn, value, damage, chosen, upgrade, best, mains, set }
-}
-
-// The line under a score that says what to change first
-export type ScoreFix = {
-  // 'CRIT Rate reaches 119% in combat: what's above 100% does nothing'
-  waste?: string,
-  // 'Circlet: CRIT Rate ➔ CRIT DMG'
-  change?: { label: string, score: number },
-}
-
-// What has to be at stake for a line under the score: points of the score, and of CRIT Rate past 100%
-const FIX_POINTS = 5
-const FIX_CRIT = 5
-
-// The one change that helps the score most, a main stat or the benchmark's sets, and CRIT Rate the build wastes. The
-// whole list is on the analysis; undefined when nothing stands out
-export function biggestFix<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>, setName: (setId: string) => string): ScoreFix | undefined {
-  const { worn, value, mains, set } = compareScore(input)
-  const { critRateStat } = input
-  const critRate = input.view(input.pieces, {}).critRate ?? 0
-  const more = worn.stats.includes(critRateStat) ? worn.score({ [critRateStat]: worn.roll(critRateStat, 'average') }) : Infinity
-  const wasted = critRate >= 100 + FIX_CRIT && more <= value * (1 + EPSILON)
-  // A set started but not complete says so: without it, '4pc X' reads as wrong to someone wearing 3
-  const setLabel = (id: string, count: number) => {
-    const worn = input.pieces.filter((piece) => piece.setId === id).length
-    return `${count}pc ${setName(id)}${worn > 0 && worn < count ? ` (you wear ${worn})` : ''}`
-  }
-  const [change] = [
-    ...mains.slice(0, 1),
-    ...(set ? [{ ...set, label: set.sets.map(({ id, count }) => setLabel(id, count)).join(' + ') }] : []),
-  ]
-    // Against the score as shown: a change that still leaves it at 0% is no fix to name
-    .filter((option) => option.score - input.score.percent >= FIX_POINTS).sort((a, b) => b.scoreChange - a.scoreChange)
-  const capped = wasted ? undefined : critCappedOf(input)
-  if (!wasted && !capped && !change) return undefined
-  return {
-    ...(wasted ? { waste: `${input.statLabel(critRateStat)} reaches ${critRate.toFixed(0)}% in combat: what's above 100% does nothing` } : {}),
-    ...(capped ? { waste: critCappedText(input.statLabel(critRateStat), capped) } : {}),
-    ...(change ? { change: { label: change.label, score: change.score } } : {}),
-  }
 }
 
 export function analyseScore<Piece extends { setId: string }>(input: ScoreAnalysisInput<Piece>): ScoreAnalysis {

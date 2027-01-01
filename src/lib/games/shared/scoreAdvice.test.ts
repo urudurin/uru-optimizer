@@ -9,7 +9,6 @@ import {
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import {
-  genshinBiggestFix,
   genshinScoreAnalysis,
 } from 'lib/games/genshin/optimizer/scoreAnalysis'
 import {
@@ -71,14 +70,16 @@ const artifacts = (circlet: 'critRate' | 'critDmg'): Artifact[] =>
   }))
 
 const roster = { characters: genshinRoster([sandrone], IMAGES), artifacts: [] as Artifact[] }
-const settings = genshinScoringDefaults('Sandrone')
 
-describe('the line under a score that says what to change', () => {
+const analysisOf = (character: GenshinCharacter, pieces: Artifact[], party = roster) =>
+  genshinScoreAnalysis(character, pieces, genshinScoringDefaults(character.id), party, IMAGES)!
+
+describe('what the analysis says to change', () => {
   it('names CRIT Rate past 100% and the circlet that puts it right', () => {
-    const fix = genshinBiggestFix(sandrone, artifacts('critRate'), settings, roster, IMAGES)!
-    expect(fix.waste).toMatch(/^CRIT Rate reaches 1\d\d% in combat/)
-    expect(fix.change?.label).toBe('Circlet: CRIT Rate ➔ CRIT DMG')
-    expect(genshinBiggestFix(sandrone, artifacts('critDmg'), settings, roster, IMAGES)?.waste).toBeUndefined()
+    const analysis = analysisOf(sandrone, artifacts('critRate'))
+    expect(analysis.critOver).toBeGreaterThan(5)
+    expect(analysis.mains[0].label).toBe('Circlet: CRIT Rate ➔ CRIT DMG')
+    expect(analysisOf(sandrone, artifacts('critDmg')).critOver).toBeLessThan(5)
   })
 
   it('sees CRIT Rate past 100% on the hits a set raises, which the stat does not show', () => {
@@ -88,24 +89,17 @@ describe('the line under a score that says what to change', () => {
       weapon: { id: 'Silverdawn', name: 'Silverdawn', rarity: 5, level: 90, refinement: 1 },
     }
     const party = { characters: genshinRoster([anastasya], IMAGES), artifacts: [] as Artifact[] }
-    const wearing = (pieces: Artifact[]) =>
-      genshinBiggestFix(
-        anastasya,
-        pieces.map((artifact) => ({ ...artifact, setId: 'EpochalAdvent' })),
-        genshinScoringDefaults('Anastasya'),
-        party,
-        IMAGES,
-      )
-    expect(wearing(artifacts('critRate'))?.waste).toMatch(/^CRIT Rate reaches 1[1-9]\d% on \d+% of the damage/)
+    const wearing = (pieces: Artifact[]) => analysisOf(anastasya, pieces.map((artifact) => ({ ...artifact, setId: 'EpochalAdvent' })), party)
+    expect(wearing(artifacts('critRate')).critCapped?.rate).toBeGreaterThan(110)
     // Without the circlet and substats nothing is past 100%
     const without = artifacts('critDmg').map((artifact) => ({ ...artifact, substats: artifact.substats.filter((sub) => sub.stat !== 'critRate') }))
-    expect(wearing(without)?.waste).toBeUndefined()
+    expect(wearing(without).critCapped).toBeUndefined()
   })
 
-  it('says how many pieces of a set are worn when it is one short', () => {
+  it('offers the whole set when it is one piece short', () => {
     const three = artifacts('critDmg').map((artifact, i) => (i < 3 ? artifact : { ...artifact, setId: 'TenacityOfTheMillelith' }))
-    expect(genshinBiggestFix(sandrone, three, settings, roster, IMAGES)?.change?.label).toBe('4pc Disenchantment In Deep Shadow (you wear 3)')
-    expect(genshinBiggestFix(sandrone, artifacts('critDmg'), settings, roster, IMAGES)?.change?.label ?? '').not.toMatch(/4pc/)
+    expect(analysisOf(sandrone, three).set?.sets[0]).toEqual({ id: 'DisenchantmentInDeepShadow', count: 4 })
+    expect(analysisOf(sandrone, artifacts('critDmg')).set).toBeUndefined()
   })
 
   it('keeps the recommended set when another is only a little ahead (Anastasya: Epochal Advent first, the user)', () => {
@@ -163,11 +157,6 @@ describe('the line under a score that says what to change', () => {
     expect(sandroneWearing.notes).toBeUndefined()
   })
 
-  it('says nothing of a change that still leaves the score at 0%', () => {
-    const bare = artifacts('critRate').map((artifact) => ({ ...artifact, setId: 'x', level: 0, main: { stat: 'def' as const, value: 1 }, substats: [] }))
-    expect(genshinBiggestFix(sandrone, bare, settings, roster, IMAGES)?.change).toBeUndefined()
-  })
-
   it('writes set names that start with A', () => {
     expect(nameFromGoodKey('ADayCarvedFromRisingWinds')).toBe('A Day Carved From Rising Winds')
   })
@@ -202,8 +191,8 @@ describe('the line under a score that says what to change', () => {
 
 describe('the Default team', () => {
   it('counts teammates the save doesn\'t have', () => {
-    expect(settings.teammates).toEqual(['Odette', 'YaeMiko', 'Qiqi'])
-    const { teamResult, teamBuffs } = genshinDamageSetup(sandrone, settings, undefined, roster)
+    expect(genshinScoringDefaults('Sandrone').teammates).toEqual(['Odette', 'YaeMiko', 'Qiqi'])
+    const { teamResult, teamBuffs } = genshinDamageSetup(sandrone, genshinScoringDefaults('Sandrone'), undefined, roster)
     expect(teamResult.members).toHaveLength(3)
     expect(teamResult.resonance).toContain('Cryo')
     expect(teamBuffs.premod.critRate).toBe(15)

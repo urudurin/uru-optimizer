@@ -41,6 +41,16 @@ describe('Combat Stats', () => {
     expect(renderToStaticMarkup(<CombatStats role='' basic={[]} combat={[row('HP', '1')]} />)).toContain('>Combat Stats<')
   })
 
+  it('marks an energy stat below its goal, wanted or not', () => {
+    const energy = (have: number) => ({ stat: 'er', label: 'Energy Recharge', have, need: 150 })
+    const show = (have: number) =>
+      renderToStaticMarkup(
+        <CombatStats role='' basic={[]} combat={[row('ATK', '1'), row('Energy Recharge', `${have}%`, false)]} energy={energy(have)} />,
+      )
+    expect(show(120)).toMatch(/data-short="true"[^>]*about 150%/)
+    expect(show(150)).not.toContain('Energy Recharge')
+  })
+
   it('names supports by what they give, when it is one thing', () => {
     const giving = (...kinds: string[]) => ({ parts: kinds.map((kind) => ({ kind, names: [], ofBenchmark: 1 })) }) as unknown as SupportScore
     expect(combatRole({ support: true, supportScore: giving('heal'), subDps: true })).toBe('Heal')

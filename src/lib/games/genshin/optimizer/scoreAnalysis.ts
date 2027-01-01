@@ -45,10 +45,8 @@ import { setupPerSets } from 'lib/games/shared/benchmarkVariants'
 import { splitDamage } from 'lib/games/shared/damageBreakdown'
 import {
   analyseScore,
-  biggestFix,
   type ScoreAnalysis,
   type ScoreAnalysisInput,
-  type ScoreFix,
   teammateSetUpgrades,
 } from 'lib/games/shared/scoreAnalysis'
 import { supportScoreInputs } from 'lib/games/shared/supportScore'
@@ -95,18 +93,6 @@ export function genshinScoreAnalysis(
 ): ScoreAnalysis | undefined {
   const input = analysisInput(character, worn, settings, roster, images)
   return input && analyseScore(input)
-}
-
-// The line under the score (shared/scoreAnalysis.ts)
-export function genshinBiggestFix(
-  character: GenshinCharacter,
-  worn: Artifact[],
-  settings: GenshinDamageSettings,
-  roster: Roster,
-  images: GenshinImages,
-): ScoreFix | undefined {
-  const input = analysisInput(character, worn, settings, roster, images)
-  return input && biggestFix(input, nameFromGoodKey)
 }
 
 function analysisInput(

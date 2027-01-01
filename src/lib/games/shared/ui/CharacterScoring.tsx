@@ -1,5 +1,4 @@
 import {
-  ActionIcon,
   Button,
   Drawer,
   Group,
@@ -14,7 +13,10 @@ import {
   IconRefresh,
   IconRotate,
   IconSettings,
+  IconSwords,
 } from '@tabler/icons-react'
+import { OverlayText } from 'lib/characterPreview/CharacterPreviewComponents'
+import scoreClasses from 'lib/characterPreview/scoring/ShowcaseSimScore.module.css'
 import type { GameId } from 'lib/games/games'
 import type { DamageScore } from 'lib/games/shared/damageScore'
 import { formatNumber } from 'lib/games/shared/format'
@@ -24,7 +26,6 @@ import {
   optimizerSettingsStore,
 } from 'lib/games/shared/optimizerSettings'
 import { presetImportStore } from 'lib/games/shared/presetImports'
-import type { ScoreFix } from 'lib/games/shared/scoreAnalysis'
 import {
   customDefaults,
   type ScoringMode,
@@ -34,21 +35,32 @@ import {
   SUPPORT_SCORE_LABEL,
   type SupportScore,
 } from 'lib/games/shared/supportScore'
-import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
 import {
+  NO_SET,
+  resolveTeammate,
+  type TeammateOverrides,
+} from 'lib/games/shared/teammateOverrides'
+import {
+  benchmarkTitle,
   BuildRating,
   DPS_SCORE_LABEL,
   type NoWeapon,
 } from 'lib/games/shared/ui/BuildRating'
+import classes from 'lib/games/shared/ui/CharacterScoring.module.css'
 import {
   CombatStats,
   type CombatStatsRows,
 } from 'lib/games/shared/ui/CombatStats'
+import type { OverrideMember } from 'lib/games/shared/ui/optimizer/TeammateOverrideCard'
+import { useCardScoreView } from 'lib/games/shared/ui/scoreView'
+import { StatList } from 'lib/games/shared/ui/Showcase'
 import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import {
   type ReactNode,
+  useEffect,
   useState,
 } from 'react'
+import teammateClasses from 'style/teammateCard.module.css'
 
 // The characters pages' DPS score, after HSR's character screen (lib/characterPreview/scoring/ShowcaseSimScore.tsx):
 // worked out on the page from a scoring setup, with the team under the score, Default / Custom and a settings button
@@ -125,37 +137,80 @@ export function useScoringSetup<T extends ScoringFields & { teammates: string[] 
   }
 }
 
-// Main stats and sets aren't in the scores of the pieces, so good pieces can add up to a low score: this says why
-function FixLine({ fix: { waste, change }, label }: { fix: ScoreFix, label: string }) {
+// rank: 'C0'; the weapon and worn 4-piece (WuWa: full set) they count with
+export type ScoringTeammate = {
+  id: string,
+  name: string,
+  icon?: string,
+  rank?: string,
+  weapon?: { name: string, icon?: string, refinement: number },
+  set?: { name: string, icon?: string },
+}
+
+type NameAndIcon = { name: string, icon?: string }
+
+// The team of the scored setup, with the gear each member counts with: theirs (members) under the setup's changes
+export function scoringTeammates(
+  { teammates, teammateOverrides }: { teammates: string[], teammateOverrides: TeammateOverrides },
+  members: OverrideMember[],
+  rankPrefix: string,
+  of: { mate: (id: string) => NameAndIcon, weapon: (id: string) => NameAndIcon, set: (id: string) => NameAndIcon },
+): ScoringTeammate[] {
+  return teammates.map((id) => {
+    const member = members.find((m) => m.id === id)
+    if (!member) return { id, ...of.mate(id) }
+    const { rank, weaponId, refinement, fourPiece } = resolveTeammate(member.roster, teammateOverrides[id])
+    return {
+      id,
+      ...of.mate(id),
+      rank: `${rankPrefix}${rank}`,
+      ...(weaponId ? { weapon: { ...of.weapon(weaponId), refinement } } : {}),
+      ...(fourPiece && fourPiece !== NO_SET ? { set: of.set(fourPiece) } : {}),
+    }
+  })
+}
+
+// HSR's teammate under the score (ShowcaseSimScore.tsx CharacterPreviewScoringTeammate): their rank, weapon and set
+function Teammate({ mate, onClick }: { mate?: ScoringTeammate, onClick: () => void }) {
+  const gear = mate && [mate.rank, mate.weapon && `${mate.weapon.name} R${mate.weapon.refinement}`, mate.set?.name].filter(Boolean).join(' · ')
   return (
-    <Stack gap={0} align='center' title='The DPS Benchmark tab has the whole list'>
-      {waste && <Text size='xs' c='yellow' ta='center'>{waste}</Text>}
-      {change && (
-        <Text size='xs' ta='center'>
-          {`Biggest fix: ${change.label}, for a ${label} of ${change.score.toFixed(1)}%`}
-        </Text>
-      )}
-    </Stack>
+    <Tooltip label={mate ? `${mate.name}${gear ? `: ${gear}` : ''}` : 'Add a teammate'}>
+      <UnstyledButton onClick={onClick} className={classes.mate} aria-label={mate ? `Teammate ${mate.name}` : 'Add a teammate'}>
+        <div className={teammateClasses.iconWrapper}>
+          {mate?.icon
+            ? <img src={mate.icon} alt={mate.name} className={`${teammateClasses.teammateAvatar} ${classes.avatar}`} />
+            : <div className={`${teammateClasses.teammateAvatar} ${classes.noArt}`}>{mate ? mate.name.slice(0, 2) : '+'}</div>}
+          {mate?.rank && <OverlayText text={mate.rank} top={-12} />}
+        </div>
+        {mate?.weapon && (
+          <div className={teammateClasses.iconWrapper}>
+            {mate.weapon.icon
+              ? <img src={mate.weapon.icon} alt={mate.weapon.name} className={classes.weapon} />
+              : <div className={`${classes.weapon} ${classes.noArt}`}>{mate.weapon.name.slice(0, 2)}</div>}
+            {mate.set?.icon && <img src={mate.set.icon} alt={mate.set.name} className={teammateClasses.relicBadge} />}
+            <OverlayText text={`R${mate.weapon.refinement}`} top={-16} />
+          </div>
+        )}
+      </UnstyledButton>
+    </Tooltip>
   )
 }
 
-export type ScoringTeammate = { id: string, name: string, icon?: string }
+const SETTINGS = 'settings'
 
 export function CharacterScoringPanel(
-  { name, score, waiting, gearRating, supportRating, noWeapon, fix, combatStats, scoring, teammates, slots, defaultText, setup }: {
+  { name, score, waiting, gearRating, supportRating, noWeapon, combatStats, scoring, teammates, slots, defaultText, setup }: {
     name: string,
     // Undefined while the first one is worked out
     score: DamageScore | undefined,
     // Being worked out (shared/scoreQueue.ts): the ratings are the last ones
     waiting?: boolean,
     // Supports: their support score leads (shared/supportScore.ts), or their gear score when nothing they give grows with
-    // their stats, with their own damage as a line under it, since it isn't why they're played
+    // their stats
     gearRating?: { score?: GearScore, label: string },
     supportRating?: SupportScore,
     // Set while the character has no weapon: shown instead of the DPS or support score
     noWeapon?: NoWeapon,
-    // What to change first (shared/scoreAnalysis.ts biggestFix); not shown under a gear score, which it isn't about
-    fix?: ScoreFix,
     // The stats in this setup, with the character's role (shared/ui/CombatStats.tsx)
     combatStats?: CombatStatsRows,
     // useScoringSetup's result (the setup's type doesn't matter here)
@@ -173,95 +228,62 @@ export function CharacterScoringPanel(
   const teamCard = useTeamCard()
   const { mode, setMode } = scoring
   const rating = supportRating ?? gearRating?.score
+  const onTitle = useCardScoreView()?.onTitle
+  // With a gear score on the card the analysis is still of the DPS score
+  const title = score && !waiting ? benchmarkTitle(supportRating?.measures) : undefined
+  useEffect(() => {
+    if (title) onTitle?.(title)
+  }, [title, onTitle])
   const openSetup = () => {
     if (mode !== 'custom') setMode('custom')
     setOpen(true)
   }
   return (
     <Stack gap={6} align='center'>
-      {rating
-        ? (
-          <>
-            <BuildRating score={rating} label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.label ?? ''} noWeapon={noWeapon} waiting={waiting} />
-            {supportRating && !noWeapon && supportRating.parts.length > 1 && (
-              <Stack gap={0} align='center'>
-                {supportRating.parts.map((part) => (
-                  <Text key={part.kind} size='xs' c='dimmed' ta='center' title={part.names.join('\n')}>
-                    {`${{ buff: 'Buffs', heal: 'Healing', shield: 'Shields' }[part.kind]} ${part.ofBenchmark.toFixed(1)}%`}
-                  </Text>
-                ))}
-              </Stack>
-            )}
-            {!(noWeapon && supportRating) && (
-              <Text size='xs' c='dimmed' ta='center'>
-                {supportRating
-                  ? 'Rated as a support, by what their stats give the team. Set effects aren\'t in it.'
-                  : 'Rated as a support, by substats rather than their own damage.'}
-              </Text>
-            )}
-          </>
-        )
-        : <BuildRating score={score} label={DPS_SCORE_LABEL} noWeapon={noWeapon} waiting={waiting} />}
-      {fix && !noWeapon && !waiting && (supportRating || !rating) && <FixLine fix={fix} label={supportRating ? 'support score' : 'DPS score'} />}
-      <Text size='xs' c='dimmed' ta='center'>
-        {score
-          ? `Rotation damage ${formatNumber(Math.round(score.damage))}${
-            noWeapon
-              ? ` without a ${noWeapon.weapon}`
-              : rating && score.ofBenchmark !== undefined
-              ? ` · ${score.ofBenchmark.toFixed(1)}% of the benchmark's`
-              : ''
-          }`
-          : 'Rotation damage …'}
-      </Text>
-      <Group gap='xs' justify='center'>
-        {Array.from({ length: slots }, (_, index) => {
-          const mate = teammates[index]
-          return (
-            <Tooltip key={index} label={mate ? mate.name : 'Add a teammate'}>
-              <UnstyledButton
-                onClick={openSetup}
-                aria-label={mate ? `Teammate ${mate.name}` : 'Add a teammate'}
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  border: '1px solid var(--mantine-color-dark-3)',
-                  background: 'var(--mantine-color-dark-6)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {mate?.icon
-                  ? <img src={mate.icon} alt={mate.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <Text size='xs' c='dimmed'>{mate ? mate.name.slice(0, 2) : '+'}</Text>}
-              </UnstyledButton>
-            </Tooltip>
-          )
-        })}
-      </Group>
-      {!teamCard && (
-        <Group gap='xs' justify='center' wrap='nowrap'>
-          {/* A tooltip: as text it pushed the Combat Stats off ZZZ's card */}
-          <Tooltip multiline w={300} label={mode === 'default' ? defaultText : 'Custom: your own scoring setup for this character.'}>
-            <SegmentedControl
-              size='xs'
-              value={mode}
-              onChange={(value) => setMode(value as ScoringMode)}
-              data={[{ value: 'default', label: 'Default' }, { value: 'custom', label: 'Custom' }]}
-            />
-          </Tooltip>
-          <Tooltip label='Scoring setup: team, enemy, rotation and effects'>
-            <ActionIcon variant='default' onClick={openSetup} aria-label='Scoring setup'>
-              <IconSettings size={16} />
-            </ActionIcon>
-          </Tooltip>
-        </Group>
+      {/* HSR's Combo DMG at the end of the stats. Not for supports: it isn't why they're played */}
+      {!rating && !noWeapon && (
+        <div className={classes.damage}>
+          <StatList
+            rows={[{ key: 'damage', icon: <IconSwords size={16} />, label: 'Rotation DMG', value: score ? formatNumber(Math.round(score.damage)) : '…' }]}
+          />
+        </div>
       )}
-      {teamCard?.synced && <Text size='xs' c='dimmed' ta='center'>Scored with this team.</Text>}
-      {combatStats && !noWeapon && <CombatStats {...combatStats} />}
+      <BuildRating
+        score={rating ?? score}
+        label={supportRating ? SUPPORT_SCORE_LABEL : gearRating?.score ? gearRating.label : DPS_SCORE_LABEL}
+        noWeapon={noWeapon}
+        waiting={waiting}
+      />
+      <div className={classes.team}>
+        {Array.from({ length: slots }, (_, index) => <Teammate key={index} mate={teammates[index]} onClick={openSetup} />)}
+      </div>
+      {!teamCard && (
+        <Tooltip multiline w={300} label={mode === 'default' ? defaultText : 'Custom: your own scoring setup for this character.'}>
+          <SegmentedControl
+            size='xs'
+            fullWidth
+            w='100%'
+            aria-label='Scoring setup'
+            className={scoreClasses.teamSelectPanel}
+            styles={{ root: { background: 'transparent', margin: 0 } }}
+            value={mode}
+            onChange={(value) => (value === SETTINGS ? openSetup() : setMode(value as ScoringMode))}
+            data={[
+              { value: 'default', label: 'Default' },
+              {
+                value: SETTINGS,
+                label: (
+                  <span className={classes.settings}>
+                    <IconSettings size={16} aria-label='Scoring setup' />
+                  </span>
+                ),
+              },
+              { value: 'custom', label: 'Custom' },
+            ]}
+          />
+        </Tooltip>
+      )}
+      {combatStats && !noWeapon && <CombatStats {...combatStats} energy={waiting ? undefined : (supportRating ?? score)?.energy} />}
 
       <Drawer opened={open} onClose={() => setOpen(false)} position='right' size={900} title={`Scoring setup · ${name}`}>
         <Stack gap='md'>

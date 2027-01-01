@@ -67,6 +67,7 @@ const settingsKeys = (
   `${game}-priority`,
   `${game}-scoring-overrides`,
   `${game}-scoring-mode`,
+  `${game}-score-view`,
   `${game}-teams`,
 ]
 

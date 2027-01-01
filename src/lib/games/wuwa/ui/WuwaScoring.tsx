@@ -5,6 +5,7 @@ import {
 import { keepOverridesFor } from 'lib/games/shared/teammateOverrides'
 import {
   CharacterScoringPanel,
+  scoringTeammates,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
 import { combatRole } from 'lib/games/shared/ui/CombatStats'
@@ -17,18 +18,20 @@ import {
   KitEffectsCard,
   RotationCard,
 } from 'lib/games/wuwa/damage/DamageCards'
-import { SONATA_SETS } from 'lib/games/wuwa/data/gameData'
+import {
+  SONATA_SETS,
+  WEAPONS,
+} from 'lib/games/wuwa/data/gameData'
 import { characterName } from 'lib/games/wuwa/data/gameData'
+import type { WuwaImages } from 'lib/games/wuwa/data/images'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { isSubDps } from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
-import type { ResonatorArt } from 'lib/games/wuwa/data/userArt'
 import {
   wuwaDamageDefaults,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import {
-  wuwaBiggestFix,
   wuwaCombatStats,
   wuwaPageScore,
   wuwaScoreAnalysis,
@@ -38,6 +41,7 @@ import {
   wuwaBuildScore,
   wuwaEchoWeights,
 } from 'lib/games/wuwa/stats/echoScore'
+import { withStandardTeam } from 'lib/games/wuwa/team/standardTeammates'
 import { wuwaTeamEntries } from 'lib/games/wuwa/team/teamEntries'
 import {
   type StatKey,
@@ -54,29 +58,21 @@ import type { ReactNode } from 'react'
 // simulation (teammates on
 // standard builds, team/standardTeammates.ts) or the kit alone, Custom their own scoring setup (wuwa-scoring-overrides); the worn main echo and complete
 // Sonata sets count.
-export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: {
+export function WuwaScoring({ character, worn, roster, echoes, images, fallback }: {
   character: CharacterState,
   // The worn echoes; none shows the fallback
   worn: Echo[],
   // Every Resonator (state/roster.ts), for teammates
   roster: CharacterState[],
   echoes: Echo[],
-  // Resonator art by id (data/userArt.ts), for the teammate portraits
-  art: Record<string, ResonatorArt>,
+  // For the teammates and their gear
+  images: WuwaImages,
   // Shown when there's no DPS score: the gear score
   fallback: ReactNode,
 }) {
   const scoring = useScoringSetup('wuwa', character.charId, wuwaScoringDefaults(character.charId), wuwaDamageDefaults(character.charId))
   const later = useScoresLater()
   const { parts, simulation } = wuwaMetadata(character.charId)
-  const fix = useMemoLater(
-    character.charId,
-    () =>
-      hasSkillData(character.charId) && worn.length > 0 && character.weaponId
-        ? wuwaBiggestFix(character, worn, scoring.settings, { characters: roster, echoes })
-        : undefined,
-    [character, worn.map((echo) => echo.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, echoes],
-  )
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -89,6 +85,7 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
   if (!score && !page.waiting) return <>{fallback}</>
 
   const name = characterName(character.charId)
+  const team = withStandardTeam(settings, { characters: roster, echoes })
   const gearScore = wuwaBuildScore(character, worn, wuwaEchoWeights(character))
   const teammateOptions = roster.filter((c) => c.charId !== character.charId).map((c) => ({ value: c.charId, label: characterName(c.charId) }))
 
@@ -100,14 +97,17 @@ export function WuwaScoring({ character, worn, roster, echoes, art, fallback }: 
       gearRating={isSupport(character.charId) && page.value ? { score: gearScore, label: 'Echo score' } : undefined}
       noWeapon={character.weaponId === undefined ? { weapon: 'weapon', gear: gearScore, gearLabel: 'Echo score' } : undefined}
       supportRating={page.value?.support}
-      fix={fix.waiting ? undefined : fix.value}
       combatStats={{
         role: combatRole({ support: isSupport(character.charId), supportScore: page.value?.support, subDps: isSubDps(character.charId) }),
         ...wuwaCombatStats(character, worn, bonusFor(worn)),
       }}
       scoring={scoring}
       slots={2}
-      teammates={settings.teammates.map((id) => ({ id, name: characterName(id), icon: art[id]?.icon ?? art[id]?.portrait }))}
+      teammates={scoringTeammates(settings, wuwaOverrideMembers(character.charId, settings.teammates, team.characters, team.echoes), 'S', {
+        mate: (id) => ({ name: characterName(id), icon: images.characters[id]?.icon ?? images.characters[id]?.portrait }),
+        weapon: (id) => ({ name: WEAPONS[id]?.name ?? id, icon: images.weapons[id] }),
+        set: (id) => ({ name: SONATA_SETS[id]?.name ?? id, icon: images.sets[id] }),
+      })}
       defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended team and rotation, with a standard build on each teammate (Sequence 0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}

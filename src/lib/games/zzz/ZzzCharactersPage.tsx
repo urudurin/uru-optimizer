@@ -16,6 +16,7 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { formatNumber } from 'lib/games/shared/format'
+import { countSets } from 'lib/games/shared/scoreAnalysis'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -24,6 +25,7 @@ import {
 import {
   Notices,
 } from 'lib/games/shared/ui/GameLayout'
+import { ScoreArea } from 'lib/games/shared/ui/ScoreArea'
 import {
   RosterLayout,
   ShowcaseCard,
@@ -42,6 +44,7 @@ import {
   useZzzImages,
   type ZzzImages,
 } from 'lib/games/zzz/data/images'
+import { SETS } from 'lib/games/zzz/data/sets'
 import {
   buildWEngineLevel,
   wEngineAtBuild,
@@ -291,7 +294,9 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
               substats: d.substats.map((s) => ({ label: s.stat, rolls: s.rolls, weight: discWeights[s.stat] ?? 0 })),
               farming: farmingLine(d, discWeights),
             })),
-            rolls: sumRolls(worn.flatMap((d) => d.substats.map((s) => ({ stat: s.stat, rolls: s.rolls }))), (stat) => stat, discWeights),
+            rolls: sumRolls(worn.flatMap((d) => d.substats.map((s) => ({ stat: s.stat, rolls: s.rolls, total: s.rolls }))), (stat) => stat, discWeights),
+            sets: countSets(worn, 4).map(({ id, count }) => ({ id, count, name: SETS[id]?.name ?? id, icon: images.sets[id] })),
+            support: isSupportAgent(agent),
             rollUnit: 'rolls',
             farmingNote: FARMING_NOTE,
             ...(agent
@@ -362,20 +367,18 @@ export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzI
               )}
 
               <StatList rows={zzzStatRows(display, agent)} />
-              {agent
-                ? (
-                  <ZzzScoring
-                    agent={agent}
-                    wEngine={wEngine}
-                    build={build}
-                    worn={worn}
-                    roster={roster}
-                    discs={discs}
-                    images={images}
-                    fallback={<CharacterBuildRating kind={ZZZ_CHARACTER_KIND} owner={build} worn={worn} />}
-                  />
-                )
-                : <CharacterBuildRating kind={ZZZ_CHARACTER_KIND} owner={build} worn={worn} />}
+              <ScoreArea>
+                <ZzzScoring
+                  agent={agent}
+                  wEngine={wEngine}
+                  build={build}
+                  worn={worn}
+                  roster={roster}
+                  discs={discs}
+                  images={images}
+                  fallback={<CharacterBuildRating kind={ZZZ_CHARACTER_KIND} owner={build} worn={worn} />}
+                />
+              </ScoreArea>
 
               {!inTeam && (
                 <>

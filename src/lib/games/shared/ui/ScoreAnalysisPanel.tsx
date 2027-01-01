@@ -11,7 +11,12 @@ import {
   type ScoreAnalysis,
   type Upgrade,
 } from 'lib/games/shared/scoreAnalysis'
+import {
+  KIND_NAMES,
+  type SupportScore,
+} from 'lib/games/shared/supportScore'
 import type { TeammateUpgrades } from 'lib/games/shared/teammateUpgrades'
+import { benchmarkTitle } from 'lib/games/shared/ui/BuildRating'
 import { GradeRuler } from 'lib/games/shared/ui/GradeRuler'
 import classes from 'lib/games/shared/ui/ScoreAnalysisPanel.module.css'
 import {
@@ -244,6 +249,11 @@ export function scoreNotes(analysis: ScoreAnalysis, statLabel: (stat: string) =>
   const { score, set, mains, idle, critOver, kind } = analysis
   const name = kind === 'support' ? 'support score' : 'DPS score'
   const notes: string[] = []
+  const { parts } = score as Partial<SupportScore>
+  if (parts && parts.length > 1) {
+    const named = parts.map(({ kind, ofBenchmark }) => `${KIND_NAMES[kind]} ${ofBenchmark.toFixed(1)}%`)
+    notes.push(`Of what the benchmark gives: ${named.join(', ')}. Each counts the same, and set effects are not in the score.`)
+  }
   if (analysis.value < score.builds.baseline.score) {
     notes.push(
       `The score is 0% because this gear, substats included, does less than the benchmark's sets and main stats do with no substats at all.`,
@@ -314,7 +324,7 @@ export function ScoreAnalysisPanel({ analysis, waiting, noWeapon, statLabel, slo
   return (
     <div className={classes.panel}>
       <div className={classes.section}>
-        <div className={classes.sectionTitle}>{support ? 'Support score calculations' : 'DPS benchmark calculations'}</div>
+        <div className={classes.sectionTitle}>{`${benchmarkTitle(analysis.score.measures)} Calculations`}</div>
         <GradeRuler score={analysis.score} value={analysis.value} support={support} />
       </div>
       {notes.length > 0 && (

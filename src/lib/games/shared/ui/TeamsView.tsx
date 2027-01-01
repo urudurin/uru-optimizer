@@ -15,6 +15,7 @@ import {
   teamsStore,
 } from 'lib/games/shared/savedTeams'
 import {
+  type ScoreView,
   type ScoringMode,
   scoringStore,
 } from 'lib/games/shared/scoringOverrides'
@@ -83,11 +84,17 @@ const GRID_ID = 'uru-team-grid'
 const COLUMNS = 2
 const ICON = 16
 
-// HSR's card controls list scoring types by number; here they are the character's own two setups
-const MODES: ScoringMode[] = ['default', 'custom']
-const slotScoringOf = (mode: ScoringMode): SlotScoring => ({
-  options: [{ value: '0', label: 'Default' }, { value: '1', label: 'Custom' }],
-  value: MODES.indexOf(mode) as ScoringType,
+// HSR's card controls list what a card can show by number; here the benchmark is one of the character's two setups
+type CardChoice = { label: string, view: ScoreView, mode?: ScoringMode }
+const CHOICES: CardChoice[] = [
+  { label: 'Default Benchmark', view: 'benchmark', mode: 'default' },
+  { label: 'Custom Benchmark', view: 'benchmark', mode: 'custom' },
+  { label: 'Substat Rolls', view: 'rolls' },
+  { label: 'None', view: 'none' },
+]
+const slotScoringOf = (view: ScoreView, mode: ScoringMode): SlotScoring => ({
+  options: CHOICES.map(({ label }, index) => ({ value: String(index), label })),
+  value: CHOICES.findIndex((choice) => choice.view === view && (choice.mode ?? mode) === mode) as ScoringType,
 })
 
 export type TeamMemberInfo = {
@@ -121,6 +128,7 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
   const teams = store((s) => s.teams)
   const working = store((s) => s.working)
   const modes = scoringStore(game)((s) => s.modes)
+  const views = scoringStore(game)((s) => s.views)
   const custom = scoringStore(game)((s) => s.overrides.byCharacter)
   const interactions = useSlotInteractions()
   const { activeAction: shooting, trigger: shoot } = useScreenshotAction(GRID_ID, GRID_SIZE, ScreenshotLayout.TILED)
@@ -238,8 +246,12 @@ export function TeamsView({ game, size, ids, saved, member, card, rosterOf, pick
               summaryControls={members.length > 0 && <TeamNameEditor key={active?.id} name={title} scale={DISPLAY_SCALE} onRename={rename} />}
               interactions={interactions}
               locked={busy}
-              scoringOf={(id) => slotScoringOf(modes[id] ?? 'default')}
-              onScoring={(id, mode) => scoringStore(game).getState().setMode(id, mode)}
+              scoringOf={(id) => slotScoringOf(views[id] ?? 'benchmark', modes[id] ?? 'default')}
+              onScoring={(id, { view, mode }) => {
+                const { setMode, setView } = scoringStore(game).getState()
+                if (mode) setMode(id, mode)
+                setView(id, view)
+              }}
               onReorder={(order) => setWorking({ ...working, slots: reordered(slots, order) })}
               onRemove={(index) => setSlot(index, null)}
             />
@@ -268,7 +280,7 @@ function TeamGrid({ slots, synced, card, summary, summaryControls, interactions,
   interactions: SlotInteractions,
   locked: boolean,
   scoringOf: (id: string) => SlotScoring,
-  onScoring: (id: string, mode: ScoringMode) => void,
+  onScoring: (id: string, choice: CardChoice) => void,
   onReorder: (order: number[]) => void,
   onRemove: (index: number) => void,
 }) {
@@ -318,7 +330,7 @@ function TeamGrid({ slots, synced, card, summary, summaryControls, interactions,
                   filled={id !== null}
                   interactions={interactions}
                   scoring={id ? scoringOf(id) : null}
-                  onScoringChange={(value) => id && onScoring(id, MODES[value] ?? 'default')}
+                  onScoringChange={(value) => id && onScoring(id, CHOICES[value] ?? CHOICES[0])}
                   onRemove={() => onRemove(index)}
                 />
               </DragCell>

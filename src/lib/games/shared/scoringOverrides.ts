@@ -19,6 +19,10 @@ import {
 
 export type ScoringMode = 'default' | 'custom'
 
+// What the card shows: the score, the substat rolls, or those without the gear's scores (shared/ui/scoreView.ts), kept in
+// <game>-score-view { [characterId]: ScoreView } and starting on the score, like HSR's scoringType
+export type ScoreView = 'benchmark' | 'rolls' | 'none'
+
 export type SavedScoringOverrides = {
   byCharacter: Record<string, Record<string, unknown>>,
   migrations?: string[],
@@ -26,6 +30,7 @@ export type SavedScoringOverrides = {
 
 const overridesKey = (game: string) => `${game}-scoring-overrides`
 const modesKey = (game: string) => `${game}-scoring-mode`
+const viewsKey = (game: string) => `${game}-score-view`
 
 function readObject(key: string): Record<string, unknown> {
   try {
@@ -50,6 +55,14 @@ export function readScoringModes(game: string): Record<string, ScoringMode> {
     if (mode === 'default' || mode === 'custom') modes[id] = mode
   }
   return modes
+}
+
+function readScoreViews(game: string): Record<string, ScoreView> {
+  const views: Record<string, ScoreView> = {}
+  for (const [id, view] of Object.entries(readObject(viewsKey(game)))) {
+    if (view === 'benchmark' || view === 'rolls' || view === 'none') views[id] = view
+  }
+  return views
 }
 
 // Until Nov 2026 Custom was the optimizer's own settings and a character with no choice scored Custom. Once per game,
@@ -109,6 +122,8 @@ type ScoringStore = {
   overrides: SavedScoringOverrides,
   modes: Record<string, ScoringMode>,
   setMode: (characterId: string, mode: ScoringMode) => void,
+  views: Record<string, ScoreView>,
+  setView: (characterId: string, view: ScoreView) => void,
   // Saves a character's Custom setup (undefined removes it: Custom is Default again)
   setOverride: (characterId: string, settings: Record<string, unknown> | undefined) => void,
   // Reads storage again, after a restored backup
@@ -132,6 +147,12 @@ export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>
         writeStorage(modesKey(game), JSON.stringify(modes))
         set({ modes })
       },
+      views: readScoreViews(game),
+      setView: (characterId, view) => {
+        const views = { ...get().views, [characterId]: view }
+        writeStorage(viewsKey(game), JSON.stringify(views))
+        set({ views })
+      },
       setOverride: (characterId, settings) => {
         const byCharacter = { ...get().overrides.byCharacter }
         if (settings) byCharacter[characterId] = settings
@@ -140,7 +161,7 @@ export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>
         writeStorage(overridesKey(game), JSON.stringify(overrides))
         set({ overrides })
       },
-      reload: () => set({ overrides: readScoringOverrides(game), modes: readScoringModes(game) }),
+      reload: () => set({ overrides: readScoringOverrides(game), modes: readScoringModes(game), views: readScoreViews(game) }),
     }))
     stores.set(game, store)
   }

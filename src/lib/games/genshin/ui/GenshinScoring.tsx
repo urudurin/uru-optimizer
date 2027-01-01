@@ -17,7 +17,6 @@ import {
   genshinScoringDefaults,
 } from 'lib/games/genshin/optimizer/damageSetup'
 import {
-  genshinBiggestFix,
   genshinCombatStats,
   genshinPageScore,
   genshinScoreAnalysis,
@@ -27,6 +26,7 @@ import {
   genshinArtifactWeights,
   genshinBuildScore,
 } from 'lib/games/genshin/stats/artifactScore'
+import { withStandardTeam } from 'lib/games/genshin/team/standardTeammates'
 import {
   type GenshinStatKey,
   statLabel,
@@ -43,6 +43,7 @@ import {
 import { fourPieceSetsOf } from 'lib/games/shared/teammateOverrides'
 import {
   CharacterScoringPanel,
+  scoringTeammates,
   useScoringSetup,
 } from 'lib/games/shared/ui/CharacterScoring'
 import { combatRole } from 'lib/games/shared/ui/CombatStats'
@@ -72,14 +73,6 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
   )
   const later = useScoresLater()
   const { parts, simulation } = genshinMetadata(character.id)
-  const fix = useMemoLater(
-    character.id,
-    () =>
-      hasTalentData(character.id) && worn.length >= 5 && character.weapon
-        ? genshinBiggestFix(character, worn, scoring.settings, { characters: roster, artifacts }, images)
-        : undefined,
-    [character, worn.map((artifact) => artifact.id).join(), JSON.stringify([scoring.settings, parts, simulation]), roster, artifacts, images],
-  )
   if (!hasTalentData(character.id) || worn.length < 5) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -103,7 +96,6 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       gearRating={ratedAsSupport(character.id, settings.onField) && page.value ? { score: gearScore, label: 'Artifact score' } : undefined}
       noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
       supportRating={page.value?.support}
-      fix={fix.waiting ? undefined : fix.value}
       combatStats={{
         role: combatRole({
           support: ratedAsSupport(character.id, settings.onField),
@@ -114,7 +106,20 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       }}
       scoring={scoring}
       slots={3}
-      teammates={settings.teammates.map((id) => ({ id, name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }))}
+      teammates={scoringTeammates(
+        settings,
+        genshinOverrideMembers(character.id, settings.teammates, {
+          ...withStandardTeam(settings, { characters: roster, artifacts }, character.id),
+          images,
+          setName: nameFromGoodKey,
+        }),
+        'C',
+        {
+          mate: (id) => ({ name: roster.find((c) => c.id === id)?.name ?? id, icon: iconOf(id) }),
+          weapon: (id) => ({ name: images.weaponInfo[id]?.name ?? nameFromGoodKey(id), icon: images.weapons[id] }),
+          set: (id) => ({ name: nameFromGoodKey(id), icon: images.artifacts[id]?.flower }),
+        },
+      )}
       defaultText={(simulation?.teammates.length ?? 0) > 0
         ? 'Default: the recommended team and rotation, with a standard build on each teammate (C0, level 90). Custom uses your own teammates.'
         : 'Default: the kit alone, no team.'}

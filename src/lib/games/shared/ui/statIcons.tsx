@@ -57,6 +57,22 @@ export function statIcon(kind: StatIconKind, size = 16): ReactNode {
   return ICONS[kind](size)
 }
 
+// By a substat's name, which the three games nearly share
+const SUBSTAT_ICONS: [RegExp, StatIconKind][] = [
+  [/^HP/i, 'hp'],
+  [/^ATK/i, 'atk'],
+  [/^DEF/i, 'def'],
+  [/^crit rate/i, 'critRate'],
+  [/^crit dmg/i, 'critDmg'],
+  [/^energy/i, 'energy'],
+  [/mastery/i, 'mastery'],
+  [/proficiency/i, 'proficiency'],
+  [/^PEN/i, 'pen'],
+  [/DMG/i, 'dmgBonus'],
+]
+
+export const substatIcon = (label: string, size = 16): ReactNode => statIconOr(SUBSTAT_ICONS.find(([name]) => name.test(label))?.[1], size)
+
 // Unused kinds fall back to a bolt, so a new stat never breaks a page
 export function statIconOr(kind: StatIconKind | undefined, size = 16): ReactNode {
   return kind ? statIcon(kind, size) : <IconBolt size={size} />

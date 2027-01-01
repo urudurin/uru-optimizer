@@ -19,7 +19,6 @@ import {
 } from 'lib/games/wuwa/echoStats'
 import { wuwaScoringDefaults } from 'lib/games/wuwa/optimizer/damageSetup'
 import {
-  wuwaBiggestFix,
   wuwaPageScore,
   wuwaScoreAnalysis,
 } from 'lib/games/wuwa/optimizer/scoreAnalysis'
@@ -139,11 +138,16 @@ describe('why a score is what it is', () => {
     // The swap it names gives the score it says
     const swapped = wuwaPageScore(aemeath, echoes('trailblazing-star', ['critDmg', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)
     expect(swapped.score!.percent).toBeCloseTo(over.mains[0].score, 1)
+  })
 
-    // The line under the score says the same in short
-    const fix = wuwaBiggestFix(aemeath, echoes('trailblazing-star', ['critRate', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], subs), settings, roster)!
-    expect(fix.waste).toMatch(/^Crit Rate reaches 1\d\d% in combat/)
-    expect(fix.change).toEqual({ label: over.mains[0].label, score: over.mains[0].score })
+  it('says what a support gives, which the card leaves to the analysis', () => {
+    const aemeath = resonator('aemeath', 'everbright-polestar')
+    const roster = { characters: [aemeath], echoes: [] }
+    const worn = echoes('trailblazing-star', ['critDmg', 'fusionDmg', 'fusionDmg', 'atkPct', 'atkPct'], ['critRate'])
+    const analysis = wuwaScoreAnalysis(aemeath, worn, wuwaScoringDefaults('aemeath'), roster)!
+    const parts = [{ kind: 'buff', names: [], ofBenchmark: 109.1 }, { kind: 'shield', names: [], ofBenchmark: 103.4 }]
+    const support = { ...analysis, kind: 'support' as const, score: { ...analysis.score, parts } }
+    expect(scoreNotes(support, label, () => '').join()).toContain('buffs 109.1%, shields 103.4%')
   })
 
   it('goes by the worn full set for the Energy Regen goal (Zhezhi, Aalto)', () => {
@@ -191,7 +195,7 @@ describe('why a score is what it is', () => {
     // The pieces' own section needs no weapon
     expect(missing).toContain('roll quality')
     const full = render(<ScoreAnalysisPanel {...names} analysis={analysis} />)
-    for (const part of ['DPS benchmark calculations', 'Substat upgrades', 'No change from', 'Main stat and set upgrades', 'Damage by type']) {
+    for (const part of ['DPS Benchmark Calculations', 'Substat upgrades', 'No change from', 'Main stat and set upgrades', 'Damage by type']) {
       expect(full).toContain(part)
     }
   })

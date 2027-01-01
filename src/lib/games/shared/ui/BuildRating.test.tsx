@@ -1,5 +1,6 @@
 import type { GearScore } from 'lib/games/shared/gearScore'
 import {
+  benchmarkTitle,
   BuildRating,
   DPS_SCORE_LABEL,
 } from 'lib/games/shared/ui/BuildRating'
@@ -28,15 +29,19 @@ describe('BuildRating without a weapon', () => {
   })
   it('leaves gear scores and armed characters alone', () => {
     expect(renderToStaticMarkup(<BuildRating score={gear} label='Echo score' noWeapon={noWeapon} />)).not.toContain('No weapon')
-    expect(renderToStaticMarkup(<BuildRating score={dps} label={DPS_SCORE_LABEL} />)).toContain('45.6%')
+    expect(renderToStaticMarkup(<BuildRating score={dps} label={DPS_SCORE_LABEL} />)).toContain('12.3%')
   })
 })
 
 describe('BuildRating', () => {
-  it('leads with the score and grade, with the share of the benchmark under it', () => {
+  it('shows the score, grade and name alone, as HSR does; the rest is on hover', () => {
     const html = renderToStaticMarkup(<BuildRating score={{ percent: 130.1, rating: 'WTF', ofBenchmark: 108.4 }} label={DPS_SCORE_LABEL} />)
     expect(html).toContain('130.1% · WTF')
-    expect(html.indexOf('130.1% · WTF')).toBeLessThan(html.indexOf('108.4% of the benchmark'))
+    expect(html).toContain('DPS Benchmark')
+    expect(html.match(/<div/g)).toHaveLength(3)
+    expect(html).toMatch(/title="[^"]*108\.4% of the benchmark/)
+    expect(['buffs', 'healing', 'shields', 'buffs and shields', undefined].map(benchmarkTitle))
+      .toEqual(['Buffer Benchmark', 'Heal Benchmark', 'Shield Benchmark', 'Support Benchmark', 'DPS Benchmark'])
   })
 })
 

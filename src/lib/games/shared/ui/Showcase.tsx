@@ -31,10 +31,17 @@ import {
   relicCardW,
 } from 'lib/constants/constantsUi'
 import {
+  type ScoreView,
+  scoringStore,
+} from 'lib/games/shared/scoringOverrides'
+import {
   readStorage,
   writeStorage,
 } from 'lib/games/shared/storage'
 import analysisClasses from 'lib/games/shared/ui/ScoreAnalysisPanel.module.css'
+import {
+  CardScoreViewContext,
+} from 'lib/games/shared/ui/scoreView'
 import classes from 'lib/games/shared/ui/Showcase.module.css'
 import { useTeamCard } from 'lib/games/shared/ui/teamCard'
 import { useScreenshotAction } from 'lib/hooks/useScreenshotAction'
@@ -44,8 +51,10 @@ import {
   createContext,
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -262,11 +271,18 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
   sidePanel?: boolean,
   // Remembers the side panel's colour choice for this character, e.g. 'genshin:Xiangling'
   colorKey?: string,
-  // The tabs under the card (with the side panel): gear scores and substat rolls
+  // The switch under the card (with the side panel) and what it shows
   breakdown?: ShowcaseBreakdown,
 }) {
   const [cardId] = useState(() => `uru-showcase-${++cardCounter}`)
   const inTeam = useTeamCard() !== null
+  // HSR's DPS Benchmark / Substat Rolls / None, per character (shared/ui/scoreView.ts)
+  const [game, characterId] = colorKey?.split(':') ?? ['genshin', '']
+  const scoring = scoringStore(game)
+  const view = scoring((s) => s.views[characterId]) ?? 'benchmark'
+  const [title, setTitle] = useState<{ colorKey?: string, text: string }>()
+  const onTitle = useCallback((text: string) => setTitle({ colorKey, text }), [colorKey])
+  const scoreView = useMemo(() => ({ view, breakdown, onTitle }), [view, breakdown, onTitle])
   const auto = useShowcaseColor(portrait, accent)
   const [choice, setChoice] = useState(() => readColorChoice(colorKey))
   const [choiceKey, setChoiceKey] = useState(colorKey)
@@ -284,66 +300,68 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
   const { activeAction: shooting, trigger: shoot } = useScreenshotAction(cardId)
 
   const card = (
-    <div
-      id={cardId}
-      className={classes.showcase}
-      data-wide-page
-      style={{
-        '--showcase-seed': seed,
-        '--showcase-bg': theme.cardBackgroundColor,
-        '--showcase-edge': theme.cardBorderColor,
-        'width': cardTotalW,
-        'height': parentH,
-        'gap': defaultGap,
-      } as CSSProperties}
-    >
-      {portrait && (
-        <div className={classes.blur} aria-hidden>
-          <img src={portrait} alt='' draggable={false} />
-        </div>
-      )}
-      {
-        /* HSR's left column (characterPreviewController.ts): the portrait shrinks to make room for the weapon in its own box
-          below, newLcHeight tall with newLcMargin between, so the weapon never covers the art */
-      }
-      <div className={classes.portraitColumn} style={{ width: parentW, height: parentH, gap: newLcMargin }}>
-        <div className={classes.portrait} style={{ height: weapon ? parentH - newLcHeight - newLcMargin : parentH }}>
-          {portrait
-            ? <img src={portrait} alt={name} style={{ objectFit: portraitFit }} draggable={false} />
-            : <div className={classes.portraitFallback}>{initials(name)}</div>}
-        </div>
-        {weapon && (
-          <div className={classes.weapon} style={{ height: newLcHeight }}>
-            {weapon.image && (
-              <div className={classes.weaponBlur} aria-hidden>
-                <img src={weapon.image} alt='' draggable={false} />
-              </div>
-            )}
-            {weapon.image && <img className={classes.weaponIcon} src={weapon.image} alt='' loading='lazy' draggable={false} />}
-            <div className={classes.weaponText}>
-              <Text size='md' fw={600} truncate>{weapon.name}</Text>
-              <Text size='sm' c='dimmed'>{weapon.meta}</Text>
-            </div>
+    <CardScoreViewContext value={scoreView}>
+      <div
+        id={cardId}
+        className={classes.showcase}
+        data-wide-page
+        style={{
+          '--showcase-seed': seed,
+          '--showcase-bg': theme.cardBackgroundColor,
+          '--showcase-edge': theme.cardBorderColor,
+          'width': cardTotalW,
+          'height': parentH,
+          'gap': defaultGap,
+        } as CSSProperties}
+      >
+        {portrait && (
+          <div className={classes.blur} aria-hidden>
+            <img src={portrait} alt='' draggable={false} />
           </div>
         )}
+        {
+          /* HSR's left column (characterPreviewController.ts): the portrait shrinks to make room for the weapon in its own box
+          below, newLcHeight tall with newLcMargin between, so the weapon never covers the art */
+        }
+        <div className={classes.portraitColumn} style={{ width: parentW, height: parentH, gap: newLcMargin }}>
+          <div className={classes.portrait} style={{ height: weapon ? parentH - newLcHeight - newLcMargin : parentH }}>
+            {portrait
+              ? <img src={portrait} alt={name} style={{ objectFit: portraitFit }} draggable={false} />
+              : <div className={classes.portraitFallback}>{initials(name)}</div>}
+          </div>
+          {weapon && (
+            <div className={classes.weapon} style={{ height: newLcHeight }}>
+              {weapon.image && (
+                <div className={classes.weaponBlur} aria-hidden>
+                  <img src={weapon.image} alt='' draggable={false} />
+                </div>
+              )}
+              {weapon.image && <img className={classes.weaponIcon} src={weapon.image} alt='' loading='lazy' draggable={false} />}
+              <div className={classes.weaponText}>
+                <Text size='md' fw={600} truncate>{weapon.name}</Text>
+                <Text size='sm' c='dimmed'>{weapon.meta}</Text>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className={classes.statsColumn} style={{ width: middleColumnWidth, height: parentH }}>
+          {heading && (heading.stars || heading.rank) && (
+            <header className={classes.heading}>
+              {heading.stars
+                ? Array.from({ length: heading.stars }, (_, i) => <img key={i} src={Assets.getStar()} alt='' />)
+                : <span className={classes.rank}>{`${heading.rank}-rank`}</span>}
+            </header>
+          )}
+          {info}
+        </div>
+        <div
+          className={classes.gear}
+          style={{ width: parentW, gridTemplateColumns: `repeat(2, ${relicCardW}px)`, gridAutoRows: relicCardH, gap: defaultGap }}
+        >
+          {gear}
+        </div>
       </div>
-      <div className={classes.statsColumn} style={{ width: middleColumnWidth, height: parentH }}>
-        {heading && (heading.stars || heading.rank) && (
-          <header className={classes.heading}>
-            {heading.stars
-              ? Array.from({ length: heading.stars }, (_, i) => <img key={i} src={Assets.getStar()} alt='' />)
-              : <span className={classes.rank}>{`${heading.rank}-rank`}</span>}
-          </header>
-        )}
-        {info}
-      </div>
-      <div
-        className={classes.gear}
-        style={{ width: parentW, gridTemplateColumns: `repeat(2, ${relicCardW}px)`, gridAutoRows: relicCardH, gap: defaultGap }}
-      >
-        {gear}
-      </div>
-    </div>
+    </CardScoreViewContext>
   )
 
   if (!sidePanel || inTeam) return card
@@ -385,13 +403,20 @@ export function ShowcaseCard({ name, accent, portrait, portraitFit = 'cover', we
           )}
         </Stack>
       </div>
-      {breakdown && <ShowcaseTabs breakdown={breakdown} />}
+      {breakdown && (
+        <ShowcaseTabs
+          breakdown={breakdown}
+          view={view}
+          benchmarkTitle={title && title.colorKey === colorKey ? title.text : breakdown.support ? 'Support Benchmark' : 'DPS Benchmark'}
+          onView={(next) => scoring.getState().setView(characterId, next)}
+        />
+      )}
     </div>
   )
 }
 
-// What the tabs under the card show, after HSR's DPS Benchmark / Substat Rolls / None tabs: each piece's score, and the
-// substat rolls of the whole build (rolls in the game's own unit) with how much the character wants each stat
+// What the switch under the card shows, after HSR's DPS Benchmark / Substat Rolls / None: the score's analysis, or each
+// piece's rolls. On the card: the score, or the worn sets and the whole build's substat rolls (shared/ui/ScoreArea.tsx)
 export type ShowcaseBreakdown = {
   pieces: {
     key: string,
@@ -403,16 +428,18 @@ export type ShowcaseBreakdown = {
     // What a better one takes: days in Genshin and ZZZ, echoes to level in WuWa
     farming?: { label: string, value: string },
   }[],
-  rolls: { stat: string, label: string, rolls: number, weight: number }[],
-  // e.g. 'rolls' (Genshin, ZZZ) or 'max rolls' (WuWa, whose substats roll once)
-  rollUnit: string,
-  // The DPS Benchmark tab (shared/ui/ScoreAnalysisPanel.tsx), the first one; pieces: HSR's rarity section to put in it
+  // rolls: counted in highest rolls; total: how many there are
+  rolls: { stat: string, label: string, rolls: number, total: number, weight: number }[],
+  sets: { id: string, name: string, icon?: string, count: number }[],
+  // Usually a support, for the switch's label until their score is worked out
+  support?: boolean,
+  // 'max rolls' in WuWa, whose substats roll once
+  rollUnit: 'rolls' | 'max rolls',
+  // The score's analysis (shared/ui/ScoreAnalysisPanel.tsx); pieces: HSR's rarity section to put in it
   benchmark?: (pieces: ReactNode) => ReactNode,
   // What the pieces' farming lines mean and assume
   farmingNote?: string,
 }
-
-type BreakdownTab = 'benchmark' | 'scores' | 'rolls' | 'none'
 
 // Each piece's rolls and what they count for, after HSR's relic rarity cards (EstimatedTbpRelicsDisplay.tsx)
 // most: the most rolls one substat can have
@@ -463,65 +490,28 @@ function PieceRarity({ pieces, most, farmingNote }: { pieces: ShowcaseBreakdown[
   )
 }
 
-function ShowcaseTabs({ breakdown }: { breakdown: ShowcaseBreakdown }) {
-  const [tab, setTab] = useState<BreakdownTab>(breakdown.benchmark ? 'benchmark' : 'scores')
-  const rolls = [...breakdown.rolls].filter((r) => r.rolls > 0).sort((a, b) => b.weight - a.weight || b.rolls - a.rolls)
-  const most = Math.max(1, ...rolls.map((r) => r.rolls))
-  const useful = rolls.reduce((sum, r) => sum + r.rolls * r.weight, 0)
-  const total = rolls.reduce((sum, r) => sum + r.rolls, 0)
-  const scored = breakdown.pieces.flatMap((p) => (p.score ? [p.score.percent] : []))
+function ShowcaseTabs({ breakdown, view, benchmarkTitle, onView }: {
+  breakdown: ShowcaseBreakdown,
+  view: ScoreView,
+  benchmarkTitle: string,
+  onView: (view: ScoreView) => void,
+}) {
+  const pieces = <PieceRarity pieces={breakdown.pieces} most={breakdown.rollUnit === 'max rolls' ? 1 : 6} farmingNote={breakdown.farmingNote} />
   return (
     <div className={classes.tabs}>
       <SegmentedControl
-        w={breakdown.benchmark ? 560 : 420}
-        value={tab}
-        onChange={(value) => setTab(value as BreakdownTab)}
+        w={500}
+        aria-label='What the card shows'
+        value={view}
+        onChange={(value) => onView(value as ScoreView)}
         data={[
-          ...(breakdown.benchmark ? [{ value: 'benchmark', label: 'DPS Benchmark' }] : []),
-          { value: 'scores', label: 'Gear scores' },
-          { value: 'rolls', label: 'Substat rolls' },
+          { value: 'benchmark', label: benchmarkTitle },
+          { value: 'rolls', label: 'Substat Rolls' },
           { value: 'none', label: 'None' },
         ]}
       />
-      {tab === 'benchmark' && breakdown.benchmark?.(
-        <PieceRarity pieces={breakdown.pieces} most={breakdown.rollUnit === 'max rolls' ? 1 : 6} farmingNote={breakdown.farmingNote} />,
-      )}
-      {tab === 'scores' && (
-        <div className={classes.tabPanel}>
-          {breakdown.pieces.map((piece) => (
-            <div key={piece.key} className={classes.breakdownRow}>
-              <span>{piece.label}</span>
-              <div className={classes.bar}>
-                <div style={{ width: `${Math.min(100, piece.score?.percent ?? 0)}%` }} />
-              </div>
-              <span className={classes.breakdownValue}>{piece.score ? `${piece.score.percent.toFixed(1)} (${piece.score.rating})` : '-'}</span>
-            </div>
-          ))}
-          {scored.length > 0 && (
-            <Text size='xs' c='dimmed'>
-              {`Average ${(scored.reduce((a, b) => a + b, 0) / scored.length).toFixed(1)}% of a perfect piece for this character, each grade 5%.`}
-            </Text>
-          )}
-        </div>
-      )}
-      {tab === 'rolls' && (
-        <div className={classes.tabPanel}>
-          {rolls.map((roll) => (
-            <div key={roll.stat} className={classes.breakdownRow} data-unwanted={roll.weight <= 0 || undefined}>
-              <span>{roll.label}</span>
-              <div className={classes.bar}>
-                <div style={{ width: `${(roll.rolls / most) * 100}%` }} />
-              </div>
-              <span className={classes.breakdownValue}>{`${roll.rolls.toFixed(roll.rolls % 1 ? 1 : 0)} · weight ${roll.weight}`}</span>
-            </div>
-          ))}
-          <Text size='xs' c='dimmed'>
-            {`${total.toFixed(total % 1 ? 1 : 0)} ${breakdown.rollUnit} in all, ${
-              useful.toFixed(1)
-            } of them weighted toward stats this character wants (faded stats count for nothing).`}
-          </Text>
-        </div>
-      )}
+      {view === 'benchmark' && (breakdown.benchmark?.(pieces) ?? pieces)}
+      {view === 'rolls' && pieces}
     </div>
   )
 }
@@ -542,13 +532,16 @@ export function StatList({ rows }: { rows: StatListRow[] }) {
   )
 }
 
-// Substat rolls added up per stat over the gear, for the Substat rolls tab
+// Substat rolls added up per stat over the gear, wanted stats without one too. rolls: in highest rolls; total: how many
 export function sumRolls(
-  substats: { stat: string, rolls: number }[],
+  substats: { stat: string, rolls: number, total: number }[],
   label: (stat: string) => string,
   weights: Record<string, number>,
 ): ShowcaseBreakdown['rolls'] {
-  const totals = new Map<string, number>()
-  for (const sub of substats) totals.set(sub.stat, (totals.get(sub.stat) ?? 0) + sub.rolls)
-  return [...totals].map(([stat, rolls]) => ({ stat, label: label(stat), rolls: Math.round(rolls * 10) / 10, weight: weights[stat] ?? 0 }))
+  const sums = new Map(Object.keys(weights).filter((stat) => weights[stat] > 0).map((stat) => [stat, { rolls: 0, total: 0 }]))
+  for (const { stat, rolls, total } of substats) {
+    const sum = sums.get(stat) ?? { rolls: 0, total: 0 }
+    sums.set(stat, { rolls: sum.rolls + rolls, total: sum.total + total })
+  }
+  return [...sums].map(([stat, { rolls, total }]) => ({ stat, label: label(stat), rolls: Math.round(rolls * 10) / 10, total, weight: weights[stat] ?? 0 }))
 }
