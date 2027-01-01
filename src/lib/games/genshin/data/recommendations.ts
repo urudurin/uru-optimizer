@@ -630,6 +630,10 @@ export const OFF_FIELD = new Set(
 // for another reason. Only names their role on the card. Our own reading, unverified (Jan 1 2027)
 export const SUB_DPS = new Set('Xiangling Xingqiu Beidou Yelan Rosaria Kaeya Lisa Mona Nahida TravelerElectro'.split(' '))
 
+// Main or sub DPS by who they're paired with: a sub DPS next to another main DPS (metadata.ts isSubDps). Odette, the user's
+// correction (Jan 1 2027)
+export const SUB_DPS_BY_TEAM = new Set(['Odette'])
+
 // Damage dealers who are there for their own damage: next to a better set of theirs, a team 4-piece from their list is no
 // reason to judge them in it (optimizer/analysis.ts wornTeamSet). Everyone else who lists one may wear it for the team.
 // Our own reading, unverified (Dec 31 2026)

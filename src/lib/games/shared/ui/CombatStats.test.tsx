@@ -2,6 +2,7 @@ import {
   isSubDps,
   usuallyOnField,
 } from 'lib/games/genshin/data/metadata'
+import { genshinScoringDefaults } from 'lib/games/genshin/optimizer/damageSetup'
 import type { SupportScore } from 'lib/games/shared/supportScore'
 import {
   combatRole,
@@ -66,6 +67,16 @@ describe('Combat Stats', () => {
     expect(isSubDps('Furina', true)).toBe(false)
     // Raiden is either (the user)
     expect(isSubDps('RaidenShogun', false)).toBe(true)
+  })
+
+  it('Genshin: Odette is a sub DPS next to a main DPS (the user), and the main DPS without one', () => {
+    const odette = (...teammates: string[]) => isSubDps('Odette', true, teammates)
+    for (const main of ['Sandrone', 'Vesna', 'Anastasya', 'TravelerCryo']) expect(odette(main, 'YaeMiko', 'Qiqi'), main).toBe(true)
+    expect(odette('YaeMiko', 'Mitya', 'Qiqi')).toBe(false)
+    expect(odette()).toBe(false)
+    // Her recommended team has Sandrone
+    expect(odette(...genshinScoringDefaults('Odette').teammates)).toBe(true)
+    expect(isSubDps('Sandrone', true, ['Odette', 'YaeMiko', 'Qiqi'])).toBe(false)
   })
 
   it('WuWa: the sub DPS are those with roles who are not rated as supports, but for Danjin (the user)', () => {

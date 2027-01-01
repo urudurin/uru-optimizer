@@ -12,6 +12,7 @@ import {
   OFF_FIELD,
   RECOMMENDATIONS_REVIEWED,
   SUB_DPS,
+  SUB_DPS_BY_TEAM,
 } from 'lib/games/genshin/data/recommendations'
 import {
   isSupport,
@@ -122,7 +123,12 @@ export const ratedAsSupport = (characterId: string, onField: boolean) =>
   isSupport(characterId) || (!onField && GENSHIN_RECOMMENDATIONS[characterId]?.offField?.support !== undefined)
 
 // Whether their own damage comes next to a main DPS's (the user's correction on Furina, Jan 1 2027): their role on the card (shared/ui/CombatStats.tsx)
-export const isSubDps = (characterId: string, onField: boolean) => !onField || SUB_DPS.has(characterId)
+// Some are one only next to a teammate who is a main DPS (SUB_DPS_BY_TEAM)
+export const isSubDps = (characterId: string, onField: boolean, teammates: string[] = []) =>
+  !onField || SUB_DPS.has(characterId) || (SUB_DPS_BY_TEAM.has(characterId) && teammates.some(usuallyMainDps))
+
+const usuallyMainDps = (characterId: string) =>
+  !isSupport(characterId) && usuallyOnField(characterId) && !SUB_DPS.has(characterId) && !SUB_DPS_BY_TEAM.has(characterId)
 
 // The teammates' elements for a build that needs some of them. Raiden's Hyperbloom one needs a rotation that has the reaction too:
 // her Burst against an Elemental Mastery build would score far too high. No rotation: not known, so the team decides

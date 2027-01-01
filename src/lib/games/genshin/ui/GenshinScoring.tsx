@@ -100,7 +100,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
         role: combatRole({
           support: ratedAsSupport(character.id, settings.onField),
           supportScore: page.value?.support,
-          subDps: isSubDps(character.id, settings.onField),
+          subDps: isSubDps(character.id, settings.onField, settings.teammates),
         }),
         ...genshinCombatStats(character, worn, setup),
       }}
