@@ -110,8 +110,8 @@ function analysisInput(
     critRateStat: 'critRate',
   }
 
-  const support = genshinSupportScore(character, worn)
-  const supportInput = support && genshinSupportInput(character, worn)
+  const support = genshinSupportScore(character, worn, settings)
+  const supportInput = support && genshinSupportInput(character, worn, settings)
   if (support && supportInput) {
     const metadata = genshinMetadata(character.id)
     return {

@@ -22,7 +22,8 @@ export type StatRow = { key: keyof FinalStats, label: string, suffix?: string, o
 
 export const STAT_ROWS: StatRow[] = [
   { key: 'hp', label: 'HP' },
-  { key: 'atk', label: 'ATK' },
+  // Armorer agents' has Laceration DMG instead
+  { key: 'atk', label: 'ATK', notFor: ['Armorer'] },
   { key: 'def', label: 'DEF' },
   { key: 'impact', label: 'Impact' },
   { key: 'critRate', label: 'CRIT Rate', suffix: '%' },
@@ -38,7 +39,7 @@ export const STAT_ROWS: StatRow[] = [
 ]
 
 // The rows an agent's stat screen has. In game, Sheer Force and Adrenaline take the place of PEN Ratio and Energy Regen for
-// Rupture agents (the user's Yixuan, Oct 25 2026); nobody checked an Armorer's screen yet
+// Rupture agents (the user's Yixuan, Oct 25 2026); Armorer agents have no ATK or Energy Regen (the user's Sunbringer and Claret, Dec 31 2026)
 export function statRowsFor(specialty: Specialty): StatRow[] {
   return STAT_ROWS.filter((row) => (!row.only || row.only.includes(specialty)) && !row.notFor?.includes(specialty))
 }

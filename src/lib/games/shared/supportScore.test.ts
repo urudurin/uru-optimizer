@@ -2,6 +2,7 @@ import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
 import { isSupport as isGenshinSupport } from 'lib/games/genshin/data/statPriorities'
 import { SUPPORT_AMOUNTS as GENSHIN_AMOUNTS } from 'lib/games/genshin/data/supportAmounts'
 import { averageRoll } from 'lib/games/genshin/goodKeys'
+import { genshinScoringDefaults } from 'lib/games/genshin/optimizer/damageSetup'
 import { genshinSupportScore } from 'lib/games/genshin/optimizer/supportScore'
 import {
   type Artifact,
@@ -173,6 +174,21 @@ describe('Genshin support scores', () => {
     expect(genshinSupportScore(barbara, artifacts(hp, 'hpPct'))).toMatchObject({ measures: 'healing' })
     expect(genshinSupportScore(barbara, artifacts(hp, 'hpPct'))!.percent)
       .toBeGreaterThan(genshinSupportScore(barbara, artifacts(em, 'elementalMastery'))!.percent)
+  })
+
+  it('rates Danica as a support off the field only: ATK over CRIT, and about 220% Energy Recharge', () => {
+    const danica: GenshinCharacter = {
+      ...character('Danica', 'Electro'),
+      weapon: { id: 'TorrentsOfSpring', name: 'Torrents of Spring', rarity: 5, level: 90, refinement: 1 },
+    }
+    const atk = artifacts(['hp', 'atk', 'atkPct', 'atkPct', 'atkPct'], 'critDmg')
+    const crit = artifacts(['hp', 'atk', 'atkPct', 'atkPct', 'critRate'], 'critDmg')
+    const score = genshinSupportScore(danica, atk)!
+    expect(score).toMatchObject({ measures: 'buffs', energy: { need: 220 } })
+    expect(score.percent).toBeGreaterThan(genshinSupportScore(danica, crit)!.percent)
+    const defaults = genshinScoringDefaults('Danica')
+    expect(genshinSupportScore(danica, atk, { ...defaults, teammates: ['Fischl'] })!.energy).toMatchObject({ need: 220 })
+    expect(genshinSupportScore(danica, atk, { ...defaults, onField: true })).toBeUndefined()
   })
 
   it('has no score when nothing a support gives grows with their stats', () => {

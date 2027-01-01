@@ -151,9 +151,8 @@ export type DamageSetup = {
   // What skill hits scale on: ATK, Sheer Force for Rupture agents (Sheer damage, which ignores DEF), or DEF for Armorer
   // agents (Sharp damage, with Laceration instead of CRIT)
   scaling?: 'atk' | 'sheer' | 'sharp',
-  // Sharp damage: Laceration DMG in percent (150 to start), and CRIT Rate per point of CRIT DMG (Claret's Core Skill)
+  // Sharp damage: Laceration DMG in percent (150 to start)
   lacerationDmg?: number,
-  critRateFromCritDmg?: number,
   // Sheer or Sharp DMG Bonus in percent: a multiplier of its own on Sheer (Rupture) or Sharp (Armorer) skill hits (GO's
   // sheer_mult_ / sharp_mult_)
   sheerDmg?: number,
@@ -365,7 +364,7 @@ function skillDamage(
   // Rupture agents' skill hits are Sheer damage: Sheer Force instead of ATK, and no DEF multiplier
   if (setup.scaling === 'sheer') return stats.sheerForce * hits * crit * (1 + ((setup.sheerDmg ?? 0) + sheerDmg) / 100)
   if (setup.scaling === 'sharp') {
-    const critRate = Math.max(0, stats.critRate + (setup.critRateFromCritDmg ?? 0) * stats.critDmg) / 100
+    const critRate = Math.max(0, stats.critRate) / 100
     const laceration = (setup.lacerationDmg ?? 150) / 100
     return stats.def * def * hits * (1 + Math.min(critRate, 1) * laceration) * (1 + Math.max(critRate - 1, 0) * laceration)
       * (1 + (setup.sharpDmg ?? 0) / 100)

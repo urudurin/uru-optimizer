@@ -191,6 +191,24 @@ describe('ZZZ game data from Enka', () => {
     expect(stats.def).toBeCloseTo((MIYABI.base.def + 446) * 1.48, 6)
   })
 
+  it('adds CRIT Rate from CRIT DMG for Sunbringer and Claret only, as their stat screens do', () => {
+    const own = (id: string) => agentFromEnka(id, { ...MIYABI_ENTRY, ProfessionType: 'Armorer' }, 'Someone')
+    const screen = (id: string, critDmg: number) =>
+      toDisplayStats(
+        computeStats({
+          agent: { ...own(id), base: { ...own(id).base, critRate: 85, critDmg }, coreEffects: { 6: [] } },
+          wEngineRefinement: 1,
+          coreSkillLevel: 6,
+          discs: [],
+          conditions: statScreenConditions(),
+        }).stats,
+      ).critRate
+    // The user's Sunbringer: 85% and 131.6% CRIT DMG show as 131.1%
+    expect(screen('1601', 131.6)).toBe(131.1)
+    expect(screen('1611', 98)).toBe(119.3)
+    expect(screen('9999', 131.6)).toBe(85)
+  })
+
   it('reads an Armorer\'s Laceration DMG and what fills in for Energy', () => {
     const own = (props: Record<string, number>, ProfessionType: string) =>
       agentFromEnka('9999', { ...MIYABI_ENTRY, ProfessionType, BaseProps: { ...MIYABI_ENTRY.BaseProps, ...props } }, 'Someone')

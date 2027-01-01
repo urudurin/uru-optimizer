@@ -95,7 +95,8 @@ export function toDisplayStats(stats: FinalStats): FinalStats {
     impact: roundDown(stats.impact),
     anomalyMastery: roundDown(stats.anomalyMastery),
     anomalyProficiency: roundDown(stats.anomalyProficiency),
-    critRate: roundDown(stats.critRate, 1),
+    // To the nearest: everything that adds CRIT Rate has one decimal but Sunbringer's conversion, and the game shows her 131.06% as 131.1%
+    critRate: Math.round(stats.critRate * 10) / 10,
     critDmg: roundDown(stats.critDmg, 1),
     penRatio: roundDown(stats.penRatio, 1),
     pen: roundDown(stats.pen),
@@ -232,6 +233,7 @@ export function finalizeStats(agent: AgentData, wEngine: WEngineData | undefined
     ? Math.floor(atk * agent.sheerForce.fromAtk) + Math.floor(hp * agent.sheerForce.fromHp) + totals[I.SHEER_FORCE_FLAT]
     : 0
 
+  const critDmg = base.critDmg + totals[I.CRIT_DMG]
   return {
     hp,
     atk,
@@ -240,8 +242,8 @@ export function finalizeStats(agent: AgentData, wEngine: WEngineData | undefined
     impact: base.impact * (1 + totals[I.IMPACT] / 100) + totals[I.IMPACT_FLAT],
     anomalyMastery: base.anomalyMastery * (1 + totals[I.ANOMALY_MASTERY] / 100) + totals[I.ANOMALY_MASTERY_FLAT],
     anomalyProficiency: base.anomalyProficiency + totals[I.ANOMALY_PROFICIENCY],
-    critRate: base.critRate + totals[I.CRIT_RATE],
-    critDmg: base.critDmg + totals[I.CRIT_DMG],
+    critRate: base.critRate + totals[I.CRIT_RATE] + (agent.critRateFromCritDmg ?? 0) * critDmg,
+    critDmg,
     penRatio: base.penRatio + totals[I.PEN_RATIO],
     pen: totals[I.PEN],
     energyRegen: base.energyRegen * (1 + totals[I.ENERGY_REGEN] / 100),

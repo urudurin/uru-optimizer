@@ -48,7 +48,16 @@ describe('gear score weights are fixed per character, like Fribbels\'', () => {
     expect(bareWeights('Anastasya')).toEqual({ critRate: 1, critDmg: 1, atkPct: 0.8, atk: 0.32, energyRecharge: 0.5, elementalMastery: 0.9 })
     expect(bareWeights('Sandrone').elementalMastery).toBe(0.6)
     for (const id of ['Illuga', 'Vodyanitsa']) expect(bareWeights(id).critRate, id).toBeUndefined()
-    expect(bareWeights('Danica')).toMatchObject({ critRate: 0.5, critDmg: 0.5, energyRecharge: 1 })
+  })
+
+  it('Genshin: Danica wants ATK and Energy Recharge as a support, CRIT on the field, and CRIT Rate for Favonius', () => {
+    const favonius = { id: 'FavoniusGreatsword', name: 'Favonius Greatsword', rarity: 4, level: 90, refinement: 1 }
+    expect(bareWeights('Danica')).toEqual({ atkPct: 1, atk: 0.4, energyRecharge: 1 })
+    expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual({ atkPct: 1, atk: 0.4, energyRecharge: 1, critRate: 1 })
+    scoringStore('genshin').setState({ modes: { Danica: 'custom' }, overrides: { byCharacter: { Danica: { onField: true } } } })
+    expect(bareWeights('Danica')).toMatchObject({ critRate: 1, critDmg: 1 })
+    expect(genshinArtifactWeights(genshin('Danica', { weapon: favonius }))).toEqual(bareWeights('Danica'))
+    scoringStore('genshin').setState({ modes: {}, overrides: { byCharacter: {} } })
   })
 
   it('ZZZ: only Miyabi among Anomaly agents wants CRIT, and PEN does nothing for Rupture', () => {

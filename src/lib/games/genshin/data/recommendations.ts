@@ -1,3 +1,7 @@
+import {
+  type StatPriority,
+  support,
+} from 'lib/games/genshin/data/statPriorities'
 import type { MainStatSlot } from 'lib/games/genshin/optimizer/artifactOptimizer'
 import type { GenshinStatKey } from 'lib/games/genshin/types'
 import type { SimulationTeammate } from 'lib/games/shared/characterMetadata'
@@ -26,6 +30,9 @@ export type GenshinRecommendation = {
     substats?: GenshinStatKey[],
     label?: string,
     usual?: boolean,
+    // A support off the field: rated by what they give the team, with these substat weights, and ranked by sortOption in
+    // the optimizer
+    support?: { priority: StatPriority, sortOption: string },
   },
   // Sets left out of either list when a teammate already wears them (their effect counts once)
   unlessInTeam?: string[],
@@ -186,14 +193,18 @@ const FIRST: Record<string, GenshinRecommendation> = {
 
   // Electro
   Danica: {
-    reviewed: '2026-12-29',
+    reviewed: '2026-12-31',
     // Sets by role: the user's ranking (Dec 29 2026)
     parts: { sands: ['atkPct'], goblet: ['atkPct', 'elementalMastery'], circlet: CRIT },
     sets: [['DisenchantmentInDeepShadow']],
+    // ATK% circlet, CRIT only for Favonius: the user's advice (Dec 31 2026). She wants 4,000 ATK, where what her Burst gives
+    // the team stops growing
     offField: {
+      label: 'Support (off field)',
       sets: [['TenacityOfTheMillelith'], ['HeartOfTheFurnace']],
-      parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct', ...CRIT] },
+      parts: { sands: ['atkPct', 'energyRecharge'], goblet: ['atkPct'], circlet: ['atkPct'] },
       usual: true,
+      support: { priority: support('atk', { er: 1 }), sortOption: 'stat:atk' },
     },
     unlessInTeam: ['HeartOfTheFurnace'],
   },

@@ -2,8 +2,10 @@ import { moonsignLevel } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import { energyRechargeNeed } from 'lib/games/genshin/damage/energy'
 import stats from 'lib/games/genshin/data/generated/stats.json'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import { isSupport } from 'lib/games/genshin/data/statPriorities'
+import {
+  genshinMetadata,
+  ratedAsSupport,
+} from 'lib/games/genshin/data/metadata'
 import { SUPPORT_AMOUNTS } from 'lib/games/genshin/data/supportAmounts'
 import {
   averageRoll,
@@ -14,7 +16,10 @@ import {
   GENSHIN_SCORE_PARAMS,
   genshinBenchmarkVariants,
 } from 'lib/games/genshin/optimizer/analysis'
-import { genshinScoringDefaults } from 'lib/games/genshin/optimizer/damageSetup'
+import {
+  type GenshinDamageSettings,
+  genshinScoringDefaults,
+} from 'lib/games/genshin/optimizer/damageSetup'
 import {
   computeGenshinStats,
   prepareCharacter,
@@ -98,19 +103,28 @@ function supportParts(giver: GenshinCharacter, ownStats: Stats): SupportPart<Sta
   ]
 }
 
-export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[]): SupportScore | undefined {
-  const input = genshinSupportInput(character, worn)
+// The setup that says what energy they need and whether they're off the field
+type SupportSettings = Pick<GenshinDamageSettings, 'rotation' | 'teammates' | 'onField'>
+
+// settings: the Characters page's without it
+export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[], settings?: SupportSettings): SupportScore | undefined {
+  const input = genshinSupportInput(character, worn, settings)
   return input && supportScore(input)
 }
 
 // What the score is worked out from, undefined for anyone but a support with full gear
-export function genshinSupportInput(character: GenshinCharacter, worn: Artifact[]): SupportScoreInput<Artifact, Stats> | undefined {
-  if (!isSupport(character.id) || worn.length < 5) return undefined
-  const { rotation, teammates, onField } = currentScoringSettings(
+export function genshinSupportInput(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  settings?: SupportSettings,
+): SupportScoreInput<Artifact, Stats> | undefined {
+  if (worn.length < 5) return undefined
+  const { rotation, teammates, onField } = settings ?? currentScoringSettings(
     'genshin',
     character.id,
     genshinScoringDefaults(character.id, character.constellation),
   )
+  if (!ratedAsSupport(character.id, onField)) return undefined
   const need = energyRechargeNeed(character.id, rotation, teammates, onField)
   const statsWith = (artifacts: Artifact[], extra: Record<string, number>): Stats => computeGenshinStats(character, artifacts, extra).stats
   return {

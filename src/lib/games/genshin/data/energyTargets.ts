@@ -12,6 +12,8 @@ export type EnergyTarget = {
   note: string,
   // The part of the damage that needs the Burst, for Bursts without a damage line of their own (our estimate)
   share?: number,
+  // Only as an off-field support, and the same with any team; our estimate on the field
+  offFieldOnly?: boolean,
 }
 
 const target = (low: number, high: number, need: number, note: string, share?: number): EnergyTarget => ({
@@ -49,6 +51,8 @@ export const ENERGY_TARGETS: Record<string, EnergyTarget> = {
   Lisa: target(100, 160, 145, '2 Electro'),
   Lauma: target(140, 175, 160, '2 Dendro, without Nefer'),
   Nahida: target(100, 120, 110, 'Hyperbloom, on the field'),
+  // The user's own number (Dec 31 2026)
+  Danica: { ...target(220, 230, 220, 'as a support, off the field'), offFieldOnly: true },
   // Our estimate fits what their guides ask for with a Burst every rotation
   Shenhe: { need: 195, note: 'our estimate, checked against KQM\'s guide' },
   Iansan: { need: 160, note: 'our estimate, checked against KQM\'s guide' },

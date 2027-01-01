@@ -34,10 +34,12 @@ import {
   MAIN_STAT_OPTIONS,
   MAIN_STAT_SLOTS,
 } from 'lib/games/genshin/data/mainStatOptions'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import { genshinImports } from 'lib/games/genshin/data/metadata'
+import {
+  genshinImports,
+  genshinMetadata,
+  ratedAsSupport,
+} from 'lib/games/genshin/data/metadata'
 import { genshinSampleData } from 'lib/games/genshin/data/sampleData'
-import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import {
   GenshinTeamCards,
   teamSummary,
@@ -596,8 +598,8 @@ function useGenshinOptimizerView({ character, data, settings, update: updateSett
   const pickedWeights = build ? genshinArtifactWeights(character) : {}
   // Supports are rated by what they give the team, or their gear
   const pickedScore = later(`picked ${character.id}`, () => ({
-    support: build && result ? genshinSupportScore(character, build.artifacts) : undefined,
-    dps: build && result && !isSupport(character.id)
+    support: build && result ? genshinSupportScore(character, build.artifacts, settings) : undefined,
+    dps: build && result && !ratedAsSupport(character.id, settings.onField)
       ? genshinDamageScore(
         character,
         build.artifacts,

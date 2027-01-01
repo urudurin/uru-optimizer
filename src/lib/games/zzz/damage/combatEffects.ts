@@ -90,9 +90,8 @@ export type ZzzCombatEffect = {
   stats?: (context: ZzzCombatContext) => Pick<StatEffect, 'stat' | 'value' | 'fromStat'>[],
   kinds?: (context: ZzzCombatContext) => KindBonus,
   skills?: (context: ZzzCombatContext) => Record<string, number>,
-  // Sharp damage (Armorer agents): Laceration DMG in percent, and CRIT Rate per point of CRIT DMG
+  // Sharp damage (Armorer agents): Laceration DMG in percent
   laceration?: (context: ZzzCombatContext) => number,
-  critRateFromCritDmg?: number,
   // Aftershock hits only: CRIT DMG as a fraction of the agent's CRIT DMG, and DEF ignore in percent
   aftershockCritDmg?: (context: ZzzCombatContext) => number,
   aftershockDefIgnore?: number,
@@ -2191,8 +2190,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1601': [
     {
       id: 'sunbringer-core-crit-from-crit-dmg',
-      label: 'Core Skill: CRIT Rate +0.35% per 1% CRIT DMG (her Sharp damage uses CRIT Rate and Laceration, not CRIT DMG)',
-      critRateFromCritDmg: 0.35,
+      label: 'Core Skill: CRIT Rate +0.35% per 1% CRIT DMG (already in her CRIT Rate; her Sharp damage uses it with Laceration, not CRIT DMG)',
       confidence: 'sourced',
     },
     {
@@ -2656,8 +2654,7 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   '1611': [
     {
       id: 'claret-core-crit-from-crit-dmg',
-      label: 'Core Skill: CRIT Rate +0.35% per 1% CRIT DMG (her Sharp damage uses CRIT Rate and Laceration, not CRIT DMG)',
-      critRateFromCritDmg: 0.35,
+      label: 'Core Skill: CRIT Rate +0.35% per 1% CRIT DMG (already in her CRIT Rate; her Sharp damage uses it with Laceration, not CRIT DMG)',
       confidence: 'sourced',
     },
     {
@@ -2711,9 +2708,8 @@ export type ZzzResolvedCombat = {
   statEffects: StatEffect[],
   kindBonus: KindBonus,
   skillBonus: Record<string, number>,
-  // Sharp damage: extra Laceration DMG and CRIT Rate per point of CRIT DMG
+  // Sharp damage: extra Laceration DMG
   lacerationBonus: number,
-  critRateFromCritDmg: number,
   // Aftershock hits only: CRIT DMG as a fraction of CRIT DMG, DEF ignore in percent
   aftershockCritDmg: number,
   aftershockDefIgnore: number,
@@ -2839,7 +2835,6 @@ export function resolveZzzCombat(
     kindBonus: {},
     skillBonus: {},
     lacerationBonus: 0,
-    critRateFromCritDmg: 0,
     aftershockCritDmg: 0,
     aftershockDefIgnore: 0,
     anomalyBonus: {},
@@ -2914,7 +2909,6 @@ export function resolveZzzCombat(
       resolved.kindBonus[kind] = (resolved.kindBonus[kind] ?? 0) + value
     }
     resolved.lacerationBonus += effect.laceration?.(context) ?? 0
-    resolved.critRateFromCritDmg += effect.critRateFromCritDmg ?? 0
     resolved.aftershockCritDmg += effect.aftershockCritDmg?.(context) ?? 0
     resolved.aftershockDefIgnore += effect.aftershockDefIgnore ?? 0
     addAnomalyBonuses(resolved.anomalyBonus, effect.anomalies?.(context) ?? {})

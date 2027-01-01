@@ -40,7 +40,7 @@ const hpCrit = (extra: Partial<StatPriority> = {}): StatPriority => ({ scaling: 
 const defCrit = (extra: Partial<StatPriority> = {}): StatPriority => ({ scaling: 'def', crit: true, confidence: 'sourced', ...extra })
 const checked = (extra: Partial<StatPriority> = {}): StatPriority => atkCrit({ confidence: 'checked', ...extra })
 // Supports whose buffs, heals or shields don't crit
-const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
+export const support = (scaling: ScalingStat, extra: Partial<StatPriority> = {}): StatPriority => ({ scaling, crit: false, confidence: 'sourced', ...extra })
 
 export const STAT_PRIORITIES: Record<string, StatPriority> = {
   // HP scalers
@@ -126,7 +126,8 @@ export const STAT_PRIORITIES: Record<string, StatPriority> = {
 
   // Dec 29 2026, from their talent text (every hit scales on ATK; Danica's shield and team ATK too)
   Anastasya: atkCrit({ er: 0.5, em: 0.9, main: 0.8 }),
-  Danica: atkCrit({ er: 1, em: 0.2, main: 0.9, critWeight: 0.5 }),
+  // On the field; her support weights are in recommendations.ts (offField.support)
+  Danica: atkCrit({ er: 1, em: 0.2, main: 0.9 }),
 
   // Dec 29 2026, from their talent text: Mitya's Stellar-Conduct hits, passive and team buff scale on EM and crit; Nicole's,
   // Valeriy's and Prune's team buffs grow with their ATK and don't crit; Jahoda heals from ATK

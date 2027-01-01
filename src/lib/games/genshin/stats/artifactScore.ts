@@ -1,4 +1,9 @@
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import {
+  genshinMetadata,
+  ratedAsSupport,
+  usuallyOnField,
+} from 'lib/games/genshin/data/metadata'
+import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { weightsFromPriority } from 'lib/games/genshin/data/statPriorities'
 import { maxRoll } from 'lib/games/genshin/goodKeys'
 import {
@@ -8,6 +13,7 @@ import {
   type GenshinCharacter,
   type GenshinStatKey,
 } from 'lib/games/genshin/types'
+import { currentScoringSettings } from 'lib/games/shared/buildWeights'
 import {
   gearPotential,
   type GearScore,
@@ -30,9 +36,20 @@ import { withWeightOverrides } from 'lib/games/shared/scoreWeights'
 // 4 substats, then 5 upgrades by +20; a substat is never the main stat
 export const ARTIFACT_RULES: PieceRules = { substats: 4, upgrades: 5, substatCanMatchMain: false }
 
-// The table's weights, before the user's own (the Scoring weights modal resets to these)
+// On the field in the Characters page's setup
+const onFieldNow = (characterId: string) => currentScoringSettings('genshin', characterId, { onField: usuallyOnField(characterId) }).onField
+
+// Whether the Characters page rates them as a support now
+export const isSupportNow = (character: GenshinCharacter) => ratedAsSupport(character.id, onFieldNow(character.id))
+
+// The table's weights, before the user's own (the Scoring weights modal resets to these). Fixed per character, but for
+// those who are a support only off the field (recommendations.ts offField.support), who have weights for each, and need
+// CRIT Rate as a support with a Favonius weapon, whose energy comes from CRIT Hits
 export function defaultArtifactWeights(character: GenshinCharacter): Record<string, number> {
-  return { ...genshinMetadata(character.id).stats }
+  if (!GENSHIN_RECOMMENDATIONS[character.id]?.offField?.support) return { ...genshinMetadata(character.id).stats }
+  const onField = onFieldNow(character.id)
+  const { stats } = genshinMetadata(character.id, 0, { onField, teamSets: [] })
+  return !onField && character.weapon?.id.startsWith('Favonius') ? { ...stats, critRate: 1 } : { ...stats }
 }
 
 export function genshinArtifactWeights(character: GenshinCharacter): Record<string, number> {

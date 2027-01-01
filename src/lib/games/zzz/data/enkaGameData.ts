@@ -69,6 +69,9 @@ const SECONDARY_STATS: Record<number, { stat: ZzzStatsValues, scale: number }> =
 const BASE_ATK = 12101
 const BASE_DEF = 13101
 
+// Sunbringer's and Claret's Core Skill, not in the store. Their stat screens count it (the user's screenshots, Dec 31 2026)
+const CRIT_RATE_FROM_CRIT_DMG: Record<string, number> = { '1601': 0.35, '1611': 0.35 }
+
 const HP_SHEER_FORCE: Record<string, number> = { '1471': 0.1, '1441': 0.1, '1051': 0.1, '1531': 0.1 }
 
 export function agentFromEnka(id: string, entry: AvatarEntry, name: string): AgentData {
@@ -87,6 +90,7 @@ export function agentFromEnka(id: string, entry: AvatarEntry, name: string): Age
     // (genshin-optimizer's core_hpSheerForce), none known for the rest
     ...(specialty === 'Rupture' ? { sheerForce: { fromAtk: 0.3, fromHp: HP_SHEER_FORCE[id] ?? 0 } } : {}),
     ...(laceration ? { lacerationDmg: laceration / 100 } : {}),
+    ...(CRIT_RATE_FROM_CRIT_DMG[id] ? { critRateFromCritDmg: CRIT_RATE_FROM_CRIT_DMG[id] } : {}),
     ...(refill ? { autoRefill: refill / 100 } : {}),
     coreEffects: corePercentEffects(entry),
   }

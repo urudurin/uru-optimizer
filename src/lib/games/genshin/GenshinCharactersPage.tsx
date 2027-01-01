@@ -11,7 +11,6 @@ import {
   loadedGenshinImages,
   useGenshinImages,
 } from 'lib/games/genshin/data/images'
-import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import { SUBSTAT_STATS } from 'lib/games/genshin/goodKeys'
 import { maxRoll } from 'lib/games/genshin/goodKeys'
@@ -24,6 +23,7 @@ import {
   defaultArtifactWeights,
   genshinArtifactWeights,
   genshinBuildScore,
+  isSupportNow,
   scoreArtifact,
 } from 'lib/games/genshin/stats/artifactScore'
 import { computeGenshinStats } from 'lib/games/genshin/stats/computeStats'
@@ -54,6 +54,7 @@ import {
   usePriority,
 } from 'lib/games/shared/characterPriority'
 import { formatNumber } from 'lib/games/shared/format'
+import { scoringStore } from 'lib/games/shared/scoringOverrides'
 import {
   CharacterBuildRating,
   type CharacterKind,
@@ -146,7 +147,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   buildScoreLabel: 'Artifact score',
   weaponNoun: 'weapon',
   hasWeapon: (character) => character.weapon !== undefined,
-  isSupport: (character) => isSupport(character.id),
+  isSupport: isSupportNow,
   supportScore: genshinSupportScore,
   scoring: (character) => ({
     stats: SUBSTAT_STATS.map((stat) => ({ value: stat, label: statLabel(stat) })),
@@ -168,6 +169,8 @@ export function SavedCharacter({ character, images }: { character: GenshinCharac
   const characters = useGenshinStore((s) => s.characters)
   // Re-render when the scoring weights or the DPS score's setup change
   useBuildWeightsVersion('genshin')
+  scoringStore('genshin')((s) => s.modes)
+  scoringStore('genshin')((s) => s.overrides)
 
   const artifactById = useMemo(() => new Map(artifacts.map((a) => [a.id, a])), [artifacts])
   const worn = GENSHIN_CHARACTER_KIND.wornBy(character, artifactById)

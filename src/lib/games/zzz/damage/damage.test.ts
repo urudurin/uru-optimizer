@@ -143,9 +143,8 @@ describe('ZZZ damage', () => {
     expect(rotationDamage({ ...at60, critDmg: 300 }, setup)).toBeCloseTo(rotationDamage(at60, setup), 6)
     // CRIT Rate above 100% adds a second Laceration multiplier: 130% -> 2.5 x 1.45
     expect(rotationDamage({ ...at60, critRate: 130 }, setup)).toBeCloseTo(2000 * bonus * def * 2.5 * 1.45, 6)
-    // Claret's conversion and Laceration bonus: 60% + 0.35 x 100% CRIT DMG = 95% CRIT Rate, 175% Laceration
-    const claret = { ...setup, critRateFromCritDmg: 0.35, lacerationDmg: 175 }
-    expect(rotationDamage({ ...at60, critDmg: 100 }, claret)).toBeCloseTo(2000 * bonus * def * (1 + 0.95 * 1.75), 6)
+    // Claret's Laceration bonus, at 95% CRIT Rate: 175%
+    expect(rotationDamage({ ...at60, critRate: 95 }, { ...setup, lacerationDmg: 175 })).toBeCloseTo(2000 * bonus * def * (1 + 0.95 * 1.75), 6)
   })
 
   it('works out Rupture agents\' Sheer damage from Sheer Force, without the DEF multiplier', () => {
@@ -456,9 +455,8 @@ describe('ZZZ damage', () => {
     expect(m6.hitScale.UltimateThisWishShallReshapeTheWorld).toBeCloseTo(1 + 0.6 * 1.35 * 1.8, 9)
     expect(m6.hitScale.Maim).toBeCloseTo(m2.hitScale.Maim, 9)
     expect(resolveZzzCombat(SUNBRINGER, 0, { 'sunbringer-emberburst': false }).hitScale).toEqual({})
-    // Laceration +25% (Additional Ability), CRIT Rate from CRIT DMG like Claret
+    // Laceration +25% (Additional Ability)
     expect(m0.lacerationBonus).toBe(25)
-    expect(m0.critRateFromCritDmg).toBe(0.35)
   })
 
   it('Phoenix: Abloom lines and Sear\'s anomaly CRIT from Anomaly Mastery above 155', () => {

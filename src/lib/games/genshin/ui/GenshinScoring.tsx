@@ -5,8 +5,10 @@ import {
   RotationCard,
 } from 'lib/games/genshin/damage/DamageCards'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import { isSupport } from 'lib/games/genshin/data/statPriorities'
+import {
+  genshinMetadata,
+  ratedAsSupport,
+} from 'lib/games/genshin/data/metadata'
 import { GenshinTeamCards } from 'lib/games/genshin/GenshinTeamCards'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import {
@@ -81,7 +83,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
   const fourPieceSet = fourPieceSetsOf(worn.map((a) => a.setId))[0]
   const page = later(character.id, () => ({
     ...genshinPageScore(character, worn, settings, { characters: roster, artifacts }),
-    support: genshinSupportScore(character, worn),
+    support: genshinSupportScore(character, worn, settings),
   }))
   const { setup } = page.now
   const score = page.value?.score
@@ -95,7 +97,7 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
       name={character.name}
       score={score}
       waiting={page.waiting}
-      gearRating={isSupport(character.id) && page.value ? { score: gearScore, label: 'Artifact score' } : undefined}
+      gearRating={ratedAsSupport(character.id, settings.onField) && page.value ? { score: gearScore, label: 'Artifact score' } : undefined}
       noWeapon={character.weapon ? undefined : { weapon: 'weapon', gear: gearScore, gearLabel: 'Artifact score' }}
       supportRating={page.value?.support}
       fix={fix.waiting ? undefined : fix.value}

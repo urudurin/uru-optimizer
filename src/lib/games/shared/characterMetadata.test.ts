@@ -78,8 +78,10 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
 
   it('gives the same weights and defaults as the tables it came from (step 1 changes nothing)', () => {
     for (const id of genshinIds) {
-      expect(genshinMetadata(id).stats).toEqual(genshinWeights(genshinPriority(id)))
-      expect(genshinMetadata(id).sortOption).toBe(hasTalentData(id) ? 'damage' : 'avg:atk')
+      // The tables are for the field: Danica is a support with her own weights and default rank off it
+      const metadata = GENSHIN_RECOMMENDATIONS[id]?.offField?.support ? genshinMetadata(id, 0, { onField: true, teamSets: [] }) : genshinMetadata(id)
+      expect(metadata.stats).toEqual(genshinWeights(genshinPriority(id)))
+      expect(metadata.sortOption).toBe(hasTalentData(id) ? 'damage' : 'avg:atk')
     }
     for (const id of wuwaIds) {
       expect(wuwaMetadata(id).stats).toEqual(wuwaWeights(wuwaPriority(id)))
@@ -160,6 +162,8 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
     expect(role('Danica', true).sets).toEqual([['DisenchantmentInDeepShadow']])
     expect(role('Danica', false).sets).toEqual([['TenacityOfTheMillelith'], ['HeartOfTheFurnace']])
     expect(role('Danica', false, 'HeartOfTheFurnace').sets).toEqual([['TenacityOfTheMillelith']])
+    expect(role('Danica', false).parts.circlet).toEqual(['atkPct'])
+    expect(role('Danica', true).parts.circlet).toEqual(['critRate', 'critDmg'])
     // Hyperbloom Raiden: full Elemental Mastery, and the benchmark's substats follow
     expect(role('RaidenShogun', false).parts.goblet).toEqual(['elementalMastery'])
     expect(role('RaidenShogun', false).substats).toContain('elementalMastery')
@@ -213,7 +217,8 @@ describe('character metadata (after HSR ScoringMetadata)', () => {
   it('recommends a build for every Genshin character with talent data, on stats they want', () => {
     const problems: string[] = []
     const wanted = (id: string, main: GenshinStatKey) => {
-      const weights = genshinMetadata(id).stats
+      // The entry itself is the on-field build
+      const weights = genshinMetadata(id, 0, { onField: true, teamSets: [] }).stats
       return main.endsWith('Dmg') && main !== 'critDmg' || main === 'healingBonus' || (weights[main] ?? 0) > 0
         || (GENSHIN_RECOMMENDATIONS[id].substats ?? []).includes(main)
     }

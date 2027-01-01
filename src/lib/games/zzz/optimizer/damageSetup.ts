@@ -270,7 +270,6 @@ export function zzzDamageSetup(
           lacerationDmg: (agent.lacerationDmg ?? 150) + kit.lacerationBonus + teamResult.lacerationDmg,
           ...(kit.defIgnoreFromStat ? { defIgnoreFromStat: kit.defIgnoreFromStat } : {}),
           flatHp: rotationFlatHp(agent.id, lines, kit.flatHp),
-          critRateFromCritDmg: kit.critRateFromCritDmg,
           sheerDmg: kit.sheerDmg + teamResult.sheerDmg,
           sharpDmg: kit.sharpDmg + teamResult.sharpDmg,
           ...rotationAnomaly(agent.id, agent.element, lines, teamElements, anomalyBonus),

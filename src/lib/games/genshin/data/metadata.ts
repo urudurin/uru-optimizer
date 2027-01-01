@@ -13,6 +13,7 @@ import {
   RECOMMENDATIONS_REVIEWED,
 } from 'lib/games/genshin/data/recommendations'
 import {
+  isSupport,
   STAT_PRIORITIES,
   STAT_REVIEWED,
   statPriority,
@@ -114,6 +115,10 @@ export function genshinMetadata(characterId: string, constellation = 0, role?: G
 // Whether a character starts on the field: most do, a few are usually played off it
 export const usuallyOnField = (characterId: string) => !OFF_FIELD.has(characterId) && !GENSHIN_RECOMMENDATIONS[characterId]?.offField?.usual
 
+// Rated by what they give the team instead of their own damage: supports, and those who are one off the field
+export const ratedAsSupport = (characterId: string, onField: boolean) =>
+  isSupport(characterId) || (!onField && GENSHIN_RECOMMENDATIONS[characterId]?.offField?.support !== undefined)
+
 function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadata {
   const recommended = GENSHIN_RECOMMENDATIONS[metadata.characterId]
   const simulation = metadata.simulation
@@ -128,10 +133,16 @@ function withRole(metadata: GenshinMetadata, role?: GenshinRole): GenshinMetadat
   const sub = { sets: free(offField.sets), parts: offField.parts ?? recommended.parts }
   const active = onField ? main : sub
   // A role's own substats, most wanted first, also stand in for the character's weights
-  const substats = onField ? recommended.substats : offField.substats
+  const support = onField ? undefined : offField.support
+  const supportWeights = support && weightsFromPriority(support.priority)
+  const substats = supportWeights ? Object.keys(supportWeights) : onField ? recommended.substats : offField.substats
   return {
     ...metadata,
-    ...(substats ? { stats: Object.fromEntries(substats.map((stat, i) => [stat, 1 - i / 10])) } : {}),
+    ...(supportWeights
+      ? { stats: supportWeights, sortOption: support.sortOption }
+      : substats
+      ? { stats: Object.fromEntries(substats.map((stat, i) => [stat, 1 - i / 10])) }
+      : {}),
     parts: active.parts,
     simulation: {
       ...simulation,

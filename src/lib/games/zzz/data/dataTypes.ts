@@ -53,6 +53,8 @@ export type AgentData = {
   sheerForce?: { fromAtk: number, fromHp: number },
   // Armorer agents only: Laceration DMG in percent, before any bonus
   lacerationDmg?: number,
+  // Sunbringer and Claret: CRIT Rate per point of CRIT DMG (Core Skill), on the stat screen too
+  critRateFromCritDmg?: number,
   // Rupture and Armorer agents have no Energy: the Adrenaline or Sharpness they gain per second
   autoRefill?: number,
   // Core Skill effects by Core Skill level (0 = not enhanced, 1 = A ... 6 = F)
