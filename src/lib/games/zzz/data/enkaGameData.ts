@@ -2,6 +2,7 @@ import { enkaStoreLoader } from 'lib/games/shared/enka'
 import {
   agentBaseStats,
   type AvatarEntry,
+  corePercentEffects,
   MAX_AGENT_LEVEL,
   registerAvatar,
 } from 'lib/games/zzz/data/agentLevels'
@@ -78,7 +79,7 @@ export function agentFromEnka(id: string, entry: AvatarEntry, name: string): Age
     // Rupture agents' Sheer Force from HP is a Core Passive, not in the store: 0.1 per HP for Banyue, Manato and Yidhari
     // (genshin-optimizer's core_hpSheerForce), none known for the rest
     ...(specialty === 'Rupture' ? { sheerForce: { fromAtk: 0.3, fromHp: HP_SHEER_FORCE[id] ?? 0 } } : {}),
-    coreEffects: Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((level) => [level, []])),
+    coreEffects: corePercentEffects(entry),
   }
 }
 

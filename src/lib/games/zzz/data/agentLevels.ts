@@ -1,8 +1,10 @@
 import type {
   AgentBaseStats,
   AgentData,
+  StatEffect,
 } from 'lib/games/zzz/data/dataTypes'
 import type { ImportedBuild } from 'lib/games/zzz/importer/zzzBuildsExportParser'
+import { ZzzStats } from 'lib/games/zzz/types'
 
 // Agents at their real level and Core Skill. AGENTS has everyone at level 60 with Core Skill F; Enka's store entries
 // (data/enkaGameData.ts registers them) have the base stats for every level, promotion and Core Skill level.
@@ -51,6 +53,23 @@ export function agentBaseStats(entry: AvatarEntry, level = MAX_AGENT_LEVEL, core
   }
 }
 
+// Core Skill bonuses that are a percentage, by Core Skill level: HP for Zhao, Manato and Robin (18%), ATK for Sunna (21%).
+// Everyone else's are flat and part of the base stats above. The HP is rounded down by itself: only then does the user's
+// Robin come out at the 26,018 HP of their stat screen (Dec 31 2026)
+export function corePercentEffects(entry: AvatarEntry, level = MAX_AGENT_LEVEL, promotion = promotionOf(level)): Record<number, StatEffect[]> {
+  const hp = agentBaseStats(entry, level, 0, promotion).hp
+  return Object.fromEntries(CORE_SKILL_NAMES.map((name, core) => {
+    const props = entry.CoreEnhancementProps?.[core] ?? {}
+    const effect = (stat: StatEffect['stat'], value: number): StatEffect => ({ stat, value, source: `Core Skill ${name}`, confidence: 'sourced' })
+    return [core, [
+      // Hundredths of a percent
+      ...(props['11102'] ? [effect(ZzzStats.HP, Math.floor(hp * props['11102'] / 10000))] : []),
+      ...(props['12102'] ? [effect(ZzzStats.ATK_P, props['12102'] / 100)] : []),
+      ...(props['13102'] ? [effect(ZzzStats.DEF_P, props['13102'] / 100)] : []),
+    ]]
+  }))
+}
+
 const AVATARS = new Map<string, AvatarEntry>()
 
 export function registerAvatar(id: string, entry: AvatarEntry) {
@@ -79,5 +98,7 @@ export function agentAtBuild(agent: AgentData, build: LevelledBuild | undefined)
   for (const key of Object.keys(base) as (keyof AgentBaseStats)[]) {
     if (real[key] !== top[key]) base[key] = agent.base[key] === top[key] ? real[key] : agent.base[key] + real[key] - top[key]
   }
-  return { ...agent, level, base }
+  // The HP of a percentage depends on the level
+  const percent = corePercentEffects(entry, level, promotionOf(level, build.promotion))
+  return { ...agent, level, base, ...(percent[MAX_CORE_SKILL].length > 0 ? { coreEffects: percent } : {}) }
 }

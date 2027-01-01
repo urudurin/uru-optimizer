@@ -10,7 +10,15 @@ import {
   wEngineFromEnka,
 } from 'lib/games/zzz/data/enkaGameData'
 import { HAILSTORM_SHRINE } from 'lib/games/zzz/data/wEngines'
-import { ZzzStats } from 'lib/games/zzz/types'
+import {
+  computeStats,
+  statScreenConditions,
+  toDisplayStats,
+} from 'lib/games/zzz/stats/computeStats'
+import {
+  type Disc,
+  ZzzStats,
+} from 'lib/games/zzz/types'
 import {
   describe,
   expect,
@@ -72,6 +80,68 @@ describe('agents at their own level and Core Skill', () => {
     expect(real.level).toBe(50)
     expect(real.base.hp).toBeCloseTo(6413.9662, 4)
     expect(real.base).toMatchObject({ atk: 708, anomalyProficiency: 178, critDmg: 50 })
+  })
+})
+
+// Robin's entry, trimmed the same way: the first agent found whose Core Skill raises HP by a percentage
+const ROBIN_ENTRY = {
+  ProfessionType: 'Defense',
+  ElementTypes: ['Ether'],
+  BaseProps: { 11101: 704, 12101: 108, 12201: 90, 13101: 57, 20101: 500, 21101: 5000, 30501: 120, 31201: 95, 31401: 96 },
+  GrowthProps: { 11101: 955238, 12101: 63517, 13101: 76993 },
+  PromotionProps: [0, 1, 2, 3, 4, 5].map((n) => ({ 11101: 483 * n, 12101: [0, 39, 77, 116, 154, 193][n], 13101: 39 * n })),
+  CoreEnhancementProps: [0, 600, 600, 1200, 1200, 1800, 1800].map((hp, n) => ({ 11102: hp, 12101: 25 * Math.floor(n / 2) })),
+}
+
+describe('Core Skills that raise a stat by a percentage', () => {
+  const disc = (slot: number, setId: string, stat: Disc['main']['stat'], value: number, substats: [Disc['main']['stat'], number][]) =>
+    ({
+      id: `${slot}`,
+      slot,
+      setId,
+      setName: setId,
+      rarity: 'S',
+      level: 15,
+      main: { stat, value },
+      substats: substats.map(([s, rolls]) => ({ stat: s, rolls })),
+    }) as Disc
+
+  it('gives the HP and ATK of Robin\'s stat screen', () => {
+    const { HP, HP_P, ATK, DEF } = ZzzStats
+    const discs = [
+      disc(1, 'yunkui-tales', HP, 2200, [[HP_P, 3]]),
+      disc(2, 'bunny-in-wonderland', ATK, 316, [[HP_P, 4], [HP, 2]]),
+      disc(3, 'bunny-in-wonderland', DEF, 184, [[HP_P, 3], [HP, 1]]),
+      disc(4, 'yunkui-tales', HP_P, 30, [[HP, 2]]),
+      disc(5, 'bunny-in-wonderland', HP_P, 30, [[HP, 3], [ATK, 2]]),
+      disc(6, 'bunny-in-wonderland', HP_P, 30, [[HP, 3], [ATK, 2]]),
+    ]
+    const hpAt = (coreSkillLevel: number) =>
+      toDisplayStats(
+        computeStats({
+          agent: agentFromEnka('1661', ROBIN_ENTRY, 'Robin'),
+          wEngineRefinement: 1,
+          coreSkillLevel,
+          discs,
+          conditions: statScreenConditions(),
+        }).stats,
+      ).hp
+    expect(hpAt(6)).toBe(26018)
+    // What it was without the Core Skill's 18%
+    expect(hpAt(0)).toBe(24443)
+  })
+
+  it('works the HP out at the build\'s level', () => {
+    const robin = agentFromEnka('1661', ROBIN_ENTRY, 'Robin')
+    registerAvatar('1661', ROBIN_ENTRY)
+    // (704 + 95.5238 x 49 + 1932) x 12% = 877.9999
+    expect(agentAtBuild(robin, { level: 50, coreSkillLevel: 3 }).coreEffects[3]).toMatchObject([{ stat: 'HP', value: 877 }])
+  })
+
+  it('reads ATK in percent and leaves agents with flat bonuses alone', () => {
+    const sunna = { ...ROBIN_ENTRY, CoreEnhancementProps: [0, 700, 700, 1400, 1400, 2100, 2100].map((atk) => ({ 12102: atk })) }
+    expect(agentFromEnka('1491', sunna, 'Sunna').coreEffects[6]).toMatchObject([{ stat: 'ATK%', value: 21 }])
+    expect(agentFromEnka('1091', MIYABI_ENTRY, 'Miyabi').coreEffects[6]).toEqual([])
   })
 })
 
