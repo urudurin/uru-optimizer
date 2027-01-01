@@ -88,8 +88,8 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   const saved = store((s) => s.overrides.byCharacter[characterId])
   const optimizerSaved = optimizerSettingsStore(`${game}-optimizer-settings`)((s) => s.saved.byCharacter[characterId])
   const custom = mergeSettings(customDefaults(defaults), saved)
-  // On the Teams page: with the other members as they are saved, on whichever setup is picked
-  const team = useTeamCard()?.teammates
+  // On the Team Showcase tab: with the other members as they were synced, on whichever setup is picked
+  const team = useTeamCard()?.synced
   const own = mode === 'default' ? defaults : custom
   const { setMode, setOverride } = store.getState()
   const edit = (change: Partial<T>) => {
@@ -100,7 +100,7 @@ export function useScoringSetup<T extends ScoringFields>(game: string, character
   return {
     mode,
     setMode: (next) => setMode(characterId, next),
-    settings: team ? { ...customDefaults(own), teammates: team, teammateOverrides: {} } : own,
+    settings: team ? { ...customDefaults(own), teammates: team.teammates, teammateOverrides: team.overrides } : own,
     custom,
     customSaved: saved !== undefined,
     edit,
@@ -243,8 +243,8 @@ export function CharacterScoringPanel({ name, score, waiting, gearRating, suppor
         </Group>
       )}
       <Text size='xs' c='dimmed' ta='center'>
-        {teamCard?.teammates
-          ? 'Scored with this team, on their saved gear.'
+        {teamCard?.synced
+          ? 'Scored with this team.'
           : mode === 'default'
           ? defaultText
           : 'Custom: your own scoring setup for this character.'}

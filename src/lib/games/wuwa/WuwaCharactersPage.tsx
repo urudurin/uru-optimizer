@@ -175,7 +175,7 @@ export const WUWA_CHARACTER_KIND: CharacterKind<CharacterState, Echo> = {
   equip: (character, pieces) => useWuwaStore.getState().equip(character, pieces),
 }
 
-// Also a member's card on the Teams page (shared/ui/teamCard.ts)
+// Also a member's card on the Team Showcase tab (shared/ui/teamCard.ts)
 export function SavedResonator({ character, images }: { character: CharacterState, images: WuwaImages }) {
   const echoes = useWuwaStore((s) => s.echoes)
   const portrait = useResonatorPortrait(character.charId)

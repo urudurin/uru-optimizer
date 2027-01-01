@@ -2,14 +2,14 @@ import { TeamsView } from 'lib/games/shared/ui/TeamsView'
 import { AGENTS } from 'lib/games/zzz/data/agents'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { useZzzImages } from 'lib/games/zzz/data/images'
-import { zzzScoringDefaults } from 'lib/games/zzz/optimizer/damageSetup'
 import { zzzRoster } from 'lib/games/zzz/state/roster'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
 import { ZzzAgentSelect } from 'lib/games/zzz/ui/pickers'
+import { zzzOverrideMembers } from 'lib/games/zzz/ui/teammateOverrideMembers'
 import { SavedAgent } from 'lib/games/zzz/ZzzCharactersPage'
 import { useMemo } from 'react'
 
-// ZZZ's Teams page (shared/ui/TeamsView.tsx), after HSR's Team Showcase: three-agent squads, each agent on their first saved
+// ZZZ's Team Showcase tab (shared/ui/TeamsView.tsx), after HSR's: three-agent squads, each agent on their first saved
 // build, the one squad buffs use
 export function ZzzTeamsPage() {
   const builds = useZzzStore((s) => s.builds)
@@ -27,7 +27,6 @@ export function ZzzTeamsPage() {
       size={3}
       ids={ids}
       saved={builds.map((b) => b.agentId)}
-      characterPage='Agents'
       member={(id) => ({ name: byAgent.get(id)?.name ?? id, icon: images.agents[id]?.circle, art: images.agents[id]?.portrait })}
       card={(id) => {
         const build = byAgent.get(id)
@@ -40,7 +39,7 @@ export function ZzzTeamsPage() {
             />
           )
       }}
-      teammatesOf={(id) => zzzScoringDefaults(id).teammates}
+      rosterOf={(id) => zzzOverrideMembers('', [id], [...byAgent.values()], useZzzStore.getState().discs)[0]?.roster}
       picker={({ value, onChange, onClose }) => <ZzzAgentSelect images={images} value={value} onChange={onChange} onClose={onClose} />}
     />
   )

@@ -1,4 +1,4 @@
-/* The Teams page, after HSR's Team Showcase (lib/tabs/tabTeamShowcase): most of its styles are used as they are */
+/* The Team Showcase tab, after HSR's Team Showcase (lib/tabs/tabTeamShowcase): most of its styles are used as they are */
 
 .columns {
   display: flex;
@@ -14,9 +14,11 @@
   justify-content: center;
   gap: 36px;
   padding: 60px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
-  background: var(--layer-2);
   color: rgba(255, 255, 255, 0.92);
+  /* Solid: the text is white, and screenshots keep see-through parts */
+  background: var(--layer-inset);
 }
 
 .summaryName {
@@ -60,14 +62,10 @@
   font-size: 48px;
 }
 
-.summaryNote {
-  font-size: 22px;
-  color: var(--text-muted);
-}
 
 .emptyCard {
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 6px;
-  background: var(--layer-2);
 }
 
 .galleryArt {

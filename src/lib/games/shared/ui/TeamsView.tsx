@@ -3,18 +3,8 @@ import {
   useDraggable,
   useDroppable,
 } from '@dnd-kit/core'
-import {
-  Button,
-  Stack,
-  Switch,
-} from '@mantine/core'
-import {
-  IconBookmarkPlus,
-  IconCamera,
-  IconDownload,
-  IconTrash,
-  IconUsersGroup,
-} from '@tabler/icons-react'
+import { Button } from '@mantine/core'
+import { IconBookmarkPlus } from '@tabler/icons-react'
 import {
   cardBorderRadius,
   cardTotalW,
@@ -22,7 +12,6 @@ import {
 } from 'lib/constants/constantsUi'
 import {
   type SavedTeamEntry,
-  scoreWithTeam,
   teamsStore,
 } from 'lib/games/shared/savedTeams'
 import {
@@ -30,16 +19,18 @@ import {
   scoringStore,
 } from 'lib/games/shared/scoringOverrides'
 import {
-  emptySlots,
+  NO_SET,
+  type TeammateOverrides,
+  type TeammateRoster,
+} from 'lib/games/shared/teammateOverrides'
+import {
   membersOf,
   reordered,
-  sameMembers,
+  sameSlots,
   slotsOf,
   type TeamSlots,
   withSlot,
 } from 'lib/games/shared/teamSlots'
-import { confirmAction } from 'lib/games/shared/ui/confirm'
-import { PageHeader } from 'lib/games/shared/ui/GameLayout'
 import { SavedTeamsGallery } from 'lib/games/shared/ui/SavedTeamsGallery'
 import { initials } from 'lib/games/shared/ui/Showcase'
 import {
@@ -50,6 +41,7 @@ import classes from 'lib/games/shared/ui/TeamsView.module.css'
 import { useScreenshotAction } from 'lib/hooks/useScreenshotAction'
 import { Message } from 'lib/interactions/message'
 import type { ScoringType } from 'lib/scoring/scoringConfig'
+import { SavedTeamsActions } from 'lib/tabs/tabTeamShowcase/savedTeams/SavedTeamsActions'
 import sidebar from 'lib/tabs/tabTeamShowcase/savedTeams/SavedTeamsSidebar.module.css'
 import { SlotCellOverlay } from 'lib/tabs/tabTeamShowcase/SlotCellOverlay'
 import {
@@ -69,10 +61,7 @@ import {
   type SlotInteractions,
   useSlotInteractions,
 } from 'lib/tabs/tabTeamShowcase/useSlotInteractions'
-import {
-  ScreenshotAction,
-  ScreenshotLayout,
-} from 'lib/utils/screenshotUtils'
+import { ScreenshotLayout } from 'lib/utils/screenshotUtils'
 import {
   type CSSProperties,
   type ReactNode,
@@ -80,10 +69,11 @@ import {
   useMemo,
 } from 'react'
 
-// The Teams page of every game, after HSR's Team Showcase (lib/tabs/tabTeamShowcase), whose drag, card controls and styles it
-// uses: the members' Characters page cards in a 2 x 2 grid that can be copied or downloaded as one picture, a gallery of
-// saved teams (shared/savedTeams.ts), and a switch that scores the members with each other, HSR's Sync benchmark teams.
-// Teams of three have a card with the team's name in the fourth place.
+// The Team Showcase tab of every game, after HSR's (lib/tabs/tabTeamShowcase), whose drag, buttons, card controls and styles
+// it uses: the members' cards in a 2 x 2 grid that can be copied or downloaded as one picture, a gallery of saved teams
+// (shared/savedTeams.ts), and Sync benchmark teams, which scores the members with each other as they were when it was
+// pressed. Teams of three have a card with the team's name in the fourth place. Not from HSR: its sync also scores slots
+// 2-4 as sub DPS, a setting these games don't have.
 
 const GRID_ID = 'uru-team-grid'
 const COLUMNS = 2
@@ -98,23 +88,21 @@ const slotScoringOf = (mode: ScoringMode): SlotScoring => ({
 
 export type TeamMemberInfo = { name: string, icon?: string, art?: string }
 
-export function TeamsView({ game, size, ids, saved, member, card, teammatesOf, picker, characterPage }: {
+export function TeamsView({ game, size, ids, saved, member, card, rosterOf, picker }: {
   game: string,
   // Members per team (Genshin 4, ZZZ and WuWa 3)
   size: number,
   // Everyone who can be picked
   ids: string[],
-  // Those with a build in the save: only they come along with the first pick
+  // Those with a build in the save: only they come along with the main DPS
   saved: string[],
   member: (id: string) => TeamMemberInfo,
-  // Their card on the Characters page
+  // Their card on the characters page
   card: (id: string) => ReactNode,
-  // The teammates of their Default scoring setup
-  teammatesOf: (id: string) => string[],
+  // Their rank, weapon and worn set, to sync
+  rosterOf: (id: string) => TeammateRoster | undefined,
   // The game's character picker, as a window
   picker: (props: { value: string, onChange: (id: string) => void, onClose: () => void }) => ReactNode,
-  // What the game calls its characters page
-  characterPage: string,
 }) {
   const store = teamsStore(game)
   const teams = store((s) => s.teams)
@@ -125,111 +113,66 @@ export function TeamsView({ game, size, ids, saved, member, card, teammatesOf, p
   const { activeAction: shooting, trigger: shoot } = useScreenshotAction(GRID_ID, GRID_SIZE, ScreenshotLayout.TILED)
 
   const known = useMemo(() => new Set(ids), [ids])
-  const slots: TeamSlots = emptySlots(size).map((_, index) => {
-    const id = working.slots[index]
-    return id && known.has(id) ? id : null
-  })
-  const together = working.scoredTogether
+  const toSlots = (members: TeamSlots) => slotsOf(members, size, (id) => known.has(id))
+  const slots = toSlots(working.slots)
   const members = membersOf(slots)
-  const setWorking = (next: TeamSlots, scoredTogether = together) => store.getState().setWorking({ slots: next, scoredTogether })
-  const isShown = (team: SavedTeamEntry) =>
-    sameMembers(membersOf(slotsOf(team.members, size, (id) => known.has(id))), members)
-    && (team.scoredTogether ?? false) === together
-  const active = members.length > 0 ? teams.find(isShown) : undefined
+  const full = members.length === size
+  const synced = full ? working.synced : undefined
+  const { setWorking } = store.getState()
+  // The saved team on screen: the one picked last when several are the same
+  const same = teams.filter((team) => sameSlots(team.members, slots) && JSON.stringify(team.synced) === JSON.stringify(synced))
+  const active = same.find((team) => team.id === working.savedId) ?? (same.length === 1 ? same[0] : undefined)
 
-  // Who comes along with the first pick: their Custom team when they score with Custom, their Default one otherwise
+  // Who comes along with the main DPS: the team of their Custom scoring setup, when they score with it
   function bringsAlong(id: string): string[] {
     const own = modes[id] === 'custom' ? custom[id]?.teammates : undefined
-    return (Array.isArray(own) ? own as string[] : teammatesOf(id)).filter((mate) => known.has(mate) && saved.includes(mate))
+    return Array.isArray(own) ? (own as string[]).filter((mate) => known.has(mate) && saved.includes(mate)) : []
   }
+
+  // Any other team is no longer the one that was synced
+  const setSlot = (index: number, id: string | null) => setWorking({ slots: withSlot(slots, index, id, bringsAlong) })
 
   function save() {
-    store.getState().save({ id: `team-${Date.now()}`, name: `Team ${teams.length + 1}`, members, ...(together ? { scoredTogether: true } : {}) })
+    const team = { id: `team-${Date.now()}`, name: `Team ${teams.length + 1}`, members: slots, ...(synced ? { synced } : {}) }
+    store.getState().save(team)
+    setWorking({ slots, synced, savedId: team.id })
   }
 
-  async function remove(team: SavedTeamEntry) {
-    if (!await confirmAction('Delete team', `Delete "${team.name}"?`, { danger: true, confirmLabel: 'Delete' })) return
-    store.getState().remove(team.id)
+  function load(team: SavedTeamEntry) {
+    const loaded = toSlots(team.members)
+    setWorking({ slots: loaded, synced: sameSlots(loaded, team.members) ? team.synced : undefined, savedId: team.id })
   }
 
-  // Changes the saved team on screen too, as HSR's sync does
-  function scoreTogether(on: boolean) {
-    if (active) store.getState().save({ ...active, scoredTogether: on })
-    setWorking(slots, on)
+  // Changes the saved team on screen too
+  function sync() {
+    const snapshot: TeammateOverrides = {}
+    for (const id of members) {
+      const roster = rosterOf(id)
+      if (!roster?.weaponId) {
+        Message.error(`${member(id).name} has no weapon selected`)
+        return
+      }
+      snapshot[id] = { rank: roster.rank, weaponId: roster.weaponId, refinement: roster.refinement, fourPiece: roster.fourPiece ?? NO_SET }
+    }
+    if (active) store.getState().save({ ...active, synced: snapshot })
+    setWorking({ slots, synced: snapshot, savedId: active?.id })
   }
 
-  const name = active?.name ?? 'Team'
   const busy = shooting !== null
 
   return (
-    <Stack gap='md'>
-      <PageHeader
-        title='Teams'
-        description={`Your characters' cards side by side. Pick a team, drag the cards to reorder them, and save the teams you like.`}
-      />
-      <div className={classes.columns} data-wide-page>
+    <>
+      <div className={classes.columns}>
         <aside className={sidebar.panel}>
-          <div className={sidebar.root}>
-            <div className={sidebar.group}>
-              <Button
-                fullWidth
-                size='sm'
-                leftSection={<IconCamera size={ICON} />}
-                loading={shooting === ScreenshotAction.Clipboard}
-                disabled={members.length === 0 || busy}
-                onClick={() => shoot(ScreenshotAction.Clipboard, name)}
-              >
-                Copy screenshot
-              </Button>
-              <Button
-                fullWidth
-                size='sm'
-                variant='default'
-                leftSection={<IconDownload size={ICON} />}
-                loading={shooting === ScreenshotAction.Download}
-                disabled={members.length === 0 || busy}
-                onClick={() => shoot(ScreenshotAction.Download, name)}
-              >
-                Download screenshot
-              </Button>
-            </div>
-            <div className={sidebar.group}>
-              <h3 className={sidebar.title}>Controls</h3>
-              <Switch
-                size='sm'
-                checked={together}
-                disabled={members.length < 2 || busy}
-                onChange={(event) => scoreTogether(event.currentTarget.checked)}
-                label='Score as this team'
-                description='Every card scores with the other members, on their saved gear. Off: each with the team of their own scoring setup.'
-              />
-              <Button
-                fullWidth
-                size='sm'
-                variant='default'
-                leftSection={<IconUsersGroup size={ICON} />}
-                disabled={members.length < 2 || busy}
-                title={`Saves the other members as each one's Custom team, so the ${characterPage} page scores them with it too`}
-                onClick={() => {
-                  scoreWithTeam(game, members, size - 1)
-                  Message.success(`The ${characterPage} page now scores each member with this team (Custom)`)
-                }}
-              >
-                Set as Custom team
-              </Button>
-              <Button
-                fullWidth
-                size='sm'
-                variant='transparent'
-                className={sidebar.clearButton}
-                leftSection={<IconTrash size={ICON} />}
-                disabled={members.length === 0 || busy}
-                onClick={() => setWorking(emptySlots(size), false)}
-              >
-                Clear characters
-              </Button>
-            </div>
-          </div>
+          <SavedTeamsActions
+            canSyncBenchmarks={full}
+            hasSyncedBenchmarks={synced !== undefined}
+            hasTeam={members.length > 0}
+            activeScreenshotAction={shooting}
+            onSyncBenchmarks={sync}
+            onClear={() => setWorking({ slots: [] })}
+            onScreenshot={(action) => shoot(action, 'Team')}
+          />
           <div className={sidebar.gallerySection}>
             <h3 className={sidebar.title}>Gallery</h3>
             <Button
@@ -247,9 +190,9 @@ export function TeamsView({ game, size, ids, saved, member, card, teammatesOf, p
                 activeId={active?.id}
                 size={size}
                 art={(id) => member(id).art ?? member(id).icon}
-                onLoad={(team) => setWorking(slotsOf(team.members, size, (id) => known.has(id)), team.scoredTogether ?? false)}
-                onDelete={(team) => void remove(team)}
-                onRename={(team, next) => store.getState().save({ ...team, name: next })}
+                onLoad={load}
+                onDelete={(team) => store.getState().remove(team.id)}
+                onRename={(team, name) => store.getState().save({ ...team, name })}
                 onMove={(from, to) => store.getState().move(from, to)}
               />
             </div>
@@ -260,22 +203,21 @@ export function TeamsView({ game, size, ids, saved, member, card, teammatesOf, p
           <div className={layout.gridMat}>
             <TeamGrid
               slots={slots}
-              together={together && members.length > 1}
+              synced={synced}
               card={card}
               summary={size < COLUMNS * 2
                 && (
                   <TeamSummary
                     name={active?.name ?? (members.map((id) => member(id).name).join(' / ') || 'New team')}
                     members={members.map(member)}
-                    together={together}
                   />
                 )}
               interactions={interactions}
               locked={busy}
               scoringOf={(id) => slotScoringOf(modes[id] ?? 'default')}
               onScoring={(id, mode) => scoringStore(game).getState().setMode(id, mode)}
-              onReorder={(order) => setWorking(reordered(slots, order))}
-              onRemove={(index) => setWorking(withSlot(slots, index, null, bringsAlong))}
+              onReorder={(order) => setWorking({ ...working, slots: reordered(slots, order) })}
+              onRemove={(index) => setSlot(index, null)}
             />
           </div>
         </div>
@@ -283,16 +225,16 @@ export function TeamsView({ game, size, ids, saved, member, card, teammatesOf, p
 
       {interactions.pickerSlot !== null && picker({
         value: slots[interactions.pickerSlot] ?? '',
-        onChange: (id) => setWorking(withSlot(slots, interactions.pickerSlot!, id, bringsAlong)),
+        onChange: (id) => setSlot(interactions.pickerSlot!, id),
         onClose: () => interactions.setPickerSlot(null),
       })}
-    </Stack>
+    </>
   )
 }
 
-function TeamGrid({ slots, together, card, summary, interactions, locked, scoringOf, onScoring, onReorder, onRemove }: {
+function TeamGrid({ slots, synced, card, summary, interactions, locked, scoringOf, onScoring, onReorder, onRemove }: {
   slots: TeamSlots,
-  together: boolean,
+  synced?: TeammateOverrides,
   card: (id: string) => ReactNode,
   summary: ReactNode,
   interactions: SlotInteractions,
@@ -324,7 +266,7 @@ function TeamGrid({ slots, together, card, summary, interactions, locked, scorin
             {slots.map((id, index) => (
               <div key={drag.slotKeys[index]} ref={drag.cardRefs[index]} className={gridStyles.cardCell} data-screenshot-tile>
                 {id
-                  ? <MemberCard teammates={together ? slots.filter((mate): mate is string => mate !== null && mate !== id) : undefined}>{card(id)}</MemberCard>
+                  ? <MemberCard teammates={membersOf(slots).filter((mate) => mate !== id)} synced={synced}>{card(id)}</MemberCard>
                   : <div className={classes.emptyCard} style={{ height: parentH }} />}
               </div>
             ))}
@@ -360,13 +302,13 @@ function TeamGrid({ slots, together, card, summary, interactions, locked, scorin
   )
 }
 
-function MemberCard({ teammates, children }: { teammates?: string[], children: ReactNode }) {
-  const key = teammates?.join()
-  const value = useMemo<TeamCard>(() => (key === undefined ? {} : { teammates: key.split(',') }), [key])
+function MemberCard({ teammates, synced, children }: { teammates: string[], synced?: TeammateOverrides, children: ReactNode }) {
+  const key = teammates.join()
+  const value = useMemo<TeamCard>(() => (synced ? { synced: { teammates: key.split(','), overrides: synced } } : {}), [key, synced])
   return <TeamCardContext value={value}>{children}</TeamCardContext>
 }
 
-function TeamSummary({ name, members, together }: { name: string, members: TeamMemberInfo[], together: boolean }) {
+function TeamSummary({ name, members }: { name: string, members: TeamMemberInfo[] }) {
   return (
     <div className={classes.summary} style={{ height: parentH }}>
       <div className={classes.summaryName}>{name}</div>
@@ -378,7 +320,6 @@ function TeamSummary({ name, members, together }: { name: string, members: TeamM
           </div>
         ))}
       </div>
-      {members.length > 1 && <div className={classes.summaryNote}>{together ? 'Scored as this team' : 'Each scored with their own setup'}</div>}
     </div>
   )
 }

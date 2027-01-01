@@ -34,7 +34,7 @@ import {
   useState,
 } from 'react'
 
-// The Teams page's gallery, after HSR's (lib/tabs/tabTeamShowcase/savedTeams/SavedTeamsList.tsx, whose styles it uses): click a
+// The Team Showcase tab's gallery, after HSR's (lib/tabs/tabTeamShowcase/savedTeams/SavedTeamsList.tsx, whose styles it uses): click a
 // team to show it, drag to reorder, rename and delete
 
 const DRAG_MODIFIERS = [restrictToVerticalAxis]

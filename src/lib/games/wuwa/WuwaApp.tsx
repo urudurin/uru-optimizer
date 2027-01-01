@@ -5,10 +5,13 @@ import {
   IconTrendingUp,
   IconUpload,
   IconUser,
-  IconUsersGroup,
 } from '@tabler/icons-react'
 import { isSampleId } from 'lib/games/shared/sampleData'
 import { BackupReminder } from 'lib/games/shared/ui/BackupReminder'
+import {
+  CharactersTabs,
+  useCharactersTabs,
+} from 'lib/games/shared/ui/CharactersTabs'
 import {
   GameLayout,
   type GameNavGroup,
@@ -46,13 +49,13 @@ const GROUPS: GameNavGroup<WuwaPage>[] = [
     items: [
       { key: 'setup', label: 'QuickSetup', icon: <IconListCheck size={ICON_SIZE} /> },
       { key: 'benchmarks', label: 'Benchmarks', icon: <IconChartBar size={ICON_SIZE} /> },
-      { key: 'teams', label: 'Teams', icon: <IconUsersGroup size={ICON_SIZE} /> },
     ],
   },
 ]
 
 export function WuwaApp() {
   const [page, setPage] = useGamePage<WuwaPage>('wuwa', PAGES, 'optimizer')
+  const characters = useCharactersTabs(page, setPage, 'characters')
   // Gear ids in the save; the sample roster's start with sample- (shared/sampleData.ts)
   const gearIds = useWuwaStore(useShallow((s) => s.echoes.map((x) => x.id)))
   const sampleOnly = gearIds.length > 0 && gearIds.every(isSampleId)
@@ -64,19 +67,18 @@ export function WuwaApp() {
       gameName='Wuthering Waves'
       tagline='Echo stats and optimizer'
       groups={GROUPS}
-      active={page}
-      onNavigate={setPage}
+      active={characters.navActive}
+      onNavigate={characters.navigate}
       settings={{ game: 'wuwa', gearNoun: 'echoes' }}
       notice={sampleOnly
         ? <SampleNotice onRemove={() => useWuwaStore.getState().clear()} onImport={() => setPage('data')} />
         : page !== 'data' && <BackupReminder game='wuwa' hasData={hasData} onSave={() => setPage('data')} />}
     >
-      {page === 'characters' && <WuwaCharactersPage />}
+      {characters.shown && <CharactersTabs {...characters.tabs} characters={<WuwaCharactersPage />} teams={<WuwaTeamsPage />} />}
       {page === 'optimizer' && <WuwaOptimizerPage onImport={goToImport} />}
       {page === 'echoes' && <WuwaEchoesPage onImport={goToImport} />}
       {page === 'data' && <WuwaDataPage onSetup={() => setPage('setup')} />}
       {page === 'setup' && <WuwaSetupPage onImport={goToImport} />}
-      {page === 'teams' && <WuwaTeamsPage />}
       {page === 'benchmarks' && <WuwaBenchmarksPage />}
     </GameLayout>
   )

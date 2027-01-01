@@ -58,7 +58,6 @@ export type GamePageLabel =
   | 'Tools'
   | 'Showcase'
   | 'QuickSetup'
-  | 'Teams'
   | 'Benchmarks'
 
 export type GameNavItem<K extends string> = {

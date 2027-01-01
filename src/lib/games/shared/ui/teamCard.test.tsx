@@ -33,15 +33,16 @@ function settingsIn(team: TeamCard | null) {
   return settings
 }
 
-it('scores a card on the Teams page with the other members as saved, without changing the saved setup', () => {
+it('scores a card on the Team Showcase tab with the synced members, without changing the saved setup', () => {
   expect(settingsIn(null)).toEqual(defaults)
-  // The page without Score as this team
+  // Not synced
   expect(settingsIn({})).toEqual(defaults)
-  const together = { teammates: ['a', 'b'], teammateOverrides: {}, standardTeam: false }
-  expect(settingsIn({ teammates: ['a', 'b'] })).toEqual({ ...together, enemy: 1 })
+  const synced = { teammates: ['a', 'b'], overrides: { a: { rank: 6 } } }
+  const together = { teammates: ['a', 'b'], teammateOverrides: { a: { rank: 6 } }, standardTeam: false }
+  expect(settingsIn({ synced })).toEqual({ ...together, enemy: 1 })
   // On Custom, with that setup's enemy
   scoringStore('zzz').getState().setOverride('someone', { teammates: ['c'], enemy: 2 })
   scoringStore('zzz').getState().setMode('someone', 'custom')
-  expect(settingsIn({ teammates: ['a', 'b'] })).toEqual({ ...together, enemy: 2 })
+  expect(settingsIn({ synced })).toEqual({ ...together, enemy: 2 })
   expect(scoringStore('zzz').getState().overrides.byCharacter.someone).toEqual({ teammates: ['c'], enemy: 2 })
 })

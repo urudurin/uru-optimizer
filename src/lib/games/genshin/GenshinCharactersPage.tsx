@@ -159,7 +159,7 @@ export const GENSHIN_CHARACTER_KIND: CharacterKind<GenshinCharacter, Artifact> =
   equip: (character, pieces) => useGenshinStore.getState().equip(character, pieces),
 }
 
-// Also a member's card on the Teams page (shared/ui/teamCard.ts)
+// Also a member's card on the Team Showcase tab (shared/ui/teamCard.ts)
 export function SavedCharacter({ character, images }: { character: GenshinCharacter, images: GenshinImages }) {
   const artifacts = useGenshinStore((s) => s.artifacts)
   const saveCharacter = useGenshinStore((s) => s.saveCharacter)

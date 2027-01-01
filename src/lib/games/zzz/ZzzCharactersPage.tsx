@@ -215,7 +215,7 @@ export const ZZZ_CHARACTER_KIND: CharacterKind<ImportedBuild, Disc> = {
   equip: (build, pieces) => useZzzStore.getState().equip(AGENTS[build.agentId], { id: build.wEngineId ?? '', refinement: build.wEngineRefinement }, pieces),
 }
 
-// Also a member's card on the Teams page (shared/ui/teamCard.ts)
+// Also a member's card on the Team Showcase tab (shared/ui/teamCard.ts)
 export function SavedAgent({ entry, images }: { entry: RosterAgent, images: ZzzImages }) {
   const discs = useZzzStore((s) => s.discs)
   const saveBuild = useZzzStore((s) => s.saveBuild)

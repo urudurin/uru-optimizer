@@ -5,10 +5,13 @@ import {
   IconTrendingUp,
   IconUpload,
   IconUser,
-  IconUsersGroup,
 } from '@tabler/icons-react'
 import { isSampleId } from 'lib/games/shared/sampleData'
 import { BackupReminder } from 'lib/games/shared/ui/BackupReminder'
+import {
+  CharactersTabs,
+  useCharactersTabs,
+} from 'lib/games/shared/ui/CharactersTabs'
 import {
   GameLayout,
   type GameNavGroup,
@@ -45,7 +48,6 @@ const GROUPS: GameNavGroup<ZzzPage>[] = [
     label: 'Tools',
     items: [
       { key: 'benchmarks', label: 'Benchmarks', icon: <IconChartBar size={ICON_SIZE} /> },
-      { key: 'teams', label: 'Teams', icon: <IconUsersGroup size={ICON_SIZE} /> },
       { key: 'showcase', label: 'Showcase', icon: <IconId size={ICON_SIZE} /> },
     ],
   },
@@ -53,6 +55,7 @@ const GROUPS: GameNavGroup<ZzzPage>[] = [
 
 export function ZzzApp() {
   const [page, setPage] = useGamePage<ZzzPage>('zzz', PAGES, 'optimizer')
+  const characters = useCharactersTabs(page, setPage, 'agents')
   // Gear ids in the save; the sample roster's start with sample- (shared/sampleData.ts)
   const gearIds = useZzzStore(useShallow((s) => s.discs.map((x) => x.id)))
   const sampleOnly = gearIds.length > 0 && gearIds.every(isSampleId)
@@ -64,19 +67,18 @@ export function ZzzApp() {
       gameName='Zenless Zone Zero'
       tagline='Disc stats and optimizer'
       groups={GROUPS}
-      active={page}
-      onNavigate={setPage}
+      active={characters.navActive}
+      onNavigate={characters.navigate}
       settings={{ game: 'zzz', gearNoun: 'discs' }}
       notice={sampleOnly
         ? <SampleNotice onRemove={() => useZzzStore.getState().clear()} onImport={() => setPage('data')} />
         : page !== 'data' && <BackupReminder game='zzz' hasData={hasData} onSave={() => setPage('data')} />}
     >
-      {page === 'agents' && <ZzzCharactersPage />}
+      {characters.shown && <CharactersTabs {...characters.tabs} characters={<ZzzCharactersPage />} teams={<ZzzTeamsPage />} />}
       {page === 'optimizer' && <ZzzOptimizerPage onImport={goToImport} />}
       {page === 'discs' && <ZzzDiscsPage onImport={goToImport} />}
       {page === 'data' && <ZzzDataPage />}
       {page === 'showcase' && <ZzzShowcasePage />}
-      {page === 'teams' && <ZzzTeamsPage />}
       {page === 'benchmarks' && <ZzzBenchmarksPage />}
     </GameLayout>
   )
