@@ -1,6 +1,9 @@
 import { moonsignLevel } from 'lib/games/genshin/damage/damage'
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
-import { energyRechargeNeed } from 'lib/games/genshin/damage/energy'
+import {
+  energyRechargeNeed,
+  partyWeapons,
+} from 'lib/games/genshin/damage/energy'
 import stats from 'lib/games/genshin/data/generated/stats.json'
 import {
   genshinMetadata,
@@ -106,9 +109,14 @@ function supportParts(giver: GenshinCharacter, ownStats: Stats): SupportPart<Sta
 // The setup that says what energy they need and whether they're off the field
 type SupportSettings = Pick<GenshinDamageSettings, 'rotation' | 'teammates' | 'onField'>
 
-// settings: the Characters page's without it
-export function genshinSupportScore(character: GenshinCharacter, worn: Artifact[], settings?: SupportSettings): SupportScore | undefined {
-  const input = genshinSupportInput(character, worn, settings)
+// settings: the Characters page's without it. mates: the teammates with the weapons they hold (teamResult.members)
+export function genshinSupportScore(
+  character: GenshinCharacter,
+  worn: Artifact[],
+  settings?: SupportSettings,
+  mates?: { weapon?: string }[],
+): SupportScore | undefined {
+  const input = genshinSupportInput(character, worn, settings, mates)
   return input && supportScore(input)
 }
 
@@ -117,6 +125,7 @@ export function genshinSupportInput(
   character: GenshinCharacter,
   worn: Artifact[],
   settings?: SupportSettings,
+  mates?: { weapon?: string }[],
 ): SupportScoreInput<Artifact, Stats> | undefined {
   if (worn.length < 5) return undefined
   const { rotation, teammates, onField } = settings ?? currentScoringSettings(
@@ -125,7 +134,7 @@ export function genshinSupportInput(
     genshinScoringDefaults(character.id, character.constellation),
   )
   if (!ratedAsSupport(character.id, onField)) return undefined
-  const need = energyRechargeNeed(character.id, rotation, teammates, onField)
+  const need = energyRechargeNeed(character.id, rotation, teammates, onField, partyWeapons(character, mates))
   const statsWith = (artifacts: Artifact[], extra: Record<string, number>): Stats => computeGenshinStats(character, artifacts, extra).stats
   return {
     parts: supportParts(character, statsWith(worn, {})),

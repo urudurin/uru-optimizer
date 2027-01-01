@@ -5,7 +5,10 @@ import {
   singleLineRotation,
 } from 'lib/games/genshin/damage/damage'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
-import { genshinMetadata } from 'lib/games/genshin/data/metadata'
+import {
+  genshinMetadata,
+  ratedAsSupport,
+} from 'lib/games/genshin/data/metadata'
 import { nameFromGoodKey } from 'lib/games/genshin/goodKeys'
 import {
   genshinBenchmarkVariants,
@@ -112,8 +115,9 @@ function analysisInput(
     ...(hasFavonius(character) ? { wantedStats: ['critRate'] } : {}),
   }
 
-  const support = genshinSupportScore(character, worn, settings)
-  const supportInput = support && genshinSupportInput(character, worn, settings)
+  const mates = ratedAsSupport(character.id, settings.onField) ? genshinDamageSetup(character, settings, undefined, roster).teamResult.members : []
+  const support = genshinSupportScore(character, worn, settings, mates)
+  const supportInput = support && genshinSupportInput(character, worn, settings, mates)
   if (support && supportInput) {
     const metadata = genshinMetadata(character.id)
     return {

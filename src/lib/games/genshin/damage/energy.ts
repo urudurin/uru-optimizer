@@ -165,6 +165,33 @@ export const PARTICLES_WITHOUT_SOURCE: Record<string, string> = {
 // Energy a kit gives back as is: Venti's Burst to himself, Raiden Shogun's to the whole team, Durin's
 // Skill to himself (talent level 9)
 const OWN_REFUND: Record<string, number> = { Venti: 15, RaidenShogun: 24, Durin: 30 }
+// What constellations give back to their owner in about 20 seconds, whatever the Energy Recharge: the amounts and limits are
+// genshin-optimizer's in-game text, how often they happen against one enemy is our estimate. The highest one reached counts.
+// Characters with a guide's own number (atConstellation) use that instead. Not counted: an extra Skill charge (Sucrose, Lynette,
+// Xianyun), Energy for teammates, and the Cryo Traveler's C1, whose limit isn't clear
+const CONSTELLATION_ENERGY: Record<string, Record<number, { energy: number, onField?: boolean }>> = {
+  Albedo: { 1: { energy: 12 } },
+  AratakiItto: { 2: { energy: 18, onField: true } },
+  Danica: { 1: { energy: 20 } },
+  Dehya: { 4: { energy: 12, onField: true } },
+  Diona: { 1: { energy: 15 } },
+  Freminet: { 2: { energy: 9, onField: true } },
+  Ganyu: { 1: { energy: 10, onField: true } },
+  KaedeharaKazuha: { 4: { energy: 6 } },
+  Kaeya: { 6: { energy: 15 } },
+  Mitya: { 1: { energy: 10 } },
+  Navia: { 1: { energy: 9, onField: true } },
+  Rosaria: { 4: { energy: 5 } },
+  SangonomiyaKokomi: { 4: { energy: 12, onField: true } },
+  Sayu: { 4: { energy: 6, onField: true } },
+  ShikanoinHeizou: { 4: { energy: 10, onField: true } },
+  Thoma: { 4: { energy: 15 } },
+  TravelerDendro: { 1: { energy: 7 } },
+  TravelerGeo: { 4: { energy: 5 } },
+  YaeMiko: { 1: { energy: 24 }, 4: { energy: 48 } },
+  Yaoyao: { 2: { energy: 12 } },
+  YumemizukiMizuki: { 4: { energy: 20 } },
+}
 const TEAM_REFUND: Record<string, number> = { RaidenShogun: 24 }
 
 // Cheaper special Bursts: the line that stands for one cast, and what a cast costs (genshin-optimizer skillParam).
@@ -193,7 +220,24 @@ const TEAMMATES = 3
 
 type Mate = { particles: number, same: boolean, refund: number }
 
-export function estimatedEnergyRecharge(characterId: string, rotation: Rotation, teammates: string[], onField: boolean): number | undefined {
+// The entry of the highest constellation reached
+const reached = <T>(table: Record<number, T> | undefined, constellation = 0): T | undefined => {
+  const from = Object.keys(table ?? {}).map(Number).filter((c) => c <= constellation)
+  return from.length > 0 ? table![Math.max(...from)] : undefined
+}
+
+function constellationEnergy(characterId: string, constellation: number | undefined, onField: boolean): number {
+  const given = reached(CONSTELLATION_ENERGY[characterId], constellation)
+  return given && (onField || !given.onField) ? given.energy : 0
+}
+
+export function estimatedEnergyRecharge(
+  characterId: string,
+  rotation: Rotation,
+  teammates: string[],
+  onField: boolean,
+  constellation = 0,
+): number | undefined {
   const bursts = Object.keys(rotation.counts).filter((key) => key.startsWith('burst:') && rotation.counts[key] > 0)
   const cost = burstCost(characterId, bursts, rotation.counts)
   const own = PARTICLES[characterId]
@@ -209,7 +253,11 @@ export function estimatedEnergyRecharge(characterId: string, rotation: Rotation,
   const scaled = own * SAME_ELEMENT * (onField ? 1 : OWN_OFF_FIELD)
     + mates.reduce((sum, mate) => sum + mate.particles * (mate.same ? SAME_ELEMENT : OTHER_ELEMENT) * field, 0)
     + ENEMY_PARTICLES * NO_ELEMENT * field
-  return estimatedNeed({ cost, scaled, flat: (OWN_REFUND[characterId] ?? 0) + mates.reduce((sum, mate) => sum + mate.refund, 0) })
+  return estimatedNeed({
+    cost,
+    scaled,
+    flat: (OWN_REFUND[characterId] ?? 0) + constellationEnergy(characterId, constellation, onField) + mates.reduce((sum, mate) => sum + mate.refund, 0),
+  })
 }
 
 // The weapons held, the character's own and the whole party's with it, and the character's constellation
@@ -232,6 +280,22 @@ export function energyRechargeNeed(
 }
 
 const MOST = 260
+// What a Favonius weapon takes off the need: one's own 10 to 18%, a teammate's 10 to 15% (KQM's guides). Their tables already count
+// about one on a teammate
+const OWN_FAVONIUS = 0.85
+const MATE_FAVONIUS = 0.88
+const USUAL_MATE_FAVONIUS = 1
+
+const isFavonius = (weapon: string | undefined): boolean => weapon?.startsWith('Favonius') ?? false
+
+// A need with the Favonius weapons of the party; undefined when the 100% everyone has is enough
+function withFavonius(need: number | undefined, { own, party }: PartyWeapons, counted = false): number | undefined {
+  if (!need) return undefined
+  const mates = party.filter(isFavonius).length - (isFavonius(own) ? 1 : 0)
+  const less = (isFavonius(own) && !counted ? OWN_FAVONIUS : 1) * MATE_FAVONIUS ** Math.max(0, mates - USUAL_MATE_FAVONIUS)
+  const left = less === 1 ? need : Math.round(need * less / 5) * 5
+  return left > 100 ? left : undefined
+}
 
 // The need without a typed target: what a guide asks for (data/energyTargets.ts), moved by as much as our estimate moves between
 // the Default team and this one; our estimate for everyone else. Supports never stay on the field, wherever the page's
@@ -244,11 +308,13 @@ export function defaultEnergyRecharge(
   weapons: PartyWeapons = { party: [] },
 ): number | undefined {
   const field = onField && !isSupport(characterId)
-  const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field)
+  const estimate = (team: string[]) => estimatedEnergyRecharge(characterId, rotation, team, field, weapons.constellation)
   const sourced = ENERGY_TARGETS[characterId]
-  if (!sourced || (sourced.offFieldOnly && field) || (sourced.onFieldOnly && !field)) return estimate(teammates)
+  if (!sourced || (sourced.offFieldOnly && field) || (sourced.onFieldOnly && !field)) return withFavonius(estimate(teammates), weapons)
   if (sourced.freeFrom !== undefined && (weapons.constellation ?? 0) >= sourced.freeFrom) return undefined
-  if (sourced.need === 0) return undefined
+  const atConstellation = reached(sourced.atConstellation, weapons.constellation)
+  const asked = atConstellation ?? sourced.need
+  if (asked === 0) return undefined
   if (sourced.offFieldOnly) return sourced.need
   const usual = (GENSHIN_RECOMMENDATIONS[characterId]?.teammates ?? []).map((mate) => mate.id)
   if (sourced.bySameElement) {
@@ -264,10 +330,16 @@ export function defaultEnergyRecharge(
       - favonius * at(sourced.favonius)
     return need > 100 ? need : undefined
   }
-  if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return sourced.need
-  const [here, there] = [estimate(teammates), estimate(usual)]
-  if (!here || !there) return sourced.need
-  return Math.min(MOST, Math.max(100, Math.round(sourced.need * here / there / 5) * 5))
+  // The Energy a constellation gives back comes off the Burst's cost, unless the guide's number already has it
+  const cost = BURST_ENERGY_COST[characterId]
+  const given = atConstellation === undefined && cost ? constellationEnergy(characterId, weapons.constellation, field) / cost : 0
+  const need = given > 0 ? Math.round(asked * (1 - given) / 5) * 5 : asked
+  const final = (value: number) => withFavonius(value, weapons, sourced.withFavonius)
+  if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return final(need)
+  // How much the team changes it, by the C0 estimate: the constellation is in the need already
+  const [here, there] = [teammates, usual].map((team) => estimatedEnergyRecharge(characterId, rotation, team, field))
+  if (!here || !there) return final(need)
+  return final(Math.min(MOST, Math.max(100, Math.round(need * here / there / 5) * 5)))
 }
 
 // The part of the damage a Burst without a damage line of its own stands for

@@ -208,12 +208,13 @@ describe('Genshin support scores', () => {
 
   it('rates five more as supports off the field, and never tells them to trade that for CRIT or damage', () => {
     const builds: [string, GenshinCharacter['element'], GenshinStatKey, GenshinStatKey, string, number | undefined][] = [
-      ['Vodyanitsa', 'Hydro', 'hpPct', 'hydroDmg', 'buffs', 210],
-      ['Illuga', 'Geo', 'elementalMastery', 'geoDmg', 'buffs', 165],
+      // The Favonius Sword they hold takes 15% off the Energy Recharge
+      ['Vodyanitsa', 'Hydro', 'hpPct', 'hydroDmg', 'buffs', 180],
+      ['Illuga', 'Geo', 'elementalMastery', 'geoDmg', 'buffs', 140],
       // Shields, healing and buffs from their Skills need no Burst
       ['Zhongli', 'Geo', 'hpPct', 'geoDmg', 'shields', undefined],
       ['Sigewinne', 'Hydro', 'hpPct', 'hydroDmg', 'buffs and healing', undefined],
-      ['Jean', 'Anemo', 'atkPct', 'anemoDmg', 'healing', 150],
+      ['Jean', 'Anemo', 'atkPct', 'anemoDmg', 'healing', 130],
     ]
     for (const [id, element, main, damage, measures, need] of builds) {
       const giver = character(id, element)
@@ -227,6 +228,20 @@ describe('Genshin support scores', () => {
       expect(genshinSupportScore(giver, artifacts(['hp', 'atk', main, main, main], main), { ...settings, onField: true }), id).toBeUndefined()
       expect(genshinArtifactWeights({ ...giver, weapon: undefined }).critRate, id).toBeUndefined()
     }
+  })
+
+  it('asks for the Energy Recharge of their constellation and the weapons in the party', () => {
+    const settings = genshinScoringDefaults('Illuga')
+    const worn = artifacts(['hp', 'atk', 'elementalMastery', 'elementalMastery', 'elementalMastery'], 'elementalMastery')
+    const need = (constellation: number, mates: { weapon?: string }[] = []) =>
+      genshinSupportScore(
+        { ...character('Illuga', 'Geo'), constellation, weapon: { id: 'BlackTassel', name: 'Black Tassel', rarity: 3, level: 90, refinement: 1 } },
+        worn,
+        settings,
+        mates,
+      )!.energy?.need
+    expect([need(0), need(6)]).toEqual([165, 130])
+    expect(need(0, [{ weapon: 'FavoniusSword' }, { weapon: 'FavoniusCodex' }])).toBe(145)
   })
 
   it('has no score when nothing a support gives grows with their stats', () => {

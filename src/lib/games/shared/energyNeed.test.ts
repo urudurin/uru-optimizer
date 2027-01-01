@@ -267,6 +267,44 @@ describe('energy targets and the substat ratings agree', () => {
     expect(need(['Odette', 'Valeriy', 'Sucrose'], 1, false)).toBeGreaterThan(100)
   })
 
+  describe('constellations and Favonius weapons', () => {
+    const need = (id: string, constellation = 0, { own, mates = [], onField = false }: { own?: string, mates?: string[], onField?: boolean } = {}) =>
+      defaultEnergyRecharge(id, genshinMetadata(id).rotation, [], onField, { own, party: [own, ...mates], constellation })
+
+    it('take the guide\'s number for the constellation reached', () => {
+      expect([0, 1, 6].map((c) => need('Illuga', c))).toEqual([165, 130, 130])
+      expect([0, 1, 5, 6].map((c) => need('Prune', c))).toEqual([195, 160, 160, 150])
+      expect([3, 4].map((c) => need('Furina', c))).toEqual([180, 130])
+      // Flins gets a third Burst at C1, so he needs more
+      expect(need('Flins', 1, { onField: true })).toBeGreaterThan(need('Flins', 0, { onField: true })!)
+      // Nothing left to ask for, and nothing until C2
+      expect(need('Layla', 2)).toBeUndefined()
+      expect([0, 1, 2].map((c) => need('Wanderer', c, { onField: true }))).toEqual([undefined, undefined, 200])
+    })
+
+    it('take what the constellation gives back off the Burst\'s cost without one', () => {
+      // 15 of 80 Energy
+      expect([3, 4].map((c) => need('Thoma', c))).toEqual([215, 175])
+      expect([0, 1].map((c) => need('Diona', c))).toEqual([180, 145])
+      // Only what she does on the field
+      expect(estimatedEnergyRecharge('Ganyu', genshinMetadata('Ganyu').rotation, [], false, 1))
+        .toBe(estimatedEnergyRecharge('Ganyu', genshinMetadata('Ganyu').rotation, [], false))
+    })
+
+    it('ask for less with a Favonius weapon of their own, or more than one in the party', () => {
+      expect(need('Alyosha', 0, { own: 'FavoniusLance' })).toBe(135)
+      expect(need('Alyosha', 0, { mates: ['FavoniusSword'] })).toBe(160)
+      expect(need('Alyosha', 0, { mates: ['FavoniusSword', 'FavoniusCodex'] })).toBe(140)
+      // His number is for one already
+      expect(need('Xingqiu', 0, { own: 'FavoniusSword' })).toBe(190)
+    })
+
+    it('keep the user\'s own numbers as they are', () => {
+      expect(need('Danica', 1, { own: 'FavoniusGreatsword' })).toBe(220)
+      expect(need('Valeriy', 1, { own: 'FavoniusLance' })).toBe(need('Valeriy'))
+    })
+  })
+
   it('asks Jinhsi for Energy Regen without Zhezhi only', () => {
     const need = (...team: string[]) => defaultEnergyRegen('jinhsi', defaultRotation('jinhsi'), team)
     expect(need('zhezhi', 'the-shorekeeper')).toBeUndefined()

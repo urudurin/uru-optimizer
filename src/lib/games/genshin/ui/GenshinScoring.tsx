@@ -81,10 +81,10 @@ export function GenshinScoring({ character, worn, roster, artifacts, images, fal
 
   const { settings, custom, edit } = scoring
   const fourPieceSet = fourPieceSetsOf(worn.map((a) => a.setId))[0]
-  const page = later(character.id, () => ({
-    ...genshinPageScore(character, worn, settings, { characters: roster, artifacts }),
-    support: genshinSupportScore(character, worn, settings),
-  }))
+  const page = later(character.id, () => {
+    const own = genshinPageScore(character, worn, settings, { characters: roster, artifacts })
+    return { ...own, support: genshinSupportScore(character, worn, settings, own.setup.teamResult.members) }
+  })
   const { setup } = page.now
   const score = page.value?.score
   if (!score && !page.waiting) return <>{fallback}</>
