@@ -10,6 +10,7 @@ import {
 } from 'lib/games/genshin/data/energyTargets'
 import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
+import { ABSORBED } from 'lib/games/genshin/team/partyConditions'
 import type {
   Element,
   GenshinCharacter,
@@ -200,9 +201,34 @@ const CONSTELLATION_ENERGY: Record<string, Record<number, { energy: number, onFi
 }
 const TEAM_REFUND: Record<string, number> = { RaidenShogun: 24 }
 
+type MateEnergy = {
+  // The constellation it takes
+  from?: number,
+  energy: number,
+  field?: 'on' | 'off',
+  element?: Element,
+  // own: this character's element
+  party?: (elements: Set<Element>, ids: string[], own?: Element) => boolean,
+}
+
+// The same from passives (reached by level 80) and Bursts at talent level 9, already in a guide's number for its own team
+const MATE_PASSIVES: Record<string, MateEnergy> = {
+  // 2.4 every 2s of the 12s Burst to the connected character
+  Dori: { energy: 14, field: 'on' },
+  // 1 per Falling Thunder (15, as in the default rotation) and 4 for each of 2 Abundance Amulets
+  TravelerElectro: { energy: 23, field: 'on' },
+  // 3, three times a Skill
+  Ororon: { energy: 9, field: 'on' },
+  // 1.2 for each 100% Energy Recharge of hers, one Ambush
+  KujouSara: { energy: 2 },
+  // To the members of the element Wind's Grand Ode absorbs: only sure with one such element in the party
+  Venti: { energy: 15, party: (elements, _, own) => own !== undefined && ABSORBED.includes(own) && ABSORBED.filter((e) => elements.has(e)).length === 1 },
+  // 2 per Charged Attack CRIT Hit, 5 Charged Attacks
+  Klee: { energy: 6, field: 'off' },
+}
+
 // What a teammate's constellation gives this character in about 20 seconds, whatever the Energy Recharge: genshin-optimizer's
 // in-game text, how often is our estimate. field: where this character has to be. Klee and Cyno stand on the field for theirs
-type MateEnergy = { from: number, energy: number, field?: 'on' | 'off', element?: Element, party?: (elements: Set<Element>, ids: string[]) => boolean }
 const only = (elements: Set<Element>, ...allowed: Element[]) => [...elements].every((element) => allowed.includes(element))
 const MATE_ENERGY: Record<string, MateEnergy> = {
   // 3 every 3s of the 10s Burst
@@ -266,15 +292,16 @@ function constellationEnergy(characterId: string, constellation: number | undefi
   return given && (onField || !given.onField) ? given.energy : 0
 }
 
-function energyFromMates(characterId: string, mates: PartyMember[], onField: boolean): number {
+function energyFromMates(table: Record<string, MateEnergy>, characterId: string, mates: PartyMember[], onField: boolean): number {
   const ids = [characterId, ...mates.flatMap(({ id }) => id ?? [])]
+  const own = elementOfCharacter(characterId)
   const elements = new Set(ids.flatMap((id) => elementOfCharacter(id) ?? []))
   return mates.reduce((sum, { id, constellation = 0 }) => {
-    const given = id ? MATE_ENERGY[id] : undefined
-    if (!given || constellation < given.from) return sum
+    const given = id ? table[id] : undefined
+    if (!given || constellation < (given.from ?? 0)) return sum
     if (given.field && (given.field === 'on') !== onField) return sum
-    if (given.element && given.element !== elementOfCharacter(characterId)) return sum
-    return given.party && !given.party(elements, ids) ? sum : sum + given.energy
+    if (given.element && given.element !== own) return sum
+    return given.party && !given.party(elements, ids, own) ? sum : sum + given.energy
   }, 0)
 }
 
@@ -305,7 +332,8 @@ export function estimatedEnergyRecharge(
   return estimatedNeed({
     cost,
     scaled,
-    flat: given + (OWN_REFUND[characterId] ?? 0) + constellationEnergy(characterId, constellation, onField) + mates.reduce((sum, mate) => sum + mate.refund, 0),
+    flat: given + energyFromMates(MATE_PASSIVES, characterId, teammates.map((id) => ({ id })), onField) + (OWN_REFUND[characterId] ?? 0)
+      + constellationEnergy(characterId, constellation, onField) + mates.reduce((sum, mate) => sum + mate.refund, 0),
   })
 }
 
@@ -360,7 +388,7 @@ export function defaultEnergyRecharge(
   weapons: PartyWeapons = { party: [] },
 ): number | undefined {
   const field = onField && !isSupport(characterId)
-  const fromMates = energyFromMates(characterId, weapons.mates ?? [], field)
+  const fromMates = energyFromMates(MATE_ENERGY, characterId, weapons.mates ?? [], field)
   const cost = BURST_ENERGY_COST[characterId]
   // The part of a need that stays when Energy comes off the Burst's cost
   const less = (need: number, energy: number) => (cost && energy > 0 ? Math.round(need * Math.max(0, 1 - energy / cost) / 5) * 5 : need)
@@ -397,8 +425,9 @@ export function defaultEnergyRecharge(
   if (teammates.length === 0 || usual.length === 0 || [...teammates].sort().join() === [...usual].sort().join()) return final(need)
   // How much the team changes it, by the C0 estimate: constellations are in the need already
   const [here, there] = [teammates, usual].map((team) => estimatedEnergyRecharge(characterId, rotation, team, field))
-  if (!here || !there) return final(need)
-  return final(Math.min(MOST, Math.max(100, Math.round(need * here / there / 5) * 5)))
+  if (!there) return final(need)
+  // No estimate with this team: 100 is enough
+  return final(Math.min(MOST, Math.max(100, Math.round(need * (here ?? 100) / there / 5) * 5)))
 }
 
 // The part of the damage a Burst without a damage line of its own stands for

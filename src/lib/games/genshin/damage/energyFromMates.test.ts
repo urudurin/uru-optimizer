@@ -1,4 +1,6 @@
 import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
+import { ENERGY_TARGETS } from 'lib/games/genshin/data/energyTargets'
+import { GENSHIN_RECOMMENDATIONS } from 'lib/games/genshin/data/recommendations'
 import {
   genshinDamageDefaults,
   genshinDamageSetup,
@@ -10,7 +12,7 @@ import {
   it,
 } from 'vitest'
 
-// Constellations that give teammates Energy (damage/energy.ts MATE_ENERGY)
+// Constellations, passives and Bursts that give teammates Energy (damage/energy.ts MATE_ENERGY, MATE_PASSIVES)
 
 const character = (id: string, constellation = 0): GenshinCharacter => ({
   id,
@@ -66,5 +68,34 @@ describe('Energy from a teammate\'s constellation', () => {
     expect(change('Clorinde', true, ['Columbina', 'Ineffa', 'Sucrose'], 1)).toBeGreaterThan(15)
     expect(change('Clorinde', true, ['Columbina', 'Fischl', 'Sucrose'], 1)).toBe(0)
     expect(change('Clorinde', true, ['Columbina', 'Ineffa', 'Nahida'], 1)).toBe(0)
+  })
+})
+
+describe('Energy from a teammate\'s passive or Burst', () => {
+  // What swapping Bennett (4.5 particles) for them changes, in points of Energy Recharge
+  const swap = (id: string, onField: boolean, mate: string, others: string[]) =>
+    goal(id, onField, [mate, ...others], 0) - goal(id, onField, ['Bennett', ...others], 0)
+
+  it('Dori, the Electro Traveler and Ororon: the one on the field', () => {
+    for (const mate of ['Dori', 'TravelerElectro', 'Ororon']) {
+      expect(swap('KamisatoAyaka', true, mate, ['Furina', 'Sucrose']), mate).toBeLessThan(0)
+      expect(swap('Charlotte', false, mate, ['Furina', 'Sucrose']), mate).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('Venti: the members of the only element he can absorb', () => {
+    // Fischl makes more particles than Zhongli, but brings a second element
+    expect(goal('Kaeya', true, ['Venti', 'Sucrose', 'Zhongli'], 0)).toBeLessThan(goal('Kaeya', true, ['Venti', 'Sucrose', 'Fischl'], 0))
+  })
+
+  it('leaves a guide\'s number for the team it was given for', () => {
+    // KQM's 160 counts Kujou Sara already
+    const usual = GENSHIN_RECOMMENDATIONS.RaidenShogun.teammates!.map((mate) => mate.id)
+    expect(usual).toContain('KujouSara')
+    expect(goal('RaidenShogun', true, usual, 0)).toBe(ENERGY_TARGETS.RaidenShogun.need)
+  })
+
+  it('leaves the user\'s tables by Electro count', () => {
+    expect(goal('Valeriy', false, ['Odette', 'Sucrose', 'KujouSara'], 0)).toBe(190)
   })
 })
