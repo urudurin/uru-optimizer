@@ -21,8 +21,7 @@ import {
   characterName,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
-import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
-import { isSupport } from 'lib/games/wuwa/data/statPriorities'
+import { playedForOthers } from 'lib/games/wuwa/data/statPriorities'
 import { ENTERS_AFTER } from 'lib/games/wuwa/data/teams'
 import {
   type Bonus,
@@ -37,6 +36,7 @@ import {
   type WuwaBuffSetting,
   type WuwaTeamBuff,
 } from 'lib/games/wuwa/team/buffs'
+import { echoTeamBuffs } from 'lib/games/wuwa/team/echoBuffs'
 import { STATUS_TEAM_BUFFS } from 'lib/games/wuwa/team/statusBuffs'
 import { WEAPON_TEAM_BUFFS } from 'lib/games/wuwa/team/weaponBuffs'
 import type {
@@ -66,6 +66,8 @@ export type WuwaAppliedBuff = {
   setId?: string,
   // The weapon it comes from
   weaponId?: string,
+  // The main echo it comes from
+  echoId?: string,
   value: number,
   counted: boolean,
   reason?: string,
@@ -158,8 +160,6 @@ function roughWorth({ buff, value }: WuwaAppliedBuff, charId: string): number {
   if (buff.stat.startsWith('amplify:')) return value * kindShare(charId, buff.stat.slice('amplify:'.length))
   return value * (buff.stat === 'critDmg' ? 0.3 : 0.5)
 }
-
-const playedForOthers = (charId: string) => isSupport(charId) || (ROLE_SETS[charId]?.[0].team ?? false)
 
 // A Resonator played for a main DPS comes in before them: the main DPS leaves last and hands their Outro to whoever opens the
 // next rotation, usually the healer. So it doesn't count for them, unless the user switches it on by hand or they are the one
@@ -258,7 +258,11 @@ export function wuwaTeamBuffsFor(
     ) => ({ buff }))
     const { weaponId = '' } = giver
     const weaponBuffs = (WEAPON_TEAM_BUFFS[weaponId] ?? []).map((buff) => ({ buff, weaponId }))
-    for (const { buff, setId, weaponId } of [...own, ...weaponBuffs, ...setBuffs] as { buff: WuwaTeamBuff, setId?: string, weaponId?: string }[]) {
+    // The first slot is the main echo
+    const echoId = worn[0]?.id === giver.echoIds[0] ? worn[0]?.defId : undefined
+    const echoBuffs = echoTeamBuffs(echoId).map((buff) => ({ buff, echoId }))
+    type Candidate = { buff: WuwaTeamBuff, setId?: string, weaponId?: string, echoId?: string }
+    for (const { buff, setId, weaponId, echoId } of [...own, ...weaponBuffs, ...setBuffs, ...echoBuffs] as Candidate[]) {
       if (buff.onlyFor && !buff.onlyFor(receiver.charId)) continue
       const key = settingKey(buff, id)
       // A set or weapon whose effect this teammate's kit can't trigger starts off (damage/setTriggers.ts)
@@ -266,7 +270,7 @@ export function wuwaTeamBuffsFor(
       const untriggered = (setId !== undefined && teamSetUntriggered(buff.id, id, team))
         || (weaponId !== undefined && teamWeaponUntriggered(weaponId, id, team))
       const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, giver, setup.teammates, sequences)
-      const base = { buff, setId, weaponId, key, sourceName: characterName(id), giver, setting }
+      const base = { buff, setId, weaponId, echoId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })
         continue
@@ -285,11 +289,17 @@ export function wuwaTeamBuffsFor(
     }
   }
   onlyLastOutro(applied, setup.settings, receiver.charId)
-  // Two teammates in the same set, or with the same weapon, give its effect once, the larger one
+  // Two teammates in the same set, or with the same weapon or main echo, give its effect once, the larger one
   for (const entry of applied) {
-    if ((!entry.setId && !entry.weaponId) || !entry.counted) continue
+    if ((!entry.setId && !entry.weaponId && !entry.echoId) || !entry.counted) continue
     const other = applied.find((a) => a !== entry && a.counted && a.buff.id === entry.buff.id && a.value >= entry.value)
-    if (other) Object.assign(entry, { value: 0, counted: false, reason: `Same ${entry.weaponId ? 'weapon' : 'set'} effect as ${other.sourceName}'s` })
+    if (other) {
+      Object.assign(entry, {
+        value: 0,
+        counted: false,
+        reason: `Same ${entry.weaponId ? 'weapon' : entry.echoId ? 'echo' : 'set'} effect as ${other.sourceName}'s`,
+      })
+    }
   }
   const result: WuwaTeamResult = { ...NO_WUWA_TEAM, bonus: {}, amplify: {}, sharedSets: {}, applied }
   for (const { buff, setId, value, counted } of applied) {

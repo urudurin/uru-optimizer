@@ -610,6 +610,10 @@ function prepare(setup: DamageSetup): Prepared {
   return result
 }
 
+// 0.1% per 1% Energy Regen, up to 25%. cap: the 25, less what a teammate in the same set already gives
+const ENERGY_CAP = 25
+const fromEnergy = (energyRegen: number, cap = 0) => (cap > 0 ? Math.max(0, Math.min(ENERGY_CAP, energyRegen / 10) - (ENERGY_CAP - cap)) : 0)
+
 export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): number {
   const { groups, factor, fixed, total: overall, fixedPerBoost, totalPerBoost, amplifyFromBoost } = prepare(setup)
   // Tune Break Boost of a full set this loadout completes
@@ -621,8 +625,9 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
     stats = { ...screenStats }
     for (const entry of setup.statsFromStats) stats[entry.to] += valueOf(entry, screenStats, level)
   }
-  // Tidebreaking Courage, from 250% Energy Regen up
-  const atFullEnergy = stats.energyRegen >= 250 - 1e-6 ? stats.dmgAt250Er ?? 0 : 0
+  if (stats.atkFromEr) stats = { ...stats, atk: stats.atk + (setup.baseAtk ?? 0) * fromEnergy(stats.energyRegen, stats.atkFromEr) / 100 }
+  // Tidebreaking Courage, from 250% Energy Regen up, and Vow for Tomorrow
+  const atFullEnergy = (stats.energyRegen >= 250 - 1e-6 ? stats.dmgAt250Er ?? 0 : 0) + fromEnergy(stats.energyRegen, stats.dmgFromEr)
   let total = fixed + fixedPerBoost * boost
   for (const group of groups) {
     let { multiplier } = group

@@ -34,12 +34,16 @@ import {
   prepareWuwaCharacter,
 } from 'lib/games/wuwa/stats/computeStats'
 import type { WuwaBuffSetting } from 'lib/games/wuwa/team/buffs'
+import { ownEchoShare } from 'lib/games/wuwa/team/echoBuffs'
 import {
   withWuwaExtraBuffs,
   wuwaExtraEnemy,
 } from 'lib/games/wuwa/team/extraBuffs'
 import { withStandardTeam } from 'lib/games/wuwa/team/standardTeammates'
-import { wuwaTeamBuffsFor } from 'lib/games/wuwa/team/teamBuffs'
+import {
+  wuwaTeamBuffsFor,
+  type WuwaTeamResult,
+} from 'lib/games/wuwa/team/teamBuffs'
 import type {
   CharacterState,
   Echo,
@@ -87,6 +91,17 @@ export function wuwaScoringDefaults(charId: string): WuwaDamageSettings {
   return scoringDefaults({ ...wuwaDamageDefaults(charId), standardTeam: true }, wuwaMetadata(charId).simulation)
 }
 
+// What the main echo gives its wearer: its main-slot stats, and their share of what it gives the team (team/echoBuffs.ts)
+function ownMainEcho(echoId: string | undefined, charId: string, { applied }: WuwaTeamResult) {
+  const own = mainEchoBonus(echoId, charId)
+  const stats = { ...own.stats }
+  const given = applied.filter((entry) => entry.counted).map((entry) => entry.buff.id)
+  for (const [stat, value] of Object.entries(ownEchoShare(echoId, CHARACTER_INFO[charId]?.element ?? undefined, given))) {
+    stats[stat] = (stats[stat] ?? 0) + value
+  }
+  return { ...own, stats }
+}
+
 export function wuwaDamageSetup(
   character: CharacterState,
   settings: WuwaDamageSettings,
@@ -104,7 +119,7 @@ export function wuwaDamageSetup(
   // What their own weapon does in combat, without what a teammate's gives already
   const weapon = resolveWuwaWeaponEffects(character, combatSettings, teammates, teamResult.applied)
   // The main echo's main-slot buff counts like the kit's
-  const mainEcho = mainEchoBonus(mainEchoId, character.charId)
+  const mainEcho = ownMainEcho(mainEchoId, character.charId, teamResult)
   // The team's bonus with the extra buffs, for every target; kit, weapon and main-echo buffs join it when ranking by damage
   const teamBonus = withWuwaExtraBuffs(teamResult.bonus, extraBuffs, CHARACTER_INFO[character.charId]?.element ?? undefined)
   const extraEnemy = wuwaExtraEnemy(extraBuffs)
@@ -170,7 +185,7 @@ export type WuwaSetup = ReturnType<typeof wuwaDamageSetup>
 
 // The same setup (by damage) with another echo in the main slot
 function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<WuwaSetup, 'combatBonus' | 'damageSetup'> {
-  const next = mainEchoBonus(echoId, charId)
+  const next = ownMainEcho(echoId, charId, setup.teamResult)
   const combatBonus = { ...setup.combatBonus }
   const swap = (stats: Partial<Record<string, number>>, sign: number) => {
     for (const [stat, value] of Object.entries(stats) as [keyof typeof combatBonus, number][]) combatBonus[stat] = (combatBonus[stat] ?? 0) + sign * value
@@ -186,6 +201,9 @@ function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<Wu
     },
   }
 }
+
+// Its DMG ends once the wearer is hit 3 times, so the benchmark doesn't expect it of anyone
+const ONLY_WHEN_WORN = /bell-borne-geochelone$/
 
 // What the benchmark's builds are scored with (analysis.ts WuwaBenchmarkFor): the worn setup, with whichever 4-cost echo of
 // the build's own sets does the most in the main slot, or the worn one when that is better. A weak main echo on the wearer
@@ -203,8 +221,8 @@ export function wuwaBenchmarkFor(character: CharacterState, setup: WuwaSetup, ro
       let most = damageOf(best)
       const seen = new Set<string>()
       for (const [id, echo] of rotationEcho ? [] : Object.entries(ECHO_DEFINITIONS)) {
-        if (echo.cost !== 4 || !echo.setIds.some((setId) => sets.includes(setId))) continue
-        const bonus = JSON.stringify(mainEchoBonus(id, character.charId))
+        if (echo.cost !== 4 || !echo.setIds.some((setId) => sets.includes(setId)) || ONLY_WHEN_WORN.test(id)) continue
+        const bonus = JSON.stringify(ownMainEcho(id, character.charId, setup.teamResult))
         if (seen.has(bonus)) continue
         seen.add(bonus)
         const next = withMainEcho(setup, character.charId, id)

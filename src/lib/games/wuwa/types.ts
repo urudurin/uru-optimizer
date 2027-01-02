@@ -24,8 +24,18 @@ export type ElementDmgKey =
   | 'havocDmg'
 
 // What only full sets give, in combat, and no screen shows: Tune Break Boost points, and bonuses for one kind of hit
-export type CombatStatKey = 'tuneBreakBoost' | 'echoDmg' | 'coordinatedDmg' | 'outroDmg' | 'heavyCrit' | 'echoCrit' | 'dmgAt250Er'
-export const COMBAT_STATS: readonly CombatStatKey[] = ['tuneBreakBoost', 'echoDmg', 'coordinatedDmg', 'outroDmg', 'heavyCrit', 'echoCrit', 'dmgAt250Er']
+export type CombatStatKey = 'tuneBreakBoost' | 'echoDmg' | 'coordinatedDmg' | 'outroDmg' | 'heavyCrit' | 'echoCrit' | 'dmgAt250Er' | 'atkFromEr' | 'dmgFromEr'
+export const COMBAT_STATS: readonly CombatStatKey[] = [
+  'tuneBreakBoost',
+  'echoDmg',
+  'coordinatedDmg',
+  'outroDmg',
+  'heavyCrit',
+  'echoCrit',
+  'dmgAt250Er',
+  'atkFromEr',
+  'dmgFromEr',
+]
 
 export type StatKey = SubstatKey | ElementDmgKey | 'healingBonus' | CombatStatKey
 
@@ -55,6 +65,9 @@ export const STAT_LABELS: Record<StatKey, string> = {
   echoCrit: 'Echo Skill Crit Rate',
   // Every Attribute's DMG Bonus, only while the build has 250% Energy Regen (Tidebreaking Courage)
   dmgAt250Er: 'DMG% at 250% Energy Regen',
+  // A tenth of the build's Energy Regen, up to this much (Song of Feathered Trace, Vow for Tomorrow)
+  atkFromEr: 'ATK% from Energy Regen (at most)',
+  dmgFromEr: 'DMG% from Energy Regen (at most)',
   glacioDmg: 'Glacio DMG',
   fusionDmg: 'Fusion DMG',
   electroDmg: 'Electro DMG',

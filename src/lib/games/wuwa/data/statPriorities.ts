@@ -12,6 +12,7 @@
 // own rotation numbers, then compared with several public guides; 'unverified' = not checked yet, review it.
 // Reviewed: 2026-12-29 (the 4.0 entries; the rest 2026-10-26)
 
+import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
 import type { SubstatKey } from 'lib/games/wuwa/types'
 
 export type ScalingStat = 'atk' | 'hp' | 'def'
@@ -166,6 +167,9 @@ export function statPriority(charId: string): StatPriority {
 export function isSupport(charId: string): boolean {
   return !statPriority(charId).crit
 }
+
+// Supports and sub DPS, who leave the field for the main DPS
+export const playedForOthers = (charId: string): boolean => isSupport(charId) || (ROLE_SETS[charId]?.[0].team ?? false)
 
 // The substat weights an entry gives (moved from stats/*Score.ts; data/metadata.ts uses them)
 const SCALING_STATS: Record<StatPriority['scaling'], [SubstatKey, SubstatKey]> = {

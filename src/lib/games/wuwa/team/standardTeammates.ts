@@ -5,12 +5,14 @@ import {
   WEAPONS,
 } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import { playedForOthers } from 'lib/games/wuwa/data/statPriorities'
 import {
   avgRollPct,
   maxRoll,
 } from 'lib/games/wuwa/echoStats'
 import { standardSubstats } from 'lib/games/wuwa/stats/echoScore'
 import { SET_TEAM_BUFFS } from 'lib/games/wuwa/team/buffs'
+import { SUPPORT_MAIN_ECHO } from 'lib/games/wuwa/team/echoBuffs'
 import {
   type CharacterState,
   type Cost,
@@ -90,10 +92,11 @@ function standardBuild(
   for (const setId of option) if (SET_TEAM_BUFFS[setId]?.some((buff) => !teamSetUntriggered(buff.id, charId, team))) taken.add(setId)
   const sets = setOptionPieces(option, COSTS.length).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
   const substats = standardSubstats(stats)
+  const mainEcho = playedForOthers(charId) ? SUPPORT_MAIN_ECHO[option[0]] : undefined
   const echoes = COSTS.map((cost, i): Echo => ({
     // Five different echoes, so the set counts every one
     id: `standard-${charId}-${i}`,
-    defId: `standard-${i}`,
+    defId: (i === 0 && mainEcho) || `standard-${i}`,
     cost,
     setId: sets[i] ?? '',
     mainStat: (parts[cost]?.[0] ?? 'atkPct') as StatKey,

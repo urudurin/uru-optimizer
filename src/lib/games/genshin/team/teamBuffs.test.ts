@@ -154,7 +154,10 @@ describe('team buffs', () => {
     expect(wears(xiangling, [zhongli], 'Zhongli', 'ArchaicPetra').premod.pyroDmg).toBe(35)
     // Whoever is Geo, the wearer picks the shard up
     expect(wears(xiangling, [furina, zhongli], 'Furina', 'ArchaicPetra').premod.pyroDmg).toBe(35)
-    expect(wears(ningguang, [furina], 'Furina', 'ArchaicPetra').set.counted).toBe(true)
+    // Crystallize shards are never Geo; Lunar-Crystallize gives Geo DMG
+    expect(wears(ningguang, [furina], 'Furina', 'ArchaicPetra').set).toMatchObject({ counted: false, reason: 'Geo needs Lunar-Crystallize' })
+    const zibai = character('Zibai', { element: 'Geo' })
+    expect(wears(ningguang, [furina, zibai], 'Zibai', 'ArchaicPetra').set).toMatchObject({ counted: true, stat: 'geoDmg', value: 35 })
     const petra = wears(xiangling, [furina], 'Furina', 'ArchaicPetra')
     expect(petra.premod.pyroDmg).toBeUndefined()
     expect(petra.set).toMatchObject({ counted: false, reason: 'Needs a Geo character in the party' })

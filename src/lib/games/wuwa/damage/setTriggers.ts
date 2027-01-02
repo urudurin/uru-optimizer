@@ -131,6 +131,8 @@ export const SET_TRIGGERS: Record<string, Trigger> = {
   'set-heart-of-sworn-vigil': oneOf(ELECTRO_FLARE, UNISON),
   'set-flash-of-electric-reflection': inflictsFlare,
   'set-flower-of-tinged-yearning': oneOf(HEALERS),
+  'set-song-of-feathered-trace-chongming': oneOf(GLACIO_CHAFE),
+  'set-vow-for-tomorrow': oneOf(HEAL_AND_SPEND_HP),
 }
 
 // The team buffs of a teammate's set, with that teammate as the Resonator and the rest as their team
@@ -273,6 +275,7 @@ export function setEffectStarts(charId: string, teammates: string[], mode?: Reso
   const starts: Record<string, boolean | number> = {}
   for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team, mode)) starts[id] = false
   if (HEALERS.has(charId) && !UNISON.has(charId)) starts['set-flower-of-tinged-yearning'] = 1
+  starts['set-halo-of-starry-radiance'] = HEALERS.has(charId) ? Math.min(125, offTuneRate([charId, ...team])) : 0
   starts['set-law-of-harmony-echo'] = Math.min(4, echoSkillsOf(charId, team))
   return starts
 }

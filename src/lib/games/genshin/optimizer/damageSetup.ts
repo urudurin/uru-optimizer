@@ -146,7 +146,10 @@ export function genshinDamageSetup(
     onField,
     // A set buff both the character and a teammate give counts once
     fromTeam: Object.fromEntries(
-      teamResult.applied.flatMap(({ buff, counted, value }) => (counted && buff.nonStacking ? [[buff.nonStacking, value]] : [])),
+      // By group, and by group and stat for sets whose element is picked (Viridescent Venerer)
+      teamResult.applied.flatMap(({ buff, counted, value, stat }) =>
+        counted && buff.nonStacking ? [[buff.nonStacking, value], [`${buff.nonStacking}:${stat}`, value]] : []
+      ),
     ),
     party: teamResult.party,
   }

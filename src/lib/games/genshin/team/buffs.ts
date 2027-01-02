@@ -1848,7 +1848,13 @@ const GLEAMING_MOON: BuffToggle = {
 // Only an Anemo character can Swirl, and only a Geo one in the party makes Crystallize shards to pick up
 const cantSwirl = ({ giver }: BuffContext) => (giver.element && giver.element !== 'Anemo' ? `${giver.name} can't Swirl` : undefined)
 const cantReact = ({ giver, elements }: BuffContext) => (reactsWith(giver.element, elements) ? undefined : `${giver.name} has no one to react with`)
-const noShards = ({ elements }: BuffContext) => (elements.includes('Geo') ? undefined : 'Needs a Geo character in the party')
+const PETRA_ELEMENTS: Element[] = [...SWIRL_ELEMENTS, 'Geo']
+const noShards = ({ elements, reactions, setting }: BuffContext) =>
+  !elements.includes('Geo')
+    ? 'Needs a Geo character in the party'
+    : setting === 'Geo' && !reactions.includes('lunarcrystallize')
+    ? 'Geo needs Lunar-Crystallize'
+    : undefined
 
 export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
   // The wearer's element +20% for the party; with 2 Hexerei members +40%, for the element on the field too
@@ -2023,13 +2029,13 @@ export const SET_4PC_BUFFS: Record<string, TeamBuff[]> = {
   ArchaicPetra: [
     {
       id: 'petra-4pc',
-      label: 'Archaic Petra 4-piece: DMG Bonus +35% for the crystallized element',
+      label: 'Archaic Petra 4-piece: DMG Bonus +35% for the crystallized element, Geo with Lunar-Crystallize',
       target: 'team',
       stage: 'premod',
-      stat: ({ setting }) => (typeof setting === 'string' && SWIRL_ELEMENTS.includes(setting as Element) ? ELEMENT_DMG_STAT[setting as Element] : undefined),
+      stat: ({ setting }) => (typeof setting === 'string' && PETRA_ELEMENTS.includes(setting as Element) ? ELEMENT_DMG_STAT[setting as Element] : undefined),
       value: (context) => (noShards(context) ? 0 : 35),
       blockedBy: noShards,
-      toggle: { kind: 'element', label: 'Crystallized element', options: SWIRL_ELEMENTS },
+      toggle: { kind: 'element', label: 'Crystallized element', options: PETRA_ELEMENTS },
       nonStacking: 'petra',
       confidence: 'sourced',
     },

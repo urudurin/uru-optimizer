@@ -202,6 +202,10 @@ const CRIMSON_WITCH_SKILLS: Record<string, number> = { Diluc: 3, Klee: 2, Bennet
 
 const reactsInParty = (party: CombatParty, character: GenshinCharacter) => reactsWith(character.element, party.elements)
 
+// The elements an Anemo character Swirls: the party's, or any of them without teammates, when the rotation's Swirls are counted too
+const SWIRLABLE: Element[] = ['Pyro', 'Hydro', 'Electro', 'Cryo']
+const swirledIn = ({ elements }: CombatParty) => (elements.length > 1 ? SWIRLABLE.filter((element) => elements.includes(element)) : SWIRLABLE)
+
 // Rosula Shardshot's damage by charges, against one shard's: 5, 7, 9 and 11 shards hitting, as an extra fraction
 const NAVIA_SHARDS = [0.2, 0.4, 0.66, 1]
 
@@ -436,8 +440,35 @@ export const SET_4PC_EFFECTS: Record<string, CombatEffect[]> = {
   }],
   ViridescentVenerer: [{
     id: 'vv-swirl',
-    label: 'Swirl DMG +60%',
-    reactions: () => ({ swirl: 60 }),
+    label: 'Swirl DMG +60%, Stellar Swirl DMG +20%',
+    reactions: () => ({ swirl: 60, stellarswirl: 20 }),
+    confidence: 'sourced',
+  }, {
+    // Each swirled element has its own; a teammate's copy for one element comes off that element only
+    id: 'vv-shred-own',
+    shared: (key) => `vv-4pc:resShred:${key}`,
+    label: 'The enemy\'s RES -40% to every element of the party they Swirl (the wearer\'s Swirls too)',
+    toggle: { kind: 'switch', label: 'After a Swirl', onWith: (_, { element }) => element === 'Anemo' },
+    debuffs: ({ character, party }) => ({
+      resShred: character.element === 'Anemo' ? Object.fromEntries(swirledIn(party).map((element) => [element, 40])) : {},
+    }),
+    confidence: 'sourced',
+  }],
+  Instructor: [{
+    id: 'instructor-4pc-self',
+    shared: () => 'instructor',
+    label: 'Elemental Mastery +120 after a reaction (the wearer too)',
+    toggle: { kind: 'switch', label: 'After a reaction', onWith: reactsInParty },
+    premod: () => ({ elementalMastery: 120 }),
+    confidence: 'sourced',
+  }],
+  // A Crystallize shard is always another element's; only Lunar-Crystallize gives Geo DMG
+  ArchaicPetra: [{
+    id: 'petra-4pc-self',
+    shared: () => 'petra:geoDmg',
+    label: 'Geo DMG +35% after Lunar-Crystallize (the wearer too)',
+    toggle: { kind: 'switch', label: 'After Lunar-Crystallize', onWith: (party) => party.reactions.includes('lunarcrystallize') },
+    premod: ({ party }): Stats => (party.reactions.includes('lunarcrystallize') ? { geoDmg: 35 } : {}),
     confidence: 'sourced',
   }],
   FlowerOfParadiseLost: [{
@@ -2129,6 +2160,12 @@ const ownElementDmg = (character: GenshinCharacter, value: number): Stats => (ch
 const electroConduct = (party: CombatParty, { element }: GenshinCharacter) =>
   element === 'Electro' && party.elements.includes('Cryo') && party.reactions.includes('stellarconduct')
 
+// Hymn of the Maelstrom's ATK for the active member, when that is the wearer: per stack, 0.4% per 1,000 Max HP above 40,000, up to 8%
+const hymnOwnAtk = (s: ScreenStats, { character, onField, refinement }: CombatContext, count: number): Stats =>
+  onField && healing(character)
+    ? { atk: s.baseAtk * count * Math.min(8 + 2 * (refinement - 1), Math.max(0, (s.hp ?? 0) - 40000) / 1000 * (0.4 + 0.1 * (refinement - 1))) / 100 }
+    : {}
+
 // Every 10s for 12s: ATK from the wearer's Elemental Mastery
 const evenstarOwn = (id: string): CombatEffect[] => [{
   id,
@@ -2333,6 +2370,30 @@ export const WEAPON_EFFECTS: Record<string, CombatEffect[]> = {
     label: 'Vatsamonga\'s Vatic Vintage: Max HP +4% per stack after healing',
     toggle: { kind: 'stacks', label: 'Stacks', max: 3 },
     premod: ({ character, setting, refinement }): Stats => (healing(character) ? { hpPct: stacks(setting) * (4 + (refinement - 1)) } : {}),
+    final: (s, context) => hymnOwnAtk(s, context, stacks(context.setting)),
+    confidence: 'sourced',
+  }, {
+    id: 'hymn-of-the-maelstrom-own-reaction',
+    label: 'Vatsamonga\'s Vatic Vintage: 75% more of both (at 3 stacks) after a Frozen or Stellar Swirl',
+    toggle: {
+      kind: 'switch',
+      label: 'After Frozen or Stellar Swirl',
+      onWith: ({ elements, reactions }) => reactions.includes('stellarswirl') || (elements.includes('Hydro') && elements.includes('Cryo')),
+    },
+    premod: ({ character, refinement }): Stats => (healing(character) ? { hpPct: 0.75 * 3 * (4 + (refinement - 1)) } : {}),
+    final: (s, context) => hymnOwnAtk(s, context, 0.75 * 3),
+    confidence: 'sourced',
+  }],
+  // The other half of Pathfinder's Light is the active member's (team/weaponBuffs.ts)
+  AngelosHeptades: [{
+    id: 'angelos-heptades-hexerei-own',
+    shared: () => 'angelos-heptades',
+    label: 'Pathfinder\'s Light (Hexerei): half of the DMG Bonus for a Hexerei wearer off the field, after their shield',
+    toggle: { kind: 'switch', label: 'After the wearer\'s shield' },
+    final: (s, { character, hexerei, onField, refinement }): Stats =>
+      onField || hexerei < 2 || !HEXEREI.has(character.id) || !makesShield(character)
+        ? {}
+        : { allDmg: Math.min(26 + 8 * (refinement - 1), (s.atk ?? 0) / 1000 * (10 + 3 * (refinement - 1))) / 2 },
     confidence: 'sourced',
   }],
   XiphosMoonlight: [{

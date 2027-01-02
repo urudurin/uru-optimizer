@@ -1707,10 +1707,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   }],
   'halo-of-starry-radiance': [{
     id: 'set-halo-of-starry-radiance',
-    label: 'Halo of Starry Radiance 5pc: team ATK +0.2% per 1% Off-Tune Buildup Rate for 4s after healing, up to 25% (counted at the cap)',
-    toggle: { kind: 'switch', label: 'After healing, at the cap' },
-    offByDefault: true,
-    bonus: () => ({ atkPct: 25 }),
+    label: 'Halo of Starry Radiance 5pc: team ATK +0.2% per 1% Off-Tune Buildup Rate for 4s after healing, up to 25%',
+    toggle: { kind: 'stacks', label: 'Off-Tune Buildup Rate, %', max: 125 },
+    bonus: ({ setting }) => ({ atkPct: 0.2 * (setting === true ? 125 : Math.min(125, stackOf(setting))) }),
     confidence: 'sourced',
   }],
   'rite-of-gilded-revelation': [
@@ -1785,10 +1784,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     {
       id: 'set-song-of-feathered-trace-chongming',
       label:
-        'Song of Feathered Trace 5pc: Chongming\'s Feather, team ATK +0.1% per 1% Energy Regen for 10s after inflicting Glacio Chafe, up to 25% (counted at the cap)',
-      toggle: { kind: 'switch', label: 'After Glacio Chafe, at the cap' },
-      offByDefault: true,
-      bonus: () => ({ atkPct: 25 }),
+        'Song of Feathered Trace 5pc: Chongming\'s Feather, team ATK +0.1% per 1% Energy Regen for 10s after inflicting Glacio Chafe, up to 25%, from the build\'s Energy Regen',
+      toggle: { kind: 'switch', label: 'After Glacio Chafe' },
+      bonus: () => ({ atkFromEr: 25 }),
       confidence: 'sourced',
     },
   ],
@@ -1830,10 +1828,9 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   // Vow for Tomorrow's 5pc also helps its wearer, but it is a healer's set: see team/buffs.ts SET_TEAM_BUFFS
   'vow-for-tomorrow': [{
     id: 'set-vow-for-tomorrow',
-    label: 'Vow for Tomorrow 5pc: element DMG +0.1% per 1% Energy Regen for 30s with Dusk and Dawn, up to 25% (counted at the cap, 250% Energy Regen)',
-    toggle: { kind: 'switch', label: 'Dusk and Dawn, at the cap' },
-    offByDefault: true,
-    bonus: () => ({ glacioDmg: 25, fusionDmg: 25, electroDmg: 25, aeroDmg: 25, spectroDmg: 25, havocDmg: 25 }),
+    label: 'Vow for Tomorrow 5pc: element DMG +0.1% per 1% Energy Regen for 30s with Dusk and Dawn, up to 25%, from the build\'s Energy Regen',
+    toggle: { kind: 'switch', label: 'Dusk and Dawn' },
+    bonus: () => ({ dmgFromEr: 25 }),
     confidence: 'sourced',
   }],
 }
@@ -1859,6 +1856,8 @@ export function resolveWuwaSetEffects(
     const bonus = resolveEffects(effects, sequence, settings, starts).bonus
     for (const [stat, value] of Object.entries(shared[setId] ?? {}) as [keyof Bonus, number][]) {
       if (bonus[stat]) bonus[stat] = Math.max(0, bonus[stat] - value)
+      const fromEr = stat === 'atkPct' ? 'atkFromEr' : 'dmgFromEr'
+      if (bonus[fromEr]) bonus[fromEr] = Math.max(0, bonus[fromEr] - value)
     }
     if (Object.values(bonus).some((value) => value)) bonusBySet[setId] = bonus
   }

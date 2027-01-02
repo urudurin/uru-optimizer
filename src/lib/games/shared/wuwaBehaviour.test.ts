@@ -79,11 +79,11 @@ describe('pinned scores', () => {
     const builds = ['jinhsi', 'camellya', 'hsin', 'cartethyia'].map((id) => [id, wuwaMetadata(id).simulation?.sets[0][0] ?? ''])
     expect({ version: SCORE_VERSION, ...Object.fromEntries(builds.map(([id, set]) => [id, round(wuwaScore(id, set))])) }).toMatchInlineSnapshot(`
       {
-        "camellya": 114.3,
+        "camellya": 114.1,
         "cartethyia": 64.5,
-        "hsin": 118.8,
-        "jinhsi": 113.1,
-        "version": 82,
+        "hsin": 118.7,
+        "jinhsi": 112.9,
+        "version": 83,
       }
     `)
   })
