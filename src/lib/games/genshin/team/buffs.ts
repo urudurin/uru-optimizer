@@ -3,6 +3,7 @@ import {
   type CombatParty,
   DANICA_GUARD_ATK,
   DANICA_GUARD_CAP,
+  ILLUGA_SONG_GEO_EM,
   NICOLE_GRACE_ATK,
   NICOLE_GRACE_CAP,
   type ReactionBonusKey,
@@ -242,8 +243,7 @@ const FURINA_DMG_PER_FANFARE = [0.07, 0.09, 0.11, 0.13, 0.15, 0.17, 0.19, 0.21, 
 // giver's burst level, raised by 3 at the constellation genshin-optimizer gives
 const COLUMBINA_LUNAR_DMG = [13, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46, 49, 52, 55]
 const LAUMA_PALE_HYMN_EM = [2.2224, 2.38908, 2.55576, 2.778, 2.94468, 3.11136, 3.3336, 3.55584, 3.77808, 4.00032, 4.22256, 4.4448, 4.7226, 5.0004, 5.2782]
-// Nightingale's Song on other Geo hits: percent of his Elemental Mastery by Burst level (genshin-optimizer skillParam)
-const ILLUGA_SONG_GEO_EM = [33.6, 36.12, 38.64, 42, 44.52, 47.04, 50.4, 53.76, 57.12, 60.48, 63.84, 67.2, 71.4, 75.6, 79.8]
+// Nightingale's Song on Lunar-Crystallize hits: times his Elemental Mastery by Burst level (genshin-optimizer skillParam)
 const ILLUGA_SONG_EM = [2.2592, 2.42864, 2.59808, 2.824, 2.99344, 3.16288, 3.3888, 3.61472, 3.84064, 4.06656, 4.29248, 4.5184, 4.8008, 5.0832, 5.3656]
 
 // Anastasya and Danica, from genshin-optimizer's Dec 2026 sheets

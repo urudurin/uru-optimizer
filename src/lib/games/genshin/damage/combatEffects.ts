@@ -713,6 +713,9 @@ export const NICOLE_GRACE_CAP = [330, 360, 390, 420, 450, 480, 510, 540, 570, 60
 export const VALERIY_DIRECTIVE = [24.32, 26.144, 27.968, 30.4, 32.224, 34.048, 36.48, 38.912, 41.344, 43.776, 46.208, 48.64, 51.68, 54.72, 57.76]
 export const VALERIY_MOMENTUM = 0.3
 
+// Illuga's Nightingale's Song on Geo hits by Burst level, percent of his Elemental Mastery (genshin-optimizer skillParam)
+export const ILLUGA_SONG_GEO_EM = [33.6, 36.12, 38.64, 42, 44.52, 47.04, 50.4, 53.76, 57.12, 60.48, 63.84, 67.2, 71.4, 75.6, 79.8]
+
 // Varka's hits in Sturm und Drang
 const VARKA_STURM = {
   strings: ['1-Hit DMG', ...[2, 3, 4, 5].flatMap((n) => [`${n}-Hit DMG (1)`, `${n}-Hit DMG (2)`]), 'Charged Attack DMG (1)', 'Charged Attack DMG (2)']
@@ -887,6 +890,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
           ? { atk: Math.min(DANICA_GUARD_CAP[level], (s.atk ?? 0) * DANICA_GUARD_ATK[level] / 100) * (character.constellation >= 1 ? 2 : 1) }
           : {}
       },
+      // C6, Royal Guard: "the active party member", so hers while she is on the field
+      reactionsFromStat: ({ character, setting, onField }) =>
+        character.constellation >= 6 && onField && stacks(setting) === 2 ? [{ keys: ['stellarconduct'], stat: 'atk', per: 0.01, cap: 40 }] : [],
       hits: ({ character, setting }) =>
         stacks(setting) === 1
           ? [{
@@ -1353,7 +1359,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'valeriy-directive',
       label:
-        'Offensive Directive on himself: 15 of his Electro hits add a share of his ATK (not in Radiance: Stellar-Conduct, where only Stellar-Conduct DMG gets it)',
+        'Offensive Directive on himself: 15 of his Electro hits add a share of his ATK (in Radiance: Stellar-Conduct, only the Stellar-Conduct he triggers, three times as much)',
       toggle: { kind: 'stacks', label: 'Impact Momentum used (0: off the field)', max: 130 },
       hits: ({ character, setting, party }) => {
         if (party.reactions.includes('stellarconduct')) return []
@@ -1365,6 +1371,12 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
           addTerms: { atk: VALERIY_DIRECTIVE[level] + VALERIY_MOMENTUM * momentum },
           addHits: 15,
         }]
+      },
+      // Three times as much on the Stellar-Conduct he triggers
+      specialFlatPerAtk: ({ character, setting, party, onField }) => {
+        if (!party.reactions.includes('stellarconduct') || !onField) return {}
+        const momentum = ascended(character, 4) ? Math.min(character.constellation >= 4 ? 130 : 100, stacks(setting)) : 0
+        return { stellarconduct: { perAtk: 3 * (VALERIY_DIRECTIVE[autoLevel(character, 3) - 1] + VALERIY_MOMENTUM * momentum), hits: 15 } }
       },
       confidence: 'sourced',
     },
@@ -1435,7 +1447,34 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
+  // His Burst's song reaches whoever is on the field, himself too. Its bigger share on Lunar-Crystallize isn't counted for him
+  Illuga: [
+    {
+      id: 'illuga-song-own',
+      label: 'Nightingale\'s Song: his own Geo hits add a share of his Elemental Mastery by Burst level (A4: 7/14/24% more with 1/2/3 Hydro or Geo members)',
+      toggle: { kind: 'stacks', label: 'Nightingale\'s Song stacks (0: off the field)', max: 36, start: (_, party) => (party?.onField === false ? 0 : 21) },
+      hits: ({ character, setting, party }) => {
+        const more = ascended(character, 4) ? [0, 7, 14, 24][Math.min(3, elementCount(party, ['Hydro', 'Geo']))] : 0
+        return stacks(setting) > 0
+          ? [{
+            categories: ['normal', 'charged', 'plunging', 'skill', 'burst'],
+            elementalOnly: true,
+            addTerms: { elementalMastery: ILLUGA_SONG_GEO_EM[burstLevel(character, 3) - 1] + more },
+            addHits: stacks(setting),
+          }]
+          : []
+      },
+      confidence: 'confirmed',
+    },
+  ],
   Jahoda: [
+    {
+      id: 'jahoda-a4-own',
+      label: 'A4: Elemental Mastery +100 on the field when her robots heal her above 70% HP',
+      toggle: { kind: 'switch', label: 'Healed above 70% HP' },
+      premod: ({ character, onField }) => (ascended(character, 4) && onField ? { elementalMastery: 100 } : {}),
+      confidence: 'sourced',
+    },
     {
       id: 'jahoda-a1',
       label: 'A1: robots deal x1.3 when Pyro is the party\'s most common element (C2 in Ascendant Gleam: or the second)',
@@ -1554,7 +1593,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'mavuika-spirit',
       label:
-        'Hour of Burning Skies: Sunfell Slice and Flamestrider Normal and Charged Attacks add a share of ATK per Fighting Spirit point (100-200); A4: DMG +0.2% per point right after the Burst (82% of it over her 7s, all of it at C4)',
+        'Hour of Burning Skies: Sunfell Slice and Flamestrider Normal and Charged Attacks add a share of ATK per Fighting Spirit point (100-200); A4: DMG +0.2% per point right after the Burst (82% of it over her 7s; C4: all of it and 10% more)',
       toggle: { kind: 'stacks', label: 'Fighting Spirit spent', max: 200 },
       hits: ({ character, setting }) => {
         const spirit = stacks(setting)
@@ -1565,7 +1604,11 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
           { labels: MAVUIKA_FLAMESTRIDER_CHARGED, addTerms: { atk: MAVUIKA_FLAME_CHARGED[level] * spirit } },
         ]
       },
-      premod: ({ character, setting }) => (ascended(character, 4) ? { allDmg: 0.2 * stacks(setting) * (character.constellation >= 4 ? 1 : 0.82) } : {}),
+      premod: (
+        { character, setting },
+      ) => (ascended(character, 4)
+        ? { allDmg: 0.2 * stacks(setting) * (character.constellation >= 4 ? 1 : 0.82) + (character.constellation >= 4 && stacks(setting) > 0 ? 10 : 0) }
+        : {}),
       confidence: 'sourced',
     },
     {

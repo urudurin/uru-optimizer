@@ -1,0 +1,26 @@
+name: Build and Lint
+on:
+  push:
+    branches: [multi-game]
+  pull_request:
+    branches: [multi-game]
+    types: [opened, reopened, synchronize, review_requested, ready_for_review]
+jobs:
+  build:
+    if: github.event.pull_request.draft == false
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install dependencies
+        run: npm ci
+      # The 8 are known React warnings: lower the number when one goes, never raise it
+      - name: Lint the games
+        run: npx oxlint src/lib/games --max-warnings 8
+      - name: Check the games' format
+        run: npx dprint check "src/lib/games/**"
+      - name: Build
+        run: npm run build

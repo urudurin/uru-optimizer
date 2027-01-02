@@ -3,10 +3,7 @@ import { elementOfCharacter } from 'lib/games/genshin/damage/defaultRotations'
 import type { GenshinImages } from 'lib/games/genshin/data/images'
 import { MAX_MAIN_VALUE } from 'lib/games/genshin/data/mainStatOptions'
 import { genshinMetadata } from 'lib/games/genshin/data/metadata'
-import {
-  EQUAL_SETS,
-  GENSHIN_RECOMMENDATIONS,
-} from 'lib/games/genshin/data/recommendations'
+import { EQUAL_SETS } from 'lib/games/genshin/data/recommendations'
 import { isSupport } from 'lib/games/genshin/data/statPriorities'
 import {
   genshinBenchmarkVariants,
@@ -87,10 +84,15 @@ function genshinScore(id: string, setId: string): DamageScore {
 describe('every damage dealer', () => {
   it('Genshin: their listed set beats no set, and the benchmark stays the same without it', () => {
     const problems: string[] = []
-    for (const id of Object.keys(GENSHIN_RECOMMENDATIONS)) {
+    const skipped: Record<string, string[]> = { 'support': [], 'no talent numbers': [], 'no listed set': [] }
+    for (const id of GENSHIN_ROSTER_IDS) {
       // In their usual role
       const listed = genshinMetadata(id).simulation?.sets.find((option) => option.length === 1)?.[0]
-      if (isSupport(id) || !hasTalentData(id) || !listed) continue
+      const reason = isSupport(id) ? 'support' : !hasTalentData(id) ? 'no talent numbers' : !listed ? 'no listed set' : undefined
+      if (reason || !listed) {
+        skipped[reason!].push(id)
+        continue
+      }
       const [worn, bare] = [genshinScore(id, listed), genshinScore(id, 'NoSet')]
       if (!(worn.damage > 0)) problems.push(`${id}: no damage`)
       else if (worn.damage <= bare.damage * 1.001) problems.push(`${id}: ${listed} adds nothing`)
@@ -99,6 +101,58 @@ describe('every damage dealer', () => {
       if (!forTeam && !EQUAL_SETS.has(id) && Math.abs(worn.benchmark / bare.benchmark - 1) > 0.001) problems.push(`${id}: the benchmark follows the worn set`)
     }
     expect(problems).toEqual([])
+    // Nobody leaves this check unnoticed. A new support belongs here: update it with `npx vitest --run -u` on this file
+    expect(skipped).toMatchInlineSnapshot(`
+      {
+        "no listed set": [],
+        "no talent numbers": [
+          "Somnia",
+        ],
+        "support": [
+          "Barbara",
+          "Bennett",
+          "Qiqi",
+          "Diona",
+          "Sucrose",
+          "KaedeharaKazuha",
+          "Thoma",
+          "Sayu",
+          "SangonomiyaKokomi",
+          "Gorou",
+          "KujouSara",
+          "Kirara",
+          "Shenhe",
+          "YunJin",
+          "KukiShinobu",
+          "Dori",
+          "Nilou",
+          "Candace",
+          "Layla",
+          "Faruzan",
+          "Yaoyao",
+          "Dehya",
+          "Mika",
+          "Kaveh",
+          "Baizhu",
+          "Charlotte",
+          "Chevreuse",
+          "Xianyun",
+          "Xilonen",
+          "Citlali",
+          "LanYan",
+          "Iansan",
+          "Ifa",
+          "Dahlia",
+          "Lauma",
+          "Aino",
+          "Jahoda",
+          "Nicole",
+          "Prune",
+          "Valeriy",
+          "TravelerAnemo",
+        ],
+      }
+    `)
   }, 60_000)
 
   it('Varesa: compared with builds in the set worn, either of her two', () => {
@@ -141,7 +195,7 @@ describe('pinned scores', () => {
         "HuTao": 73.7,
         "Neuvillette": 64.4,
         "Xiangling": 109.7,
-        "version": 85,
+        "version": 86,
       }
     `)
   })

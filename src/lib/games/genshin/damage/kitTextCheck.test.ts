@@ -1,4 +1,8 @@
-import { kitEffectsOf } from 'lib/games/genshin/damage/combatEffects'
+import {
+  type CombatSetup,
+  kitEffectsOf,
+  resolveCombat,
+} from 'lib/games/genshin/damage/combatEffects'
 import {
   characterHits,
   type DamageSetup,
@@ -165,5 +169,52 @@ describe('kits against the in-game text', () => {
     expect(plunge('auto:High Plunge DMG', 0)).toBeCloseTo(share(50))
     expect(plunge('auto:High Plunge DMG #2', 0)).toBeCloseTo(share(180))
     expect(plunge('auto:High Plunge DMG', 1)).toBeCloseTo(share(180))
+  })
+})
+
+// Found by shared/ownShares.test.ts: their team buff is theirs too
+describe('own share of a team buff', () => {
+  const party = (reactions: string[] = [], onField = true) => ({
+    elements: ['Geo', 'Hydro', 'Geo', 'Pyro'],
+    moonsign: 2,
+    reactions,
+    members: [],
+    onField,
+    gleamingMoon: [],
+  })
+  const resolve = (id: string, constellation: number, settings = {}, team = party()) =>
+    resolveCombat(character(id, constellation), { sets: [], settings, hexerei: 0, onField: team.onField, party: team } as unknown as CombatSetup, new Map())
+
+  it('Mavuika C4: 10% more DMG, only with Fighting Spirit spent', () => {
+    expect(resolve('Mavuika', 4, { 'mavuika-spirit': 200 }).premod.allDmg).toBeCloseTo(50)
+    expect(resolve('Mavuika', 3, { 'mavuika-spirit': 200 }).premod.allDmg).toBeCloseTo(32.8)
+    expect(resolve('Mavuika', 4, { 'mavuika-spirit': 0 }).premod.allDmg ?? 0).toBe(0)
+  })
+
+  it('Danica C6: Stellar-Conduct DMG from her ATK, on the field in Royal Guard', () => {
+    const bonus = (constellation: number, form: number, onField = true) =>
+      resolve('Danica', constellation, { 'danica-form': form }, party(['stellarconduct'], onField)).reactionsFromStat
+    expect(bonus(6, 2)).toEqual([{ keys: ['stellarconduct'], stat: 'atk', per: 0.01, cap: 40 }])
+    expect([bonus(5, 2), bonus(6, 1), bonus(6, 2, false)]).toEqual([[], [], []])
+  })
+
+  it('Illuga: his song on his own Geo hits, one stack each, not off the field', () => {
+    const song = (team = party()) => resolve('Illuga', 0, {}, team).hitBuffs.filter((buff) => buff.addHits)
+    // Burst level 9: 57.12%, and 24% more with three Hydro or Geo members
+    expect(song()).toMatchObject([{ elementalOnly: true, addHits: 21 }])
+    expect(song()[0].addTerms?.elementalMastery).toBeCloseTo(57.12 + 24)
+    expect(song(party([], false))).toEqual([])
+  })
+
+  it('Jahoda A4: Elemental Mastery +100 on the field', () => {
+    expect(resolve('Jahoda', 0).premod.elementalMastery).toBe(100)
+    expect(resolve('Jahoda', 0, {}, party([], false)).premod.elementalMastery ?? 0).toBe(0)
+  })
+
+  it('Valeriy: in Radiance: Stellar-Conduct, three times the share on the Stellar-Conduct he triggers', () => {
+    const settings = { 'valeriy-directive': 100 }
+    expect(resolve('Valeriy', 0, settings, party(['stellarconduct'])).specialFlatPerAtk.stellarconduct?.perAtk).toBeCloseTo(3 * (41.344 + 30))
+    expect(resolve('Valeriy', 0, settings, party(['stellarconduct'])).specialFlatPerAtk.stellarconduct?.hits).toBe(15)
+    expect(resolve('Valeriy', 0, settings).specialFlatPerAtk).toEqual({})
   })
 })
