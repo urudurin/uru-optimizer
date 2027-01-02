@@ -13,7 +13,6 @@ import {
 import {
   type DamageSetup,
   hasTalentData,
-  migrateRotationCounts,
   type Rotation,
   rotationDamage,
   rotationLines,
@@ -291,20 +290,14 @@ function defaultSettings(characterId: string): GenshinOptimizerSettings {
   }
 }
 
-// One-time changes to saves from older versions: characters still on the old default move to Rotation damage, and saved
-// rotations switch from position keys to name keys
+// One-time changes to saves from older versions: characters still on the old default move to Rotation damage. Renamed
+// rotation lines are in genshin/state/migrations.ts
 function migrateSaves() {
   migrateOptimizerSettings(
     SETTINGS_KEY,
     'rank-by-rotation-damage',
     (id, saved) => (saved.targetValue === 'avg:atk' && hasTalentData(id) ? { ...saved, targetValue: DAMAGE_TARGET } : saved),
   )
-  migrateOptimizerSettings(SETTINGS_KEY, 'rotation-name-keys', (characterId: string, saved: Record<string, unknown>) => {
-    const rotation = saved.rotation
-    if (typeof rotation !== 'object' || rotation === null || !('counts' in rotation)) return saved
-    const counts = (rotation as { counts: Record<string, number> }).counts
-    return { ...saved, rotation: { ...rotation, counts: migrateRotationCounts(characterId, counts) } }
-  })
 }
 
 // Each rotation line's share of a build's damage, for the build analysis

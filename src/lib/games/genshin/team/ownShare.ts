@@ -7,11 +7,11 @@ import type {
   TalentLevels,
 } from 'lib/games/genshin/damage/damage'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
-import type {
-  BuffContext,
-  TeamBuff,
+import {
+  type BuffContext,
+  CHARACTER_BUFFS,
+  type TeamBuff,
 } from 'lib/games/genshin/team/buffs'
-import { MORE_BUFFS } from 'lib/games/genshin/team/moreBuffs'
 import { WEAPON_BUFFS } from 'lib/games/genshin/team/weaponBuffs'
 import type {
   Element,
@@ -173,7 +173,7 @@ function sharesOf(buffs: TeamBuff[]): CombatEffect[] {
 const cache = new Map<string, CombatEffect[]>()
 // The wearer's share of what their weapon gives the party
 export const ownWeaponShares = (weaponId: string) => cached(`weapon:${weaponId}`, () => WEAPON_BUFFS[weaponId])
-export const ownShares = (characterId: string) => cached(characterId, () => MORE_BUFFS[characterId])
+export const ownShares = (characterId: string) => cached(characterId, () => CHARACTER_BUFFS[characterId])
 
 function cached(key: string, buffs: () => TeamBuff[] | undefined): CombatEffect[] {
   const own = cache.get(key) ?? sharesOf(buffs() ?? [])

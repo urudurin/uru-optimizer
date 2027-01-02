@@ -9,6 +9,8 @@ import {
   ownersOf,
   piecesTaken,
 } from 'lib/games/shared/equip'
+import { settleGear } from 'lib/games/shared/ownership'
+import { savedIdsOf } from 'lib/games/shared/scanImport'
 import {
   hasStringId,
   parseVersionedSave,
@@ -63,6 +65,60 @@ export function deserializeZzzData(text: string | null): ZzzData {
   }
 }
 
+// The build an agent wears: their first. A builds export can bring several per agent, the others are spare loadouts (the
+// Characters page's build picker) that equipping leaves alone
+function wornBuilds(builds: ImportedBuild[]): Map<string, ImportedBuild> {
+  const worn = new Map<string, ImportedBuild>()
+  for (const build of builds) if (!worn.has(build.agentId)) worn.set(build.agentId, build)
+  return worn
+}
+
+// What each agent wears now, plus discs the source says someone without a saved build wears
+function wornLoadouts(data: ZzzData): Loadouts<DiscSlot> {
+  const worn = wornBuilds(data.builds)
+  const loadouts: Loadouts<DiscSlot> = new Map([...worn].map(([agentId, build]) => [agentId, { ...build.discIds }]))
+  const owned = ownersOf(loadouts)
+  for (const disc of data.discs) {
+    if (!disc.equippedBy || owned.has(disc.id) || worn.has(disc.equippedBy)) continue
+    const slots = loadouts.get(disc.equippedBy) ?? {}
+    if (!slots[disc.slot]) slots[disc.slot] = disc.id
+    loadouts.set(disc.equippedBy, slots)
+  }
+  return loadouts
+}
+
+// The rolls a disc would have gained to become another: one every 3 levels, and the substats it had never shrink or go away.
+// Undefined when it can't be the same one
+function rollsGained(old: Disc, now: Disc): number | undefined {
+  const due = Math.floor(now.level / 3) - Math.floor(old.level / 3)
+  const total = (disc: Disc) => disc.substats.reduce((sum, sub) => sum + sub.rolls, 0)
+  const kept = old.substats.every(({ stat, rolls }) => now.substats.some((sub) => sub.stat === stat && sub.rolls >= rolls))
+  return now.level >= old.level && kept && total(now) - total(old) === due ? due : undefined
+}
+
+// A disc levelled since, or saved from another source, comes in under another id
+export function withSavedDiscIds<T extends ZzzData>(data: ZzzData, parsed: T): T {
+  const ids = savedIdsOf(parsed.discs, data.discs, (d) => [d.setId, d.slot, d.rarity, d.main.stat].join('|'), rollsGained)
+  if (ids.size === 0) return parsed
+  return {
+    ...parsed,
+    discs: parsed.discs.map((d) => ({ ...d, id: ids.get(d.id) ?? d.id })),
+    builds: parsed.builds.map((b) => ({
+      ...b,
+      discIds: Object.fromEntries(Object.entries(b.discIds).map(([slot, id]) => [slot, id && (ids.get(id) ?? id)])),
+    })),
+  }
+}
+
+// Each disc on one agent after an import, see shared/ownership.ts
+export function settleZzzGear(data: ZzzData, imported: ReadonlySet<string>, stated: ReadonlySet<string>): ZzzData {
+  const worn = new Set(wornBuilds(data.builds).values())
+  const first = [...data.builds].sort((a, b) => Number(imported.has(b.agentId)) - Number(imported.has(a.agentId)))
+  const { pieces, slots } = settleGear(data.discs, first.map((b) => ({ owner: b.agentId, slots: b.discIds, spare: !worn.has(b) })), stated)
+  const settled = new Map(first.map((b, i) => [b.id, slots[i]]))
+  return { discs: pieces, builds: data.builds.map((b) => (settled.get(b.id) === b.discIds ? b : { ...b, discIds: settled.get(b.id)! })) }
+}
+
 // Makes these discs the agent's current ones in the browser save, swapping with whoever wore them (see
 // shared/equip.ts). An agent without a saved build gets one, with the W-Engine the optimizer used
 export function equipZzzDiscs(
@@ -74,17 +130,13 @@ export function equipZzzDiscs(
   // Give a previous owner this agent's old disc (true) or leave their slot empty (shared/gameSettings.ts)
   swap = true,
 ): ZzzData {
-  const loadouts: Loadouts<DiscSlot> = new Map(data.builds.map((b) => [b.agentId, { ...b.discIds }]))
-  // Discs the source says someone wears without a build for them still count as theirs
-  for (const disc of data.discs) {
-    if (!disc.equippedBy || ownersOf(loadouts).has(disc.id)) continue
-    const slots = loadouts.get(disc.equippedBy) ?? {}
-    if (!slots[disc.slot]) slots[disc.slot] = disc.id
-    loadouts.set(disc.equippedBy, slots)
-  }
+  const loadouts = wornLoadouts(data)
+  const worn = wornBuilds(data.builds)
   const change = equipSlots(loadouts, agent.id, discs.map((d) => ({ slot: d.slot, id: d.id })), swap)
 
-  const builds = data.builds.map((build) => change.changedOwners.has(build.agentId) ? { ...build, discIds: loadouts.get(build.agentId) ?? {} } : build)
+  const builds = data.builds.map((build) =>
+    worn.get(build.agentId) === build && change.changedOwners.has(build.agentId) ? { ...build, discIds: loadouts.get(build.agentId) ?? {} } : build
+  )
   if (!builds.some((b) => b.agentId === agent.id)) {
     builds.push({
       id: `uru-${agent.id}`,
@@ -187,7 +239,7 @@ export function deleteZzzBuild(data: ZzzData, buildId: string): ZzzData {
 export function assignZzzDisc(data: ZzzData, discId: string, agentId: string | null, swap = true): ZzzData {
   const disc = data.discs.find((d) => d.id === discId)
   if (!disc) return data
-  const wearer = data.builds.find((b) => b.discIds[disc.slot] === discId)?.agentId ?? disc.equippedBy
+  const wearer = [...wornBuilds(data.builds).values()].find((b) => b.discIds[disc.slot] === discId)?.agentId ?? disc.equippedBy
   if ((wearer ?? null) === agentId) return data
   if (agentId) {
     const build = data.builds.find((b) => b.agentId === agentId)
@@ -203,9 +255,5 @@ export function assignZzzDisc(data: ZzzData, discId: string, agentId: string | n
 
 // Who would lose discs to this agent, by agent id
 export function zzzPiecesTaken(data: ZzzData, agentId: string, discs: Disc[]): string[] {
-  const loadouts: Loadouts<DiscSlot> = new Map(data.builds.map((b) => [b.agentId, { ...b.discIds }]))
-  for (const disc of data.discs) {
-    if (disc.equippedBy && !ownersOf(loadouts).has(disc.id)) loadouts.set(disc.equippedBy, { ...loadouts.get(disc.equippedBy), [disc.slot]: disc.id })
-  }
-  return [...new Set(piecesTaken(loadouts, agentId, discs.map((d) => ({ slot: d.slot, id: d.id }))).map((t) => t.owner))]
+  return [...new Set(piecesTaken(wornLoadouts(data), agentId, discs.map((d) => ({ slot: d.slot, id: d.id }))).map((t) => t.owner))]
 }

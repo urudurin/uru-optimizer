@@ -20,11 +20,16 @@ function makeStore() {
     {
       game: 'zzz',
       storageKey: KEY,
+      version: 1,
       empty: { pieces: [], owners: [] },
-      serialize: (data) => JSON.stringify(data),
-      deserialize: (text) => (text ? JSON.parse(text) as Data : { pieces: [], owners: [] }),
+      serialize: (data) => JSON.stringify({ version: 1, ...data }),
+      deserialize: (text) => (text ? (({ pieces, owners }: Data) => ({ pieces, owners }))(JSON.parse(text) as Data) : { pieces: [], owners: [] }),
       isEmptyImport: (parsed) => parsed.pieces.length === 0 && parsed.owners.length === 0,
       merge: (data, parsed, mode) => ({ pieces: mergeById(data.pieces, parsed.pieces, mode), owners: mergeById(data.owners, parsed.owners, mode) }),
+      matchSaved: (_, parsed) => parsed,
+      settle: (data) => data,
+      broughtOwners: () => [],
+      gearOf: (data) => data.pieces,
       saveGear: (data, item) => ({ ...data, pieces: [...data.pieces.filter((p) => p.id !== item.id), item] }),
       deleteGear: (data, ids) => ({ ...data, pieces: data.pieces.filter((p) => !ids.includes(p.id)) }),
       assignGear: (data, itemId, owner) => ({ ...data, pieces: data.pieces.map((p) => (p.id === itemId ? { ...p, owner: owner ?? undefined } : p)) }),
@@ -37,7 +42,10 @@ function makeStore() {
   )
 }
 
-const saved = () => JSON.parse(storage.get(KEY) ?? '{}') as Data
+const saved = () => {
+  const { version: _, ...data } = JSON.parse(storage.get(KEY) ?? '{}') as Data & { version: number }
+  return data as Data
+}
 
 describe('createGearStore', () => {
   beforeEach(() => {
@@ -52,7 +60,7 @@ describe('createGearStore', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('starts from the save, and every verb saves and sets its result', () => {
-    storage.set(KEY, JSON.stringify({ pieces: [{ id: 'a' }], owners: [] }))
+    storage.set(KEY, JSON.stringify({ version: 1, pieces: [{ id: 'a' }], owners: [] }))
     const store = makeStore()
     expect(store.getState().pieces).toEqual([{ id: 'a' }])
 

@@ -86,4 +86,13 @@ describe('Genshin gear buffs on their wearer', () => {
   it('Every 4-piece that helps the team has an entry for its wearer', () => {
     expect(Object.keys(SET_4PC_BUFFS).filter((id) => !SET_4PC_EFFECTS[id])).toEqual([])
   })
+
+  it('Mona C1 and Valeriy C6 reach the one who gives them', () => {
+    const own = (id: string, constellation: number, elements: Element[]) =>
+      resolveCombat({ ...made(id), constellation }, { sets: [], settings: {}, party: party(elements) }, new Map())
+    expect(own('Mona', 1, ['Hydro', 'Electro']).reactions).toMatchObject({ lunarcharged: 15, lunarcrystallize: 15 })
+    expect(own('Mona', 0, ['Hydro', 'Electro']).reactions.lunarcharged ?? 0).toBe(0)
+    expect(own('Valeriy', 6, ['Electro', 'Cryo']).specialCrit.stellarconduct?.dmg).toBe(40)
+    expect(own('Valeriy', 5, ['Electro', 'Cryo']).specialCrit.stellarconduct?.dmg ?? 0).toBe(0)
+  })
 })

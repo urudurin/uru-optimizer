@@ -18,6 +18,7 @@ import {
   useGamePage,
 } from 'lib/games/shared/ui/GameLayout'
 import { SampleNotice } from 'lib/games/shared/ui/SampleNotice'
+import { renameOldWuwaLines } from 'lib/games/wuwa/state/migrations'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { WuwaBenchmarksPage } from 'lib/games/wuwa/WuwaBenchmarksPage'
 import { WuwaCharactersPage } from 'lib/games/wuwa/WuwaCharactersPage'
@@ -26,6 +27,7 @@ import { WuwaEchoesPage } from 'lib/games/wuwa/WuwaEchoesPage'
 import { WuwaOptimizerPage } from 'lib/games/wuwa/WuwaOptimizerPage'
 import { WuwaSetupPage } from 'lib/games/wuwa/WuwaSetupPage'
 import { WuwaTeamsPage } from 'lib/games/wuwa/WuwaTeamsPage'
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 const PAGES = ['optimizer', 'characters', 'echoes', 'data', 'setup', 'benchmarks', 'teams'] as const
@@ -54,6 +56,7 @@ const GROUPS: GameNavGroup<WuwaPage>[] = [
 ]
 
 export function WuwaApp() {
+  useState(renameOldWuwaLines)
   const [page, setPage] = useGamePage<WuwaPage>('wuwa', PAGES, 'optimizer')
   const characters = useCharactersTabs(page, setPage, 'characters')
   // Gear ids in the save; the sample roster's start with sample- (shared/sampleData.ts)

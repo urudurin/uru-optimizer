@@ -3,6 +3,8 @@ import {
   type BackupSettings,
   wrapBackup,
 } from 'lib/games/shared/backup'
+import { claimGear } from 'lib/games/shared/ownership'
+import { savedIdsOf } from 'lib/games/shared/scanImport'
 import {
   hasStringId,
   type ImportMode,
@@ -44,6 +46,41 @@ export function mergeWuwaData(existing: WuwaData, incoming: WuwaData, mode: Impo
     characters: mergeCharacters(existing.characters, incoming.characters, mode),
     teams: mergeById(existing.teams, incoming.teams, mode),
     priority: mode === 'replace' || incoming.priority.length > 0 ? incoming.priority : existing.priority,
+  }
+}
+
+// The substats an echo would have gained to become another: their values never change, a new one can be tuned every 5 levels.
+// Undefined when it can't be the same one
+function substatsGained(old: Echo, now: Echo): number | undefined {
+  const kept = old.substats.every(({ stat, value }) => now.substats.some((sub) => sub.stat === stat && Math.abs(sub.value - value) < 0.05))
+  return now.level >= old.level && kept && now.substats.length <= Math.max(old.substats.length, Math.floor(now.level / 5))
+    ? now.substats.length - old.substats.length
+    : undefined
+}
+
+// Scanned echoes are named after their contents, so a levelled one comes in under a new id
+export function withSavedEchoIds<T extends WuwaData>(data: WuwaData, parsed: T): T {
+  const ids = savedIdsOf(parsed.echoes, data.echoes, (e) => [e.defId, e.setId, e.cost, e.mainStat].join('|'), substatsGained)
+  if (ids.size === 0) return parsed
+  return {
+    ...parsed,
+    echoes: parsed.echoes.map((e) => ({ ...e, id: ids.get(e.id) ?? e.id })),
+    characters: parsed.characters.map((c) => ({ ...c, echoIds: c.echoIds.map((id) => id && (ids.get(id) ?? id)) })),
+  }
+}
+
+// Each echo on one Resonator after an import, see shared/ownership.ts
+export function settleWuwaGear(data: WuwaData, imported: ReadonlySet<string>): WuwaData {
+  const existing = new Set(data.echoes.map((e) => e.id))
+  const first = [...data.characters].sort((a, b) => Number(imported.has(b.charId)) - Number(imported.has(a.charId)))
+  const owners = claimGear(first.map((c) => ({ owner: c.charId, ids: c.echoIds })), (id) => existing.has(id))
+  return {
+    ...data,
+    characters: data.characters.map((c) =>
+      c.echoIds.every((id) => !id || owners.get(id) === c.charId)
+        ? c
+        : { ...c, echoIds: c.echoIds.map((id) => (id && owners.get(id) === c.charId ? id : null)) }
+    ),
   }
 }
 

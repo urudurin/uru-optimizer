@@ -48,7 +48,12 @@ export async function fetchEnkaProfile(apiPath: string, now = Date.now()): Promi
   }
   if (!response.ok) return { ok: false, reason: STATUS_MESSAGES[response.status] ?? `Enka answered with HTTP ${response.status}` }
 
-  const data: unknown = await response.json()
+  let data: unknown
+  try {
+    data = await response.json()
+  } catch {
+    return { ok: false, reason: 'Enka\'s answer was incomplete, try again' }
+  }
   const ttl = typeof (data as { ttl?: unknown }).ttl === 'number' ? (data as { ttl: number }).ttl : 60
   profileCache.set(apiPath, { data, expires: now + ttl * 1000 })
   return { ok: true, data }

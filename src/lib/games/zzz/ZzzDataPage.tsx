@@ -15,7 +15,6 @@ import {
   backupSettings,
   downloadTextFile,
   recordBackup,
-  restoreBackupSettings,
 } from 'lib/games/shared/backup'
 import { formatNumber } from 'lib/games/shared/format'
 import { readImportChoice } from 'lib/games/shared/importChoice'
@@ -29,6 +28,7 @@ import {
   StatGrid,
 } from 'lib/games/shared/ui/GameLayout'
 import { ImportChoiceControl } from 'lib/games/shared/ui/ImportChoiceControl'
+import { restoreBackup } from 'lib/games/shared/ui/restoreBackup'
 import { useZzzGameData } from 'lib/games/zzz/data/enkaGameData'
 import { importEnkaZzzProfile } from 'lib/games/zzz/importer/enkaImport'
 import { isEnkaZzzResponse } from 'lib/games/zzz/importer/enkaParser'
@@ -38,6 +38,8 @@ import { parseZzzBuildsExportJson } from 'lib/games/zzz/importer/zzzBuildsExport
 import {
   createZzzBackup,
   readZzzBackup,
+  ZZZ_BACKUP_KIND,
+  ZZZ_STATE_VERSION,
 } from 'lib/games/zzz/state/zzzState'
 import { useZzzStore } from 'lib/games/zzz/state/zzzStore'
 import { isSupportedBuild } from 'lib/games/zzz/stats/resolveBuild'
@@ -60,6 +62,7 @@ export function ZzzDataPage() {
   useZzzGameData()
   const warnings = useZzzStore((s) => s.lastWarnings)
   const importParsed = useZzzStore((s) => s.importParsed)
+  const replaceAll = useZzzStore((s) => s.replaceAll)
   const clear = useZzzStore((s) => s.clear)
   const [mode, setMode] = useState<ImportMode>('merge')
   const [restored, setRestored] = useState<string | null>(null)
@@ -67,14 +70,21 @@ export function ZzzDataPage() {
   async function handleFile(file: File | null) {
     if (!file) return
     const text = await file.text()
-    // A backup saved from this page restores as-is, a saved Enka profile merges in, a ZOD file is a whole inventory, anything
+    // A backup saved from this page replaces the save, a saved Enka profile merges in, a ZOD file is a whole inventory, anything
     // else is a builds export
-    const backup = readZzzBackup(text)
+    const backup = await restoreBackup({
+      game: 'zzz',
+      kind: ZZZ_BACKUP_KIND,
+      version: ZZZ_STATE_VERSION,
+      text,
+      hasData,
+      read: readZzzBackup,
+      replaceAll,
+      describe: (data) => `${data.discs.length} discs and ${data.builds.length} builds`,
+    })
     const json = backup ? undefined : readJson(text)
     if (backup) {
-      importParsed({ ...backup, warnings: [] }, mode)
-      const settings = restoreBackupSettings('zzz', text)
-      setRestored(`Restored a backup with ${backup.discs.length} discs and ${backup.builds.length} builds${settings ? ' and your optimizer settings' : ''}`)
+      setRestored(backup.text)
     } else if (isEnkaZzzResponse(json) || isZodFile(json)) {
       const outcome = isZodFile(json) ? await importZodFile(json, mode) : await importEnkaZzzProfile(json)
       setRestored(outcome.ok ? outcome.data : outcome.reason)
@@ -114,7 +124,7 @@ export function ZzzDataPage() {
 
         <Panel
           title='Import'
-          description='A ZOD file (.json) from a scanner or packet capture tool, a builds export from your ZZZ optimizer tool, a saved Enka.Network profile, or a backup saved here.'
+          description='A ZOD file (.json) from a scanner or packet capture tool, a builds export from your ZZZ optimizer tool, a saved Enka.Network profile, or a backup saved here. A backup replaces everything.'
         >
           <Stack gap='sm'>
             <FileInput

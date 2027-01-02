@@ -15,9 +15,12 @@ import {
   saveZzzBuild,
   saveZzzDisc,
   serializeZzzData,
+  settleZzzGear,
   switchZzzDiscs,
   unequipZzzBuild,
+  withSavedDiscIds,
   ZZZ_STATE_KEY,
+  ZZZ_STATE_VERSION,
   type ZzzData,
 } from 'lib/games/zzz/state/zzzState'
 import type { Disc } from 'lib/games/zzz/types'
@@ -33,17 +36,20 @@ export const useZzzStore = createGearStore<ZzzData, Disc, ParsedZzzExport, Parse
   {
     game: 'zzz',
     storageKey: ZZZ_STATE_KEY,
+    version: ZZZ_STATE_VERSION,
     empty: { discs: [], builds: [] },
     serialize: serializeZzzData,
     deserialize: deserializeZzzData,
     isEmptyImport: (parsed) => parsed.discs.length === 0 && parsed.builds.length === 0,
     merge: (data, parsed, mode) => ({ discs: mergeById(data.discs, parsed.discs, mode), builds: mergeById(data.builds, parsed.builds, mode) }),
-    // Kept builds not in the import lose the discs a replacing import takes away
     restrict: (data, parsed, choice, mode) => ({
       ...parsed,
-      builds: restrictOwners(data.builds, parsed.builds, (b) => b.agentId, choice, mode)
-        .map((b) => (mode === 'replace' && !parsed.builds.includes(b) ? { ...b, discIds: {} } : b)),
+      builds: restrictOwners(data.builds, parsed.builds, (b) => b.agentId, choice, mode),
     }),
+    matchSaved: withSavedDiscIds,
+    settle: settleZzzGear,
+    broughtOwners: (data, parsed) => parsed.builds.filter((b) => !data.builds.includes(b)).map((b) => b.agentId),
+    gearOf: (data) => data.discs,
     saveGear: saveZzzDisc,
     deleteGear: deleteZzzDiscs,
     assignGear: assignZzzDisc,

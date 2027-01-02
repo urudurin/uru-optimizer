@@ -8,7 +8,7 @@ import { todayString } from 'lib/games/shared/importedPresets'
 
 // Converts a GOOD file and saves it. A GOOD file is the whole inventory, so it replaces the saved artifacts and
 // characters; Enka stats of characters still in the file are kept (see mergeGenshinData). A file with artifacts but no
-// characters keeps the saved characters, without the artifacts they had on. Returns a one-line summary
+// characters keeps the saved characters, with the artifacts the file still has. Returns a one-line summary
 export async function importGoodFile(data: unknown): Promise<FetchResult<string>> {
   const store = await loadEnkaGenshinStore()
   if (!store.ok) return store
@@ -20,7 +20,7 @@ export async function importGoodFile(data: unknown): Promise<FetchResult<string>
   }
   const characters = parsed.characters.length > 0
     ? parsed.characters
-    : useGenshinStore.getState().characters.map((c) => ({ ...c, artifactIds: {} }))
+    : useGenshinStore.getState().characters
   useGenshinStore.getState().importParsed({ ...parsed, characters }, 'replace', readImportChoice('genshin'))
 
   const equipped = parsed.artifacts.filter((a) => a.equippedBy).length

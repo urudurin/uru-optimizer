@@ -14,6 +14,10 @@ import {
   piecesTaken,
 } from 'lib/games/shared/equip'
 import {
+  settleGear,
+} from 'lib/games/shared/ownership'
+import { savedIdsOf } from 'lib/games/shared/scanImport'
+import {
   hasStringId,
   type ImportMode,
   mergeById,
@@ -69,6 +73,49 @@ export function mergeGenshinData(existing: GenshinData, received: GenshinData, m
   return {
     artifacts: mergeById(released, artifacts, 'merge'),
     characters: mergeById(existing.characters, incoming.characters, 'merge'),
+  }
+}
+
+// The substat rolls an artifact would have gained to become another: a roll every 4 levels, and the substats it had never shrink or
+// go away. Undefined when it can't be the same one. Values are rounded to 0.1 by the sources
+function rollsGained(old: Artifact, now: Artifact): number | undefined {
+  const due = Math.floor(now.level / 4) - Math.floor(old.level / 4)
+  if (now.level < old.level || now.substats.length < old.substats.length) return undefined
+  let changed = now.substats.length - old.substats.length
+  for (const { stat, value } of old.substats) {
+    const grown = now.substats.find((sub) => sub.stat === stat)
+    if (!grown || grown.value < value - 0.11) return undefined
+    if (grown.value > value + 0.11) changed++
+  }
+  return changed <= due && (due === 0 || changed > 0) ? due : undefined
+}
+
+// Artifacts are named after their contents, so a levelled one comes in under a new id
+export function withSavedArtifactIds<T extends GenshinData>(data: GenshinData, parsed: T): T {
+  const ids = savedIdsOf(parsed.artifacts, data.artifacts, (a) => [a.setId, a.slot, a.rarity, a.main.stat].join('|'), rollsGained)
+  if (ids.size === 0) return parsed
+  return {
+    ...parsed,
+    artifacts: parsed.artifacts.map((a) => ({ ...a, id: ids.get(a.id) ?? a.id })),
+    characters: parsed.characters.map((c) => ({
+      ...c,
+      artifactIds: Object.fromEntries(Object.entries(c.artifactIds).map(([slot, id]) => [slot, ids.get(id) ?? id])),
+    })),
+  }
+}
+
+// Each artifact on one character after an import, see shared/ownership.ts. Someone who lost one loses their Enka stats, as when
+// equipping
+export function settleGenshinGear(data: GenshinData, imported: ReadonlySet<string>, stated: ReadonlySet<string>): GenshinData {
+  const first = [...data.characters].sort((a, b) => Number(imported.has(b.id)) - Number(imported.has(a.id)))
+  const { pieces, slots } = settleGear(data.artifacts, first.map((c) => ({ owner: c.id, slots: c.artifactIds })), stated)
+  const settled = new Map(first.map((c, i) => [c.id, slots[i]]))
+  return {
+    artifacts: pieces,
+    characters: data.characters.map((c) => {
+      const artifactIds = settled.get(c.id)!
+      return artifactIds === c.artifactIds ? c : { ...c, artifactIds, stats: {} }
+    }),
   }
 }
 

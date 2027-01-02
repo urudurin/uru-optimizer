@@ -21,15 +21,17 @@ import { importGoodFile } from 'lib/games/genshin/importer/goodImport'
 import { isGoodFile } from 'lib/games/genshin/importer/goodParser'
 import {
   createGenshinBackup,
+  GENSHIN_BACKUP_KIND,
+  GENSHIN_STATE_VERSION,
   readGenshinBackup,
 } from 'lib/games/genshin/state/genshinState'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
+import { renameOldGenshinLines } from 'lib/games/genshin/state/migrations'
 import {
   backupFileName,
   backupSettings,
   downloadTextFile,
   recordBackup,
-  restoreBackupSettings,
 } from 'lib/games/shared/backup'
 import { parseJsonOrUndefined } from 'lib/games/shared/enka'
 import { formatNumber } from 'lib/games/shared/format'
@@ -46,6 +48,7 @@ import {
   StatGrid,
 } from 'lib/games/shared/ui/GameLayout'
 import { ImportChoiceControl } from 'lib/games/shared/ui/ImportChoiceControl'
+import { restoreBackup } from 'lib/games/shared/ui/restoreBackup'
 import { Message } from 'lib/interactions/message'
 import { useState } from 'react'
 
@@ -67,25 +70,28 @@ export function GenshinDataPage() {
   const artifacts = useGenshinStore((s) => s.artifacts)
   const characters = useGenshinStore((s) => s.characters)
   const warnings = useGenshinStore((s) => s.lastWarnings)
-  const importParsed = useGenshinStore((s) => s.importParsed)
+  const replaceAll = useGenshinStore((s) => s.replaceAll)
   const clear = useGenshinStore((s) => s.clear)
   const [message, setMessage] = useState<{ ok: boolean, text: string } | null>(null)
 
   async function handleFile(file: File | null) {
     if (!file) return
     const text = await file.text()
-    // A backup saved from this page restores as-is, a GOOD file replaces the inventory, a saved Enka profile merges in
-    const backup = readGenshinBackup(text)
+    // A backup saved from this page replaces the save, a GOOD file replaces the inventory, a saved Enka profile merges in
+    const restored = await restoreBackup({
+      game: 'genshin',
+      kind: GENSHIN_BACKUP_KIND,
+      version: GENSHIN_STATE_VERSION,
+      text,
+      hasData,
+      read: readGenshinBackup,
+      replaceAll,
+      describe: (data) => `${data.characters.length} characters and ${data.artifacts.length} artifacts`,
+      afterSettings: renameOldGenshinLines,
+    })
     const parsed = parseJsonOrUndefined(text)
-    if (backup) {
-      importParsed({ ...backup, warnings: [] }, 'replace')
-      const settings = restoreBackupSettings('genshin', text)
-      setMessage({
-        ok: true,
-        text: `Restored a backup with ${backup.characters.length} characters and ${backup.artifacts.length} artifacts${
-          settings ? ' and your optimizer settings' : ''
-        }`,
-      })
+    if (restored) {
+      setMessage(restored)
     } else if (isGoodFile(parsed)) {
       setMessage({ ok: true, text: 'Reading the GOOD file...' })
       const outcome = await importGoodFile(parsed)

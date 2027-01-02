@@ -696,6 +696,7 @@ const VALERIY_BUFFS: TeamBuff[] = [
     value: ({ giver }) => (giver.constellation >= 6 ? 40 : 0),
     blockedBy: (context) => needsConstellation(6)(context) ?? onlyFor(['Electro'])(context),
     toggle: { kind: 'switch', label: 'Enemy hit' },
+    own: true,
     confidence: 'sourced',
   },
 ]
@@ -1030,6 +1031,7 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       value: ({ giver }) => (giver.constellation >= 1 ? 15 : 0),
       blockedBy: needsConstellation(1),
       toggle: { kind: 'switch', label: 'Enemy with Omen' },
+      own: true,
       confidence: 'sourced',
     },
     {
@@ -1041,6 +1043,7 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
       value: ({ giver }) => (giver.constellation >= 1 ? 15 : 0),
       blockedBy: needsConstellation(1),
       toggle: { kind: 'switch', label: 'Enemy with Omen' },
+      own: true,
       confidence: 'sourced',
     },
   ],

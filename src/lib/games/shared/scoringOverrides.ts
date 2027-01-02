@@ -118,6 +118,13 @@ function migrateEnemyDef(game: string) {
   writeStorage(overridesKey(game), JSON.stringify({ ...saved, byCharacter, migrations: [...(saved.migrations ?? []), ENEMY_DEF_MIGRATION] }))
 }
 
+// Changes made to setups since they were saved. Each runs once per save, and again for a restored older backup
+function bringUpToDate(game: string) {
+  migrateScoringOverrides(game)
+  migrateIdleConditions(game)
+  migrateEnemyDef(game)
+}
+
 type ScoringStore = {
   overrides: SavedScoringOverrides,
   modes: Record<string, ScoringMode>,
@@ -136,9 +143,7 @@ const stores = new Map<string, UseBoundStore<StoreApi<ScoringStore>>>()
 export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>> {
   let store = stores.get(game)
   if (!store) {
-    migrateScoringOverrides(game)
-    migrateIdleConditions(game)
-    migrateEnemyDef(game)
+    bringUpToDate(game)
     store = create<ScoringStore>()((set, get) => ({
       overrides: readScoringOverrides(game),
       modes: readScoringModes(game),
@@ -169,7 +174,10 @@ export function scoringStore(game: string): UseBoundStore<StoreApi<ScoringStore>
 }
 
 export function reloadScoringOverrides(game: string) {
-  stores.get(game)?.getState().reload()
+  const store = stores.get(game)
+  if (!store) return
+  bringUpToDate(game)
+  store.getState().reload()
 }
 
 // What Custom starts from: Default, but with the teammates as saved instead of a standard build (Genshin's standardTeam)

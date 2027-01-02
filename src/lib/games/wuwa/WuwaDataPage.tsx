@@ -16,7 +16,6 @@ import {
   backupSettings,
   downloadTextFile,
   recordBackup,
-  restoreBackupSettings,
 } from 'lib/games/shared/backup'
 import { formatNumber } from 'lib/games/shared/format'
 import { readImportChoice } from 'lib/games/shared/importChoice'
@@ -30,14 +29,18 @@ import {
   StatGrid,
 } from 'lib/games/shared/ui/GameLayout'
 import { ImportChoiceControl } from 'lib/games/shared/ui/ImportChoiceControl'
+import { restoreBackup } from 'lib/games/shared/ui/restoreBackup'
 import { parseWuwaUserDataJson } from 'lib/games/wuwa/importer/userDataParser'
 import {
   isWutheringToolsScan,
   parseWutheringToolsScan,
 } from 'lib/games/wuwa/importer/wutheringToolsScan'
+import { renameOldWuwaLines } from 'lib/games/wuwa/state/migrations'
 import {
   createWuwaBackup,
   readWuwaBackup,
+  WUWA_BACKUP_KIND,
+  WUWA_STATE_VERSION,
 } from 'lib/games/wuwa/state/wuwaState'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { Message } from 'lib/interactions/message'
@@ -59,31 +62,38 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
   const priority = useWuwaStore((s) => s.priority)
   const warnings = useWuwaStore((s) => s.lastWarnings)
   const importParsed = useWuwaStore((s) => s.importParsed)
+  const replaceAll = useWuwaStore((s) => s.replaceAll)
   const clear = useWuwaStore((s) => s.clear)
   const [mode, setMode] = useState<ImportMode>('merge')
   const [pasted, setPasted] = useState('')
   const [restored, setRestored] = useState<string | null>(null)
 
   async function handleFile(file: File | null) {
-    if (file) importText(await file.text())
+    if (file) await importText(await file.text())
   }
 
   function handlePaste() {
-    importText(pasted)
+    void importText(pasted)
     setPasted('')
   }
 
-  function importText(text: string) {
-    // A backup saved from this page restores as-is, a WaveScan or WutheringTools echo scan is a whole inventory, anything else is read as
+  async function importText(text: string) {
+    // A backup saved from this page replaces the save, a WaveScan or WutheringTools echo scan is a whole inventory, anything else is read as
     // a WuwaEchoScorer user-data file
-    const backup = readWuwaBackup(text)
+    const backup = await restoreBackup({
+      game: 'wuwa',
+      kind: WUWA_BACKUP_KIND,
+      version: WUWA_STATE_VERSION,
+      text,
+      hasData,
+      read: readWuwaBackup,
+      replaceAll,
+      describe: (data) => `${data.echoes.length} echoes and ${data.characters.length} Resonators`,
+      afterSettings: renameOldWuwaLines,
+    })
     const json = backup ? undefined : readJson(text)
     if (backup) {
-      importParsed({ ...backup, warnings: [] }, mode)
-      const settings = restoreBackupSettings('wuwa', text)
-      setRestored(
-        `Restored a backup with ${backup.echoes.length} echoes and ${backup.characters.length} Resonators${settings ? ' and your optimizer settings' : ''}`,
-      )
+      setRestored(backup.text)
     } else if (isWutheringToolsScan(json)) {
       const parsed = parseWutheringToolsScan(json, { echoes, characters, teams, priority }, mode)
       importParsed(parsed, mode, readImportChoice('wuwa'))
@@ -130,7 +140,7 @@ export function WuwaDataPage({ onSetup }: { onSetup: () => void }) {
 
         <Panel
           title='Import'
-          description='An echo scan from WaveScan or the WutheringTools scanner, the user-data file exported from WuwaEchoScorer, or a backup saved here.'
+          description='An echo scan from WaveScan or the WutheringTools scanner, the user-data file exported from WuwaEchoScorer, or a backup saved here. A backup replaces everything.'
         >
           <Stack gap='sm'>
             <FileInput

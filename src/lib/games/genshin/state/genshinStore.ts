@@ -6,15 +6,18 @@ import {
   EMPTY_GENSHIN_DATA,
   equipGenshinArtifacts,
   GENSHIN_STATE_KEY,
+  GENSHIN_STATE_VERSION,
   type GenshinCharacterDetails,
   type GenshinData,
   mergeGenshinData,
   saveGenshinArtifact,
   saveGenshinCharacter,
   serializeGenshinData,
+  settleGenshinGear,
   switchGenshinArtifacts,
   unequipGenshinCharacter,
   withGenshinCharacter,
+  withSavedArtifactIds,
 } from 'lib/games/genshin/state/genshinState'
 import type {
   Artifact,
@@ -35,17 +38,20 @@ export const useGenshinStore = createGearStore<GenshinData, Artifact, GenshinDat
   {
     game: 'genshin',
     storageKey: GENSHIN_STATE_KEY,
+    version: GENSHIN_STATE_VERSION,
     empty: EMPTY_GENSHIN_DATA,
     serialize: serializeGenshinData,
     deserialize: deserializeGenshinData,
     isEmptyImport: (parsed) => parsed.artifacts.length === 0 && parsed.characters.length === 0,
     merge: mergeGenshinData,
-    // Kept characters not in the import lose the artifacts a replacing import takes away
     restrict: (data, parsed, choice, mode) => ({
       ...parsed,
-      characters: restrictOwners(data.characters, parsed.characters, (c) => c.id, choice, mode)
-        .map((c) => (mode === 'replace' && !parsed.characters.includes(c) ? { ...c, artifactIds: {} } : c)),
+      characters: restrictOwners(data.characters, parsed.characters, (c) => c.id, choice, mode),
     }),
+    matchSaved: withSavedArtifactIds,
+    settle: settleGenshinGear,
+    broughtOwners: (data, parsed) => parsed.characters.filter((c) => !data.characters.includes(c)).map((c) => c.id),
+    gearOf: (data) => data.artifacts,
     saveGear: saveGenshinArtifact,
     deleteGear: deleteGenshinArtifacts,
     assignGear: assignGenshinArtifact,

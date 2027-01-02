@@ -14,9 +14,7 @@ export async function importZodFile(data: unknown, mode: ImportMode): Promise<Fe
   const { discs, builds, importParsed } = useZzzStore.getState()
   const parsed = parseZod(data, { discs, builds })
   // A file with discs but no agents keeps the saved builds, with the discs the file still has
-  const found = new Set(parsed.discs.map((disc) => disc.id))
-  const kept = builds.map((b) => ({ ...b, discIds: Object.fromEntries(Object.entries(b.discIds).filter(([, id]) => id && found.has(id))) }))
-  const agents = parsed.builds.length === 0 && parsed.discs.length > 0 && mode === 'replace' ? kept : parsed.builds
+  const agents = parsed.builds.length === 0 && parsed.discs.length > 0 && mode === 'replace' ? builds : parsed.builds
   importParsed({ ...parsed, builds: agents }, mode, readImportChoice('zzz'))
   if (parsed.discs.length === 0 && parsed.builds.length === 0) {
     return { ok: false, reason: parsed.warnings[0]?.message ?? 'The ZOD file has no discs or agents' }

@@ -14,6 +14,7 @@ import { GenshinOptimizerPage } from 'lib/games/genshin/GenshinOptimizerPage'
 import { GenshinShowcasePage } from 'lib/games/genshin/GenshinShowcasePage'
 import { GenshinTeamsPage } from 'lib/games/genshin/GenshinTeamsPage'
 import { useGenshinStore } from 'lib/games/genshin/state/genshinStore'
+import { renameOldGenshinLines } from 'lib/games/genshin/state/migrations'
 import { isSampleId } from 'lib/games/shared/sampleData'
 import { BackupReminder } from 'lib/games/shared/ui/BackupReminder'
 import {
@@ -26,6 +27,7 @@ import {
   useGamePage,
 } from 'lib/games/shared/ui/GameLayout'
 import { SampleNotice } from 'lib/games/shared/ui/SampleNotice'
+import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 const PAGES = ['optimizer', 'characters', 'artifacts', 'data', 'benchmarks', 'teams', 'showcase'] as const
@@ -54,6 +56,7 @@ const GROUPS: GameNavGroup<GenshinPage>[] = [
 ]
 
 export function GenshinApp() {
+  useState(renameOldGenshinLines)
   const [page, setPage] = useGamePage<GenshinPage>('genshin', PAGES, 'optimizer')
   const characters = useCharactersTabs(page, setPage, 'characters')
   // Gear ids in the save; the sample roster's start with sample- (shared/sampleData.ts)

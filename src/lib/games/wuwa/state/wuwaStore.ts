@@ -12,10 +12,13 @@ import {
   saveWuwaCharacter,
   saveWuwaEcho,
   serializeWuwaData,
+  settleWuwaGear,
   switchWuwaEchoes,
   unequipWuwaCharacter,
+  withSavedEchoIds,
   withWuwaCharacter,
   WUWA_STATE_KEY,
+  WUWA_STATE_VERSION,
   type WuwaData,
 } from 'lib/games/wuwa/state/wuwaState'
 import type {
@@ -35,17 +38,20 @@ export const useWuwaStore = createGearStore<WuwaData, Echo, ParsedWuwaData, stri
   {
     game: 'wuwa',
     storageKey: WUWA_STATE_KEY,
+    version: WUWA_STATE_VERSION,
     empty: EMPTY_WUWA_DATA,
     serialize: serializeWuwaData,
     deserialize: deserializeWuwaData,
     isEmptyImport: (parsed) => parsed.echoes.length === 0 && parsed.characters.length === 0,
     merge: mergeWuwaData,
-    // Kept Resonators not in the import lose the echoes a replacing import takes away
     restrict: (data, parsed, choice, mode) => ({
       ...parsed,
-      characters: restrictOwners(data.characters, parsed.characters, (c) => c.charId, choice, mode)
-        .map((c) => (mode === 'replace' && !parsed.characters.includes(c) ? { ...c, echoIds: c.echoIds.map(() => null) } : c)),
+      characters: restrictOwners(data.characters, parsed.characters, (c) => c.charId, choice, mode),
     }),
+    matchSaved: withSavedEchoIds,
+    settle: settleWuwaGear,
+    broughtOwners: (data, parsed) => parsed.characters.filter((c) => !data.characters.includes(c)).map((c) => c.charId),
+    gearOf: (data) => data.echoes,
     saveGear: saveWuwaEcho,
     deleteGear: deleteWuwaEchoes,
     assignGear: assignWuwaEcho,

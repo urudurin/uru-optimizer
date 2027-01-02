@@ -31,6 +31,7 @@ import {
   ChangelogModal,
   GettingStartedDrawer,
 } from 'lib/games/shared/ui/GamesHelp'
+import { SaveWarnings } from 'lib/games/shared/ui/SaveWarnings'
 import {
   type ReactNode,
   useEffect,
@@ -173,6 +174,7 @@ export function GameLayout<K extends string>({ gameName, tagline, groups, active
 
       <main className={classes.main}>
         <div className={classes.mainInner}>
+          {settings && <SaveWarnings game={settings.game} />}
           {notice}
           {/* A page that breaks shows its error here, keeping the sidebar and game switcher; picking a page clears it */}
           <ErrorBoundary FallbackComponent={PageError} resetKeys={[active]}>

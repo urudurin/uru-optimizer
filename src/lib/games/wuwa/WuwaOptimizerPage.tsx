@@ -83,7 +83,6 @@ import { KIT_EFFECTS } from 'lib/games/wuwa/damage/combatEffects'
 import {
   type DamageSetup,
   hasSkillData,
-  migrateRotationCounts,
   type Rotation,
   rotationDamage,
   rotationLines,
@@ -278,20 +277,14 @@ function defaultSettings(charId: string): WuwaOptimizerSettings {
   }
 }
 
-// One-time changes to saves from older versions: Resonators still on the old default move to Rotation damage, and saved
-// rotations switch from position keys to name keys
+// One-time changes to saves from older versions: Resonators still on the old default move to Rotation damage. Renamed
+// rotation lines are in wuwa/state/migrations.ts
 function migrateSaves() {
   migrateOptimizerSettings(
     SETTINGS_KEY,
     'rank-by-rotation-damage',
     (id, saved) => (saved.targetValue === 'avg:atk' && hasSkillData(id) ? { ...saved, targetValue: DAMAGE_TARGET } : saved),
   )
-  migrateOptimizerSettings(SETTINGS_KEY, 'rotation-name-keys', (characterId: string, saved: Record<string, unknown>) => {
-    const rotation = saved.rotation
-    if (typeof rotation !== 'object' || rotation === null || !('counts' in rotation)) return saved
-    const counts = (rotation as { counts: Record<string, number> }).counts
-    return { ...saved, rotation: { ...rotation, counts: migrateRotationCounts(characterId, counts) } }
-  })
 }
 
 // Each rotation line's share of a loadout's damage, for the build analysis
