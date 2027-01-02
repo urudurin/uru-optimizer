@@ -38,6 +38,15 @@ function own(effect: string, id: string, mates: string[] = [], onField = true, c
 const given = (buff: string, id: string, mates: string[], onField = true) => team(id, mates, onField).applied.find((entry) => entry.buff.id === buff)?.setting
 
 describe('kit conditions', () => {
+  it('Nilou\'s HP raises her own Blooms too, in a Hydro and Dendro party', () => {
+    expect(own('nilou-a4-own', 'Nilou', ['Nahida', 'SangonomiyaKokomi'])).toBe(true)
+    expect(own('nilou-a4-own', 'Nilou', ['Nahida', 'KukiShinobu'])).toBe(false)
+    const effect = kitEffectsOf('Nilou').find(({ id }) => id === 'nilou-a4-own')!
+    // The same as her teammates get: 9% per 1,000 above 30,000, up to 400%
+    expect(effect.reactionsFromStat!({ character: { ...character('Nilou'), ascension: 6 }, setting: true } as never))
+      .toEqual([{ keys: ['bloom'], stat: 'hp', per: 0.009, over: 30000, cap: 400 }])
+  })
+
   it('go by the reactions of the party', () => {
     // One Past Draconic Glory for each kind of Hydro reaction, one more at C1
     const glories = (mates: string[], constellation: number) => own('neuvillette-a1', 'Neuvillette', mates, true, constellation)

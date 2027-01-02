@@ -1391,6 +1391,15 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       onWith: chaliceParty,
       stats: { elementalMastery: 100 },
     }),
+    // The teammates' half is team/buffs.ts nilou-a4-bloom
+    kit({
+      id: 'nilou-a4-own',
+      label: 'Dreamy Dance of Aeons: her own Bountiful Core (Bloom) DMG +9% per 1,000 Max HP above 30,000 (up to 400%)',
+      a: 4,
+      off: 'Golden Chalice\'s Bounty (Dendro and Hydro party)',
+      onWith: chaliceParty,
+      fromStat: [{ keys: ['bloom'], stat: 'hp', per: 0.009, over: 30000, cap: 400 }],
+    }),
     kit({ id: 'nilou-c1', label: 'C1: Luminous Illusion DMG +65%', c: 1, hits: [{ labels: ['Luminous Illusion Wheel DMG'], dmgBonus: 65 }] }),
   ],
   Cyno: [

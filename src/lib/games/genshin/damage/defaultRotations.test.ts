@@ -117,6 +117,7 @@ describe('default rotations', () => {
     const lyney = genshinMetadata('Lyney')
     expect(lyney.simulation!.rotation.counts).toEqual(lyney.rotation.counts)
     expect(genshinMetadata('Nilou').rotation.counts['reaction:bloom']).toBeUndefined()
+    expect(genshinMetadata('Nilou').simulation!.rotation.counts['reaction:bloom']).toBe(5)
   })
 })
 

@@ -8,7 +8,8 @@
 // condition (inflicts the status, gains the Shield, heals, deals that kind of hit). Damage sets were ordered by the app's own
 // rotation damage. Resonators who are mostly on the team for its main DPS have a list per role (ROLE_SETS), whose team sets
 // were ordered by both Resonators' rotation damage together, with the main DPS their buffs suit best. Every entry is
-// unverified until the user reviews it.
+// unverified until the user reviews it. Reviewed and fine as they are (Jan 1 2027): Augusta, Brant, Buling, Cartethyia, Chisa, Iuno,
+// Lucielle, Lupa, Qiuyuan and Rover (Electro).
 
 import {
   gainsUnison,

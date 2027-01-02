@@ -44,6 +44,8 @@ export const STANDARD_WEAPONS: Record<string, [string, number]> = {
   Bennett: ['SkywardBlade', 5],
   Chevreuse: ['BlackTassel', 3],
   Citlali: ['StarcallersWatch', 5],
+  // For energy
+  Collei: ['FavoniusWarbow', 4],
   Columbina: ['NocturnesCurtainCall', 5],
   Danica: ['TorrentsOfSpring', 5],
   Durin: ['AthameArtis', 5],

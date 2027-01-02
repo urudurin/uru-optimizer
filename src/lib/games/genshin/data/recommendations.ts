@@ -126,7 +126,9 @@ const FIRST: Record<string, GenshinRecommendation> = {
   },
   Nilou: {
     parts: { sands: ['hpPct'], goblet: ['hpPct'], circlet: ['hpPct'] },
-    sets: [['TenacityOfTheMillelith'], ['VourukashasGlow']],
+    // HP raises everyone's Blooms. Flower of Paradise Lost is as good for her own alone (KQM's guide, and our damage in her team,
+    // Jan 1 2027)
+    sets: [['TenacityOfTheMillelith', 'VourukashasGlow'], ['FlowerOfParadiseLost']],
   },
 
   // Electro
@@ -663,6 +665,8 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   // The user's sets (Dec 31 2026): Iansan on Scroll, Mavuika and Varesa on Obsidian Codex
   Varesa: [member('Iansan', 'ScrollOfTheHeroOfCinderCity'), member('Chevreuse', 'NoblesseOblige'), member('Mavuika', 'ObsidianCodex')],
   Nahida: [member('KukiShinobu'), member('Xingqiu'), member('Yelan')],
+  // Hydro and Dendro only, for Golden Chalice's Bounty: the team Game8 names first (DATA-SOURCES.md)
+  Nilou: [member('Nahida', 'DeepwoodMemories'), member('SangonomiyaKokomi'), member('Collei')],
   // Hyperbloom, most of what she deals: a default without a team left it out
   KukiShinobu: [member('Nahida', 'DeepwoodMemories'), member('Xingqiu'), member('Yelan')],
   YumemizukiMizuki: [member('Xiangling'), bennett, furina],
