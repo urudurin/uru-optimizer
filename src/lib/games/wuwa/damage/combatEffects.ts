@@ -7,6 +7,7 @@ import type {
   LineBuff,
   LineRetype,
   LineScale,
+  LineScope,
   StatFromStat,
 } from 'lib/games/wuwa/damage/damage'
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
@@ -21,11 +22,14 @@ import {
   inflictsHavocBane,
   inflictsSpectroFrazzle,
   isFlareTeam,
+  isInConcord,
   isStrainTeam,
   NOT_TRIGGERED,
   offTuneRate,
   shiftsTuneRupture,
+  shiftsTuneStrain,
   strainLimit,
+  unisonBoonStacks,
 } from 'lib/games/wuwa/damage/setTriggers'
 import {
   erosionLimit,
@@ -100,6 +104,16 @@ const ER_CRIT: LineBuff = {
   critDmg: { stat: 'energyRegen', above: 100, upTo: 260, per: 1 },
 }
 
+// An Outro Skill that Amplifies the whole team's DMG for 30s, whoever casts it included: it lasts until they are back. Outros
+// for "other Resonators" or "the incoming Resonator" aren't here
+const ownOutro = (charId: string, name: string, percent: number): WuwaCombatEffect => ({
+  id: `${charId}-own-outro`,
+  label: `${name} (Outro): all DMG Amplified ${percent}% for 30s, for the whole team`,
+  toggle: { kind: 'switch', label: 'After their Outro' },
+  amplify: () => ({ all: percent }),
+  confidence: 'sourced',
+})
+
 const perThousandHp = (points: number[]): FromStat => ({ stat: 'hp', above: 25000, upTo: 50000, per: points.map((p) => p / 1000) })
 
 // "Bonus DMG Multiplier per Ring of Chainsaw", by skill level
@@ -111,12 +125,21 @@ const DENIA_BREAKDOWN_LINES = ['Basic Attack', 'Heavy Attack', 'Mid-air Attack',
 )
 
 // Galbrena's attacks in Demon Hypostasis
-const GALBRENA_DEMON_LINES = ['Basic Attack - Seraphic Execution', 'Heavy Attack - Flamewing Verdict', 'Mid-air Attack - Hellsent Barrage']
+const GALBRENA_DEMON_LINES = [
+  'Basic Attack - Seraphic Execution',
+  'Heavy Attack - Flamewing Verdict',
+  'Mid-air Attack - Hellsent Barrage',
+  'Dodge Counter - Purgatory Scourge',
+]
 
 // What her Oathbound Hunt names: every skill of hers
 const GALBRENA_SECTIONS = ['normal', 'skill', 'forte', 'liberation', 'intro', 'outro'] as const
 // Encore's attacks in Cosmos Rave
-const ENCORE_RAVE_LINES = ['Cosmos: ', 'Cosmos Rampage', 'Cosmos Rupture']
+// (the fourth hit of Cosmos: Frolicking is only called "Stage 4 DMG" in the skill data)
+const ENCORE_RAVE_LINES: LineScope[] = [
+  { labelStart: ['Cosmos: ', 'Cosmos Rampage', 'Cosmos Rupture'] },
+  { section: 'liberation', labelStart: 'Stage 4' },
+]
 
 // By Resonator id
 export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
@@ -175,7 +198,18 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     label: 'Discernment always crits',
     lineBuffs: () => [{ labelStart: 'Discernment', critRate: 100 }],
     confidence: 'sourced',
-  }],
+  }, {
+    // "all party members": hers too. Discernment ends the Stellarealm until Sequence 1, so only that hit lands in a full one
+    id: 'shorekeeper-own-stellarealm',
+    label:
+      'End Loop: Crit DMG from her Energy Regen (25% at 250%) for Discernment; from Sequence 1 the Stellarealm stays, so for everything, with Crit Rate (12.5% at 250%)',
+    toggle: { kind: 'switch', label: 'In the Supernal Stellarealm' },
+    lineBuffs: ({ sequence }) => {
+      const critDmg: FromStat = { stat: 'energyRegen', upTo: 250, per: 0.1 }
+      return sequence >= 1 ? [{ critDmg, critRate: { stat: 'energyRegen', upTo: 250, per: 0.05 } }] : [{ labelStart: 'Discernment', critDmg }]
+    },
+    confidence: 'sourced',
+  }, ownOutro('the-shorekeeper', 'Binary Butterfly', 15)],
   'jinhsi': [
     {
       id: 'jinhsi-radiant-surge',
@@ -229,8 +263,9 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'camellya': [
     {
       id: 'camellya-seedbed-epiphyte',
-      label: 'Seedbed and Epiphyte: Havoc DMG +15% and Basic Attack DMG +15%',
+      label: 'Seedbed and Epiphyte: Havoc DMG +15% and Basic Attack DMG +15%; Heavy Attack Pruning counts as Basic Attack DMG',
       bonus: () => ({ havocDmg: 15, basicDmg: 15 }),
+      retype: [{ section: 'normal', labelStart: 'Heavy Attack', to: 'basic' }],
       confidence: 'sourced',
     },
     {
@@ -351,7 +386,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     id: 'encore-angry-cosmos',
     label: 'Angry Cosmos: DMG +10% in Cosmos Rave above 70% HP',
     toggle: { kind: 'switch', label: 'Above 70% HP' },
-    lineBuffs: () => ENCORE_RAVE_LINES.map((labelStart) => ({ labelStart, dmgBonus: 10 })),
+    lineBuffs: () => ENCORE_RAVE_LINES.map((scope) => ({ ...scope, dmgBonus: 10 })),
     confidence: 'sourced',
   }],
   'calcharo': [{
@@ -533,6 +568,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
   ],
   'lingyang': [{
+    id: 'lingyang-lions-vigor',
+    label: 'Lion\'s Vigor: Glacio DMG +50% after his Liberation',
+    toggle: { kind: 'switch', label: 'After his Liberation' },
+    bonus: () => ({ glacioDmg: 50 }),
+    confidence: 'sourced',
+  }, {
     id: 'lingyang-lions-pride',
     label: 'Lion\'s Pride: Intro Skill Lion Awakens DMG +50%',
     lineScale: () => [{ section: 'intro', scale: 0.5 }],
@@ -547,6 +588,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'qiuyuan': [{
+    // Straw Cape (Sequence 3) ends it and keeps the next one from starting, so it starts off there (kitStarts)
+    id: 'qiuyuan-quietude',
+    label: 'Quietude Within: To Teach, To Save and To Sacrifice DMG +50% for 10s in Inksplash of Mind (not after Straw Cape)',
+    toggle: { kind: 'switch', label: 'In Inksplash of Mind' },
+    lineBuffs: () => [{ labelStart: 'Thus Spoke the Blade: To', dmgBonus: 50 }],
+    confidence: 'sourced',
+  }, {
     id: 'qiuyuan-sundering-strike',
     label: 'Sundering Strike: Crit DMG +2% per 1% Crit Rate above 50%, up to 30%, for 30s',
     toggle: { kind: 'switch', label: 'After his Liberation' },
@@ -566,6 +614,12 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'rebecca': [{
+    id: 'rebecca-opening',
+    label: 'Left an Opening!: ATK +20% for 30s after her Liberation, for the whole team',
+    toggle: { kind: 'switch', label: 'After her Liberation' },
+    bonus: () => ({ atkPct: 20 }),
+    confidence: 'sourced',
+  }, {
     id: 'rebecca-girl',
     label: 'A Girl Gets What She Wants!: Crit DMG +30% and 15% DEF ignored, Huntress and Guts at once, for 12s with 120 Hot Hand',
     toggle: { kind: 'switch', label: 'With 120 Hot Hand' },
@@ -620,6 +674,13 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     confidence: 'sourced',
   }],
   'lupa': [
+    {
+      // Its number is the same as Mid-air Attack Stage 3's, so the skill data has it as Basic Attack DMG
+      id: 'lupa-firestrike',
+      label: 'Mid-air Attack - Firestrike counts as Heavy Attack DMG',
+      retype: [{ labelStart: 'Mid-air Attack - Firestrike', to: 'heavy' }],
+      confidence: 'sourced',
+    },
     {
       id: 'lupa-wildfire-banner',
       label: 'Wildfire Banner: ATK +12% for 8s after Feral Fang, her Heavy Attacks, Liberation or Dance With the Wolf',
@@ -1077,10 +1138,11 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
   'qingxiao': [{
     id: 'qingxiao-to-know-to-banish',
     label:
-      'To Know, To Banish: Stringblade, Ephemeral Transcendence and Billows Beneath Heaven deal 2% more DMG per Mindlock stack, +5% more per stack for the first 7; Mindlock itself Amplifies them as much again',
-    toggle: { kind: 'stacks', label: 'Mindlock stacks', max: 15, start: 7 },
-    lineBuffs: ({ setting }) => {
-      const amplify = 2 * stacks(setting) + 5 * Math.min(7, stacks(setting))
+      'To Know, To Banish: Stringblade, Ephemeral Transcendence and Billows Beneath Heaven deal 2% more DMG per Mindlock stack, +5% more per stack for the first 7; Mindlock itself Amplifies them as much again. Up to 15 stacks, 25 from Sequence 2',
+    toggle: { kind: 'stacks', label: 'Mindlock stacks', max: 25, start: 7 },
+    lineBuffs: ({ setting, sequence }) => {
+      const count = Math.min(sequence >= 2 ? 25 : 15, stacks(setting))
+      const amplify = 2 * count + 5 * Math.min(7, count)
       return [
         { labelStart: 'Heavy Attack - Stringblade', amplify, dmgBonus: amplify },
         { labelStart: 'Basic Attack - Ephemeral Transcendence', amplify, dmgBonus: amplify },
@@ -1129,14 +1191,21 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       dmgBonus: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.75 },
     }],
     confidence: 'sourced',
-  }],
+  }, {
+    // Sequence 1: her Liberation gives both to everyone, herself included. Before that only in a Tune Concord team (kitStarts)
+    id: 'lucielle-heartforge',
+    label: 'Heartforge - Synchrony and Pursuit: ATK from her Energy Regen, up to 20% each at 260%',
+    toggle: { kind: 'stacks', label: 'How many of the two', max: 2 },
+    lineBuffs: ({ setting }) => [{ atkPct: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.125 * stacks(setting) } }],
+    confidence: 'sourced',
+  }, ownOutro('lucielle', 'Justice Calls', 25)],
   'lily': [{
     id: 'lily-er-crit',
     label: 'Eternal Bloom, Fairytale\'s Finale and Phantasm\'s End: Crit Rate +0.5% (up to 80%) and Crit DMG +1% (up to 160%) per 1% Energy Regen above 100%',
     lineBuffs: () =>
       ['Intro Skill - Eternal Bloom', 'Heavy Attack - Fairytale\'s Finale', 'Heavy Attack - Phantasm\'s End'].map((labelStart) => ({ labelStart, ...ER_CRIT })),
     confidence: 'sourced',
-  }],
+  }, ownOutro('lily', 'Blooming Fragrance', 25)],
   'mornye': [
     {
       id: 'mornye-critical-protocol',
@@ -1158,6 +1227,18 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
       bonus: () => ({ defPct: 20 }),
       confidence: 'sourced',
     },
+    {
+      // Her own share of team/buffs.ts interfered-marker-uptime, with the same estimate
+      id: 'mornye-interfered-marker',
+      label: 'Interfered Marker: DMG from her Energy Regen (40% at 260%), 8s after a Tune Break (counted as DMG Amplified)',
+      toggle: { kind: 'stacks', label: 'Uptime (%, our estimate)', max: 100, start: 40 },
+      lineBuffs: ({ setting, sequence }) => {
+        const uptime = Math.min(100, stacks(setting) * (sequence >= 1 ? 2.5 : 1)) / 100
+        return [{ amplify: { stat: 'energyRegen', above: 100, upTo: 260, per: 0.25 * uptime } }]
+      },
+      confidence: 'unverified',
+    },
+    ownOutro('mornye', 'Recursion', 25),
   ],
   'suisui': [{
     id: 'suisui-sky-over-water',
@@ -1165,7 +1246,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     toggle: { kind: 'switch', label: 'Once every 25s' },
     lineBuffs: () => [{ labelStart: 'Awakening Spring', critRate: 80, dmgBonus: 240 }, { section: 'intro', critRate: 80, dmgBonus: 240 }],
     confidence: 'sourced',
-  }],
+  }, ownOutro('suisui', 'Rippling Waters', 25)],
   // The last five without a kit (datamine 4.0 skill text, Dec 29 2026). Heals and shields aren't counted
   'verina': [{
     id: 'verina-gift-of-nature',
@@ -1173,7 +1254,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     toggle: { kind: 'switch', label: 'After Starflower Blooms or Liberation' },
     bonus: () => ({ atkPct: 20 }),
     confidence: 'sourced',
-  }],
+  }, ownOutro('verina', 'Blossom', 15)],
   'baizhi': [{
     id: 'baizhi-euphonia',
     label: 'Harmonic Range: ATK +15% for 20s after picking up Euphonia (her Resonance Skill\'s field)',
@@ -1210,7 +1291,7 @@ export const KIT_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     toggle: { kind: 'stacks', label: 'Intro Skills cast in her Array', max: 2 },
     bonus: ({ setting }) => ({ skillDmg: [0, 10, 25][stacks(setting)] ?? 0 }),
     confidence: 'sourced',
-  }],
+  }, ownOutro('buling', 'Exorcism Spell', 15)],
   'jingran': [
     {
       id: 'jingran-nether-to-light',
@@ -1354,8 +1435,24 @@ function kitStarts(charId: string, sequence: number, teammates: string[]): Recor
     return { ...bane, 'jinhsi-incandescence': 30, 'jinhsi-s6-2': 30 }
   }
   // Her Forte needs the stacks on the target, so it goes as far as they do
+  // Sequence 2 raises the limit, and Stringblade gives 6 instead of 3: as many as her Sequence 3 and 6 entries count
+  if (charId === 'qingxiao' && sequence >= 2) {
+    return { ...bane, 'qingxiao-to-know-to-banish': 13, ...(isStrainTeam(team) ? { 'qingxiao-tune-strain': strainLimit(team) } : {}) }
+  }
+  if (charId === 'qiuyuan' && sequence >= 3) return { ...bane, 'qiuyuan-quietude': false }
+  if (charId === 'lucielle' && sequence < 1) {
+    return { ...bane, 'lucielle-heartforge': team.some((id) => isInConcord(id, team)) ? (isInConcord(charId, team) ? 2 : 1) : 0 }
+  }
+  // Until Sequence 1 the marker needs a Tune Rupture or Tune Strain target
+  if (charId === 'mornye' && sequence < 1 && teammates.length > 0 && !team.some((id) => shiftsTuneRupture(id, team) || shiftsTuneStrain(id))) {
+    return { ...bane, 'mornye-interfered-marker': 0 }
+  }
   if (charId === 'yangyang-xuanling') return { ...bane, 'xuanling-unbroken-vow': bane['havoc-bane'] }
   if (charId === 'hsin' && isFlareTeam(team)) return { ...bane, ...hsinFlareSettings(teammates) }
+  if (charId === 'hsin') {
+    const boon = unisonBoonStacks(teammates.length > 0 ? team : ['hsin', 'suoming'], sequence)
+    return { ...bane, 'hsin-s1-2': boon, 'hsin-s3-3': boon }
+  }
   if (charId === 'anna') {
     // Her Sequence 3 gives 20 more. What she holds after one rotation, not the most she can (our own estimate)
     const thirst = Math.min(100, bloodthirstPerRotation(teammates) + (sequence >= 3 ? 20 : 0))

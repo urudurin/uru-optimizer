@@ -101,8 +101,9 @@ const ECHO_OPTIONS = Object.values(ECHO_DEFINITIONS as Record<string, { id: stri
   .map((echo) => ({ value: echo.id, label: echo.name }))
   .sort((a, b) => a.label.localeCompare(b.label))
 
-export function RotationCard({ charId, rotation, teammates, energyDefault: estimate, mainEcho, damage, onChange, onMode }: {
+export function RotationCard({ charId, sequence, rotation, teammates, energyDefault: estimate, mainEcho, damage, onChange, onMode }: {
   charId: string,
+  sequence: number,
   teammates: string[],
   // The Energy Regen asked for without a typed target
   energyDefault?: number,
@@ -116,7 +117,7 @@ export function RotationCard({ charId, rotation, teammates, energyDefault: estim
   onMode: (rotation: Rotation, combatSettings: RotationMode['combatSettings']) => void,
 }) {
   const hits = characterHits(charId)
-  const modes = rotationModes(charId, teammates)
+  const modes = rotationModes(charId, teammates, sequence)
   const sections = [...new Set(hits.map((hit) => hit.section))]
   const setCount = (key: string, count: number) => {
     const counts = { ...rotation.counts }

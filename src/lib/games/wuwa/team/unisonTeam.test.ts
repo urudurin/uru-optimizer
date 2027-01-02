@@ -83,7 +83,7 @@ describe('Hsin, Suoming and Lily', () => {
   })
 
   it('gives Unison Boon and Shared Light only to Resonators who can have them', () => {
-    expect(defaults('hsin', ['suoming', 'lily'])).toMatchObject({ 'suoming:aligned-seals': 2, 'suoming:outro-skill': true, 'lily:silvered-dream': 2 })
+    expect(defaults('hsin', ['suoming', 'lily'])).toMatchObject({ 'suoming:aligned-seals': 2, 'suoming:outro-skill': true, 'lily:silvered-dream': 3 })
     // Lily's needs a second Resonator with Unison
     expect(defaults('hsin', ['lily'])).toMatchObject({ 'lily:silvered-dream': 0 })
     expect(defaults('calcharo', ['suoming', 'hsin'])).toMatchObject({ 'suoming:aligned-seals': 0, 'suoming:outro-skill': false, 'hsin:outro-all': false })

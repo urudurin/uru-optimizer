@@ -18,7 +18,8 @@ const strain = (id: string, start: number, mode = ''): WuwaCombatEffect => ({
   id: `${id}-tune-strain`,
   label: `Responds to Tune Strain - Interfered: all DMG +0.12% per point of Tune Break Boost, per stack${mode}`,
   toggle: { kind: 'stacks', label: 'Tune Strain stacks', max: 4, start },
-  tuneStrain: stacksOf,
+  // Qingxiao's Sequence 6: "The effect of Qingxiao's response to Tune Strain - Interfered is increased by 20%"
+  tuneStrain: (context) => stacksOf(context) * (id === 'qingxiao' && context.sequence >= 6 ? 1.2 : 1),
   confidence: 'sourced',
 })
 

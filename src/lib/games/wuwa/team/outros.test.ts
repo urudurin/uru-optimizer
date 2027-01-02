@@ -85,7 +85,7 @@ describe('team buffs from the kit review', () => {
   it('start on only for whoever can use them', () => {
     expect(entry(team('augusta', ['iuno']), 'iuno:wan-light').value).toBe(40)
     expect(entry(team('jiyan', ['iuno']), 'iuno:wan-light').counted).toBe(false)
-    expect(team('hsin', ['suoming']).applied.find(({ buff }) => buff.id === 'unison-boon')?.value).toBe(6)
+    expect(team('hsin', ['suoming']).applied.find(({ buff }) => buff.id === 'unison-boon')?.value).toBe(9)
     expect(entry(team('jinhsi', ['suoming']), 'suoming:unison-boon').counted).toBe(false)
     expect(entry(team('rebecca', ['lucy']), 'lucy:outro-all').value).toBe(20)
     expect(entry(team('jinhsi', ['lucy']), 'lucy:outro-all').counted).toBe(false)

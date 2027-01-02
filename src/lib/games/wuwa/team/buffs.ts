@@ -18,6 +18,7 @@ import {
   shiftsTuneRupture,
   shiftsTuneStrain,
   spendsSnowfall,
+  unisonBoonStacks,
 } from 'lib/games/wuwa/damage/setTriggers'
 import { dealsStatus } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -65,8 +66,9 @@ export type WuwaTeamBuff = {
   stat: StatKey | WuwaDamageKey,
   // Starts off: the buff needs a mode or state the giver isn't usually in, always or with this receiver
   offByDefault?: boolean | ((receiverId: string, giverId: string, team: string[], giverSequence: number) => boolean),
-  // Where its stacks start when that depends on the team (the receiver and the giver's other teammate)
-  startWith?: (others: string[], giverId: string, giverSequence: number) => number,
+  // Where its stacks start when that depends on the team (the receiver and the giver's other teammate); sequences by
+  // Resonator id
+  startWith?: (others: string[], giverId: string, giverSequence: number, sequences: Record<string, number>) => number,
   // A set's buff for the whole team, its wearer included: a loadout completing the same set doesn't get it twice
   wearerToo?: boolean,
   // Only for "the incoming Resonator", so only the teammate who leaves right before can give it (teamBuffs.ts)
@@ -91,15 +93,20 @@ const noUnisonBoon = (receiverId: string) => !answersUnison(receiverId)
 // Lucilla's Echo mode buffs: on for Resonators who deal Echo Skill DMG
 const notEchoDealer = (receiverId: string) => !dealsEchoSkillDmg(receiverId)
 
+// Suoming's Sequence 6: "The effect of each stack of Unison Boon on all Resonators in the team is increased by 50%"
+export const unisonBoonFactor = (c: WuwaBuffContext) => ([c.giver, c.receiver].some((one) => one.charId === 'suoming' && one.sequence >= 6) ? 1.5 : 1)
+const boonStart: WuwaTeamBuff['startWith'] = (others, giverId, _, sequences) => unisonBoonStacks([...others, giverId], sequences.hsin)
+
 // Unison Boon: "Each stack of Unison Boon increases the total DMG dealt by Resonators who can trigger Unison Response in the
-// team by 3%, stacking up to 2 times". Hsin and Suoming each give one, so with both everyone who answers has two
+// team by 3%, stacking up to 2 times"; 3 with Hsin in Resonance Mode - Unison, 4 with her Sequence 6 (setTriggers.ts)
 const UNISON_BOON: WuwaTeamBuff = {
   id: 'unison-boon',
-  label: 'Unison Boon: total DMG +3% per stack, for Resonators with Unison Response (counted as DMG Amplified)',
+  label: 'Unison Boon: total DMG +3% per stack (4.5% with Suoming\'s Sequence 6), for Resonators with Unison Response (counted as DMG Amplified)',
   stat: 'amplify:all',
-  toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-2)', max: 2 },
+  toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4 },
+  startWith: boonStart,
   offByDefault: noUnisonBoon,
-  value: (c) => 3 * Math.min(2, stacks(c)),
+  value: (c) => 3 * unisonBoonFactor(c) * Math.min(4, stacks(c)),
   confidence: 'sourced',
 }
 
@@ -454,7 +461,8 @@ export const RESONATOR_BUFFS: Record<string, WuwaTeamBuff[]> = {
       id: 'silvered-dream',
       label: 'Silvered Dream: ATK from her Energy Regen (7% per Unison Boon at 260%), for Resonators with Unison Response',
       stat: 'atkPct',
-      toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4, start: 2 },
+      toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4 },
+      startWith: boonStart,
       // A Unison Response takes another Resonator's Unison
       offByDefault: (receiver, _, team) => noUnisonBoon(receiver) || !team.some((id) => id !== receiver && gainsUnison(id)),
       value: (c) => stacks(c) * erAbove(c, 190, 70, 7),
@@ -837,7 +845,8 @@ function elementAndKind(name: string, element: ElementDmgKey, kind: AmplifyKey, 
 
 export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'verina': outro([{ id: 'outro-all', label: 'Blossom: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
-  'baizhi': outro([{ id: 'outro-all', label: 'Rejuvinating Flow: all DMG Amplified 15% (6s after healing)', amplify: 'amplify:all', value: 15 }]),
+  // "Heal the incoming Resonator ... The healed Resonator has their DMG Amplified by 15% for 6s"
+  'baizhi': incoming([{ id: 'outro-all', label: 'Rejuvinating Flow: all DMG Amplified 15% (6s after healing)', amplify: 'amplify:all', value: 15 }]),
   'the-shorekeeper': outro([{ id: 'outro-all', label: 'Binary Butterfly: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
   'buling': outro([{ id: 'outro-all', label: 'Exorcism Spell: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),
   'augusta': incoming([{ id: 'outro-all', label: 'Battlesong of the Unyielding: all DMG Amplified 15%', amplify: 'amplify:all', value: 15 }]),

@@ -6,6 +6,7 @@ import type {
   FromStat,
   HitType,
   LineBuff,
+  LineRetype,
   LineScale,
   LineScope,
   StatFromStat,
@@ -19,6 +20,7 @@ import {
   setsOffSuisuiCrit,
   shiftsHack,
   shiftsTuneStrain,
+  unisonBoonStacks,
 } from 'lib/games/wuwa/damage/setTriggers'
 import { dealsStatus } from 'lib/games/wuwa/damage/statusDamage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -60,6 +62,7 @@ type Spec = {
   resShred?: Per<number>,
   scale?: Per<LineScale[]>,
   buffs?: Per<LineBuff[]>,
+  retype?: LineRetype[],
   fromStats?: StatFromStat[],
   // [name, type, % of ATK, hits in a rotation]
   hits?: Per<[string, HitType, number, number][]>,
@@ -121,6 +124,7 @@ function ownEffect(charId: string, id: string, { sequence, label }: Entry, spec:
     ...(resShred !== undefined ? { resShred: ({ setting }) => per(resShred, countOf(setting)) } : {}),
     ...(scale ? { lineScale: ({ setting }) => per(scale, countOf(setting)) } : {}),
     ...(buffs ? { lineBuffs: ({ setting }) => per(buffs, countOf(setting)) } : {}),
+    ...(spec.retype ? { retype: spec.retype } : {}),
     ...(spec.fromStats ? { statsFromStats: spec.fromStats } : {}),
     ...(hits
       ? {
@@ -154,6 +158,14 @@ const flatPoints = (points: number) => Array<number>(10).fill(points)
 // "For every 1% of Energy Regen over 100%", full at 260%
 const perEr = (value: number): FromStat => ({ stat: 'energyRegen', above: 100, upTo: 260, per: value })
 const aboveEr = (c: WuwaBuffContext, value: number, max: number) => Math.min(max, Math.max(0, c.giverStats.energyRegen - 100) * value)
+
+// Suoming's buffs per Unison Boon the incoming Resonator holds
+const PER_BOON: Pick<PartySpec, 'toggle' | 'off' | 'incoming'> = {
+  toggle: ['Unison Boon stacks', 4],
+  off: (receiverId) => !answersUnison(receiverId),
+  incoming: true,
+}
+const boonStart: WuwaTeamBuff['startWith'] = (others, giverId, _, sequences) => unisonBoonStacks([...others, giverId], sequences.hsin)
 
 const AFTER_LIBERATION = 'After their Liberation'
 const AFTER_INTRO = 'After their Intro'
@@ -331,7 +343,8 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(3, 'Electro DMG +25% in Deathblade Gear', {
       toggle: 'In Deathblade Gear',
       buffs: [
-        { labelStart: ['"Necessary Means"', '"Death Messenger"'], dmgBonus: 25 },
+        // "Necessary Means" comes after the state ends
+        { labelStart: ['Hounds Roar', '"Death Messenger"'], dmgBonus: 25 },
         { section: 'liberation', labelStart: ['Heavy Attack', 'Dodge Counter'], dmgBonus: 25 },
       ],
     }),
@@ -437,7 +450,9 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(6, 'Law of Reigns DMG Multiplier +76%', { scale: scaled(0.76, 'Law of Reigns') }),
   ],
   'changli': [
-    own(1, 'DMG +10% from Tripartite Flames and Flaming Sacrifice', { bonus: { fusionDmg: 10 } }),
+    own(1, 'DMG +10% from Tripartite Flames and Flaming Sacrifice', {
+      buffs: [{ labelStart: ['True Sight', 'Flaming Sacrifice'], dmgBonus: 10 }],
+    }),
     own(2, 'Crit Rate +25% for 8s after gaining Enflamement', { toggle: 'After Enflamement', bonus: { critRate: 25 } }),
     own(3, 'Radiance of Fealty (Liberation) DMG +80%', { buffs: [{ section: 'liberation', dmgBonus: 80 }] }),
     all(4, 'Team ATK +20% for 30s after her Intro Skill', { toggle: AFTER_INTRO, stat: 'atkPct', value: 20 }),
@@ -544,6 +559,7 @@ const SEQUENCES: Record<string, Entry[]> = {
       buffs: [{ section: 'outro', amplify: 120 }],
     }),
     own(3, 'Absolution: Starflash DMG Multiplier +91%', { toggle: 'In Absolution', scale: scaled(0.91, 'Heavy Attack: Starflash') }),
+    own(3, 'Confession: Starflash DMG Multiplier +249%', { toggle: 'In Confession', off: true, scale: scaled(2.49, 'Heavy Attack: Starflash') }),
     all(4, 'Target\'s Spectro RES -10% for 30s after her Basic Attacks or Dodge Counters', {
       toggle: 'After her Basic Attack',
       stat: 'resShred',
@@ -769,8 +785,9 @@ const SEQUENCES: Record<string, Entry[]> = {
         ...scaled(6, 'Thus Spoke the Blade: To Teach', 'Thus Spoke the Blade: To Save', 'Thus Spoke the Blade: To Sacrifice'),
       ],
     }),
-    own(3, 'Straw Cape in Drizzly Rain and the Outro after it: 500% ATK each', {
+    own(3, 'Straw Cape in Drizzly Rain and the Outro after it, which replaces his usual one: 500% ATK each', {
       toggle: 'Straw Cape cast',
+      casts: [{ section: 'outro', casts: -1 }],
       hits: [['Straw Cape in Drizzly Rain', 'echo', 500, 1], ['Sheath Fallen, New Shoots Revealed', 'echo', 500, 1]],
     }),
     own(4, 'ATK +20%', { bonus: { atkPct: 20 } }),
@@ -898,9 +915,16 @@ const SEQUENCES: Record<string, Entry[]> = {
       toggle: ['Dark Cores past 3', 2],
       scale: (n) => scaled(1.5 * n, 'Banish - Breakdown Form Stage 2'),
     }),
-    own(3, 'Stagecraft Form Stage 4 DMG Multiplier +1,200% for all 5 Dark Cores', {
+    own(3, 'Stagecraft Form Stage 4 DMG Multiplier +1,200% for all 5 Dark Cores, as Resonance Liberation DMG', {
       toggle: 'With 5 Dark Cores',
       scale: scaled(12, 'Basic Attack - Stagecraft Form Stage 4'),
+      retype: [{ labelStart: 'Basic Attack - Stagecraft Form Stage 4', to: 'liberation' }],
+    }),
+    own(3, 'Phantom Bubble instead of Stage 4: +1,200% for all 5 Dark Cores, as Resonance Liberation DMG', {
+      toggle: 'Dark Cores on Phantom Bubble',
+      off: true,
+      scale: scaled(12, 'Phantom Bubble'),
+      retype: [{ labelStart: 'Phantom Bubble', to: 'liberation' }],
     }),
     own(4, 'Erosion Field hits every 3s instead of 4s', { casts: [{ labelStart: 'Erosion Field', casts: 7 / 3 }] }),
     own(5, 'Final Act - Stagecraft Form DMG +100%', { buffs: [{ labelStart: 'Final Act - Stagecraft Form', dmgBonus: 100 }] }),
@@ -1125,24 +1149,26 @@ const SEQUENCES: Record<string, Entry[]> = {
     own(1, 'Intro Skill DMG Multipliers +60%', { scale: [{ section: 'intro', scale: 0.6 }] }),
     own(2, 'Crit DMG +40%', { bonus: { critDmg: 40 } }),
     others(2, 'Crit DMG +10% for the incoming Resonator', { toggle: 'After her Outro', incoming: true, stat: 'critDmg', value: 10 }),
-    others(2, 'Crit DMG +6% per Unison Boon for the incoming Resonator, up to 4', {
-      toggle: ['Unison Boon stacks', 4, 2],
-      off: (receiverId) => !answersUnison(receiverId),
-      incoming: true,
-      stat: 'critDmg',
-      value: (n) => 6 * n,
-    }),
+    {
+      sequence: 2,
+      label: 'Crit DMG +6% per Unison Boon for the incoming Resonator, up to 4 (9% with her Sequence 6)',
+      team: (id) => ({
+        ...teamBuff(id, { sequence: 2, label: '' }, { ...PER_BOON, stat: 'critDmg', value: 0 }),
+        startWith: boonStart,
+        value: (c) => 6 * countOf(c.setting) * (c.giver.sequence >= 6 ? 1.5 : 1),
+      }),
+    },
     own(3, 'Basic Attack DMG Amplified 30% for 25s after her Liberation', { toggle: AFTER_LIBERATION, amplify: { basic: 30 } }),
     own(4, 'ATK +20%', { bonus: { atkPct: 20 } }),
     own(5, 'Miasma Lock DMG Multiplier +40%', { scale: scaled(0.4, 'Resonance Liberation - Umbral Canopy: Miasma Lock') }),
-    others(6, 'Each Unison Boon gives 50% more: Electro DMG +10% per stack, up to 4', {
-      toggle: ['Unison Boon stacks', 4, 2],
-      off: (receiverId) => !answersUnison(receiverId),
-      incoming: true,
-      stat: 'electroDmg',
-      element: 'electroDmg',
-      value: (n) => 10 * n,
-    }),
+    {
+      sequence: 6,
+      label: 'Each Unison Boon gives 50% more: Electro DMG +10% per stack, up to 4',
+      team: (id) => ({
+        ...teamBuff(id, { sequence: 6, label: '' }, { ...PER_BOON, stat: 'electroDmg', element: 'electroDmg', value: (n) => 10 * n }),
+        startWith: boonStart,
+      }),
+    },
     own(6, 'Engraved Heart DMG Multiplier +50%', { scale: scaled(0.5, 'Basic Attack - Umbral Canopy: Engraved Heart') }),
     own(6, 'Crit DMG +200% more with Seal Master', { toggle: 'Seal Master', off: true, bonus: { critDmg: 200 } }),
   ],

@@ -142,9 +142,9 @@ describe('WuWa Sequences', () => {
     // Camellya S2: Ephemeral +120%, S6: one more
     expect(gain('camellya', 'Ephemeral', 2)).toBeCloseTo(2.2, 6)
     expect(gain('camellya', 'Ephemeral', 6)).toBeCloseTo(4.4, 6)
-    // Yinlin S1: 70% more; Changli S5: x1.5 and +50%
+    // Yinlin S1: 70% more; Changli S5: x1.5, and +50% next to her S1's 10%
     expect(gain('yinlin', 'Magnetic Roar', 1)).toBeCloseTo(1.7, 6)
-    expect(gain('changli', 'Flaming Sacrifice', 5)).toBeCloseTo(2.25, 6)
+    expect(gain('changli', 'Flaming Sacrifice', 5)).toBeCloseTo(1.5 * 1.6, 6)
     // Lynae S6: Visual Impact +90% and 3 x 30% taken
     expect(gain('lynae', 'Basic Attack - Visual Impact', 6)).toBeCloseTo(1.9 * 1.9, 6)
     // Chixia S1: 50% Crit Rate to 100% at 200% Crit DMG

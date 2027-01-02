@@ -134,7 +134,9 @@ describe('team buffs from full sets', () => {
     // Verina's own 20% and one 22.5%
     expect(result.bonus.atkPct).toBe(42.5)
     expect(sets.filter((entry) => entry.counted)).toHaveLength(1)
-    expect(total('changli', { verina: 'moonlit-clouds', baizhi: 'rejuvenating-glow' })).toBe(37.5)
+    expect(total('changli', { verina: 'moonlit-clouds', buling: 'rejuvenating-glow' })).toBe(37.5)
+    // Baizhi's Outro is for the incoming Resonator, as Moonlit Clouds is: only the last to leave gives theirs
+    expect(total('changli', { verina: 'moonlit-clouds', baizhi: 'rejuvenating-glow' })).toBe(15)
   })
 
   it('takes a team-wide set effect off the Resonator\'s own copy of the set', () => {

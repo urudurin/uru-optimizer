@@ -112,11 +112,13 @@ function defaultSetting(
   receiverId: string,
   { charId: giverId, sequence }: CharacterState,
   team: string[],
+  sequences: Record<string, number>,
 ): WuwaBuffSetting {
   const off = typeof buff.offByDefault === 'function' ? buff.offByDefault(receiverId, giverId, team, sequence) : buff.offByDefault
   if (off || untriggered) return buff.toggle?.kind === 'stacks' ? 0 : false
   if (buff.toggle?.kind !== 'stacks') return true
-  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId), giverId, sequence) ?? buff.toggle.start ?? buff.toggle.max
+  return buff.startWith?.([...new Set([receiverId, ...team])].filter((id) => id !== giverId), giverId, sequence, sequences) ?? buff.toggle.start
+    ?? buff.toggle.max
 }
 
 // The sets these echoes complete (5 different ones, or 3 / 1 for the smaller sets), those with team buffs first
@@ -238,6 +240,10 @@ export function wuwaTeamBuffsFor(
   const echoById = new Map(data.echoes.map((e) => [e.id, e]))
   const receiverElement = CHARACTER_INFO[receiver.charId]?.element
   const applied: WuwaAppliedBuff[] = []
+  const sequences: Record<string, number> = { [receiver.charId]: receiver.sequence }
+  for (const { charId, sequence } of data.characters) {
+    if (charId !== receiver.charId && setup.teammates.includes(charId)) sequences[charId] = setup.overrides?.[charId]?.rank ?? sequence
+  }
   for (const id of setup.teammates.filter((t) => t !== receiver.charId).slice(0, 2)) {
     const saved = data.characters.find((c) => c.charId === id)
     if (!saved) continue
@@ -259,7 +265,7 @@ export function wuwaTeamBuffsFor(
       const team = [receiver.charId, ...setup.teammates]
       const untriggered = (setId !== undefined && teamSetUntriggered(buff.id, id, team))
         || (weaponId !== undefined && teamWeaponUntriggered(weaponId, id, team))
-      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, giver, setup.teammates)
+      const setting = setup.settings[key] ?? defaultSetting(buff, untriggered, receiver.charId, giver, setup.teammates, sequences)
       const base = { buff, setId, weaponId, key, sourceName: characterName(id), giver, setting }
       if ((buff.minSequence ?? 0) > giver.sequence) {
         applied.push({ ...base, value: 0, counted: false, reason: `Needs Sequence ${buff.minSequence}` })

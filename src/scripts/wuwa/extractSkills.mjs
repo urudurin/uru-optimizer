@@ -47,7 +47,9 @@ const SECTIONS = {
   'Forte Circuit': 'forte',
   'Outro Skill': 'outro',
 }
-const NOT_DAMAGE = /Cost|Cooldown|STA|Concerto|Energy|Regen|Reduction|Bonus|Increase|Duration|Healing|Shield|Recovery|Restore/
+// Calcharo's "Hounds Roar Stage 1" and some Dodge Counters don't say DMG; Danjin's "Full Energy" finishers are damage
+const DAMAGE = /DMG|Damage|Attack|Dodge Counter|Hounds Roar/
+const NOT_DAMAGE = /Cost|Cooldown|STA|Concerto|(?<!Full )Energy|Regen|Reduction|Bonus|Increase|Duration|Healing|Shield|Recovery|Restore/
 
 function normalise(name) {
   return name.toLowerCase().replace(/[‘’']/g, '').replace(/[:().,\-_/]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^the /, '')
@@ -113,7 +115,7 @@ for (const role of read('BinData/role/roleinfo.json')) {
     const lines = descriptions.filter((d) => d.SkillLevelGroupId === skill.SkillLevelGroupId).sort((a, b) => a.Order - b.Order)
     for (const line of lines) {
       const label = text.get(line.AttributeName)
-      if (!label || !/DMG|Damage|Attack/.test(label) || NOT_DAMAGE.test(label)) continue
+      if (!label || !DAMAGE.test(label) || NOT_DAMAGE.test(label)) continue
       const strings = line.SkillDetailNum?.[0]?.ArrayString ?? []
       const parsed = Array.from({ length: LEVELS }, (_, level) => parseTerms(strings[Math.min(level, strings.length - 1)]))
       if (parsed.some((terms) => !terms) || parsed.some((terms) => terms.length !== parsed[0].length)) {

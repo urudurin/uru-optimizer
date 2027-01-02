@@ -164,6 +164,13 @@ export const differentEchoSkills = (team: string[]) => [...new Set(team)].reduce
 export const gainsUnison = (id: string) => UNISON.has(id)
 export const answersUnison = (id: string) => UNISON_RESPONSE.has(id)
 
+// Unison Boon stacks on those who answer. Hsin and Suoming give one each; Hsin's Gleaning Simple Joys (Resonance Mode - Unison)
+// adds one and raises the limit from 2 to 3, her Sequence 6 does both again
+export const unisonBoonStacks = (team: string[], hsinSequence = 0) => {
+  if (isFlareTeam(team)) return 2
+  return (team.includes('suoming') ? 1 : 0) + (team.includes('hsin') ? 2 + (hsinSequence >= 6 ? 1 : 0) : 0)
+}
+
 // Who gains Shields again and again on the field (Iuno's Blessing of the Wan Light)
 export const gainsShields = (id: string) => SHIELDED.has(id)
 

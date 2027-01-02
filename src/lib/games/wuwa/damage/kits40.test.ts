@@ -100,11 +100,15 @@ describe('WuWa 4.0', () => {
     // 200% Energy Regen: +50 Crit Rate, +100 Crit DMG
     expect(gain('lily', 'Intro Skill - Eternal Bloom')).toBeCloseTo(crit(60, 250) / crit(10, 150), 6)
     expect(gain('lily', 'Basic Attack Stage 1')).toBeCloseTo(1, 6)
-    expect(gain('mornye', 'Skill DMG', {}, { ...stats, energyRegen: 400 })).toBeCloseTo(crit(90, 310) / crit(10, 150), 6)
+    // Her Interfered Marker grows with Energy Regen too (kitCheck.test.ts)
+    expect(gain('mornye', 'Skill DMG', { 'mornye-interfered-marker': 0 }, { ...stats, energyRegen: 400 })).toBeCloseTo(crit(90, 310) / crit(10, 150), 6)
     // Lucielle: +50 Crit Rate, +75% DMG
     expect(gain('lucielle', 'Skill DMG')).toBeCloseTo(crit(60, 150) / crit(10, 150) * 1.75, 6)
     // Crit Rate stops at 100%
-    expect(gain('mornye', 'Skill DMG', {}, { ...stats, energyRegen: 260, critRate: 50 })).toBeCloseTo(crit(100, 310) / crit(50, 150), 6)
+    expect(gain('mornye', 'Skill DMG', { 'mornye-interfered-marker': 0 }, { ...stats, energyRegen: 260, critRate: 50 })).toBeCloseTo(
+      crit(100, 310) / crit(50, 150),
+      6,
+    )
   })
 
   it('grows Jingran\'s ATK, Fusion DMG and Heavy Attacks with Max HP', () => {

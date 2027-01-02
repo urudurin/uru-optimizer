@@ -144,11 +144,11 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     intro: INTRO,
     forte: { 'Flashing Thunder Spell - Harmony': 1, 'Five Thunders Spell Array Continuous': 12 },
   },
-  // Three Death Messengers in Deathblade Gear's 11s; the Hounds Roar string between them is not in the skill data.
+  // Three Death Messengers in Deathblade Gear's 11s, each after a Hounds Roar string: its five hits give the 5 Killing Intent
   // "Necessary Means" is the Intro Skill after Deathblade Gear
   'calcharo': {
     skill: stages('Extermination Order Stage', 1, 3, 2),
-    liberation: { 'Skill': 1, '"Necessary Means"': 1 },
+    liberation: { 'Skill': 1, ...stages('Hounds Roar Stage', 1, 5, 3), '"Necessary Means"': 1 },
     forte: { '"Mercy"': 1, '"Death Messenger"': 3 },
     outro: { 'Shadowy Raid': 1 },
   },
@@ -469,7 +469,8 @@ export const DEFAULT_ROTATIONS: Record<string, DefaultRotationSpec> = {
     skill: { 'Carmine Gleam': 1, ...stages('Crimson Erosion Stage', 1, 2, 2), ...stages('Sanguine Pulse Stage', 1, 3, 2) },
     liberation: { 'Consecutive Attack': 1, 'Scarlet Burst': 1 },
     intro: INTRO,
-    forte: { Chaoscleave: 1, Scatterbloom: 1 },
+    // At 120 Ruby Blossom, which she is played for; the data doesn't say how much each attack gives (our own estimate)
+    forte: { 'Full Energy Chaoscleave': 1, 'Full Energy Scatterbloom': 1 },
   },
   // Up to Scarlet Coda, then Hecate for 24s with an Enhanced Attack after every two, and two more from her Outro Skill in Maestro (one
   // Strings, one Winds)

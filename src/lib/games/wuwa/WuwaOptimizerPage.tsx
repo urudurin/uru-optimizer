@@ -849,6 +849,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
             />
             <RotationCard
               charId={character.charId}
+              sequence={character.sequence}
               teammates={teammates}
               energyDefault={setup.energyDefault}
               rotation={rotation}

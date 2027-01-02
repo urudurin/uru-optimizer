@@ -19,6 +19,7 @@ import {
   bloodthirstPerRotation,
   offTuneRate,
   strainLimit,
+  unisonBoonStacks,
 } from 'lib/games/wuwa/damage/setTriggers'
 
 // Resonators with two ways of playing (Resonance Modes, Phoebe's Absolution and Confession): the Rotation card shows a button
@@ -40,7 +41,7 @@ const standard = (charId: string): RotationMode['rotation'] => {
   return { counts, statusStacks }
 }
 
-const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
+const MODES: Record<string, (teammates: string[], sequence: number) => RotationMode[]> = {
   lucilla: (): RotationMode[] => {
     const { counts } = defaultRotation('lucilla')
     return [
@@ -87,6 +88,7 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
           'phoebe-s1-2': false,
           'phoebe-s2': true,
           'phoebe-s3': true,
+          'phoebe-s3-2': false,
         },
       },
       {
@@ -108,11 +110,12 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
           'phoebe-s1-2': true,
           'phoebe-s2': false,
           'phoebe-s3': false,
+          'phoebe-s3-2': true,
         },
       },
     ]
   },
-  hsin: (teammates) => [
+  hsin: (teammates, sequence) => [
     {
       id: 'unison',
       label: 'Unison',
@@ -123,9 +126,9 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
         'hsin-tides-electro': 0,
         'hsin-tides-rover': false,
         'hsin-heart-of-thunder': 0,
-        'hsin-s1-2': 2,
+        'hsin-s1-2': unisonBoonStacks(teammates.length > 0 ? ['hsin', ...teammates] : ['hsin', 'suoming'], sequence),
         'hsin-s3-2': true,
-        'hsin-s3-3': 2,
+        'hsin-s3-3': unisonBoonStacks(teammates.length > 0 ? ['hsin', ...teammates] : ['hsin', 'suoming'], sequence),
         'hsin-s3-flare': false,
       },
     },
@@ -240,7 +243,7 @@ const MODES: Record<string, (teammates: string[]) => RotationMode[]> = {
 
 export const MODE_RESONATORS = Object.keys(MODES)
 
-export const rotationModes = (charId: string, teammates: string[] = []): RotationMode[] => MODES[charId]?.(teammates) ?? []
+export const rotationModes = (charId: string, teammates: string[] = [], sequence = 0): RotationMode[] => MODES[charId]?.(teammates, sequence) ?? []
 
 // A mode's rotation with the skill level and main echo of the one it replaces
 export function modeRotation(mode: RotationMode, { skillLevel, echo }: Rotation): Rotation {

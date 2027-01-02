@@ -11,7 +11,7 @@
       "Textmaps/en/multi_text/MultiText.json"
     ],
     "extractedBy": "src/scripts/wuwa/extractSkills.mjs",
-    "extractedOn": "2026-12-30",
+    "extractedOn": "2027-01-02",
     "note": "Skill damage lines with terms [counts as, scaling stat, percent at skill levels 1-10] and the Resonance Energy they give, and what the Liberation costs (energyCost). Personal, non-commercial use."
   },
   "characters": {
@@ -903,6 +903,36 @@
           "terms": [["intro", "atk", [200, 216.4, 232.8, 255.76, 272.16, 291.02, 317.26, 343.5, 369.74, 397.62]]]
         },
         {
+          "label": "Hounds Roar Stage 1",
+          "section": "liberation",
+          "energy": 0.62,
+          "terms": [["basic", "atk", [44.3, 47.93, 51.56, 56.65, 60.28, 64.46, 70.27, 76.08, 81.89, 88.07]]]
+        },
+        {
+          "label": "Hounds Roar Stage 2",
+          "section": "liberation",
+          "energy": 1.24,
+          "terms": [["basic", "atk", [88.6, 95.88, 103.14, 113.3, 120.56, 128.94, 140.54, 152.16, 163.8, 176.14]]]
+        },
+        {
+          "label": "Hounds Roar Stage 3",
+          "section": "liberation",
+          "energy": 1.5,
+          "terms": [["basic", "atk", [82.41, 89.17, 95.93, 105.39, 112.14, 119.92, 130.73, 141.54, 152.35, 163.84]]]
+        },
+        {
+          "label": "Hounds Roar Stage 4",
+          "section": "liberation",
+          "energy": 1.98,
+          "terms": [["basic", "atk", [105.12, 113.7, 122.34, 134.4, 142.98, 152.94, 166.68, 180.48, 194.28, 208.92]]]
+        },
+        {
+          "label": "Hounds Roar Stage 5",
+          "section": "liberation",
+          "energy": 2.12,
+          "terms": [["basic", "atk", [151.08, 163.48, 175.86, 193.22, 205.6, 219.84, 239.66, 259.48, 279.32, 300.38]]]
+        },
+        {
           "label": "Heavy Attack DMG",
           "section": "liberation",
           "energy": 3.2,
@@ -1523,6 +1553,12 @@
           "terms": [["heavy", "atk", [62, 67.09, 72.17, 79.29, 84.37, 90.22, 98.36, 106.49, 114.62, 123.27]]]
         },
         {
+          "label": "Dodge Counter",
+          "section": "normal",
+          "energy": 3.12,
+          "terms": [["basic", "atk", [124.71, 134.94, 145.17, 159.48, 169.71, 181.47, 197.82, 214.2, 230.55, 247.92]]]
+        },
+        {
           "label": "True Sight: Capture DMG",
           "section": "skill",
           "energy": 8,
@@ -2018,6 +2054,18 @@
           "section": "forte",
           "energy": 6,
           "terms": [["heavy", "atk", [90, 97.38, 104.76, 115.1, 122.48, 130.96, 142.77, 154.58, 166.39, 178.93]]]
+        },
+        {
+          "label": "Full Energy Chaoscleave Damage",
+          "section": "forte",
+          "energy": 14,
+          "terms": [["heavy", "atk", [504, 545.37, 586.67, 644.56, 685.86, 733.39, 799.54, 865.62, 931.77, 1002.05]]]
+        },
+        {
+          "label": "Full Energy Scatterbloom Damage",
+          "section": "forte",
+          "energy": 6,
+          "terms": [["heavy", "atk", [216, 233.72, 251.43, 276.23, 293.94, 314.31, 342.65, 370.98, 399.32, 429.43]]]
         }
       ]
     },
@@ -2444,6 +2492,12 @@
           "section": "forte",
           "energy": 2.49,
           "terms": [["echo", "atk", [88.96, 96.25, 103.55, 113.76, 121.05, 129.44, 141.09, 152.77, 164.44, 176.84]]]
+        },
+        {
+          "label": "Dodge Counter - Purgatory Scourge",
+          "section": "forte",
+          "energy": 3.45,
+          "terms": [["heavy", "atk", [161.48, 174.7, 187.96, 206.49, 219.75, 234.96, 256.15, 277.34, 298.5, 321]]]
         },
         {
           "label": "Mid-air Attack - Hellsent Barrage Plunging Attack DMG",
@@ -2876,6 +2930,12 @@
           "section": "normal",
           "energy": 1.5,
           "terms": [["basic", "atk", [54, 58.44, 62.86, 69.06, 73.5, 78.58, 85.68, 92.76, 99.84, 107.36]]]
+        },
+        {
+          "label": "Moonring - Dodge Counter",
+          "section": "normal",
+          "energy": 2,
+          "terms": [["basic", "atk", [125.12, 135.37, 145.63, 160, 170.25, 182.06, 198.46, 214.88, 231.28, 248.73]]]
         },
         {
           "label": "Moonbow - Basic Attack 1 DMG",
@@ -4561,6 +4621,12 @@
           "section": "normal",
           "energy": 3.76,
           "terms": [["basic", "atk", [126.66, 137.09, 147.45, 161.98, 172.4, 184.31, 200.95, 217.57, 234.16, 251.81]]]
+        },
+        {
+          "label": "Kaleidoscopic Parade - Dodge Counter",
+          "section": "normal",
+          "energy": 1.23,
+          "terms": [["basic", "atk", [92.65, 100.25, 107.85, 118.49, 126.08, 134.82, 146.98, 159.13, 171.29, 184.2]]]
         },
         {
           "label": "Kaleidoscopic Parade - Ground Heavy Attack DMG",

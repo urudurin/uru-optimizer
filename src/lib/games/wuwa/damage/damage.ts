@@ -179,8 +179,8 @@ export type LineBuff = LineScope & {
   dmgBonus?: number | FromStat,
   // A list is by skill level (1-10)
   multiplier?: number[] | FromStat,
-  amplify?: number,
-  atkPct?: number,
+  amplify?: number | FromStat,
+  atkPct?: number | FromStat,
   // Flat ATK that grows with another stat (Brant's, in Aflame)
   atk?: FromStat,
   // Enemy DEF ignored by these lines, added to the enemy card's
@@ -505,7 +505,8 @@ function prepare(setup: DamageSetup): Prepared {
       buff.types ? buff.types.includes(kind) && (!hit || lineReaches(buff, hit)) : hit && buff.labelStart && lineReaches(buff, hit)
     )
     const scale = hit ? lineScaleFor(hit, setup.lineScale?.filter((entry) => entry.labelStart)) : 1
-    const amplify = (isStatus(kind) ? amplifyForStatus(kind) : boost) + buffs.reduce((sum, buff) => sum + (buff.amplify ?? 0), 0)
+    const amplify = (isStatus(kind) ? amplifyForStatus(kind) : boost)
+      + buffs.reduce((sum, buff) => sum + (typeof buff.amplify === 'number' ? buff.amplify : 0), 0)
     const plain = fixedBase(kind, setup.characterLevel, enemy.tuneClass) * multiplier / 100 * scale * lineFactor(buffs)
     fixed += plain * (1 + amplify / 100)
     if (!isStatus(kind)) fixedPerBoost += plain / 100
@@ -625,8 +626,8 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
       critDmg += valueOf(buff.critDmg, stats, level)
       dmgBonus += valueOf(buff.dmgBonus, stats, level)
       multiplier += group.count * valueOf(buff.multiplier, stats, level)
-      amplify += buff.amplify ?? 0
-      if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * (buff.atkPct ?? 0) / 100 + valueOf(buff.atk, stats, level)
+      amplify += valueOf(buff.amplify, stats, level)
+      if (group.stat === 'atk') scaling += (setup.baseAtk ?? 0) * valueOf(buff.atkPct, stats, level) / 100 + valueOf(buff.atk, stats, level)
     }
     const crit = 1 + Math.min(Math.max(critRate, 0), 100) / 100 * (critDmg - 100) / 100
     total += multiplier / 100 * scaling * (1 + dmgBonus / 100) * (1 + amplify / 100) * crit * group.scale
