@@ -39,6 +39,7 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaMetadataFor } from 'lib/games/wuwa/optimizer/metadataFor'
 import {
   wuwaSupportInput,
   wuwaSupportScore,
@@ -78,7 +79,7 @@ export function wuwaPageScore(character: CharacterState, worn: Echo[], settings:
   const setup = wuwaPageSetup(character, worn, settings, roster)
   const target = { kind: 'damage' as const, setup: setup.damageSetup }
   const bonusFor = (list: Echo[]) => withFullSets(setup.combatBonus, list, setup.fullSetBonus)
-  const variants = wuwaBenchmarkVariants(worn, wuwaMetadata(character.charId))
+  const variants = wuwaBenchmarkVariants(worn, wuwaMetadataFor(character.charId, settings, roster))
   const benchmarkFor = wuwaBenchmarkFor(character, setup, settings.rotation.echo?.id, worn[0]?.defId)
   const score = wuwaDamageScore(character, worn, target, bonusFor(worn), variants, bonusFor, benchmarkFor)
   return { setup, target, bonusFor, benchmarkFor, variants, score }
@@ -114,7 +115,7 @@ function analysisInput(
   // The benchmark's loadouts are in cost order (analysis.ts withCosts)
   const pieces = [...worn].sort((a, b) => b.cost - a.cost)
   const { charId } = character
-  const metadata = wuwaMetadata(charId)
+  const metadata = wuwaMetadataFor(charId, settings, roster)
   const rows = (stats: WuwaStats) => rowsFor(character, stats)
   const common = {
     pieces,
@@ -187,7 +188,7 @@ function analysisInput(
       }
     },
     teammates: () => {
-      const team = withStandardTeam(settings, roster)
+      const team = withStandardTeam(settings, roster, charId)
       const members = wuwaOverrideMembers(charId, settings.teammates, team.characters, team.echoes)
       return teammateSetUpgrades(members, settings.teammateOverrides, damageWith, (id, set) => teammateChange(charId, id, set, settings, team))
     },

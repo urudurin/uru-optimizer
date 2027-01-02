@@ -78,8 +78,8 @@ describe('Lucilla', () => {
     const wishes = 'wishes-of-quiet-snowfall'
     expect(ROLE_SETS.lucilla[0].sets[0]).toEqual([wishes])
     expect(setsOf(wearing(Array(5).fill(wishes)))).toEqual([Array(5).fill(wishes).join()])
-    // Four pieces, or a set worn for her own damage: every listed set
-    expect(setsOf(wearing([...Array(4).fill(wishes), 'moonlit-clouds'])).length).toBeGreaterThan(4)
-    expect(setsOf(wearing(Array(5).fill('freezing-frost'))).length).toBeGreaterThan(4)
+    // Four pieces, or a set for her other mode: the two for Glacio Chafe, next to the worn sets
+    expect(setsOf(wearing([...Array(4).fill(wishes), 'moonlit-clouds'])).length).toBe(3)
+    expect(setsOf(wearing(Array(5).fill('freezing-frost'))).length).toBe(3)
   })
 })

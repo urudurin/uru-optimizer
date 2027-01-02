@@ -984,7 +984,7 @@ export const OUTRO_BUFFS: Record<string, WuwaTeamBuff[]> = {
       amplify: 'amplify:all',
       value: 10,
       toggle: { kind: 'switch', label: 'After Shifting or Fusion Burst' },
-      offByDefault: (receiver) => !shiftsTuneRupture(receiver) && !inflictsFusionBurst(receiver),
+      offByDefault: (receiver, _, team) => !shiftsTuneRupture(receiver, team) && !inflictsFusionBurst(receiver, team),
     },
   ]),
   'denia': incoming([{

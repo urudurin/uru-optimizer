@@ -73,16 +73,37 @@ const HEAL_AND_SPEND_HP = who('lucielle', 'buling')
 
 const inflictsAnyStatus = (id: string) => [FRAZZLE_STACKS, FRAZZLE, HAVOC_BANE, FUSION_BURST, GLACIO_CHAFE, ELECTRO_FLARE, EROSION].some((list) => list.has(id))
 
+// The Resonators who pick one of two Resonance Modes, which decides what they inflict and so which sets work for them
+export type ResonanceMode = 'tune-rupture' | 'fusion-burst' | 'tune-concord' | 'tune-strain' | 'unison' | 'electro-flare' | 'glacio-chafe' | 'echo'
+// The mode they play with these teammates (damage/rotationModes.ts modeInUse reads it from a rotation)
+const USUAL_MODE: Record<string, (others: string[]) => ResonanceMode> = {
+  // Denia's Fusion Burst mode buffs who inflicts it too
+  aemeath: (others) => (others.includes('denia') && !isStrainTeam(others) ? 'fusion-burst' : 'tune-rupture'),
+  anna: (others) => (annaInConcord(others) ? 'tune-concord' : 'tune-rupture'),
+  denia: (others) => (isStrainTeam(others) ? 'tune-strain' : 'fusion-burst'),
+  hsin: (others) => (isFlareTeam(['hsin', ...others]) ? 'electro-flare' : 'unison'),
+  lucilla: (others) => (others.some(dealsEchoSkillDmg) ? 'echo' : 'glacio-chafe'),
+  lynae: (others) => (isStrainTeam(others) ? 'tune-strain' : 'tune-rupture'),
+}
+export const TWO_MODES = Object.keys(USUAL_MODE)
+export const usualMode = (id: string, team: string[]): ResonanceMode | undefined => USUAL_MODE[id]?.(team.filter((other) => other !== id))
+// Whether a list with one mode's Resonators in it holds for this one now: always without modes
+const inMode = (list: Set<string>, wanted: ResonanceMode): Trigger => (id, team, mode = usualMode(id, team)) =>
+  list.has(id) && (mode === undefined || mode === wanted)
+
 // Rover: Aero turns the statuses teammates put on the target into Aero Erosion
 const inflictsErosion = (id: string, team: string[]) => EROSION.has(id) || (id === 'rover-aero' && team.some(inflictsAnyStatus))
 // Anna has two Resonance Modes. Tune Rupture for her own damage and next to someone else who inflicts it; Tune Concord for
 // anyone else's team, since that Outro also amplifies their Basic Attacks
 export const annaInConcord = (others: string[]) => others.some((id) => id !== 'anna') && !others.some((id) => id === 'aemeath' || id === 'lynae')
-const inflictsRupture = (id: string, team: string[]) => TUNE_RUPTURE.has(id) && !(id === 'anna' && annaInConcord(team))
-const inflictsTuneState = (id: string, team: string[]) => inflictsRupture(id, team) || TUNE_STRAIN.has(id)
+const inflictsRupture = inMode(TUNE_RUPTURE, 'tune-rupture')
+const inflictsStrain = inMode(TUNE_STRAIN, 'tune-strain')
+const inflictsBurst = inMode(FUSION_BURST, 'fusion-burst')
+const inflictsFlare = inMode(ELECTRO_FLARE, 'electro-flare')
+const inflictsTuneState: Trigger = (...args) => inflictsRupture(...args) || inflictsStrain(...args)
 
-// team: the Resonator's teammates, without themselves
-type Trigger = (id: string, team: string[]) => boolean
+// team: the Resonator's teammates, without themselves. mode: the Resonance Mode they're in, the usual one for the team without it
+type Trigger = (id: string, team: string[], mode?: ResonanceMode) => boolean
 const oneOf = (...lists: Set<string>[]): Trigger => (id) => lists.some((list) => list.has(id))
 
 export const SET_TRIGGERS: Record<string, Trigger> = {
@@ -98,17 +119,17 @@ export const SET_TRIGGERS: Record<string, Trigger> = {
   'set-law-of-harmony': oneOf(ECHO_SKILL_CASTS),
   'set-flamewings-shadow': oneOf(ECHO_AND_HEAVY),
   'set-thread-of-severed-fate': oneOf(HAVOC_BANE),
-  'set-trailblazing-star': (id, team) => FUSION_BURST.has(id) || inflictsRupture(id, team),
-  'set-chromatic-foam': oneOf(FUSION_BURST),
+  'set-trailblazing-star': (...args) => inflictsBurst(...args) || inflictsRupture(...args),
+  'set-chromatic-foam': inflictsBurst,
   'set-sound-of-true-name': oneOf(ECHO_SKILL_DMG),
   'set-wishes-of-quiet-snowfall-glacio': oneOf(GLACIO_CHAFE),
   'set-wishes-of-quiet-snowfall-crit': (id) => GLACIO_CHAFE.has(id) && LIBERATION_DMG.has(id),
   'set-shadow-of-shattered-dreams': oneOf(HACK),
   'set-song-of-feathered-trace-xuanling': oneOf(HAVOC_BANE),
-  'set-heart-of-evils-purge': oneOf(TUNE_STRAIN),
+  'set-heart-of-evils-purge': inflictsStrain,
   'set-lamp-of-nether-road': oneOf(SHIELDED),
   'set-heart-of-sworn-vigil': oneOf(ELECTRO_FLARE, UNISON),
-  'set-flash-of-electric-reflection': oneOf(ELECTRO_FLARE),
+  'set-flash-of-electric-reflection': inflictsFlare,
   'set-flower-of-tinged-yearning': oneOf(HEALERS),
 }
 
@@ -119,12 +140,12 @@ export const SET_TEAM_TRIGGERS: Record<string, Trigger> = {
   'set-empyrean-anthem': oneOf(COORDINATED),
   'set-gusts-of-welkin': inflictsErosion,
   'set-halo-of-starry-radiance': oneOf(HEALERS),
-  'set-chromatic-foam': oneOf(FUSION_BURST),
+  'set-chromatic-foam': inflictsBurst,
   'set-song-of-feathered-trace': oneOf(GLACIO_CHAFE),
   'set-wishes-of-quiet-snowfall': oneOf(GLACIO_CHAFE),
-  'set-flash-of-electric-reflection': oneOf(ELECTRO_FLARE),
+  'set-flash-of-electric-reflection': inflictsFlare,
   'set-flower-of-tinged-yearning': oneOf(HEALERS),
-  'set-thorns-of-ambition': oneOf(SELF_HEAL_AND_CONCORD),
+  'set-thorns-of-ambition': inMode(SELF_HEAL_AND_CONCORD, 'tune-concord'),
   'set-vow-for-tomorrow': oneOf(HEAL_AND_SPEND_HP),
 }
 
@@ -137,7 +158,7 @@ export const WEAPON_TEAM_TRIGGERS: Record<string, Trigger> = {
   'kumokiri': (id, team) => inflictsAnyStatus(id) || inflictsErosion(id, team),
   'spectrum-blaster': inflictsTuneState,
   'starfield-calibrator': oneOf(HEALERS),
-  'forged-dwarf-star': (id, team) => FUSION_BURST.has(id) || playsTuneStrain(id, team),
+  'forged-dwarf-star': (id, team) => inflictsBurst(id, team) || playsTuneStrain(id, team),
   'freeze-frame': oneOf(GLACIO_CHAFE),
   'firstlights-herald': (id) => GLACIO_CHAFE.has(id) && HEALERS.has(id),
   'blooming-jadehaven': oneOf(ELECTRO_FLARE, UNISON_RESPONSE),
@@ -182,7 +203,7 @@ export const inflictsHavocBane = (id: string) => HAVOC_BANE.has(id)
 // "Inflicting Spectro Frazzle, Fusion Burst, Glacio Chafe, Aero Erosion, and Electro Flare", or "consuming Havoc Bane", which
 // only Yangyang: Xuanling does (Suisui's Sequence 2)
 export const setsOffSuisuiCrit = (id: string, team: string[]) => id === 'yangyang-xuanling' || (id !== 'chisa' && inflictsNegativeStatus(id, team))
-export const inflictsFusionBurst = (id: string) => FUSION_BURST.has(id)
+export const inflictsFusionBurst = (id: string, team: string[] = []) => inflictsBurst(id, team.filter((other) => other !== id))
 // Who inflicts each "- Shifting" themselves
 export const shiftsTuneRupture = (id: string, team: string[] = []) => inflictsRupture(id, team.filter((other) => other !== id))
 export const shiftsTuneStrain = (id: string) => TUNE_STRAIN.has(id)
@@ -212,6 +233,8 @@ export const isFlareTeam = (team: string[]) => {
   if (!team.includes('hsin') || others.length === 0 || others.includes('suoming')) return false
   return others.some((id) => id === 'rover-electro' || id === 'buling') || !others.some(gainsUnison)
 }
+// Someone in it gets Unison: Hsin doesn't while she plays Electro Flare
+export const isUnisonTeam = (team: string[]) => team.some((id) => gainsUnison(id) && !(id === 'hsin' && isFlareTeam(team)))
 export const shiftsHack = (id: string) => HACK.has(id)
 
 // More of the lists above, for weapons' conditions (damage/weaponEffects.ts)
@@ -236,10 +259,10 @@ export const NOT_TRIGGERED = 'This kit doesn\'t trigger it'
 
 // The wearer's set effects that start other than their usual way: off when the kit can't trigger them, and Flower of
 // Tinged Yearning at 1 for healers who never get Unison
-export function setEffectStarts(charId: string, teammates: string[]): Record<string, boolean | number> {
+export function setEffectStarts(charId: string, teammates: string[], mode?: ResonanceMode): Record<string, boolean | number> {
   const team = teammates.filter((id) => id !== charId)
   const starts: Record<string, boolean | number> = {}
-  for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team)) starts[id] = false
+  for (const [id, trigger] of Object.entries(SET_TRIGGERS)) if (!trigger(charId, team, mode)) starts[id] = false
   if (HEALERS.has(charId) && !UNISON.has(charId)) starts['set-flower-of-tinged-yearning'] = 1
   starts['set-law-of-harmony-echo'] = Math.min(4, echoSkillsOf(charId, team))
   return starts

@@ -170,8 +170,8 @@ describe('WuWa damage', () => {
     const sets = resolveWuwaSetEffects(['wishes-of-quiet-snowfall'], 0, {})
     expect(sets.applied.map((a) => a.effect.id)).toEqual(['set-wishes-of-quiet-snowfall-glacio', 'set-wishes-of-quiet-snowfall-crit'])
     expect(sets.bonusBySet['wishes-of-quiet-snowfall']).toEqual({ glacioDmg: 10, critRate: 25 })
-    // Situational effects start off; turning a switch off drops its part
-    expect(sets.bonusBySet['tidebreaking-courage']).toEqual({ atkPct: 15 })
+    // Its DMG waits for the build's Energy Regen (rotationDamage); turning a switch off drops its part
+    expect(sets.bonusBySet['tidebreaking-courage']).toEqual({ atkPct: 15, dmgAt250Er: 30 })
     expect(resolveWuwaSetEffects([], 0, { 'set-wishes-of-quiet-snowfall-crit': false }).bonusBySet['wishes-of-quiet-snowfall']).toEqual({ glacioDmg: 10 })
     expect(resolveWuwaSetEffects([], 0, { 'set-freezing-frost': 1 }).bonusBySet['freezing-frost']).toEqual({ glacioDmg: 10 })
   })

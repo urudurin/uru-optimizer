@@ -9,6 +9,7 @@ import {
   dealsEchoSkillDmg,
   isFlareTeam,
   isStrainTeam,
+  usualMode,
 } from 'lib/games/wuwa/damage/setTriggers'
 import {
   baseTuneBreakBoost,
@@ -375,12 +376,20 @@ export function defaultRotation(charId: string, teammates: string[] = []): Rotat
     counts[`status:${kind}`] = line.count
     statusStacks[kind] = defaultStacks(kind, line.stacks, [charId, ...teammates])
   }
+  if (charId === 'aemeath' && usualMode(charId, teammates) === 'fusion-burst') {
+    for (const hit of hits) if (hit.label.startsWith('Tune Rupture Response')) delete counts[hit.key]
+    Object.assign(counts, AEMEATH_BURST.counts)
+    Object.assign(statusStacks, AEMEATH_BURST.statusStacks)
+  }
   if (charId === 'lucilla' && teammates.some(dealsEchoSkillDmg)) {
     Object.assign(counts, LUCILLA_ECHO_CHAFE.counts)
     Object.assign(statusStacks, LUCILLA_ECHO_CHAFE.statusStacks)
   }
   return { counts, skillLevel: DEFAULT_SKILL_LEVEL, ...(Object.keys(statusStacks).length > 0 ? { statusStacks } : {}) }
 }
+
+// Aemeath in Resonance Mode - Fusion Burst: her attacks put about 11 stacks on the target, which goes off past 5
+export const AEMEATH_BURST = { counts: { 'status:burst': 2 }, statusStacks: { burst: 10 } }
 
 // Lucilla in Resonance Mode - Echo: only Clip It still inflicts Glacio Chafe
 export const LUCILLA_ECHO_CHAFE = { counts: { 'status:chafe': 1 }, statusStacks: { chafe: 1 } }
@@ -612,13 +621,15 @@ export function rotationDamage(screenStats: WuwaStats, setup: DamageSetup): numb
     stats = { ...screenStats }
     for (const entry of setup.statsFromStats) stats[entry.to] += valueOf(entry, screenStats, level)
   }
+  // Tidebreaking Courage, from 250% Energy Regen up
+  const atFullEnergy = stats.energyRegen >= 250 - 1e-6 ? stats.dmgAt250Er ?? 0 : 0
   let total = fixed + fixedPerBoost * boost
   for (const group of groups) {
     let { multiplier } = group
     let amplify = group.amplify + boostAmplify
     let scaling = stats[group.stat]
     let { critRate, critDmg } = stats
-    let dmgBonus = (group.elemental ? stats.elementDmg : 0) + (group.bonus ? stats[group.bonus] ?? 0 : 0) + group.extra
+    let dmgBonus = (group.elemental ? stats.elementDmg + atFullEnergy : 0) + (group.bonus ? stats[group.bonus] ?? 0 : 0) + group.extra
       + (group.coordinated ? stats.coordinatedDmg ?? 0 : 0)
     if (group.crit) critRate += stats[group.crit] ?? 0
     for (const buff of group.buffs) {

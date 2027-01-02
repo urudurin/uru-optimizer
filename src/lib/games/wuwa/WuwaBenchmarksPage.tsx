@@ -33,6 +33,7 @@ import {
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { withFullSets } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaMetadataFor } from 'lib/games/wuwa/optimizer/metadataFor'
 import { wuwaRoster } from 'lib/games/wuwa/state/roster'
 import { useWuwaStore } from 'lib/games/wuwa/state/wuwaStore'
 import { setPieceCounts } from 'lib/games/wuwa/stats/computeStats'
@@ -80,7 +81,7 @@ export function WuwaBenchmarksPage() {
   const character = usable.find((c) => c.charId === picked) ?? usable[0]
   const id = character?.charId ?? ''
   const scoring = useScoringSetup('wuwa', id, wuwaScoringDefaults(id), wuwaDamageDefaults(id))
-  const metadata = character ? wuwaMetadata(id) : undefined
+  const metadata = character ? wuwaMetadataFor(id, scoring.settings, { characters: roster, echoes }) : undefined
   const worn = character ? character.echoIds.flatMap((echoId) => echoes.find((e) => e.id === echoId) ?? []) : []
 
   const key = JSON.stringify([character, scoring.settings, worn.map((e) => e.id), metadata?.source, metadata?.simulation])

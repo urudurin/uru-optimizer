@@ -1,4 +1,5 @@
 import type { TeammateOverrides } from 'lib/games/shared/teammateOverrides'
+import { teamSetUntriggered } from 'lib/games/wuwa/damage/setTriggers'
 import {
   setOptionPieces,
   WEAPONS,
@@ -72,14 +73,21 @@ export const STANDARD_WEAPONS: Record<string, string> = {
 
 const COSTS: Cost[] = [4, 3, 3, 1, 1]
 
-function standardBuild(saved: CharacterState, taken: Set<string>): { character: CharacterState, echoes: Echo[] } {
+function standardBuild(
+  saved: CharacterState,
+  taken: Set<string>,
+  others: string[],
+  setOf: (id: string) => string | undefined,
+): { character: CharacterState, echoes: Echo[] } {
   const { charId } = saved
-  const { parts, stats, simulation } = wuwaMetadata(charId)
+  const { parts, stats, simulation } = wuwaMetadata(charId, undefined, { teammates: others, setOf })
   // Two teammates in one team set would waste its buff, so the second wears their next choice. A set that only helps its wearer can
   // be on both
   const options = simulation?.sets ?? []
   const option = options.find((sets) => !sets.some((setId) => taken.has(setId))) ?? options[0] ?? ['']
-  for (const setId of option) if (SET_TEAM_BUFFS[setId]) taken.add(setId)
+  // Not one their kit gets no team buff from: Suisui can wear Song of Feathered Trace next to Xuanling, whose copy is for herself
+  const team = [charId, ...others]
+  for (const setId of option) if (SET_TEAM_BUFFS[setId]?.some((buff) => !teamSetUntriggered(buff.id, charId, team))) taken.add(setId)
   const sets = setOptionPieces(option, COSTS.length).flatMap((count, i) => Array.from({ length: count }, () => option[i]))
   const substats = standardSubstats(stats)
   const echoes = COSTS.map((cost, i): Echo => ({
@@ -109,15 +117,25 @@ function standardBuild(saved: CharacterState, taken: Set<string>): { character: 
 
 type TeamSettings = { teammates: string[], teammateOverrides: TeammateOverrides, standardTeam: boolean }
 
-// The roster with a standard build on every teammate when the settings ask for one, else as it is
-export function withStandardTeam<T extends { characters: CharacterState[], echoes: Echo[] }>(settings: TeamSettings, roster: T): T {
+// The roster with a standard build on every teammate when the settings ask for one, else as it is. charId: whose team it is
+export function withStandardTeam<T extends { characters: CharacterState[], echoes: Echo[] }>(settings: TeamSettings, roster: T, charId?: string): T {
   const { teammates, teammateOverrides, standardTeam } = settings
   if (!standardTeam || teammates.length === 0) return roster
   const taken = new Set(teammates.flatMap((id) => teammateOverrides[id]?.fourPiece ?? []).filter((setId) => SET_TEAM_BUFFS[setId]))
   const builds = new Map<string, ReturnType<typeof standardBuild>>()
   for (const id of teammates) {
     const saved = roster.characters.find((c) => c.charId === id)
-    if (saved) builds.set(id, standardBuild(saved, taken))
+    if (saved) {
+      builds.set(
+        id,
+        standardBuild(
+          saved,
+          taken,
+          [...(charId ? [charId] : []), ...teammates].filter((other) => other !== id),
+          (other) => teammateOverrides[other]?.fourPiece,
+        ),
+      )
+    }
   }
   return {
     ...roster,

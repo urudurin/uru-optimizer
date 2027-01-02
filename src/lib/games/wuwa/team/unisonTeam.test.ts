@@ -59,7 +59,7 @@ describe('Hsin, Suoming and Lily', () => {
     const members = wuwaOverrideMembers('hsin', ['suoming', 'lily'], [resonator('suoming'), resonator('lily')], [])
     expect(members.map((member) => member.recommended)).toEqual([
       ['heart-of-sworn-vigil', 'moonlit-clouds'],
-      ['rejuvenating-glow', 'flower-of-tinged-yearning'],
+      ['flower-of-tinged-yearning'],
     ])
   })
 

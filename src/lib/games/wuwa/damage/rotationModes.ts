@@ -1,8 +1,10 @@
 import {
+  AEMEATH_BURST_SETTINGS,
   hsinFlareSettings,
   LUCILLA_ECHO_SETTINGS,
 } from 'lib/games/wuwa/damage/combatEffects'
 import {
+  AEMEATH_BURST,
   ANNA_CONCORD_LINE,
   ANNA_RUPTURE_LINE,
   characterHits,
@@ -18,8 +20,10 @@ import {
   annaInConcord,
   bloodthirstPerRotation,
   offTuneRate,
+  type ResonanceMode,
   strainLimit,
   unisonBoonStacks,
+  usualMode,
 } from 'lib/games/wuwa/damage/setTriggers'
 
 // Resonators with two ways of playing (Resonance Modes, Phoebe's Absolution and Confession): the Rotation card shows a button
@@ -162,17 +166,10 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
         label: 'Fusion Burst',
         description: 'Resonance Mode - Fusion Burst: Seraphic Duet sets off Fusion Burst',
         rotation: {
-          // Her attacks put about 11 stacks on the target, which goes off past 5
-          counts: { ...Object.fromEntries(Object.entries(counts).filter(([key]) => key !== response?.key)), 'status:burst': 2 },
-          statusStacks: { burst: 10 },
+          counts: { ...Object.fromEntries(Object.entries(counts).filter(([key]) => key !== response?.key)), ...AEMEATH_BURST.counts },
+          statusStacks: AEMEATH_BURST.statusStacks,
         },
-        combatSettings: {
-          'aemeath-between-the-stars': 0,
-          'aemeath-rupturous-trail': 0,
-          'aemeath-stardust-tune': false,
-          'aemeath-between-the-stars-burst': 1,
-          'aemeath-fusion-trail': 10,
-        },
+        combatSettings: AEMEATH_BURST_SETTINGS,
       },
     ]
   },
@@ -239,6 +236,32 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
       },
     ]
   },
+}
+
+// The Resonance Mode these settings play: the one whose own lines the rotation has (the card's buttons set both), and the usual one
+// for the team where it has neither
+export function modeInUse(charId: string, { teammates, rotation, combatSettings = {} }: {
+  teammates: string[],
+  rotation: Pick<Rotation, 'counts'>,
+  combatSettings?: Record<string, boolean | number>,
+}): ResonanceMode | undefined {
+  const usual = usualMode(charId, teammates)
+  const has = (key: string) => (rotation.counts[key] ?? 0) > 0
+  switch (charId) {
+    case 'aemeath':
+      return has('status:burst') ? 'fusion-burst' : usual
+    case 'anna':
+      return has(ANNA_CONCORD_LINE) ? 'tune-concord' : has(ANNA_RUPTURE_LINE) ? 'tune-rupture' : usual
+    case 'denia':
+      if (has('status:burst')) return 'fusion-burst'
+      return combatSettings['denia-tune-boost'] === true ? 'tune-strain' : usual
+    case 'hsin':
+      return has('status:flare') ? 'electro-flare' : combatSettings['hsin-tides-atk'] === true ? 'unison' : usual
+    case 'lucilla':
+      return 'lucilla-echo-mode' in combatSettings ? (combatSettings['lucilla-echo-mode'] ? 'echo' : 'glacio-chafe') : usual
+    default:
+      return usual
+  }
 }
 
 export const MODE_RESONATORS = Object.keys(MODES)

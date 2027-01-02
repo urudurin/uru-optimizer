@@ -24,13 +24,13 @@ import {
 } from 'lib/games/wuwa/data/gameData'
 import { characterName } from 'lib/games/wuwa/data/gameData'
 import type { WuwaImages } from 'lib/games/wuwa/data/images'
-import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { isSubDps } from 'lib/games/wuwa/data/recommendations'
 import { isSupport } from 'lib/games/wuwa/data/statPriorities'
 import {
   wuwaDamageDefaults,
   wuwaScoringDefaults,
 } from 'lib/games/wuwa/optimizer/damageSetup'
+import { wuwaMetadataFor } from 'lib/games/wuwa/optimizer/metadataFor'
 import {
   wuwaCombatStats,
   wuwaPageScore,
@@ -72,7 +72,7 @@ export function WuwaScoring({ character, worn, roster, echoes, images, fallback 
 }) {
   const scoring = useScoringSetup('wuwa', character.charId, wuwaScoringDefaults(character.charId), wuwaDamageDefaults(character.charId))
   const later = useScoresLater()
-  const { parts, simulation } = wuwaMetadata(character.charId)
+  const { parts, simulation } = wuwaMetadataFor(character.charId, scoring.settings, { characters: roster, echoes })
   if (!hasSkillData(character.charId) || worn.length === 0) return <>{fallback}</>
 
   const { settings, custom, edit } = scoring
@@ -85,7 +85,7 @@ export function WuwaScoring({ character, worn, roster, echoes, images, fallback 
   if (!score && !page.waiting) return <>{fallback}</>
 
   const name = characterName(character.charId)
-  const team = withStandardTeam(settings, { characters: roster, echoes })
+  const team = withStandardTeam(settings, { characters: roster, echoes }, character.charId)
   const gearScore = wuwaBuildScore(character, worn, wuwaEchoWeights(character))
   const teammateOptions = roster.filter((c) => c.charId !== character.charId).map((c) => ({ value: c.charId, label: characterName(c.charId) }))
 
@@ -185,7 +185,7 @@ export function WuwaScoreAnalysis({ character, worn, roster, echoes, setIcons, c
   const id = character.charId
   const { settings } = useScoringSetup('wuwa', id, wuwaScoringDefaults(id), wuwaDamageDefaults(id))
   // An imported presets file can change the main stats and sets too
-  const { parts, simulation } = wuwaMetadata(id)
+  const { parts, simulation } = wuwaMetadataFor(id, settings, { characters: roster, echoes })
   const settingsKey = JSON.stringify([settings, parts, simulation])
   const wornKey = worn.map((echo) => echo.id).join()
   const analysis = useMemoLater(

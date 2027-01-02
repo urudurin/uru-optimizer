@@ -52,7 +52,13 @@ describe('recommended Sonata sets', () => {
     expect(lucy.parts).toEqual({ 4: ['critRate', 'critDmg'], 3: ['spectroDmg', 'atkPct'], 1: ['atkPct'] })
     expect(lucy.simulation?.sets).toEqual(RECOMMENDED_SETS['lucy'])
     const first = wuwaBenchmarkVariants([], lucy)[0].map((echo) => echo.setId)
-    expect(first).toEqual(['shadow-of-shattered-dreams', 'celestial-light', 'celestial-light', 'lingering-tunes', 'lingering-tunes'])
+    expect(first).toEqual([
+      'shadow-of-shattered-dreams',
+      'rite-of-gilded-revelation',
+      'rite-of-gilded-revelation',
+      'pact-of-neonlight-leap',
+      'pact-of-neonlight-leap',
+    ])
   })
 
   it('become optimizer filters: the small set complete, the others as 2-pieces', () => {

@@ -27,6 +27,10 @@ import {
 import { characterHits } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import { setOptionPieces } from 'lib/games/wuwa/data/gameData'
+import {
+  setsInUse,
+  type WuwaMetadata,
+} from 'lib/games/wuwa/data/metadata'
 import { ROLE_SETS } from 'lib/games/wuwa/data/recommendations'
 import {
   avgRollPct,
@@ -180,7 +184,7 @@ function withCosts(echoes: Echo[], costs: Cost[]): Echo[] {
 // costs when they are five echoes that use all 12, with a set option over the whole loadout (or 2 + the rest) and every
 // choice of main stats at +25
 // plainSets: false leaves out the element's set for Resonators without curated ones (support scores)
-export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadata<unknown>, plainSets = true): Echo[][] {
+export function wuwaBenchmarkVariants(echoes: Echo[], metadata: WuwaMetadata, plainSets = true): Echo[][] {
   const worn = echoes.map((echo) => echo.cost).sort((a, b) => b - a)
   const layouts = [USUAL_COSTS]
   if (
@@ -191,8 +195,10 @@ export function wuwaBenchmarkVariants(echoes: Echo[], metadata: CharacterMetadat
   }
   const ops = wuwaPieceOps(metadata, plainSets)
   const { simulation } = metadata
-  const team = simulation && wornTeamSets(metadata.characterId, echoes, simulation.sets)
-  const judged = team ? { ...metadata, simulation: { ...simulation, sets: [team] } } : metadata
+  // A set for another Resonance Mode or team isn't one to aim for
+  const sets = setsInUse(simulation)
+  const team = wornTeamSets(metadata.characterId, echoes, sets)
+  const judged = simulation ? { ...metadata, simulation: { ...simulation, sets: team ? [team] : sets } } : metadata
   return layouts.flatMap((costs) => benchmarkVariants(withCosts(echoes, costs), judged, ops))
 }
 

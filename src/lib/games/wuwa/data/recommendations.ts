@@ -10,28 +10,50 @@
 // were ordered by both Resonators' rotation damage together, with the main DPS their buffs suit best. Every entry is
 // unverified until the user reviews it.
 
-export const SETS_REVIEWED = '2026-12-30'
+import {
+  gainsUnison,
+  isUnisonTeam,
+  type ResonanceMode,
+} from 'lib/games/wuwa/damage/setTriggers'
+
+export const SETS_REVIEWED = '2027-01-01'
+
+// setOf: the full set a teammate wears, '' for none, undefined when it isn't known (they then wear what the team calls for)
+export type SetContext = { teammates: string[], setOf?: (id: string) => string | undefined }
 
 export type SetRole = {
   label: string,
   sets: string[][],
   // Worn for what the set gives the others: the DPS score then compares with builds in that same set
   team?: boolean,
+  // The Resonance Mode these sets are for: they come first while the Resonator is in it
+  mode?: ResonanceMode,
+  // The teams these sets are for, before any mode's
+  when?: (context: SetContext) => boolean,
 }
 
 const support = (...sets: string[][]): SetRole => ({ label: 'Support', sets, team: true })
+// The user's own words (Jan 1 2027): with Aemeath, and Lupa on Moonlit Clouds, Denia's best set is Flaming Clawprint
+const withAemeathAndLupa = ({ teammates, setOf }: SetContext) =>
+  teammates.includes('aemeath') && teammates.includes('lupa') && (setOf?.('lupa') ?? 'moonlit-clouds') === 'moonlit-clouds'
+
 const ownDamage = (...sets: string[][]): SetRole => ({ label: 'Own damage', sets })
 
 // The usual role first
 export const ROLE_SETS: Record<string, SetRole[]> = {
+  // The user's own words (Jan 1 2027): Thorns of Ambition when focused on Concord mode, Pact of Neonlight Leap in Rupture mode
+  anna: [
+    { label: 'Tune Concord', sets: [['thorns-of-ambition']], team: true, mode: 'tune-concord' },
+    { label: 'Tune Rupture', sets: [['pact-of-neonlight-leap']], team: true, mode: 'tune-rupture' },
+  ],
   // No Resonance Liberation DMG, so Snowfall always becomes the next Resonator's Glacio DMG +25%; Moonlit Clouds for a main
   // DPS of another element. Holds 0 Resonance Energy, so Dream of the Lost is always on: in Echo mode that is worth more than
   // Law of Harmony with most Echo Skill main DPS, though each Oblivion there counts as a different Echo Skill for its stacks
+  // The user's own words (Jan 1 2027): Wishes of Quiet Snowfall in Glacio Chafe mode, sometimes Moonlit Clouds
   lucilla: [
-    { label: 'Glacio Chafe support', sets: [['wishes-of-quiet-snowfall'], ['moonlit-clouds']], team: true },
-    { label: 'Echo', sets: [['freezing-frost', 'dream-of-the-lost']] },
-    { label: 'Echo support', sets: [['freezing-frost', 'law-of-harmony']], team: true },
-    ownDamage(['freezing-frost']),
+    { label: 'Glacio Chafe support', sets: [['wishes-of-quiet-snowfall'], ['moonlit-clouds']], team: true, mode: 'glacio-chafe' },
+    { label: 'Echo', sets: [['freezing-frost', 'dream-of-the-lost']], mode: 'echo' },
+    { label: 'Echo support', sets: [['freezing-frost', 'law-of-harmony']], team: true, mode: 'echo' },
   ],
   // Midnight Veil for a Havoc main DPS (Camellya)
   sanhua: [support(['moonlit-clouds'], ['midnight-veil']), ownDamage(['freezing-frost'], ['frosty-resolve'])],
@@ -39,12 +61,26 @@ export const ROLE_SETS: Record<string, SetRole[]> = {
   zhezhi: [support(['empyrean-anthem'], ['moonlit-clouds']), ownDamage(['freezing-frost'])],
   // Marcato are Coordinated Attacks; Flaming Clawprint for a Fusion main DPS
   mortefi: [support(['empyrean-anthem'], ['flaming-clawprint'], ['moonlit-clouds']), ownDamage(['molten-rift'])],
-  // Chromatic Foam only pays off next to a Fusion main DPS who deals far more than she does
-  denia: [ownDamage(['trailblazing-star'], ['molten-rift']), support(['chromatic-foam'])],
+  // The user's own words (Jan 1 2027): Chromatic Foam in Fusion Burst mode, Reel of Spliced Memories in Tune Strain mode
+  denia: [
+    { label: 'Fusion Burst', sets: [['chromatic-foam']], team: true, mode: 'fusion-burst' },
+    { label: 'Tune Strain', sets: [['reel-of-spliced-memories']], team: true, mode: 'tune-strain' },
+    { label: 'Aemeath and Lupa (on Moonlit Clouds)', sets: [['flaming-clawprint']], team: true, when: withAemeathAndLupa },
+  ],
   lumi: [support(['moonlit-clouds']), ownDamage(['void-thunder'])],
   // The user's own words (Dec 30 2026): Heart of Sworn Vigil, about equal to Moonlit Clouds at S0R1; Moonlit Clouds with low
   // investment (no Sequences, no signature weapon) or poor Heart of Sworn Vigil echoes. No other set
-  suoming: [ownDamage(['heart-of-sworn-vigil']), { label: 'Unison support, low investment', sets: [['moonlit-clouds']], team: true }],
+  // Jan 1 2027: Heart of Sworn Vigil in a Unison team. Moonlit Clouds first in the others is our reading of both
+  suoming: [
+    ownDamage(['heart-of-sworn-vigil']),
+    {
+      label: 'Low investment, or no Unison team',
+      sets: [['moonlit-clouds']],
+      team: true,
+      // With her, Hsin always plays Unison
+      when: ({ teammates }) => teammates.length > 0 && !teammates.some(gainsUnison),
+    },
+  ],
   // Judgment Strike is a Coordinated Attack
   yinlin: [support(['empyrean-anthem'], ['moonlit-clouds']), ownDamage(['void-thunder'])],
   // Thunder Wedge is a Coordinated Attack
@@ -55,18 +91,32 @@ export const ROLE_SETS: Record<string, SetRole[]> = {
   yangyang: [support(['moonlit-clouds']), ownDamage(['sierra-gale'])],
   // Inflicts Aero Erosion: the team's Aero DMG, or more of her own
   ciaccona: [support(['gusts-of-welkin']), ownDamage(['windward-pilgrimage'])],
-  // The user's own words (Dec 30 2026): Rejuvenating Glow in general, for Echo and Unison teams alike; Flower of Tinged
-  // Yearning with Hsin and Suoming, who get 25% ATK from it
+  // The user's own words (Jan 1 2027): Flower of Tinged Yearning in Unison teams, Rejuvenating Glow in Echo teams (and, by us,
+  // in the rest: only Unison adds to Flower)
   lily: [
-    { label: 'Any team', sets: [['rejuvenating-glow']], team: true },
-    { label: 'Unison team (Hsin, Suoming)', sets: [['flower-of-tinged-yearning']], team: true },
+    { label: 'Echo team', sets: [['rejuvenating-glow']], team: true, when: ({ teammates }) => !isUnisonTeam(teammates) },
+    { label: 'Unison team', sets: [['flower-of-tinged-yearning']], team: true, when: ({ teammates }) => isUnisonTeam(teammates) },
   ],
-  // Her own damage is worth more than either ATK set; Pact of Neonlight Leap for a main DPS with Tune Break Boost
-  lynae: [ownDamage(['rite-of-gilded-revelation'], ['celestial-light']), support(['pact-of-neonlight-leap'])],
+  // Only one good set each, in the user's own words (Jan 1 2027), both for the next Resonator's ATK
+  lynae: [support(['pact-of-neonlight-leap'])],
+  rebecca: [support(['moonlit-clouds'])],
   // Dreamweavers are Coordinated Attacks. Midnight Veil for a Havoc main DPS
   cantarella: [support(['midnight-veil'], ['empyrean-anthem']), ownDamage(['havoc-eclipse'])],
   roccia: [support(['midnight-veil'], ['moonlit-clouds']), ownDamage(['havoc-eclipse'])],
   danjin: [ownDamage(['havoc-eclipse']), support(['midnight-veil'])],
+}
+
+// The roles with the ones for this team or Resonance Mode (damage/rotationModes.ts modeInUse) first, as the active ones
+export function rolesFor(charId: string, mode: ResonanceMode | undefined, context: SetContext): (SetRole & { active: boolean })[] | undefined {
+  const rank = (role: SetRole) => (role.when ? (role.when(context) ? 2 : -1) : mode !== undefined && role.mode === mode ? 1 : 0)
+  const roles = ROLE_SETS[charId]?.toSorted((a, b) => rank(b) - rank(a))
+  return roles?.map((role) => ({ ...role, active: rank(role) > 0 && rank(role) === rank(roles[0]) }))
+}
+
+// Sets for one team, before the usual ones, for Resonators without roles
+export const TEAM_SETS: Record<string, { sets: string[][], when: (context: SetContext) => boolean }> = {
+  // So that Denia can wear Flaming Clawprint there
+  lupa: { sets: [['moonlit-clouds']], when: ({ teammates }) => teammates.includes('aemeath') && teammates.includes('denia') },
 }
 
 // Resonators with roles of their own are on the team for its main DPS: a sub DPS on the card (shared/ui/CombatStats.tsx) unless
@@ -77,29 +127,29 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   ...Object.fromEntries(Object.entries(ROLE_SETS).map(([id, roles]) => [id, roles.flatMap((role) => role.sets)])),
   // Glacio
   'carlotta': [['frosty-resolve'], ['freezing-frost']],
-  'hiyuki': [['wishes-of-quiet-snowfall'], ['freezing-frost']],
+  // Only one good set (the user, Jan 1 2027), like Galbrena, Jingran and Hsin below
+  'hiyuki': [['wishes-of-quiet-snowfall']],
   'lingyang': [['freezing-frost'], ['frosty-resolve']],
-  // Healers. Glacio Chafe and up to 250% Energy Regen: Song of Feathered Trace's team ATK. No Resonance Liberation DMG, so
-  // Wishes of Quiet Snowfall gives a Glacio main DPS its 25%
-  'suisui': [['song-of-feathered-trace'], ['wishes-of-quiet-snowfall'], ['rejuvenating-glow']],
+  // Healers. Suisui inflicts Glacio Chafe and has up to 250% Energy Regen: Song of Feathered Trace's team ATK, then Rejuvenating
+  // Glow (the user, Jan 1 2027)
+  'suisui': [['song-of-feathered-trace'], ['rejuvenating-glow']],
   'baizhi': [['rejuvenating-glow'], ['moonlit-clouds']],
   'youhu': [['rejuvenating-glow'], ['moonlit-clouds'], ['frosty-resolve']],
 
   // Fusion
-  'aemeath': [['trailblazing-star'], ['molten-rift']],
-  // Tune Concord and self-healing meet Thorns of Ambition, for a team's main DPS
-  'anna': [['trailblazing-star'], ['molten-rift'], ['thorns-of-ambition']],
-  // ATK from Energy Regen, and 30% DMG at 250% (a switch, off by default)
+  // Only one good set (the user, Jan 1 2027), in both modes
+  'aemeath': [['trailblazing-star']],
+  // ATK from Energy Regen, and 30% DMG once the build has 250%
   'brant': [['tidebreaking-courage'], ['molten-rift']],
   'changli': [['molten-rift'], ['flaming-clawprint']],
   'chixia': [['molten-rift'], ['flaming-clawprint']],
   'encore': [['molten-rift'], ['flaming-clawprint']],
   // Heavy Attack and Echo Skill DMG
-  'galbrena': [['molten-rift', 'flamewings-shadow'], ['molten-rift']],
+  'galbrena': [['molten-rift', 'flamewings-shadow']],
   // A Shield every time he deals damage
-  'jingran': [['lamp-of-nether-road'], ['molten-rift', 'crown-of-valor']],
+  'jingran': [['lamp-of-nether-road']],
   'lupa': [['flaming-clawprint'], ['molten-rift']],
-  // Heals, and raises the team's Off-Tune Buildup Rate
+  // Heals, and raises the team's Off-Tune Buildup Rate. In this order (the user, Jan 1 2027)
   'mornye': [['halo-of-starry-radiance'], ['rejuvenating-glow']],
 
   // Electro
@@ -108,9 +158,8 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   // Inflicts Electro Flare, and heals
   'buling': [['rejuvenating-glow'], ['flash-of-electric-reflection'], ['heart-of-sworn-vigil']],
   'calcharo': [['void-thunder'], ['lingering-tunes']],
-  'hsin': [['heart-of-sworn-vigil'], ['void-thunder']],
-  // Hack - Shifting
-  'rebecca': [['shadow-of-shattered-dreams', 'void-thunder', 'lingering-tunes'], ['void-thunder']],
+  // In both modes
+  'hsin': [['heart-of-sworn-vigil']],
   'rover-electro': [['heart-of-sworn-vigil'], ['void-thunder']],
   'xiangli-yao': [['void-thunder'], ['lingering-tunes']],
 
@@ -120,18 +169,25 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   'iuno': [['sierra-gale', 'crown-of-valor'], ['sierra-gale']],
   'jiyan': [['sierra-gale']],
   // Inflicts Tune Strain
-  'qingxiao': [['heart-of-evils-purge'], ['sierra-gale']],
+  'qingxiao': [['heart-of-evils-purge']],
   // Heavy Attack and Echo Skill DMG, and casts Echo Skills; Law of Harmony also raises the team's Echo Skill DMG
   'qiuyuan': [['sound-of-true-name'], ['sierra-gale', 'law-of-harmony'], ['sierra-gale']],
   // A healer (the user's own words, Dec 30 2026): the Liberation and Cloudburst Dance heal the team
   'rover-aero': [['rejuvenating-glow'], ['moonlit-clouds']],
-  'sigrika': [['sound-of-true-name'], ['sierra-gale']],
+  // Only one good set each (the user, Jan 1 2027), like Qingxiao, Luuk Herssen and Yangyang (Xuanling)
+  'sigrika': [['sound-of-true-name']],
 
   // Spectro
   'jinhsi': [['celestial-light']],
-  // Hack - Shifting
-  'lucy': [['shadow-of-shattered-dreams', 'celestial-light', 'lingering-tunes'], ['celestial-light']],
-  'luuk-herssen': [['rite-of-gilded-revelation'], ['celestial-light']],
+  // Hack - Shifting. From the user (Jan 1 2027): always Shadow of Shattered Dreams, with two different 2-pieces: Spectro DMG (any of
+  // the four sets) first, else ATK or Energy Regen
+  'lucy': [
+    ['shadow-of-shattered-dreams', 'rite-of-gilded-revelation', 'pact-of-neonlight-leap'],
+    ['shadow-of-shattered-dreams', 'celestial-light', 'eternal-radiance'],
+    ['shadow-of-shattered-dreams', 'rite-of-gilded-revelation', 'lingering-tunes'],
+    ['shadow-of-shattered-dreams', 'rite-of-gilded-revelation', 'moonlit-clouds'],
+  ],
+  'luuk-herssen': [['rite-of-gilded-revelation']],
   'phoebe': [['eternal-radiance'], ['celestial-light']],
   'rover-spectro': [['eternal-radiance'], ['celestial-light']],
   // Heliacal Ember, from a teammate's Spectro Frazzle, counts for Eternal Radiance
@@ -151,5 +207,5 @@ export const RECOMMENDED_SETS: Record<string, string[][]> = {
   // Shields and heals only the wearer: buffs whoever comes in next
   'taoqi': [['moonlit-clouds'], ['midnight-veil']],
   // Inflicts Havoc Bane; most damage is Heavy Attack DMG
-  'yangyang-xuanling': [['song-of-feathered-trace'], ['havoc-eclipse']],
+  'yangyang-xuanling': [['song-of-feathered-trace']],
 }

@@ -81,7 +81,7 @@ describe('Combat Stats', () => {
 
   it('WuWa: the sub DPS are those with roles who are not rated as supports, but for Danjin (the user)', () => {
     expect(Object.keys(ROLE_SETS).filter((id) => isWuwaSubDps(id) && !isSupport(id)).toSorted().join(' ')).toMatchInlineSnapshot(
-      `"aalto cantarella ciaccona denia jianxin lucilla lumi lynae mortefi roccia sanhua suoming yangyang yinlin yuanwu zhezhi"`,
+      `"aalto anna cantarella ciaccona denia jianxin lucilla lumi lynae mortefi rebecca roccia sanhua suoming yangyang yinlin yuanwu zhezhi"`,
     )
   })
 })

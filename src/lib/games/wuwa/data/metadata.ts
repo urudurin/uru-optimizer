@@ -9,6 +9,10 @@ import {
   hasSkillData,
   type Rotation,
 } from 'lib/games/wuwa/damage/damage'
+import {
+  type ResonanceMode,
+  usualMode,
+} from 'lib/games/wuwa/damage/setTriggers'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   characterName,
@@ -18,8 +22,10 @@ import {
 } from 'lib/games/wuwa/data/gameData'
 import {
   RECOMMENDED_SETS,
-  ROLE_SETS,
+  rolesFor,
+  type SetContext,
   SETS_REVIEWED,
+  TEAM_SETS,
 } from 'lib/games/wuwa/data/recommendations'
 import {
   STAT_PRIORITIES,
@@ -64,16 +70,26 @@ export function mainStatsFor(charId: string, priority: StatPriority): Record<str
   }
 }
 
+// The set options to compare with: the ones marked as in use, or all of them
+export function setsInUse(simulation: WuwaMetadata['simulation']): string[][] {
+  const active = (simulation?.roles ?? []).filter((role) => role.active).flatMap((role) => role.sets)
+  return active.length > 0 ? active : simulation?.sets ?? []
+}
+
 const cache = new Map<string, WuwaMetadata>()
 
-function baseWuwaMetadata(charId: string): WuwaMetadata {
-  const cached = cache.get(charId)
+function baseWuwaMetadata(charId: string, mode: ResonanceMode | undefined, context: SetContext): WuwaMetadata {
+  const roles = rolesFor(charId, mode, context)
+  const forTeam = TEAM_SETS[charId]?.when(context) ? TEAM_SETS[charId].sets : []
+  const key = `${charId}|${forTeam.join()}|${roles?.map((role) => `${role.label}${role.active}`).join() ?? ''}`
+  const cached = cache.get(key)
   if (cached) return cached
   const priority = statPriority(charId)
   const listed = STAT_PRIORITIES[charId] !== undefined
   const weights = weightsFromPriority(priority)
   const parts = listed ? mainStatsFor(charId, priority) : {}
-  const sets = RECOMMENDED_SETS[charId] ?? []
+  const sets = (roles && [...new Map(roles.flatMap((role) => role.sets).map((option) => [option.join(), option])).values()])
+    ?? [...forTeam, ...RECOMMENDED_SETS[charId] ?? []]
   const rotation = defaultRotation(charId)
   const reviewed = priority.reviewed ?? STAT_REVIEWED
   const metadata: WuwaMetadata = {
@@ -89,8 +105,8 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
           teammates: TEAMS[charId] ?? [],
           rotation: defaultRotation(charId, (TEAMS[charId] ?? []).map((mate) => mate.id)),
           sets,
-          // Lists by role, none of them marked as in use: the worn set says which one it is
-          ...(ROLE_SETS[charId] ? { roles: ROLE_SETS[charId].map((role) => ({ label: role.label, sets: role.sets, parts, active: false })) } : {}),
+          // Lists by role. Only a Resonance Mode's or a team's is marked as in use: the worn set says which of the others it is
+          ...(roles ? { roles: roles.map((role) => ({ label: role.label, sets: role.sets, parts, active: role.active })) } : {}),
           parts,
           substats: Object.keys(weights).filter((stat) => weights[stat] > 0),
         },
@@ -108,7 +124,7 @@ function baseWuwaMetadata(charId: string): WuwaMetadata {
     confidence: priority.confidence,
     reviewed: sets.length > 0 && SETS_REVIEWED > reviewed ? SETS_REVIEWED : reviewed,
   }
-  cache.set(charId, metadata)
+  cache.set(key, metadata)
   return metadata
 }
 
@@ -132,6 +148,12 @@ export function wuwaImports() {
 }
 
 // The Resonator's metadata, with the user's imported presets laid over it when there are some (shared/presetImports.ts)
-export function wuwaMetadata(charId: string): WuwaMetadata {
-  return withImported(baseWuwaMetadata(charId), wuwaImports()?.byCharacter[charId])
+// context, mode: for those whose sets depend on the team or their Resonance Mode (recommendations.ts SetRole): the Default team's, and
+// the usual mode for the team, without them. optimizer/metadataFor.ts works both out from a page's settings
+export function wuwaMetadata(
+  charId: string,
+  mode?: ResonanceMode,
+  context: SetContext = { teammates: (TEAMS[charId] ?? []).map((mate) => mate.id) },
+): WuwaMetadata {
+  return withImported(baseWuwaMetadata(charId, mode ?? usualMode(charId, context.teammates), context), wuwaImports()?.byCharacter[charId])
 }

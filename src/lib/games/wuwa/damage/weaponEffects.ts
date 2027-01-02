@@ -669,7 +669,7 @@ export const WEAPON_EFFECTS: Record<string, WeaponEntry> = {
           ...(CHARACTER_INFO[w.id]?.element === 'fusionDmg' ? { resIgnore: w.at(10, 5) } : {}),
         }),
       },
-      { needs: shiftsTuneRupture(w.id, w.team) || inflictsFusionBurst(w.id) },
+      { needs: shiftsTuneRupture(w.id, w.team) || inflictsFusionBurst(w.id, w.team) },
     ),
   ],
   // "After dealing Basic Attack DMG, the wielder gains 20% Spectro DMG Bonus for 4s. Each time after the wielder inflicts Tune Strain -

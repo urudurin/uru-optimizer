@@ -73,10 +73,10 @@ describe('Tune Strain - Interfered', () => {
     expect(settingOf(teamSetup('mornye', ['aemeath', 'denia']), 'mornye-tune-strain')).toBe(0)
   })
 
-  it('gets Tune Break Boost from Denia: 10, and 40 more from Mornye\'s Off-Tune Buildup Rate', () => {
+  it('gets Tune Break Boost from Denia: 10, 20 with her Reel of Spliced Memories, and 40 more from Mornye\'s Off-Tune Buildup Rate', () => {
     const boost = (teammates: string[]) => teamSetup('qingxiao', teammates).teamResult.tuneBreakBoost
-    expect(boost(['denia', 'verina'])).toBe(10)
-    expect(boost(['denia', 'mornye'])).toBe(50)
+    expect(boost(['denia', 'verina'])).toBe(30)
+    expect(boost(['denia', 'mornye'])).toBe(70)
   })
 
   it('counts Mornye\'s Interfered Marker for part of the time, for teams with Tune Rupture or Tune Strain', () => {

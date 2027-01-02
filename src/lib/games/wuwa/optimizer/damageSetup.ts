@@ -18,6 +18,7 @@ import {
   defaultEnergyRegen,
   energyRegenNeed,
 } from 'lib/games/wuwa/damage/energy'
+import { modeInUse } from 'lib/games/wuwa/damage/rotationModes'
 import { setEffectStarts } from 'lib/games/wuwa/damage/setTriggers'
 import { resolveWuwaWeaponEffects } from 'lib/games/wuwa/damage/weaponEffects'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
@@ -94,7 +95,7 @@ export function wuwaDamageSetup(
   byDamage: boolean,
   roster: { characters: CharacterState[], echoes: Echo[] },
 ) {
-  const { characters, echoes } = withStandardTeam(settings, roster)
+  const { characters, echoes } = withStandardTeam(settings, roster, character.charId)
   const { teammates, teamSettings, teammateOverrides, extraBuffs, enemy, rotation, combatSettings } = settings
   const teamOverrides = keepOverridesFor(teammateOverrides, teammates)
   const teamResult = wuwaTeamBuffsFor(character, { teammates, settings: teamSettings, overrides: teamOverrides }, { characters, echoes })
@@ -114,7 +115,13 @@ export function wuwaDamageSetup(
       combatBonus[stat] = (combatBonus[stat] ?? 0) + value
     }
   }
-  const setEffects = resolveWuwaSetEffects(shownSets, character.sequence, combatSettings, teamResult.sharedSets, setEffectStarts(character.charId, teammates))
+  const setEffects = resolveWuwaSetEffects(
+    shownSets,
+    character.sequence,
+    combatSettings,
+    teamResult.sharedSets,
+    setEffectStarts(character.charId, teammates, modeInUse(character.charId, settings)),
+  )
   const fullSetBonus = byDamage ? setEffects.bonusBySet : undefined
   const damageSetup = {
     charId: character.charId,

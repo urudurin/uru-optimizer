@@ -30,6 +30,7 @@ import {
   shiftsTuneStrain,
   strainLimit,
   unisonBoonStacks,
+  usualMode,
 } from 'lib/games/wuwa/damage/setTriggers'
 import {
   erosionLimit,
@@ -1378,6 +1379,15 @@ export const hsinFlareSettings = (teammates: string[]): Record<string, boolean |
   'hsin-s3-flare': true,
 })
 
+// Aemeath's toggles in Resonance Mode - Fusion Burst
+export const AEMEATH_BURST_SETTINGS = {
+  'aemeath-between-the-stars': 0,
+  'aemeath-rupturous-trail': 0,
+  'aemeath-stardust-tune': false,
+  'aemeath-between-the-stars-burst': 1,
+  'aemeath-fusion-trail': 10,
+}
+
 // Lucilla's toggles in Resonance Mode - Echo. Zoom fills up as the Photos are used, so 3 stacks on average
 export const LUCILLA_ECHO_SETTINGS: Record<string, boolean | number> = {
   'lucilla-clear-as-day': false,
@@ -1402,7 +1412,7 @@ function kitStarts(charId: string, sequence: number, teammates: string[]): Recor
   // She plays Resonance Mode - Echo for Resonators who deal that damage, as her team buffs do
   if (charId === 'lucilla' && teammates.some(dealsEchoSkillDmg)) return { ...bane, ...LUCILLA_ECHO_SETTINGS }
   // A stack per Resonator who inflicts or deals Tune Rupture, and 10 Rupturous Trail per response (three each a rotation, up to 30:
-  // our estimate). In the Fusion Burst mode the page's buttons set them
+  // our estimate). Fusion Burst mode has its own
   if (charId === 'aemeath' && teammates.length > 0) {
     const rupture = team.filter((id) => shiftsTuneRupture(id, team) || answersTuneRupture(id)).length
     return { ...bane, 'aemeath-between-the-stars': Math.min(3, rupture), 'aemeath-rupturous-trail': Math.min(30, 10 * rupture) }
@@ -1469,6 +1479,7 @@ function kitStarts(charId: string, sequence: number, teammates: string[]): Recor
       'denia-s6-burst': false,
     }
   }
+  if (charId === 'aemeath' && usualMode(charId, teammates) === 'fusion-burst') return { ...bane, ...AEMEATH_BURST_SETTINGS }
   // Resonance Mode - Fusion Burst otherwise, as the Rotation card's button sets it
   if (charId === 'denia') return { ...bane, 'denia-s2': true, 'denia-s2-2': 2 }
   if (charId !== 'cartethyia') return bane
@@ -1618,10 +1629,8 @@ export const SET_FULL_EFFECTS: Record<string, WuwaCombatEffect[]> = {
     },
     {
       id: 'set-tidebreaking-courage-dmg',
-      label: 'Tidebreaking Courage 5pc: every Attribute DMG +30% at 250% Energy Regen',
-      toggle: { kind: 'switch', label: 'Energy Regen 250%+' },
-      offByDefault: true,
-      bonus: () => ({ glacioDmg: 30, fusionDmg: 30, electroDmg: 30, aeroDmg: 30, spectroDmg: 30, havocDmg: 30 }),
+      label: 'Tidebreaking Courage 5pc: every Attribute DMG +30%, once the build has 250% Energy Regen',
+      bonus: () => ({ dmgAt250Er: 30 }),
       confidence: 'sourced',
     },
   ],

@@ -281,7 +281,8 @@ const REST: Record<string, GenshinRecommendation> = {
   // Pyro
   TravelerPyro: build(['atkPct', 'energyRecharge'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
   Amber: build(['atkPct', 'energyRecharge'], ['pyroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige']]),
-  Diluc: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['CrimsonWitchOfFlames'], ['MarechausseeHunter']], bennett, furina, member('Xianyun')),
+  // With Furina in the team, whose HP changes keep Marechaussee Hunter up (7% ahead); Crimson Witch without her
+  Diluc: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['MarechausseeHunter'], ['CrimsonWitchOfFlames']], bennett, furina, member('Xianyun')),
   Klee: build(['atkPct', 'elementalMastery'], ['pyroDmg'], CRIT, [['ADayCarvedFromRisingWinds'], ['CrimsonWitchOfFlames']], bennett, sucrose, member('Durin')),
   Xinyan: build(['atkPct'], ['physicalDmg', 'pyroDmg'], CRIT, [['PaleFlame'], ['BloodstainedChivalry', 'PaleFlame']]),
   HuTao: build(
@@ -320,8 +321,8 @@ const REST: Record<string, GenshinRecommendation> = {
   // Hydro
   TravelerHydro: build(['atkPct', 'hpPct'], ['hydroDmg'], CRIT, [['HeartOfDepth', 'NymphsDream'], ['GoldenTroupe']]),
   Barbara: build(['hpPct', 'energyRecharge'], ['hpPct'], HEAL, [['OceanHuedClam'], ['MaidenBeloved']]),
-  Mona: build(['energyRecharge', 'atkPct'], ['hydroDmg'], CRIT, [['EmblemOfSeveredFate'], ['NoblesseOblige'], ['ADayCarvedFromRisingWinds']]),
-  Tartaglia: build(['atkPct'], ['hydroDmg'], CRIT, [['HeartOfDepth'], ['NymphsDream']], member('Xiangling'), bennett, kazuha),
+  Mona: build(['energyRecharge', 'atkPct'], ['hydroDmg'], CRIT, [['ADayCarvedFromRisingWinds'], ['EmblemOfSeveredFate'], ['NoblesseOblige']]),
+  Tartaglia: build(['atkPct'], ['hydroDmg'], CRIT, [['NymphsDream'], ['HeartOfDepth']], member('Xiangling'), bennett, kazuha),
   Candace: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], ['hpPct', ...CRIT], [['NoblesseOblige'], ['EmblemOfSeveredFate']]),
   Neuvillette: build(['hpPct'], ['hydroDmg', 'hpPct'], CRIT, [['MarechausseeHunter']], furina, kazuha, zhongli),
   Furina: build(['hpPct', 'energyRecharge'], ['hpPct', 'hydroDmg'], CRIT, [['GoldenTroupe']]),
@@ -662,6 +663,8 @@ const TEAMS: Record<string, SimulationTeammate[]> = {
   // The user's sets (Dec 31 2026): Iansan on Scroll, Mavuika and Varesa on Obsidian Codex
   Varesa: [member('Iansan', 'ScrollOfTheHeroOfCinderCity'), member('Chevreuse', 'NoblesseOblige'), member('Mavuika', 'ObsidianCodex')],
   Nahida: [member('KukiShinobu'), member('Xingqiu'), member('Yelan')],
+  // Hyperbloom, most of what she deals: a default without a team left it out
+  KukiShinobu: [member('Nahida', 'DeepwoodMemories'), member('Xingqiu'), member('Yelan')],
   YumemizukiMizuki: [member('Xiangling'), bennett, furina],
   Razor: [member('Fischl', 'GoldenTroupe'), member('Rosaria', 'NoblesseOblige'), zhongli],
   Ningguang: [bennett, member('Xiangling'), zhongli],

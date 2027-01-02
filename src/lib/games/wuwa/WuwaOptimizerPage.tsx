@@ -138,6 +138,7 @@ import {
   withFullSets,
   wuwaStatLabel,
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
+import { wuwaMetadataFor } from 'lib/games/wuwa/optimizer/metadataFor'
 import { echoSearch } from 'lib/games/wuwa/optimizer/optimizerClient'
 import { wuwaSupportScore } from 'lib/games/wuwa/optimizer/supportScore'
 import {
@@ -364,7 +365,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   // The Recommended build card: the Resonator's metadata (with imported presets laid over it) and the picked set option
   presetImportStore('wuwa')((s) => s.stored)
   presetImportStore('wuwa')((s) => s.enabled)
-  const metadata = wuwaMetadata(character.charId)
+  const metadata = wuwaMetadataFor(character.charId, settings, { characters, echoes })
   const [recommendedChoice, setRecommendedChoice] = useState(0)
   function applyRecommended() {
     const option = metadata.simulation?.sets[recommendedChoice]

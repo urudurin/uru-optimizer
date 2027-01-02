@@ -10,8 +10,12 @@ import {
   SET_TRIGGERS,
   setEffectStarts,
 } from 'lib/games/wuwa/damage/setTriggers'
-import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
+import {
+  CHARACTERS,
+  fullPieces,
+} from 'lib/games/wuwa/data/gameData'
 import { RECOMMENDED_SETS } from 'lib/games/wuwa/data/recommendations'
+import { TEAMS } from 'lib/games/wuwa/data/teams'
 import {
   wuwaDamageDefaults,
   wuwaDamageSetup,
@@ -52,11 +56,15 @@ describe('who can trigger a set', () => {
 
   it('every recommended set does something for its Resonator', () => {
     for (const [charId, options] of Object.entries(RECOMMENDED_SETS)) {
+      // Alone, or in the Default team (Anna's Thorns of Ambition needs a Concord one)
+      const teams = [[], (TEAMS[charId] ?? []).map((mate) => mate.id)]
       const starts = setEffectStarts(charId, [])
-      for (const setId of options.flat()) {
+      // Only the small set of a mixed option is complete, the others are 2-pieces
+      for (const setId of options.flatMap((option) => option.filter((id) => option.length === 1 || fullPieces(id) < 5))) {
         const own = SET_FULL_EFFECTS[setId] ?? []
         const team = SET_TEAM_BUFFS[setId] ?? []
-        const works = own.some((effect) => starts[effect.id] !== false) || team.some((buff) => SET_TEAM_TRIGGERS[buff.id]?.(charId, []) ?? true)
+        const works = own.some((effect) => starts[effect.id] !== false)
+          || team.some((buff) => teams.some((mates) => SET_TEAM_TRIGGERS[buff.id]?.(charId, mates) ?? true))
         expect(works, `${charId}: ${setId}`).toBe(true)
       }
     }

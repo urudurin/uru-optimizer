@@ -137,7 +137,7 @@ export const WEAPON_TEAM_BUFFS: Record<string, WuwaTeamBuff[]> = {
   'forged-dwarf-star': [weapon('forged-dwarf-star', {
     label: 'Forged Dwarf Star: ATK for Resonators who inflict Fusion Burst or Tune Strain',
     stat: 'atkPct',
-    offByDefault: (receiver, _, team) => !inflictsFusionBurst(receiver) && !playsTuneStrain(receiver, team),
+    offByDefault: (receiver, _, team) => !inflictsFusionBurst(receiver, team) && !playsTuneStrain(receiver, team),
     when: 'This Resonator inflicts Fusion Burst or Tune Strain',
     base: 24,
     step: 6,

@@ -5,7 +5,10 @@ import {
   fullPieces,
   SONATA_SETS,
 } from 'lib/games/wuwa/data/gameData'
-import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
+import {
+  setsInUse,
+  wuwaMetadata,
+} from 'lib/games/wuwa/data/metadata'
 import { SET_TEAM_BUFFS } from 'lib/games/wuwa/team/buffs'
 import { fullSetsOf } from 'lib/games/wuwa/team/teamBuffs'
 import type {
@@ -21,10 +24,12 @@ export const completeSetOf = (option: string[]) => option.find((setId) => fullPi
 // teammate's Sequence, weapon, rank and worn full set from the save, sets with team buffs
 export function wuwaOverrideMembers(charId: string, teammates: string[], characters: CharacterState[], echoes: Echo[]): OverrideMember[] {
   const echoById = new Map(echoes.map((echo) => [echo.id, echo]))
+  const setOf = (id: string) =>
+    fullSetsOf((characters.find((c) => c.charId === id)?.echoIds ?? []).flatMap((echoId) => (echoId ? echoById.get(echoId) ?? [] : [])))[0]
   return teammates.flatMap((id) => {
     const mate = characters.find((c) => c.charId === id)
     if (!mate || id === charId) return []
-    const fourPiece = fullSetsOf(mate.echoIds.flatMap((echoId) => (echoId ? echoById.get(echoId) ?? [] : [])))[0]
+    const fourPiece = setOf(id)
     return [{
       id,
       name: characterName(id),
@@ -32,7 +37,11 @@ export function wuwaOverrideMembers(charId: string, teammates: string[], charact
       weapons: WEAPON_OPTIONS,
       sets: [...new Set([...(fourPiece ? [fourPiece] : []), ...Object.keys(SET_TEAM_BUFFS)])]
         .map((setId) => ({ value: setId, label: SONATA_SETS[setId]?.name ?? setId })),
-      recommended: teammateSets(wuwaMetadata(id).simulation, completeSetOf, Object.keys(SET_TEAM_BUFFS)),
+      recommended: teammateSets(
+        { sets: setsInUse(wuwaMetadata(id, undefined, { teammates: [charId, ...teammates].filter((other) => other !== id), setOf }).simulation) },
+        completeSetOf,
+        Object.keys(SET_TEAM_BUFFS),
+      ),
     }]
   })
 }
