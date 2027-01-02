@@ -90,6 +90,8 @@ export type ReactionBonusKey =
   | 'superconduct'
   | 'shattered'
   | 'swirl'
+  // Hydro Swirls only, on top of 'swirl' (Mona's C1)
+  | 'hydroswirl'
   | 'burning'
   | 'bloom'
   | 'hyperbloom'
@@ -1003,7 +1005,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'nefer-c6',
       label: 'C6: Lunar-Bloom DMG elevated by 15% at Moonsign: Ascendant Gleam',
-      elevation: ({ character }) => (character.constellation >= 6 ? { lunarbloom: 15 } : {}),
+      elevation: ({ character, party }) => (character.constellation >= 6 && party.moonsign >= 2 ? { lunarbloom: 15 } : {}),
       confidence: 'sourced',
     },
   ],
@@ -1192,8 +1194,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'emilie-c1',
-      label: 'C1: Skill DMG +20%',
+      label: 'C1: Skill and Cleardew Cologne DMG +20%',
       premod: ({ character }) => (character.constellation >= 1 ? { skillDmg: 20 } : {}),
+      hits: ({ character }) => (character.constellation >= 1 ? [{ labels: ['A1: Cleardew Cologne DMG'], dmgBonus: 20 }] : []),
       confidence: 'sourced',
     },
     {
@@ -1308,9 +1311,10 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'nicole-c4',
-      label: 'C4: Pathfinder\'s Blessing: her attacks, Skill and Burst add 70% of her ATK',
+      label: 'C4: Pathfinder\'s Blessing: 8 of her hits add 70% of her ATK',
       toggle: { kind: 'switch', label: 'Pathfinder\'s Blessing' },
-      hits: ({ character }) => character.constellation >= 4 ? [{ categories: ['normal', 'charged', 'plunging', 'skill', 'burst'], addTerms: { atk: 70 } }] : [],
+      hits: ({ character }) =>
+        character.constellation >= 4 ? [{ categories: ['normal', 'charged', 'plunging', 'skill', 'burst'], addTerms: { atk: 70 }, addHits: 8 }] : [],
       confidence: 'sourced',
     },
   ],
@@ -1318,7 +1322,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     {
       id: 'valeriy-directive',
       label:
-        'Offensive Directive on himself: his Electro hits add a share of his ATK (not in Radiance: Stellar-Conduct, where only Stellar-Conduct DMG gets it)',
+        'Offensive Directive on himself: 15 of his Electro hits add a share of his ATK (not in Radiance: Stellar-Conduct, where only Stellar-Conduct DMG gets it)',
       toggle: { kind: 'stacks', label: 'Impact Momentum used (0: off the field)', max: 130 },
       hits: ({ character, setting, party }) => {
         if (party.reactions.includes('stellarconduct')) return []
@@ -1328,6 +1332,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
           categories: ['normal', 'charged', 'plunging', 'skill', 'burst'],
           elementalOnly: true,
           addTerms: { atk: VALERIY_DIRECTIVE[level] + VALERIY_MOMENTUM * momentum },
+          addHits: 15,
         }]
       },
       confidence: 'sourced',
@@ -1485,7 +1490,13 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
         start: countStart((party) => Math.min(4, Math.round(nightsoulBursts(party, 20)))),
       },
       hits: ({ character, setting }) =>
-        ascended(character, 4) ? [{ labels: ['Scalespiker Cannon DMG'], addTerms: { atk: 320 }, addHits: stacks(setting) }] : [],
+        ascended(character, 4)
+          ? ['Scalespiker Cannon DMG', 'C6: Scalespiker Cannon bounce DMG'].map((label) => ({
+            labels: [label],
+            addTerms: { atk: 320 },
+            addHits: stacks(setting),
+          }))
+          : [],
       confidence: 'sourced',
     },
     {
@@ -1580,14 +1591,15 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   SangonomiyaKokomi: [
     {
       id: 'kokomi-burst',
-      label: 'Nereid\'s Ascension: Normal and Charged Attacks and Bake-Kurage add a share of Max HP (A4 adds 15% of her 25% Healing Bonus to the first two)',
+      label: 'Nereid\'s Ascension: Normal and Charged Attacks and Bake-Kurage add a share of Max HP (A4 adds 15% of her Healing Bonus to the first two)',
       toggle: { kind: 'switch', label: 'During the Burst' },
       hits: ({ character }) => {
         const level = burstLevel(character, 3) - 1
-        const a4 = ascended(character, 4) ? 0.15 * 25 : 0
+        // 15% of the Healing Bonus, times Max HP: 0.15 x (Healing Bonus / 100)
+        const a4 = ascended(character, 4) ? { addFromStat: { stat: 'hp' as const, per: 0.0015, by: 'healingBonus' as const } } : {}
         return [
-          { categories: ['normal'], addTerms: { hp: KOKOMI_BURST_NORMAL[level] + a4 } },
-          { categories: ['charged'], addTerms: { hp: KOKOMI_BURST_CHARGED[level] + a4 } },
+          { categories: ['normal'], addTerms: { hp: KOKOMI_BURST_NORMAL[level] }, ...a4 },
+          { categories: ['charged'], addTerms: { hp: KOKOMI_BURST_CHARGED[level] }, ...a4 },
           { labels: ['Ripple DMG'], addTerms: { hp: KOKOMI_BURST_SKILL[level] } },
         ]
       },
@@ -1633,7 +1645,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Skirk: [
     {
       id: 'skirk-void',
-      label: 'Havoc: Ruin: Normal Attack DMG Bonus (her Seven-Phase Flash attacks too) by Void Rifts absorbed (1-3)',
+      label: 'Havoc: Extinction: Normal Attack DMG Bonus by Void Rifts absorbed (1-3), for 10 hits',
       toggle: {
         kind: 'stacks',
         label: 'Void Rifts absorbed',
@@ -1642,7 +1654,7 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
       },
       hits: ({ character, setting }) => {
         const n = stacks(setting)
-        return n > 0 ? [{ categories: ['normal'], dmgBonus: SKIRK_VOID_NORMAL[n - 1][burstLevel(character, 3) - 1] }] : []
+        return n > 0 ? [{ categories: ['normal'], dmgBonus: SKIRK_VOID_NORMAL[n - 1][burstLevel(character, 3) - 1], bonusHits: 10 }] : []
       },
       confidence: 'sourced',
     },
@@ -1724,9 +1736,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     },
     {
       id: 'durin-c1-dark',
-      label: 'C1: in his dark form, Burst hits add 150% of ATK',
-      toggle: { kind: 'switch', label: 'Dark form' },
-      hits: ({ character }) => (character.constellation >= 1 ? [{ categories: ['burst'], addTerms: { atk: 150 } }] : []),
+      label: 'C1: in his dark form, 10 Burst hits add 150% of ATK',
+      toggle: { kind: 'switch', label: 'Dark form', onWith: (party) => !durinLight(party) },
+      hits: ({ character }) => (character.constellation >= 1 ? [{ categories: ['burst'], addTerms: { atk: 150 }, addHits: 10 }] : []),
       confidence: 'sourced',
     },
     {
@@ -1782,13 +1794,17 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
   Varesa: [
     {
       id: 'varesa-a1',
-      label: 'Rainbow Crash: Plunging Attack ground impacts add 50% of ATK (180% from C1)',
+      label: 'Rainbow Crash: Plunging Attack ground impacts add 50% of ATK (180% in Fiery Passion, and always from C1)',
       toggle: { kind: 'switch', label: 'Rainbow Crash' },
       hits: ({ character }) =>
         ascended(character, 1)
           ? [{
-            labels: ['Low Plunge DMG', 'High Plunge DMG', 'Fiery Passion Low Plunge DMG'],
+            labels: ['auto:Low Plunge DMG', 'auto:High Plunge DMG'],
             addTerms: { atk: character.constellation >= 1 ? 180 : 50 },
+          }, {
+            // The second High Plunge line is Fiery Passion's
+            labels: ['Fiery Passion Low Plunge DMG', 'auto:High Plunge DMG #2'],
+            addTerms: { atk: 180 },
           }]
           : [],
       confidence: 'sourced',
@@ -2008,7 +2024,9 @@ export const KIT_EFFECTS: Record<string, CombatEffect[]> = {
     label: 'Heir to the Ancient Sea: Equitable Judgment DMG x110/125/160% at 1/2/3 Past Draconic Glories',
     toggle: { kind: 'stacks', label: 'Draconic Glories', max: 3, start: (character, party) => party && draconicGlories(party, character) },
     hits: ({ character, setting }) =>
-      ascended(character, 1) ? [{ labels: ['Charged Attack: Equitable Judgment'], scale: [0, 0.1, 0.25, 0.6][stacks(setting)] ?? 0 }] : [],
+      ascended(character, 1)
+        ? [{ labels: ['Charged Attack: Equitable Judgment', 'C6: extra current DMG'], scale: [0, 0.1, 0.25, 0.6][stacks(setting)] ?? 0 }]
+        : [],
     confidence: 'sourced',
   }, {
     id: 'neuvillette-a4',

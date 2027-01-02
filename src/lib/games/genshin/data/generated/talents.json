@@ -19166,7 +19166,7 @@
           "category": "burst",
           "terms": [
             [
-              "atk",
+              "hp",
               [
                 25.2336,
                 27.1261,
@@ -20852,7 +20852,7 @@
           "category": "skill",
           "terms": [
             [
-              "atk",
+              "hp",
               [
                 4.5525,
                 4.8939,
@@ -20906,7 +20906,7 @@
           "category": "skill",
           "terms": [
             [
-              "atk",
+              "hp",
               [
                 5.1445,
                 5.5303,
@@ -20960,7 +20960,7 @@
           "category": "skill",
           "terms": [
             [
-              "atk",
+              "hp",
               [
                 7.1688,
                 7.7065,
@@ -40618,12 +40618,12 @@
           ]
         },
         {
-          "label": "Lunar Phase Shift 3-Hit DMG",
+          "label": "Lunar Phase Shift 3-Hit DMG (1)",
           "talent": "skill",
           "category": "normal",
           "terms": [
             [
-              "atk",
+              "def",
               [
                 34.5694,
                 37.1621,
@@ -40641,7 +40641,14 @@
                 77.7811,
                 82.1022
               ]
-            ],
+            ]
+          ]
+        },
+        {
+          "label": "Lunar Phase Shift 3-Hit DMG (2)",
+          "talent": "skill",
+          "category": "normal",
+          "terms": [
             [
               "def",
               [
@@ -40692,12 +40699,12 @@
           ]
         },
         {
-          "label": "Lunar Phase Shift Charged Attack DMG",
+          "label": "Lunar Phase Shift Charged Attack DMG (1)",
           "talent": "skill",
           "category": "charged",
           "terms": [
             [
-              "atk",
+              "def",
               [
                 65.95,
                 70.8962,
@@ -40715,7 +40722,14 @@
                 148.3875,
                 156.6312
               ]
-            ],
+            ]
+          ]
+        },
+        {
+          "label": "Lunar Phase Shift Charged Attack DMG (2)",
+          "talent": "skill",
+          "category": "charged",
+          "terms": [
             [
               "def",
               [

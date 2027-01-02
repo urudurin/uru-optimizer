@@ -6,6 +6,7 @@ import type {
 import {
   boostedTalents,
   type HitBuff,
+  partyElement,
   type SpecialKind,
 } from 'lib/games/genshin/damage/damage'
 import {
@@ -13,6 +14,7 @@ import {
   KIT_SCALINGS as S,
 } from 'lib/games/genshin/damage/kitScalings'
 import type { ScreenStats } from 'lib/games/genshin/data/screenPassives'
+import { baseAtkOf } from 'lib/games/genshin/stats/baseStats'
 import { ascensionOf } from 'lib/games/genshin/team/buffHelpers'
 import { YUN_JIN_A4 } from 'lib/games/genshin/team/moreBuffs'
 import {
@@ -35,9 +37,10 @@ import {
   reacts,
   rescueEssentials,
 } from 'lib/games/genshin/team/partyConditions'
-import type {
-  Element,
-  GenshinStatKey,
+import {
+  type Element,
+  ELEMENT_DMG_STAT,
+  type GenshinStatKey,
 } from 'lib/games/genshin/types'
 
 // Own kit effects added in the Dec 2026 review of every character against genshin-optimizer's sheets (MIT, Copyright (c)
@@ -147,6 +150,12 @@ function kit(spec: Kit): CombatEffect {
 // How many members have one of these elements
 const members = (party: CombatContext['party'], ...elements: Element[]) => party.elements.filter((element) => elements.includes(element)).length
 
+// DMG Bonus for the element a Skill or Burst absorbs (damage.ts partyElement), none without a teammate to absorb it from
+const absorbedDmg = (party: CombatContext['party'], value: number): Stats => {
+  const element = partyElement(party.elements)
+  return element ? { [ELEMENT_DMG_STAT[element]]: value } : {}
+}
+
 const ATTACKS: HitBuff['categories'] = ['normal', 'charged', 'plunging']
 const ALL_KINDS: HitBuff['categories'] = ['normal', 'charged', 'plunging', 'skill', 'burst']
 const infuse: HitBuff = { categories: ATTACKS, infuse: true }
@@ -157,14 +166,6 @@ const STELLAR: SpecialKind[] = ['stellarconduct', 'stellarswirl']
 const BLOOMS = ['bloom', 'hyperbloom', 'burgeon'] as const
 
 // The Traveler's upgraded Charged Attack, by element
-const travelerCharged = (element: string, atk: number) =>
-  kit({
-    id: `traveler-${element}-charged`,
-    label: `Upgraded Charged Attack: both hits deal ${element[0].toUpperCase()}${element.slice(1)} DMG and add ${atk}% of ATK`,
-    sw: 'Unlocked',
-    hits: [{ categories: ['charged'], infuse: true, addTerms: { atk } }],
-  })
-
 const SESSHOU = [1, 2, 3, 4].map((n) => `Sesshou Sakura DMG: Level ${n}`)
 const PRESSURE = [
   'Level 0 Shattering Pressure DMG',
@@ -183,8 +184,10 @@ const NEFER_SHADES = [
   'C6: Phantasm Performance 2-Hit Lunar-Bloom DMG (Nefer)',
   'C6: Phantasm Performance extra Lunar-Bloom DMG',
 ]
-const PRISM = ['Prism Shot DMG', 'Prism Shot Stellar-Conduct DMG', 'Prism Shot Stellar Swirl DMG']
-const RAY = ['Convective Inhibition Ray DMG', 'Convective Inhibition Ray Stellar-Conduct DMG', 'Convective Inhibition Ray Stellar Swirl DMG']
+const DUSK_BOLTS = ['Dusk Bolt 1-Hit DMG', 'Dusk Bolt 2-Hit DMG (1)', 'Dusk Bolt 2-Hit DMG (2)', 'Dusk Bolt 3-Hit DMG']
+// Only Radiance's lines: the first Prism Shot and the plain Ray don't get Sandrone's A1
+const PRISM = ['Prism Shot Stellar-Conduct DMG', 'Prism Shot Stellar Swirl DMG']
+const RAY = ['Convective Inhibition Ray Stellar-Conduct DMG', 'Convective Inhibition Ray Stellar Swirl DMG']
 const BEAM = [
   'Charged Attack Condensed Beam DMG',
   'Charged Attack Condensed Beam Stellar-Conduct DMG',
@@ -216,13 +219,9 @@ const CHASCA_SHELLS = ['Multitarget Fire Tap DMG', 'Shadowhunt Shell DMG', 'Shin
 
 export const MORE_KITS: Record<string, CombatEffect[]> = {
   TravelerAnemo: [
-    travelerCharged('anemo', 60),
     kit({ id: 'traveler-anemo-c2', label: 'C2: Energy Recharge +16%', c: 2, stats: { energyRecharge: 16 } }),
   ],
-  TravelerGeo: [travelerCharged('geo', 120)],
-  TravelerElectro: [travelerCharged('electro', 100)],
   TravelerDendro: [
-    travelerCharged('dendro', 80),
     kit({
       id: 'traveler-dendro-a4',
       label: 'Verdant Luxury: Skill DMG +0.15% and Burst DMG +0.1% per Elemental Mastery',
@@ -231,12 +230,11 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
   ],
   TravelerHydro: [
-    travelerCharged('hydro', 150),
     kit({
       id: 'traveler-hydro-charged-hp',
-      label: 'Upgraded Charged Attack: another 100% of ATK with its HP condition',
+      label: 'Charged Attack: Tidebound adds another 100% of ATK at 50% HP or more',
       sw: 'HP condition met',
-      hits: [{ categories: ['charged'], addTerms: { atk: 100 } }],
+      hits: [{ labels: ['Tidebound DMG (1)', 'Tidebound DMG (2)'], addTerms: { atk: 100 } }],
     }),
     kit({
       id: 'traveler-hydro-suffusion',
@@ -253,7 +251,6 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
   ],
   TravelerPyro: [
-    travelerCharged('pyro', 200),
     kit({ id: 'traveler-pyro-c4', label: 'C4: Pyro DMG +20% after the Burst', c: 4, sw: 'After the Burst', stats: { pyroDmg: 20 } }),
     kit({
       id: 'traveler-pyro-c6',
@@ -264,7 +261,6 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
   ],
   TravelerCryo: [
-    travelerCharged('cryo', 140),
     kit({
       id: 'traveler-cryo-frostglow',
       label: 'Frostglow: each Ice Javelin adds a share of ATK per stack',
@@ -277,12 +273,12 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
     kit({
       id: 'traveler-cryo-a1',
-      label: 'A1: with Stellar-Conduct in the party, Normal, Charged and Plunging Attacks add 80% of ATK',
+      label: 'A1: with Stellar-Conduct in the party, Normal, Charged (not Freezing Ice) and Plunging Attacks deal Cryo DMG and add 80% of ATK',
       a: 1,
       kind: ['stellarconduct'],
       sw: 'Radiance: Stellar-Conduct',
       onWith: dealsStellarConduct,
-      hits: [{ categories: ATTACKS, addTerms: { atk: 80 } }],
+      hits: [{ categories: ATTACKS, excludeLabels: ['Freezing Ice DMG (1)', 'Freezing Ice DMG (2)'], infuse: true, addTerms: { atk: 80 } }],
     }),
     kit({
       id: 'traveler-cryo-a4',
@@ -702,6 +698,12 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       onWith: has('Hydro'),
       hits: [{ labels: PRESSURE, dmgBonus: 40 }],
     }),
+    kit({
+      id: 'freminet-burst',
+      label: 'Subnautical Hunter: Frost DMG x2',
+      sw: 'During the Burst',
+      hits: [{ labels: ['Frost DMG'], scale: 1 }],
+    }),
     kit({ id: 'freminet-c1', label: 'C1: Shattering Pressure CRIT Rate +15%', c: 1, hits: [{ labels: PRESSURE, critRate: 15 }] }),
     kit({
       id: 'freminet-c4',
@@ -844,9 +846,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
     kit({
       id: 'sethos-burst',
-      label: 'Twilight Meditation: Normal Attacks turn into Dusk Bolts, Electro hits that add a share of Elemental Mastery',
-      sw: 'During the Burst',
-      hits: ({ level }) => [{ categories: ['normal'], infuse: true, addTerms: { elementalMastery: S.sethosBurst[level('burst')] } }],
+      label: 'Twilight Meditation: Dusk Bolts, Charged Attack DMG, add a share of Elemental Mastery',
+      hits: ({ level }) => [{ labels: DUSK_BOLTS, addTerms: { elementalMastery: S.sethosBurst[level('burst')] } }],
     }),
     kit({ id: 'sethos-c1', label: 'C1: Shadowpiercing Shot CRIT Rate +15%', c: 1, hits: [{ labels: ['Shadowpiercing Shot DMG'], critRate: 15 }] }),
     kit({ id: 'sethos-c2', label: 'C2: Electro DMG +15% per stack (up to 2)', c: 2, st: ['Stacks', 2], stats: { electroDmg: 15 } }),
@@ -973,7 +974,15 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
   ],
 
   // Characters with more in damage/combatEffects.ts
-  KamisatoAyaka: [kit({ id: 'ayaka-c6', label: 'C6: Charged Attack DMG +298%, once every 10s', c: 6, sw: 'Usurahi Butou', stats: { chargedDmg: 298 } })],
+  KamisatoAyaka: [
+    kit({
+      id: 'ayaka-c6',
+      label: 'C6: Charged Attack DMG +298%, once every 10s (2 a rotation)',
+      c: 6,
+      sw: 'Usurahi Butou',
+      hits: [{ categories: ['charged'], dmgBonus: 298, bonusHits: 6 }],
+    }),
+  ],
   Lisa: [
     kit({
       id: 'lisa-a4-own',
@@ -994,7 +1003,13 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'In rhythm',
       hits: [{ labels: ['2-Hit DMG', '3-Hit DMG'], talent: 'skill', dmgBonus: 40 }],
     }),
-    kit({ id: 'diluc-c6', label: 'C6: Normal Attack DMG +30% after the Skill', c: 6, sw: 'After the Skill', stats: { normalDmg: 30 } }),
+    kit({
+      id: 'diluc-c6',
+      label: 'C6: the next 2 Normal Attacks after each of his 6 Skill hits deal +30% DMG',
+      c: 6,
+      sw: 'After the Skill',
+      hits: [{ categories: ['normal'], dmgBonus: 30, bonusHits: 12 }],
+    }),
   ],
   Razor: [
     kit({
@@ -1042,6 +1057,13 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       stats: ({ level }) => ({ anemoDmg: S.faruzanAnemo[level('burst')] }),
       debuffs: { resShred: { Anemo: 30 } },
     }),
+    {
+      id: 'faruzan-a4-own',
+      label: 'Lost Wisdom of the Seven Caverns: her own Anemo hits add 32% of her base ATK',
+      toggle: { kind: 'switch', label: 'Prayerful Wind\'s Benefit' },
+      hitFlats: ({ character }) => ascensionOf(character) >= 4 ? [{ flat: 0.32 * baseAtkOf(character), triggers: Infinity, elements: ['Anemo'] }] : [],
+      confidence: 'sourced',
+    },
     kit({
       id: 'faruzan-c6-own',
       label: 'C6: Anemo CRIT DMG +40%',
@@ -1079,6 +1101,13 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     kit({ id: 'venti-c6-crit', label: 'C6 (Hexerei): CRIT DMG +100% against enemies in his Burst', c: 6, sw: 'In his Burst', stats: { critDmg: 100 } }),
   ],
   KaedeharaKazuha: [
+    kit({
+      id: 'kazuha-a4-own',
+      label: 'Poetics of Fuubutsu: +0.04% DMG of the element he absorbs per point of his Elemental Mastery',
+      a: 4,
+      sw: 'After a Swirl',
+      final: (s, { party }) => absorbedDmg(party, 0.04 * s('elementalMastery')),
+    }),
     kit({ id: 'kazuha-c2-own', label: 'C2: Elemental Mastery +200 in his Burst field', c: 2, sw: 'In his Burst field', stats: { elementalMastery: 200 } }),
     kit({
       id: 'kazuha-plunge',
@@ -1098,10 +1127,17 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
   Sucrose: [
     kit({
       id: 'sucrose-hexerei-own',
-      label: 'Hexerei: with 2 Hexerei in the party, her own DMG +5.71% after her Skill, +7.14% after her Burst',
+      label: 'Hexerei: with 2 Hexerei in the party, her own DMG +5.71% after her Skill, and +7.14% more after her Burst',
       hex: true,
-      st: ['1 after her Skill, 2 after her Burst', 2],
-      stats: ({ n }) => ({ allDmg: n >= 2 ? 7.1429 : 5.7143 }),
+      st: ['1 after her Skill, 2 after her Burst too', 2],
+      stats: ({ n }) => ({ allDmg: n >= 2 ? 5.7143 + 7.1429 : 5.7143 }),
+    }),
+    kit({
+      id: 'sucrose-c6-own',
+      label: 'C6: +20% DMG of the element her Burst absorbs',
+      c: 6,
+      sw: 'After her Burst',
+      stats: ({ party }) => absorbedDmg(party, 20),
     }),
   ],
   Beidou: [
@@ -1166,6 +1202,13 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'During the Skill',
       hits: ({ level }) => [{ categories: ['normal'], infuse: true, scale: S.yoimiyaNormal[level('skill')] / 100 }],
     }),
+    kit({
+      id: 'yoimiya-c6',
+      label: 'C6: Normal Attacks have a 50% chance to fire another Blazing Arrow at 60% DMG, 30% more on average',
+      c: 6,
+      sw: 'During the Skill',
+      hits: ({ level }) => [{ categories: ['normal'], scale: 0.3 * (1 + S.yoimiyaNormal[level('skill')] / 100) }],
+    }),
     kit({ id: 'yoimiya-c1', label: 'C1: ATK +20% after an enemy with Aurous Blaze is defeated', c: 1, off: 'Defeated an enemy', stats: { atkPct: 20 } }),
     kit({ id: 'yoimiya-c2', label: 'C2: Pyro DMG +25% after a Pyro CRIT hit', c: 2, sw: 'After a CRIT hit', stats: { pyroDmg: 25 } }),
   ],
@@ -1221,18 +1264,21 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
   ],
   Mona: [
-    kit({
-      id: 'mona-a4',
-      label: 'Waterborne Destiny: Hydro DMG Bonus of 20% of her Energy Recharge',
-      a: 4,
-      final: (s) => ({ hydroDmg: 0.2 * s('energyRecharge') }),
-    }),
+    // Waterborne Destiny shows on the character screen: data/screenPassives.ts
     kit({
       id: 'mona-c6',
-      label: 'C6: Charged Attack DMG +60% per second in her Illusory Torrent (up to 3)',
+      // About two a rotation: each takes 3s to fill, in Illusory Torrent or beside an enemy with Omen (our estimate)
+      label: 'C6: her next Charged Attack deals +60% DMG per second in Illusory Torrent or near an Omen (up to 3s), 2 a rotation',
       c: 6,
       st: ['Seconds', 3],
-      stats: { chargedDmg: 60 },
+      hits: ({ n }) => [{ categories: ['charged'], dmgBonus: 60 * n, bonusHits: 2 }],
+    }),
+    kit({
+      id: 'mona-c6-omen',
+      label: 'C6: Charged Attacks deal x2 against enemies with Omen',
+      c: 6,
+      sw: 'Enemy has Omen',
+      hits: [{ categories: ['charged'], scale: 1 }],
     }),
   ],
   RaidenShogun: [
@@ -1242,12 +1288,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       sw: 'Has the Eye',
       stats: ({ level }) => ({ burstDmg: S.raidenEye[level('skill')] * BURST_ENERGY_COST.RaidenShogun }),
     }),
-    kit({
-      id: 'raiden-a4',
-      label: 'Enlightened One: Electro DMG +0.4% per 1% Energy Recharge above 100%',
-      a: 4,
-      final: (s) => ({ electroDmg: 0.4 * Math.max(0, s('energyRecharge') - 100) }),
-    }),
+    // Enlightened One shows on the character screen: data/screenPassives.ts
     kit({ id: 'raiden-c2', label: 'C2: the Burst ignores 60% of DEF', c: 2, hits: [{ categories: ['burst'], defIgnore: 60 }] }),
   ],
   Gorou: [
@@ -1290,8 +1331,8 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
   Shenhe: [
     kit({
       id: 'shenhe-quill-own',
-      label: 'Icy Quill: her own Cryo hits add a share of her ATK, for up to 7 hits',
-      st: ['Quill hits', 7],
+      label: 'Icy Quill: her own Cryo hits add a share of her ATK, for 5 hits after a press or 7 after a hold',
+      st: ['Quill hits (5 press, 7 hold)', 7, 5],
       hits: ({ n, level }) => [{ categories: ALL_KINDS, elementalOnly: true, addTerms: { atk: S.shenheQuill[level('skill')] }, addHits: n }],
     }),
     kit({
@@ -1439,7 +1480,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       c: 2,
       st: ['Draconic Glories', 3],
       start: draconicGlories,
-      hits: ({ n }) => [{ labels: ['Charged Attack: Equitable Judgment'], critDmg: 14 * n }],
+      hits: ({ n }) => [{ labels: ['Charged Attack: Equitable Judgment', 'C6: extra current DMG'], critDmg: 14 * n }],
     }),
   ],
   Furina: [
@@ -1477,7 +1518,10 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       label: 'Vanguard\'s Coordinated Tactics: the enemy\'s Pyro and Electro RES -40% after Overloaded (Pyro + Electro party)',
       a: 1,
       sw: 'After Overloaded',
-      debuffs: { resShred: { Pyro: 40, Electro: 40 } },
+      debuffs: ({ party: { elements } }) =>
+        elements.every((element) => element === 'Pyro' || element === 'Electro') && elements.includes('Pyro') && elements.includes('Electro')
+          ? { resShred: { Pyro: 40, Electro: 40 } }
+          : {},
     }),
     kit({
       id: 'chevreuse-a4-own',
@@ -1510,8 +1554,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'kinich-c2-first',
       label: 'C2: the first Scalespiker Cannon in Nightsoul\'s Blessing deals +100% DMG',
       c: 2,
-      off: 'Counting only first Cannons',
-      hits: [{ labels: ['Scalespiker Cannon DMG'], dmgBonus: 100 }],
+      hits: ['Scalespiker Cannon DMG', 'C6: Scalespiker Cannon bounce DMG'].map((label) => ({ labels: [label], dmgBonus: 100, bonusHits: 1 })),
     }),
   ],
   Xilonen: [
@@ -1720,11 +1763,11 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
   Linnea: [
     kit({
       id: 'linnea-c1-own',
-      label: 'C1: her own Lunar-Crystallize hits add 75% of DEF (x1.5 at C6), and Million Ton Crush 150% of DEF per stack (5; C6: 10 at x0.75)',
+      label: 'C1: her own Lunar-Crystallize hits add 75% of DEF (x1.5 at C6), Million Ton Crush 150% per stack instead (5; C6: 10 at x0.75)',
       c: 1,
       sw: 'C1 stacks',
       specialFlat: ({ con }) => ({ lunarcrystallize: { stat: 'def', perAtk: con >= 6 ? 112.5 : 75, hits: Infinity } }),
-      hits: ({ con }) => [{ labels: ['Lumi Million Ton Crush DMG'], special: { flat: { def: con >= 6 ? 1125 : 750 } } }],
+      hits: ({ con }) => [{ labels: ['Lumi Million Ton Crush DMG'], special: { flat: { def: con >= 6 ? 1125 - 112.5 : 750 - 75 } } }],
     }),
     kit({
       id: 'linnea-c2-crush',
@@ -1770,8 +1813,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
       id: 'zibai-c1',
       label: 'C1: the first Spirit Steed\'s Stride in a Lunar Phase Shift deals +220% Lunar-Crystallize DMG',
       c: 1,
-      off: 'Counting only first Strides',
-      hits: [{ labels: ['Spirit Steed\'s Stride 2-Hit DMG'], special: { bonus: 220 } }],
+      hits: [{ labels: ['Spirit Steed\'s Stride 2-Hit DMG'], special: { bonus: 220 }, bonusHits: 1 }],
     }),
     kit({
       id: 'zibai-c2-stride',
@@ -1789,7 +1831,7 @@ export const MORE_KITS: Record<string, CombatEffect[]> = {
     }),
   ],
   Sandrone: [
-    kit({ id: 'sandrone-a1-prism', label: 'A1: Prism Shots deal x4 while Decoding', a: 1, sw: 'Decoding', hits: [{ labels: PRISM, scale: 3 }] }),
+    kit({ id: 'sandrone-a1-prism', label: 'A1: the second Prism Shot deals x4 while Decoding', a: 1, sw: 'Decoding', hits: [{ labels: PRISM, scale: 3 }] }),
     kit({
       id: 'sandrone-a1-ray',
       label: 'A1: Convective Inhibition Ray deals +10% per stack',

@@ -152,7 +152,7 @@ const HYDRO: Record<string, Entry> = {
     burst: { 'Sword Rain DMG': constellation >= 6 ? 55 : constellation >= 2 ? 45 : 38 },
   }),
   Mona: { skill: { 'DoT': 4, 'Explosion DMG': 1 }, burst: { 'Illusory Bubble Explosion DMG': 1 } },
-  // Five N3C in Foul Legacy, then the Burst up close; Riptide Blast is that Burst's
+  // Five N3C in Foul Legacy with a Riptide Slash each (one every 1.5s), then the Burst up close; Riptide Blast is that Burst's
   Tartaglia: {
     skill: {
       'Stance Change DMG': 1,
@@ -161,6 +161,7 @@ const HYDRO: Record<string, Entry> = {
       '3-Hit DMG': 5,
       'Charged Attack DMG (1)': 5,
       'Charged Attack DMG (2)': 5,
+      'Riptide Slash DMG': 5,
     },
     burst: { 'Skill DMG: Melee': 1, 'Riptide Blast DMG': 1 },
   },
@@ -274,7 +275,10 @@ const ELECTRO: Record<string, Entry> = {
     burst: { '1-Hit DMG': 5, '2-Hit DMG': 5, '3-Hit DMG': 5, '4-Hit DMG (1)': 2, '4-Hit DMG (2)': 2, '5-Hit DMG': 2 },
   },
   // Dusk Bolts (his Normal Attacks) for the Burst's 8s, and Shadowpiercing Shots with the Skill's Energy
-  Sethos: { normals: [4, 3], auto: { 'Shadowpiercing Shot DMG': 3 }, skill: { 'Skill DMG': 2 } },
+  Sethos: {
+    auto: { 'Dusk Bolt 1-Hit DMG': 4, 'Dusk Bolt 2-Hit DMG (1)': 4, 'Dusk Bolt 2-Hit DMG (2)': 4, 'Dusk Bolt 3-Hit DMG': 4, 'Shadowpiercing Shot DMG': 3 },
+    skill: { 'Skill DMG': 2 },
+  },
   // Night Vigil: three Swift Hunts, then Impale the Night, five times over
   Clorinde: {
     skill: { 'Swift Hunt DMG (2)': 15, 'Impale the Night DMG (3) ×3': 5, 'Surging Blade DMG': 1 },
@@ -598,7 +602,7 @@ const GEO: Record<string, Entry> = {
   // Lunar Phase Shift's 15s: three strings and four Spirit Steed's Strides
   Zibai: {
     skill: {
-      ...Object.fromEntries([1, 2, 3, 4].map((n) => [`Lunar Phase Shift ${n}-Hit DMG`, 3])),
+      ...Object.fromEntries(['1-Hit DMG', '2-Hit DMG', '3-Hit DMG (1)', '3-Hit DMG (2)', '4-Hit DMG'].map((hit) => [`Lunar Phase Shift ${hit}`, 3])),
       'Lunar Phase Shift 4-Hit Additional DMG': 3,
       'Spirit Steed\'s Stride 1-Hit DMG': 4,
       'Spirit Steed\'s Stride 2-Hit DMG': 4,

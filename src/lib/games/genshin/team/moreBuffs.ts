@@ -786,7 +786,6 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
     buff({
       id: 'ganyu-c4',
       label: 'C4: DMG +5% against enemies in her Burst field, +5% every 3s (up to 25%)',
-      target: 'active',
       stat: 'allDmg',
       v: 5,
       c: 4,
@@ -884,9 +883,9 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
     }),
     buff({
       id: 'mona-c1-reactions',
-      label: 'C1: Electro-Charged, Vaporize and Swirl DMG +15% against Omen-affected enemies',
+      label: 'C1: Electro-Charged, Vaporize and Hydro Swirl DMG +15% against Omen-affected enemies',
       stat: 'reactionBonus',
-      reactionKeys: ['electrocharged', 'vaporize', 'swirl'],
+      reactionKeys: ['electrocharged', 'vaporize', 'hydroswirl'],
       v: 15,
       c: 1,
       sw: 'Enemy has Omen',
@@ -1299,11 +1298,11 @@ export const MORE_BUFFS: Record<string, TeamBuff[]> = {
     buff({
       id: 'flins-c6-team',
       label: 'C6: Lunar-Charged DMG elevated by 10% (Moonsign: Ascendant Gleam)',
-      target: 'others',
       stat: 'specialElevation:lunarcharged',
       v: 10,
       c: 6,
       gleam: true,
+      own: true,
     }),
   ],
   Aino: [

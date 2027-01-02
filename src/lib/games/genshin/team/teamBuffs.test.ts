@@ -275,11 +275,11 @@ describe('team buffs', () => {
     const dusk = forNavia.applied.find((a) => a.buff.id === 'illuga-a4-lunarcrystallize')!
     expect(dusk.value).toBeGreaterThan(0)
   })
-  it('turns Shenhe\'s Icy Quill into flat DMG for 7 Cryo hits, Lauma\'s Pale Hymn into 36 Lunar-Bloom hits, and needs Vodyanitsa above 40,000 HP', () => {
+  it('turns Shenhe\'s Icy Quill into flat DMG for a press\'s 5 Cryo hits, Lauma\'s Pale Hymn into 36 Lunar-Bloom hits, and needs Vodyanitsa above 40,000 HP', () => {
     const shenhe = character('Shenhe', { element: 'Cryo' })
     const ganyu = character('Ganyu', { element: 'Cryo' })
     const quill = teamBuffsFor(ganyu, setup(['Shenhe']), { characters: [ganyu, shenhe], artifacts: [] })
-    expect(quill.hitFlats).toEqual([{ flat: expect.any(Number), triggers: 7, elements: ['Cryo'] }])
+    expect(quill.hitFlats).toEqual([{ flat: expect.any(Number), triggers: 5, elements: ['Cryo'] }])
     expect(quill.hitFlats[0].flat).toBeGreaterThan(0)
 
     const lauma = character('Lauma', { element: 'Dendro' })

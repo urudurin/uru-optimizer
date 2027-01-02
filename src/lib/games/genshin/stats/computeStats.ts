@@ -5,7 +5,6 @@ import {
   type ResolvedCombat,
   setCountsOf,
 } from 'lib/games/genshin/damage/combatEffects'
-import stats from 'lib/games/genshin/data/generated/stats.json'
 import {
   CHARACTER_SCREEN_PASSIVES,
   type ScreenStats,
@@ -13,6 +12,12 @@ import {
 } from 'lib/games/genshin/data/screenPassives'
 import { SET_2PC_BONUSES } from 'lib/games/genshin/data/setBonuses'
 import { inferAscension } from 'lib/games/genshin/stats/ascension'
+import {
+  atLevel,
+  characterData,
+  weaponAtk,
+  weaponData,
+} from 'lib/games/genshin/stats/baseStats'
 import type {
   Artifact,
   GenshinCharacter,
@@ -28,26 +33,6 @@ import type {
 // Conditional effects (4-pieces, most weapon passives) don't show.
 // Base stats and curves come from genshin-optimizer (data/generated/stats.json, see its provenance block).
 
-type CurveStat = { base: number, curve: string }
-type CharacterStats = {
-  rarity: number,
-  hp: CurveStat,
-  atk: CurveStat,
-  def: CurveStat,
-  ascension: Partial<Record<GenshinStatKey, number[]>>,
-  base: Partial<Record<GenshinStatKey, number>>,
-}
-type WeaponStats = {
-  rarity: number,
-  atk: CurveStat,
-  sub?: CurveStat & { stat: GenshinStatKey },
-  ascensionAtk: number[],
-  refinement: Partial<Record<GenshinStatKey, number[]>>,
-}
-type StatsFile = { curves: Record<string, number[]>, characters: Record<string, CharacterStats>, weapons: Record<string, WeaponStats> }
-
-const DATA = stats as unknown as StatsFile
-
 export type ComputedStats = {
   stats: Partial<Record<GenshinStatKey, number>>,
   // What couldn't be counted, e.g. a character or weapon missing from the data
@@ -55,16 +40,6 @@ export type ComputedStats = {
 }
 
 export { inferAscension }
-
-function atLevel(stat: CurveStat, level: number): number {
-  const curve = DATA.curves[stat.curve]
-  return stat.base * (curve?.[level] ?? 1)
-}
-
-// genshin-optimizer keys the Traveler once for all elements
-function characterData(id: string): CharacterStats | undefined {
-  return DATA.characters[id.startsWith('Traveler') ? 'Traveler' : id]
-}
 
 export function hasStatData(character: GenshinCharacter): boolean {
   return characterData(character.id) !== undefined
@@ -75,17 +50,16 @@ function addTo(bonus: Partial<Record<GenshinStatKey, number>>, stat: GenshinStat
 }
 
 function weaponBase(weapon: GenshinWeapon, bonus: Partial<Record<GenshinStatKey, number>>, missing: string[]): number {
-  const data = DATA.weapons[weapon.id]
+  const data = weaponData(weapon.id)
   if (!data) {
     missing.push(`${weapon.name} (weapon) isn't in the stat data`)
     return 0
   }
-  const ascension = weapon.ascension ?? inferAscension(weapon.level)
   if (data.sub) addTo(bonus, data.sub.stat, atLevel(data.sub, weapon.level))
   for (const [stat, values] of Object.entries(data.refinement) as [GenshinStatKey, number[]][]) {
     addTo(bonus, stat, values[weapon.refinement] ?? 0)
   }
-  return atLevel(data.atk, weapon.level) + (data.ascensionAtk[ascension] ?? 0)
+  return weaponAtk(weapon)
 }
 
 // Buffs from teammates (team/teamBuffs.ts): premod ones are added with the other bonuses, total ones to the final stat

@@ -102,11 +102,15 @@ function parseEncoding(encoding) {
   while ((match = pattern.exec(encoding))) {
     // Anything between two terms other than a separator ("1 Character ", "Per Stack") means it isn't a plain damage line
     if (encoding.slice(end, match.index).trim() !== '') return undefined
-    terms.push({ index: Number(match[1]), stat: SCALING[match[2] ?? 'ATK'], times: match[3] ? Number(match[3]) : 1, separator: match[4] ?? '' })
+    terms.push({ index: Number(match[1]), named: match[2], times: match[3] ? Number(match[3]) : 1, separator: match[4] ?? '' })
     end = pattern.lastIndex
   }
   if (terms.length === 0 || encoding.slice(end).trim() !== '') return undefined
-  return terms
+  // A stat written once at the end is every number's: "a%+b% DEF" is two hits of DEF (Zibai), "a%/b% Max HP" two lines of Max HP
+  // (Kuki Shinobu, Nilou). A line that mixes stats names each of them
+  const last = terms[terms.length - 1].named
+  const shared = terms.slice(0, -1).every((term) => !term.named) ? last : undefined
+  return terms.map(({ named, ...term }) => ({ ...term, stat: SCALING[named ?? shared ?? 'ATK'] }))
 }
 
 // The game's physical hits for weapons other than catalysts: plain normal, charged and plunging attacks

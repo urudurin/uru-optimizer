@@ -370,7 +370,7 @@ export type FromStat = { stat: GenshinStatKey, per: number, over?: number, cap?:
 
 // A buff to some hits only, as data (it goes to the search's worker)
 export type HitBuff = {
-  // The hits it reaches: by label, by kind, or both (a hit matches either), minus excluded labels
+  // The hits it reaches: by label (or key, when two lines share a label), by kind, or both (a hit matches either), minus excluded labels
   labels?: string[],
   categories?: TalentHit['category'][],
   excludeLabels?: string[],
@@ -386,6 +386,8 @@ export type HitBuff = {
   addFromStat?: FromStat & { by?: GenshinStatKey },
   // DMG Bonus, CRIT Rate, CRIT DMG and DEF ignore for these hits, in percent
   dmgBonus?: number,
+  // At most this many hits of the rotation get dmgBonus and special.bonus (Skirk's Void Rifts, 10 hits)
+  bonusHits?: number,
   critRate?: number,
   critDmg?: number,
   defIgnore?: number,
@@ -432,7 +434,7 @@ function buffReaches(buff: HitBuff, hit: TalentHit): boolean {
   if (buff.talent && buff.talent !== hit.talent) return false
   if ((buff.elementalOnly && physical) || (buff.physicalOnly && !physical)) return false
   if (buff.physicalOnly && !buff.labels && !buff.categories) return true
-  return !!buff.labels?.includes(hit.label) || !!buff.categories?.includes(hit.category)
+  return !!buff.labels?.includes(hit.label) || !!buff.labels?.includes(hit.key) || !!buff.categories?.includes(hit.category)
 }
 
 // An infusion makes a plain attack elemental, from the rotation's switch or a buff
@@ -475,15 +477,19 @@ function hitKeys(hits: { talent: string, label: string }[]): string[] {
   })
 }
 
+// Lines that were one and are two now (Zibai's "a%+b% DEF" attacks): a saved count goes to both
+const SPLIT_LINES: Record<string, string[]> = { Zibai: ['skill:Lunar Phase Shift 3-Hit DMG', 'skill:Lunar Phase Shift Charged Attack DMG'] }
+
 // Saved rotation counts with old position keys ("talent:12") turned into name keys; other keys stay as they are
 export function migrateRotationCounts(id: string, counts: Record<string, number>): Record<string, number> {
   const hits = characterData(id)?.hits ?? []
   const keys = hitKeys(hits)
   return Object.fromEntries(
-    Object.entries(counts).map(([key, count]) => {
+    Object.entries(counts).flatMap(([key, count]) => {
+      if (SPLIT_LINES[id]?.includes(key)) return [[`${key} (1)`, count], [`${key} (2)`, count]]
       const old = /^(\w+):(\d+)$/.exec(key)
       const index = old ? Number(old[2]) : -1
-      return [old && hits[index]?.talent === old[1] ? keys[index] : key, count]
+      return [[old && hits[index]?.talent === old[1] ? keys[index] : key, count]]
     }),
   )
 }
@@ -1447,6 +1453,15 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     )
     return hits > 0 ? Math.min(1, buff.addHits / hits) : 0
   })
+  // The same for DMG Bonuses with a hit limit
+  const bonusShares = hitBuffs.map((buff) => {
+    if (buff.bonusHits === undefined) return 1
+    const hits = characterHits(setup.characterId).reduce((sum, hit) => {
+      const dealt = isInfused(hitBuffs, hit, rotation.infusion) ? { ...hit, physical: false } : hit
+      return sum + (!!hit.special === !!buff.special && buffReaches(buff, dealt) ? Math.max(0, allCounts[hit.key] ?? 0) * hit.times : 0)
+    }, 0)
+    return hits > 0 ? Math.min(1, buff.bonusHits / hits) : 0
+  })
   // Direct Lunar and Stellar damage, by kind and the hit buffs made for such lines ("stellarconduct|0")
   const special = new Map<string, Map<ScalingStat, number>>()
   // Direct Lunar and Stellar hits per group, for flat damage added to each
@@ -1491,7 +1506,8 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   }
   const groupOf = ([key, terms]: [string, Map<ScalingStat, number>]): ElementTerms => {
     const [hitElement, typeStat, reachingText] = key.split('|') as [DamageElement, GenshinStatKey | '', string]
-    const reaching = reachingText ? reachingText.split(',').map((i) => hitBuffs[Number(i)]) : []
+    const places = reachingText ? reachingText.split(',').map(Number) : []
+    const reaching = places.map((i) => hitBuffs[i])
     const shred = (debuffs.resShred[hitElement] ?? 0) + (debuffs.resShred.all ?? 0)
     const reacts = hitElement !== 'Physical'
     const amplifies = reacts && (rotation.reaction === 'vaporize' || rotation.reaction === 'melt') ? AMPLIFYING[rotation.reaction][hitElement] ?? 0 : 0
@@ -1508,13 +1524,13 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
       reactionBonus: rotation.reaction === 'none' ? 0 : reactionBonus(rotation.reaction),
       catalyze: catalyzeMultiplier * reactionLevelMultiplier(setup.characterLevel),
       hits: hitCounts.get(key) ?? 0,
-      dmgBonus: reaching.reduce((sum, buff) => sum + (buff.dmgBonus ?? 0), 0) + (hitElement === element ? fieldDmg : 0),
+      dmgBonus: places.reduce((sum, i) => sum + (hitBuffs[i].dmgBonus ?? 0) * bonusShares[i], 0) + (hitElement === element ? fieldDmg : 0),
       critRate: reaching.reduce((sum, buff) => sum + (buff.critRate ?? 0), 0),
       critDmg: reaching.reduce((sum, buff) => sum + (buff.critDmg ?? 0), 0),
       defIgnore: reaching.reduce((sum, buff) => sum + (buff.defIgnore ?? 0), 0),
       fromEm: reaching.flatMap((buff) => (buff.fromEm ? [buff.fromEm] : [])),
       scaleFromStat: reaching.flatMap((buff) => (buff.scaleFromStat ? [buff.scaleFromStat] : [])),
-      added: (reachingText ? reachingText.split(',').map(Number) : []).flatMap((i) => {
+      added: places.flatMap((i) => {
         const source = hitBuffs[i].addFromStat
         return source ? [{ source, hits: (hitCounts.get(key) ?? 0) * addShares[i] }] : []
       }),
@@ -1571,7 +1587,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     transformative.push({
       base,
       flatEm: flat ? (flat.perEm / 100) * Math.min(count, flat.hits) * res : 0,
-      bonus: reactionBonus(bonusKey),
+      bonus: reactionBonus(bonusKey) + (line.reaction === 'swirl' && line.variant === 'Hydro' ? reactionBonus('hydroswirl') : 0),
       perEm: (setup.reactionBonusPerEm?.[bonusKey] ?? 0) / 100,
       special: !!TRANSFORMATIVE[line.reaction].special,
       kind,
@@ -1585,7 +1601,8 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
   }
   const specialGroups = [...special].map(([key, terms]) => {
     const [kind, reachingText] = key.split('|') as [SpecialKind, string]
-    const reaching = reachingText ? reachingText.split(',').map((i) => hitBuffs[Number(i)]) : []
+    const places = reachingText ? reachingText.split(',').map(Number) : []
+    const reaching = places.map((i) => hitBuffs[i])
     const resist = SPECIAL[kind].resist ?? element ?? 'Physical'
     const shred = (debuffs.resShred[resist] ?? 0) + (debuffs.resShred.all ?? 0)
     // Stellar-Conduct damage grows with the Polestar Field's recorded hits
@@ -1594,7 +1611,7 @@ export function prepareDamage(setup: DamageSetup): PreparedDamage {
     const scale = SPECIAL[kind].factor * field * res
     return {
       terms: [...terms].map(([stat, value]): [ScalingStat, number] => [stat, value * scale]),
-      bonus: reactionBonus(kind) + reaching.reduce((sum, buff) => sum + (buff.special?.bonus ?? 0), 0) / 100,
+      bonus: reactionBonus(kind) + places.reduce((sum, i) => sum + (hitBuffs[i].special?.bonus ?? 0) * bonusShares[i], 0) / 100,
       critFromAtk: reaching.flatMap((buff) => (buff.special?.critFromAtk ? [buff.special.critFromAtk] : [])),
       critDmg: reaching.reduce((sum, buff) => sum + (buff.special?.critDmg ?? 0), 0),
       flat: reaching.flatMap((buff) =>

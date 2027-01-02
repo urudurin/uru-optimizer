@@ -817,6 +817,13 @@ const HYDRO_GEO: BuffToggle = {
   startWith: (party) => Math.min(3, countOf(party, ['Hydro', 'Geo'])),
 }
 
+const RESCUE: BuffToggle = {
+  kind: 'stacks',
+  label: 'Rescue Essentials',
+  max: (giver) => (giver.constellation >= 2 ? 200 : 150),
+  step: 10,
+  startWith: (party, giver) => rescueEssentials(party, giver.constellation >= 2 ? 200 : 150),
+}
 const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
   Columbina: [{
     id: 'columbina-burst-lunar',
@@ -1040,24 +1047,24 @@ const LUNAR_KIT_BUFFS: Record<string, TeamBuff[]> = {
   Ifa: [
     {
       id: 'ifa-a1-lunarcharged',
-      label: 'A1: Lunar-Charged DMG +0.2% per Rescue Essential (up to 150)',
+      label: 'A1: Lunar-Charged DMG +0.2% per Rescue Essential (up to 150, 200 at C2)',
       target: 'team',
       stage: 'premod',
       stat: 'special:lunarcharged',
       value: ({ giver, setting }) => (ascensionOf(giver) >= 1 && typeof setting === 'number' ? 0.2 * setting : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10, startWith: (party) => rescueEssentials(party, 150) },
+      toggle: RESCUE,
       confidence: 'sourced',
     },
     {
       id: 'ifa-a1-stellarswirl',
-      label: 'A1: Stellar Swirl DMG +0.24% per Rescue Essential (up to 150)',
+      label: 'A1: Stellar Swirl DMG +0.24% per Rescue Essential (up to 150, 200 at C2)',
       target: 'team',
       stage: 'premod',
       stat: 'special:stellarswirl',
       value: ({ giver, setting }) => (ascensionOf(giver) >= 1 && typeof setting === 'number' ? 0.24 * setting : 0),
       blockedBy: needsAscension(1),
-      toggle: { kind: 'stacks', label: 'Rescue Essentials', max: () => 150, step: 10, startWith: (party) => rescueEssentials(party, 150) },
+      toggle: RESCUE,
       confidence: 'sourced',
     },
   ],
@@ -1130,13 +1137,15 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
   Sucrose: [
     {
       id: 'sucrose-hexerei',
-      label: 'Hexerei: with 2 Hexerei in the party, Normal, Charged, Plunging, Skill and Burst DMG +5.71% after her Skill, +7.14% after her Burst',
+      label:
+        'Hexerei: with 2 Hexerei in the party, Normal, Charged, Plunging, Skill and Burst DMG +5.71% after her Skill, and +7.14% more for Hexerei members after her Burst',
       target: 'team',
       stage: 'premod',
       stat: 'allDmg',
-      value: ({ setting, hexerei }) => (hexerei < 2 ? 0 : setting === 2 ? 7.1429 : setting === 1 ? 5.7143 : 0),
+      value: ({ setting, hexerei, receiver }) =>
+        hexerei < 2 || typeof setting !== 'number' || setting < 1 ? 0 : 5.7143 + (setting >= 2 && HEXEREI.has(receiver.id) ? 7.1429 : 0),
       blockedBy: ({ hexerei }) => (hexerei < 2 ? 'Needs 2 Hexerei characters in the party' : undefined),
-      toggle: { kind: 'stacks', label: '1 after her Skill, 2 after her Burst', max: () => 2, step: 1 },
+      toggle: { kind: 'stacks', label: '1 after her Skill, 2 after her Burst too', max: () => 2, step: 1 },
       confidence: 'sourced',
     },
     {
@@ -1491,7 +1500,7 @@ export const CHARACTER_BUFFS: Record<string, TeamBuff[]> = {
       stat: 'hitFlat',
       flatElements: ['Cryo'],
       value: ({ giver, giverStats }) => (giverStats.atk ?? 0) * SHENHE_QUILL_ATK[skillLevel(giver, 3) - 1] / 100,
-      toggle: { kind: 'stacks', label: 'Quill hits (5 press, 7 hold)', max: () => 7, step: 1 },
+      toggle: { kind: 'stacks', label: 'Quill hits (5 press, 7 hold)', max: () => 7, step: 1, start: () => 5 },
       confidence: 'confirmed',
     },
     {

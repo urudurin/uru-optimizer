@@ -96,7 +96,7 @@ describe('every kit', () => {
   it('only names lines that exist, and gives finite numbers', () => {
     const problems: string[] = []
     for (const id of IDS) {
-      const labels = new Set(characterHits(id).map((hit) => hit.label))
+      const labels = new Set(characterHits(id).flatMap((hit) => [hit.label, hit.key]))
       for (const { constellation, reactions } of contexts) {
         const open = character(id, 'Pyro', constellation)
         for (const effect of kitEffectsOf(id)) {

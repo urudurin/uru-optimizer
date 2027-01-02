@@ -46,26 +46,50 @@ const windsunder = (share: number) => {
   return S.ventiWindsunder.map((percent, level) => arrows.reduce((sum, values) => sum + values[level], 0) / arrows.length * percent / 100 * share)
 }
 
+// The Traveler's special Charged Attack (once every 15s), once resonated with every element: both hits add percent of ATK. The
+// two hits' multipliers come with them, so the plain Charged Attack isn't counted too
+const travelerCharged = (id: string, name: string, atk: number, kind = '') =>
+  [1, 2].map((n) => {
+    const source = DATA[id]?.hits.find((hit) => hit.talent === 'auto' && hit.label === `Charged Attack DMG (${n})`)?.terms[0][1] ?? []
+    return line(`${name} ${kind}DMG (${n})`, 'auto', 'charged', { atk: source.map((value) => value + atk) })
+  })
+
 export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
   TravelerAnemo: [
+    ...travelerCharged('TravelerAnemo', 'Whirlwind', 60),
     line('A1: Slitting Wind DMG', 'auto', 'other', { atk: 60 }),
     line('Upgraded Charged Attack extra DMG', 'auto', 'charged', { atk: 50 }),
   ],
   TravelerGeo: [
+    ...travelerCharged('TravelerGeo', 'Rockfell', 120),
     line('Shockwave DMG ×4', 'burst', 'burst', { atk: S.travelerGeoShockwave }),
     line('A4: Frenzied Rockslide DMG', 'auto', 'other', { atk: 60 }),
     copy('TravelerGeo', ['skill', 'Skill DMG'], 1, 'C2: meteorite explosion DMG', 'skill', 2),
   ],
   TravelerElectro: [
+    ...travelerCharged('TravelerElectro', 'Detonate', 100),
     copy('TravelerElectro', ['burst', 'Falling Thunder DMG'], 2, 'C6: third Falling Thunder DMG', 'burst', 6),
     line('Upgraded Charged Attack extra DMG', 'auto', 'charged', { atk: 200 }),
   ],
-  TravelerDendro: [line('Upgraded Charged Attack extra DMG', 'auto', 'charged', { atk: 120 })],
+  TravelerDendro: [
+    ...travelerCharged('TravelerDendro', 'Verdessence', 80),
+    line('Upgraded Charged Attack extra DMG', 'auto', 'charged', { atk: 120 }),
+  ],
+  TravelerHydro: travelerCharged('TravelerHydro', 'Tidebound', 150),
+  TravelerCryo: [
+    ...travelerCharged('TravelerCryo', 'Freezing Ice', 140),
+    ...travelerCharged('TravelerCryo', 'Freezing Ice', 140, 'Stellar-Conduct '),
+    ...travelerCharged('TravelerCryo', 'Freezing Ice', 140, 'Stellar Swirl '),
+  ],
   TravelerPyro: [
+    ...travelerCharged('TravelerPyro', 'Inferno', 200),
     line('Blazing Threshold DMG', 'skill', 'skill', { atk: S.travelerPyroBlazing }),
     line('Scorching Threshold Instant DMG', 'skill', 'skill', { atk: S.travelerPyroScorchingInstant }),
     line('Scorching Threshold DMG', 'skill', 'skill', { atk: S.travelerPyroScorching }),
   ],
+  // The Burst's Normal Attacks, which count as Charged Attack DMG
+  Sethos: ['1-Hit DMG', '2-Hit DMG (1)', '2-Hit DMG (2)', '3-Hit DMG'].map((label) => copy('Sethos', ['auto', label], 1, `Dusk Bolt ${label}`, 'charged')),
+  Tartaglia: [line('Riptide Slash DMG', 'skill', 'skill', { atk: S.tartagliaRiptideSlash })],
   Amber: [copy('Amber', ['auto', 'Fully-Charged Aimed Shot'], 0.2, 'C1: second arrow DMG', 'charged', 1)],
   Klee: [
     copy('Klee', ['auto', 'Charged Attack DMG'], 1, 'Boom-Boom Strike DMG', 'charged'),
@@ -110,6 +134,8 @@ export const EXTRA_HIT_LINES: Record<string, ExtraHit[]> = {
   Kachina: [line('C6: Turbo Twirly shield DMG', 'skill', 'other', { def: 200 }, 6)],
   Chasca: [
     copy('Chasca', ['skill', 'Shadowhunt Shell DMG'], 1.5, 'A4: Burning Shadowhunt Shell DMG', 'charged'),
+    // With a Pyro, Hydro, Cryo or Electro member
+    copy('Chasca', ['skill', 'Shining Shadowhunt Shell DMG'], 1.5, 'A4: Burning Shining Shadowhunt Shell DMG', 'charged'),
     line('C2: Shining Shadowhunt Shell explosion DMG', 'skill', 'charged', { atk: 400 }, 2),
     line('C4: Radiant Soulseeker Shell explosion DMG', 'burst', 'charged', { atk: 400 }, 4),
   ],

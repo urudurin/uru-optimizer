@@ -1970,9 +1970,12 @@
       "plunging.high": ["auto:High Plunge DMG"],
       "skill.shift1Dmg": ["skill:Lunar Phase Shift 1-Hit DMG"],
       "skill.shift2Dmg": ["skill:Lunar Phase Shift 2-Hit DMG"],
-      "skill.shift3Dmg": ["skill:Lunar Phase Shift 3-Hit DMG"],
+      "skill.shift3Dmg": ["skill:Lunar Phase Shift 3-Hit DMG (1)", "skill:Lunar Phase Shift 3-Hit DMG (2)"],
       "skill.shift4Dmg": ["skill:Lunar Phase Shift 4-Hit DMG"],
-      "skill.shiftCaDmg": ["skill:Lunar Phase Shift Charged Attack DMG"],
+      "skill.shiftCaDmg": [
+        "skill:Lunar Phase Shift Charged Attack DMG (1)",
+        "skill:Lunar Phase Shift Charged Attack DMG (2)"
+      ],
       "skill.stride1Dmg": ["skill:Spirit Steed's Stride 1-Hit DMG"],
       "skill.stride2Dmg": ["skill:Spirit Steed's Stride 2-Hit DMG"],
       "skill.shift4GleamDmg": ["skill:Lunar Phase Shift 4-Hit Additional DMG"],
