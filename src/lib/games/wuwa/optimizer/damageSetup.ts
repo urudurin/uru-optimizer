@@ -34,7 +34,10 @@ import {
   prepareWuwaCharacter,
 } from 'lib/games/wuwa/stats/computeStats'
 import type { WuwaBuffSetting } from 'lib/games/wuwa/team/buffs'
-import { ownEchoShare } from 'lib/games/wuwa/team/echoBuffs'
+import {
+  ownEchoBuff,
+  ownEchoShare,
+} from 'lib/games/wuwa/team/echoBuffs'
 import {
   withWuwaExtraBuffs,
   wuwaExtraEnemy,
@@ -91,14 +94,16 @@ export function wuwaScoringDefaults(charId: string): WuwaDamageSettings {
   return scoringDefaults({ ...wuwaDamageDefaults(charId), standardTeam: true }, wuwaMetadata(charId).simulation)
 }
 
-// What the main echo gives its wearer: its main-slot stats, and their share of what it gives the team (team/echoBuffs.ts)
-function ownMainEcho(echoId: string | undefined, charId: string, { applied }: WuwaTeamResult) {
+// What the main echo gives its wearer: its main-slot stats, its buffs after the Echo Skill, and their share of what it gives the team (team/echoBuffs.ts)
+function ownMainEcho(echoId: string | undefined, charId: string, { applied }: WuwaTeamResult, setStarts: ReturnType<typeof setEffectStarts>) {
   const own = mainEchoBonus(echoId, charId)
   const stats = { ...own.stats }
   const given = applied.filter((entry) => entry.counted).map((entry) => entry.buff.id)
-  for (const [stat, value] of Object.entries(ownEchoShare(echoId, CHARACTER_INFO[charId]?.element ?? undefined, given))) {
-    stats[stat] = (stats[stat] ?? 0) + value
-  }
+  const buffs = [
+    ownEchoBuff(echoId, { charId, triggers: (setEffect) => setStarts[setEffect] !== false }),
+    ownEchoShare(echoId, CHARACTER_INFO[charId]?.element ?? undefined, given),
+  ]
+  for (const [stat, value] of buffs.flatMap((buff) => Object.entries(buff))) stats[stat] = (stats[stat] ?? 0) + value
   return { ...own, stats }
 }
 
@@ -119,7 +124,9 @@ export function wuwaDamageSetup(
   // What their own weapon does in combat, without what a teammate's gives already
   const weapon = resolveWuwaWeaponEffects(character, combatSettings, teammates, teamResult.applied)
   // The main echo's main-slot buff counts like the kit's
-  const mainEcho = ownMainEcho(mainEchoId, character.charId, teamResult)
+  // Which set effects they can set off, the same for the main echoes with such a condition
+  const setStarts = setEffectStarts(character.charId, teammates, modeInUse(character.charId, settings))
+  const mainEcho = ownMainEcho(mainEchoId, character.charId, teamResult, setStarts)
   // The team's bonus with the extra buffs, for every target; kit, weapon and main-echo buffs join it when ranking by damage
   const teamBonus = withWuwaExtraBuffs(teamResult.bonus, extraBuffs, CHARACTER_INFO[character.charId]?.element ?? undefined)
   const extraEnemy = wuwaExtraEnemy(extraBuffs)
@@ -135,7 +142,7 @@ export function wuwaDamageSetup(
     character.sequence,
     combatSettings,
     teamResult.sharedSets,
-    setEffectStarts(character.charId, teammates, modeInUse(character.charId, settings)),
+    setStarts,
   )
   const fullSetBonus = byDamage ? setEffects.bonusBySet : undefined
   const damageSetup = {
@@ -178,14 +185,14 @@ export function wuwaDamageSetup(
   }
   // The need without a typed target, for the Rotation card
   const energyDefault = defaultEnergyRegen(character.charId, rotation, teammates, shownSets)
-  return { energyDefault, teamResult, kit, weapon, mainEcho, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
+  return { energyDefault, teamResult, kit, weapon, mainEcho, setStarts, teamBonus, combatBonus, setEffects, fullSetBonus, damageSetup }
 }
 
 export type WuwaSetup = ReturnType<typeof wuwaDamageSetup>
 
 // The same setup (by damage) with another echo in the main slot
 function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<WuwaSetup, 'combatBonus' | 'damageSetup'> {
-  const next = ownMainEcho(echoId, charId, setup.teamResult)
+  const next = ownMainEcho(echoId, charId, setup.teamResult, setup.setStarts)
   const combatBonus = { ...setup.combatBonus }
   const swap = (stats: Partial<Record<string, number>>, sign: number) => {
     for (const [stat, value] of Object.entries(stats) as [keyof typeof combatBonus, number][]) combatBonus[stat] = (combatBonus[stat] ?? 0) + sign * value
@@ -222,7 +229,7 @@ export function wuwaBenchmarkFor(character: CharacterState, setup: WuwaSetup, ro
       const seen = new Set<string>()
       for (const [id, echo] of rotationEcho ? [] : Object.entries(ECHO_DEFINITIONS)) {
         if (echo.cost !== 4 || !echo.setIds.some((setId) => sets.includes(setId)) || ONLY_WHEN_WORN.test(id)) continue
-        const bonus = JSON.stringify(ownMainEcho(id, character.charId, setup.teamResult))
+        const bonus = JSON.stringify(ownMainEcho(id, character.charId, setup.teamResult, setup.setStarts))
         if (seen.has(bonus)) continue
         seen.add(bonus)
         const next = withMainEcho(setup, character.charId, id)

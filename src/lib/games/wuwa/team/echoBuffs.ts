@@ -53,6 +53,38 @@ const ordinary = (echoId: string) => echoId.replace(/^phantom-/, '')
 
 export const echoTeamBuffs = (echoId: string | undefined): WuwaTeamBuff[] => ECHO_TEAM_BUFFS[ordinary(echoId ?? '')] ?? []
 
+// What a main echo gives only its wearer beyond data/generated/echoSkills.json's mainSlot: for 15s after the Echo Skill (20s cooldown,
+// counted for the whole rotation like other buffs this long), and main-slot sentences the extraction didn't read.
+// triggers: whether they can set off a set's effect (damage/setTriggers.ts), for the echoes with the same condition.
+// Not counted: bonuses to the Echo Skill's own hits (Diurnus Knight, Dreamless), and Jue's extra Spectro DMG once per second
+type EchoWearer = { charId: string, triggers: (setEffect: string) => boolean }
+const OWN_ECHO_BUFFS: Record<string, Bonus | ((wearer: EchoWearer) => Bonus)> = {
+  'crownless': { havocDmg: 12, skillDmg: 12 },
+  'feilian-beringal': { aeroDmg: 12, heavyDmg: 12 },
+  'inferno-rider': { fusionDmg: 12, basicDmg: 12 },
+  // "Blessing of Time ... 16.00% Resonance Skill DMG Bonus"
+  'jue': { skillDmg: 16 },
+  // 4% each per shock, 3 in one use
+  'lampylumen-myriad': { glacioDmg: 12, skillDmg: 12 },
+  'mech-abomination': { atkPct: 12 },
+  'mourning-aix': { spectroDmg: 12, libDmg: 12 },
+  'tempest-mephis': { electroDmg: 12, heavyDmg: 12 },
+  'thundering-mephis': { electroDmg: 12, libDmg: 12 },
+  // "Resonators with this Echo equipped in the main slot gain 12.00% Havoc DMG and 12.00% Heavy Attack DMG bonuses"
+  'thousand-puppet-pavilion': { havocDmg: 12, heavyDmg: 12 },
+  // "When Rover: Aero or Cartethyia equips this Echo, they gain 10.00% more Aero DMG Bonus"
+  'reminiscence-fleurdelys': ({ charId }) => (charId === 'rover-aero' || charId === 'cartethyia' ? { aeroDmg: 10 } : {}),
+  // "additionally gains 10.00% Aero DMG Bonus for 15s when inflicting Tune Strain - Shifting"
+  'calamity-effigy': ({ triggers }) => (triggers('set-heart-of-evils-purge') ? { aeroDmg: 10 } : {}),
+  // "Inflicting Electro Flare, gaining Unison, or triggering Unison Response grants ... an extra 10.00% Electro DMG Bonus for 30s"
+  'reminiscence-suhsin-the-inevitable': ({ triggers }) => (triggers('set-heart-of-sworn-vigil') ? { electroDmg: 10 } : {}),
+}
+
+export function ownEchoBuff(echoId: string | undefined, wearer: EchoWearer): Bonus {
+  const buff = OWN_ECHO_BUFFS[ordinary(echoId ?? '')] ?? {}
+  return typeof buff === 'function' ? buff(wearer) : buff
+}
+
 // The wearer's own share of the two that reach the whole team, without what a teammate's copy gives already
 // (given: the ids of the team buffs that count)
 export function ownEchoShare(echoId: string | undefined, element: ElementDmgKey | undefined, given: string[]): Bonus {

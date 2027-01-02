@@ -70,6 +70,34 @@ describe('Main echoes that help the team', () => {
   })
 })
 
+describe('Main echoes that help only their wearer', () => {
+  const own = (charId: string, mainEcho: string, teammates: string[] = []) =>
+    wuwaDamageSetup(made(charId), { ...wuwaDamageDefaults(charId), teammates }, [], mainEcho, true, {
+      characters: [charId, ...teammates].map((id) => made(id)),
+      echoes: [],
+    })
+      .mainEcho.stats
+
+  it('counts what they give after the Echo Skill, Phantoms too', () => {
+    expect(own('danjin', 'phantom-crownless')).toEqual({ havocDmg: 12, skillDmg: 12 })
+    expect(own('jinhsi', 'jue')).toEqual({ skillDmg: 16 })
+    expect(own('aalto', 'mech-abomination')).toEqual({ atkPct: 12 })
+  })
+
+  // Exact totals: these would double if the generated data ever listed them too
+  it('counts main-slot bonuses the data leaves out', () => {
+    expect(own('yangyang-xuanling', 'thousand-puppet-pavilion')).toEqual({ havocDmg: 12, heavyDmg: 12 })
+    expect(own('cartethyia', 'reminiscence-fleurdelys')).toEqual({ aeroDmg: 20 })
+    expect(own('ciaccona', 'reminiscence-fleurdelys')).toEqual({ aeroDmg: 10 })
+  })
+
+  it('counts a conditional bonus only for those who can set it off', () => {
+    expect(own('hsin', 'reminiscence-suhsin-the-inevitable')).toEqual({ electroDmg: 20 })
+    expect(own('calcharo', 'reminiscence-suhsin-the-inevitable')).toEqual({ electroDmg: 10 })
+    expect(own('jiyan', 'calamity-effigy')).toEqual({ aeroDmg: 10 })
+  })
+})
+
 describe('Team sets on their wearer', () => {
   const bonusOf = (charId: string, setId: string, shared = {}, mates: string[] = []) =>
     resolveWuwaSetEffects([setId], 0, {}, { [setId]: shared }, setEffectStarts(charId, mates)).bonusBySet[setId] ?? {}
