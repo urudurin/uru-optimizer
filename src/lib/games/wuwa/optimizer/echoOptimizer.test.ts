@@ -281,3 +281,84 @@ describe('optimizeEchoes', () => {
     expect(outcome).toEqual({ ok: false, reason: 'Those sets need 7 echoes, a loadout holds 5' })
   })
 })
+
+describe('the main echo', () => {
+  const setup = { charId: 'hsin', characterLevel: 90, rotation: defaultRotation('hsin'), enemy: DEFAULT_ENEMY, element: 'electroDmg' as const }
+  const echo = (id: string, cost: Cost, change: Partial<Echo> = {}): Echo => ({
+    id,
+    defId: id,
+    cost,
+    setId: 'none',
+    mainStat: 'atkPct',
+    level: 25,
+    substats: [],
+    ...change,
+  })
+  const search = (echoes: Echo[], change: Partial<Parameters<typeof optimizeEchoes>[0]> = {}) => {
+    const outcome = optimizeEchoes({
+      character: { ...hsin, echoIds: [] },
+      characters: [],
+      echoes,
+      filters: noFilters,
+      minStats: {},
+      target: { kind: 'damage', setup },
+      limit: 3,
+      ...change,
+    })
+    if (!outcome.ok) throw new Error(outcome.reason)
+    return outcome
+  }
+  const gives = (stats: Bonus) => ({ stats, echoDmg: 0, coordinatedDmg: 0 })
+  const rest = [echo('c', 3), echo('d', 3), echo('e', 1), echo('f', 1)]
+
+  it('is the one that does the most, from any cost, and comes first', () => {
+    const echoes = [echo('a', 4), ...rest]
+    const plain = search(echoes)
+    const better = search(echoes, { mainEchoes: { a: gives({ electroDmg: 5 }), d: gives({ electroDmg: 12 }) } })
+    expect(better.builds[0].echoes.map((e) => e.id)).toEqual(['d', 'a', 'c', 'e', 'f'])
+    // One main echo, not both
+    expect(better.builds[0].stats.elementDmg - plain.builds[0].stats.elementDmg).toBeCloseTo(12)
+  })
+
+  it('never counts for a loadout without it', () => {
+    // Worn now, and much weaker than the other 4-cost echo
+    const weak = echo('weak', 4, { mainStat: 'defPct' })
+    const outcome = search([weak, echo('strong', 4, { mainStat: 'critDmg' }), ...rest], {
+      character: { ...hsin, echoIds: ['weak', 'c', 'd', 'e', 'f'] },
+      // No room for both
+      mainEchoes: { weak: gives({ electroDmg: 1 }) },
+    })
+    const without = outcome.builds.find((build) => !build.echoes.some((e) => e.id === 'weak'))!
+    expect(without.stats.elementDmg).toBeCloseTo(outcome.current!.stats.elementDmg - 1)
+  })
+
+  it('stays the worn one among equally good ones', () => {
+    const outcome = search([echo('a', 4), ...rest], { character: { ...hsin, echoIds: ['d', null, null, null, null] }, mainEchoes: {} })
+    expect(outcome.builds[0].echoes[0].id).toBe('d')
+  })
+})
+
+it('keeps the echo with more Energy Regen when only a set makes it count', () => {
+  const echoes = Array.from({ length: 30 }, (_, i): Echo => ({
+    id: `e${i}`,
+    defId: `d${i % 5}`,
+    cost: 1,
+    setId: 'x',
+    mainStat: 'atkPct',
+    level: 25,
+    // The one with the most comes last, after enough equals to drop it
+    substats: i >= 25 ? [{ stat: 'energyRegen', value: 12.4 }] : [],
+  }))
+  const setId = 'vow-for-tomorrow'
+  const outcome = optimizeEchoes({
+    character: { ...hsin, echoIds: [] },
+    characters: [],
+    echoes: echoes.map((echo) => ({ ...echo, setId })),
+    filters: noFilters,
+    minStats: {},
+    target: { kind: 'damage', setup: { charId: 'hsin', characterLevel: 90, rotation: defaultRotation('hsin'), enemy: DEFAULT_ENEMY, element: 'electroDmg' } },
+    fullSetBonus: { [setId]: { dmgFromEr: 100 } },
+    limit: 1,
+  })
+  expect(outcome.ok && outcome.builds[0].echoes.every((echo) => echo.substats.length === 1)).toBe(true)
+})

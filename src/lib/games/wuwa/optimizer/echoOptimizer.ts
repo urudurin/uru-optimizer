@@ -50,6 +50,7 @@ import {
 //     aren't required) are interchangeable.
 //   - An echo is dropped when enough echoes of the same cost and the same echo and set match or beat it on every stat
 //     that counts (a loadout can hold several echoes of one cost, so it takes `limit` plus those).
+//   - With mainEchoes, any echo of the loadout may be the main one and the best is picked; it comes first in the result.
 //   - Branch and bound: a partial loadout stops when even the best remaining echoes in every stat can't beat the top
 //     results or reach the minimum stats. Every stat only helps, so this is exact.
 
@@ -79,6 +80,9 @@ export type EchoFilters = {
   minLevel?: number,
 }
 
+// What an echo gives in the main slot (damageSetup.ts wuwaMainEchoes)
+export type MainEcho = { stats: Bonus, echoDmg: number, coordinatedDmg: number }
+
 export type EchoRequest = {
   character: CharacterState,
   // Every saved character, to know who wears what
@@ -94,6 +98,9 @@ export type EchoRequest = {
   // with different echoes. Only sent when ranking by rotation damage
   fullSetBonus?: Record<string, Bonus>,
   target: EchoTarget,
+  // Ranking by damage: what each echo (by defId) gives as the main one, when it gives anything. teamBonus and target are then
+  // without any main echo's. Left out, every loadout counts the same, whatever they include
+  mainEchoes?: Record<string, MainEcho>,
   limit: number,
   // Called now and then while searching (added by the worker, never sent to it)
   onProgress?: ProgressCallback,
@@ -102,6 +109,7 @@ export type EchoRequest = {
 }
 
 export type EchoBuild = {
+  // The main echo first when the search picked it (mainEchoes), then by cost
   echoes: Echo[],
   stats: WuwaStats,
   score: number,
@@ -246,12 +254,35 @@ export function filterPool(request: Pick<EchoRequest, 'character' | 'characters'
   })
 }
 
+const NO_MAIN: MainEcho = { stats: {}, echoDmg: 0, coordinatedDmg: 0 }
+
+// The target with a main echo's Echo Skill and Coordinated Attack DMG, which aren't stats
+function withMainDmg(target: EchoTarget, { echoDmg, coordinatedDmg }: Pick<MainEcho, 'echoDmg' | 'coordinatedDmg'>): EchoTarget {
+  if (target.kind !== 'damage' || (echoDmg === 0 && coordinatedDmg === 0)) return target
+  const { setup } = target
+  return {
+    kind: 'damage',
+    setup: {
+      ...setup,
+      typeBonus: { ...setup.typeBonus, echo: (setup.typeBonus?.echo ?? 0) + echoDmg },
+      coordinatedDmg: (setup.coordinatedDmg ?? 0) + coordinatedDmg,
+    },
+  }
+}
+
+// A loadout's stats and score with its first echo as the main one
+function buildOf(request: EchoRequest, echoes: Echo[]): EchoBuild {
+  const main = request.mainEchoes?.[echoes[0].defId] ?? NO_MAIN
+  const bonus = withFullSets(request.teamBonus, echoes, request.fullSetBonus)
+  addBonus(bonus, main.stats)
+  const { stats } = computeWuwaStats(request.character, echoes, bonus)
+  return { echoes, stats, score: scoreStats(stats, withMainDmg(request.target, main)) }
+}
+
 function currentBuild(request: EchoRequest): EchoBuild | undefined {
   const byId = new Map(request.echoes.map((echo) => [echo.id, echo]))
   const worn = request.character.echoIds.flatMap((id) => (id && byId.get(id) ? [byId.get(id)!] : []))
-  if (worn.length === 0) return undefined
-  const { stats } = computeWuwaStats(request.character, worn, withFullSets(request.teamBonus, worn, request.fullSetBonus))
-  return { echoes: worn, stats, score: scoreStats(stats, request.target) }
+  return worn.length === 0 ? undefined : buildOf(request, worn)
 }
 
 export function optimizeEchoes(request: EchoRequest): EchoOutcome {
@@ -268,9 +299,9 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
   if (pool.length === 0) return { ok: false, reason: 'No echoes left with these filters' }
 
   const minEntries = (Object.entries(request.minStats) as [ShownStat, number][]).filter(([, v]) => Number.isFinite(v))
-  const evaluate = (vector: Float64Array) => {
+  const evaluate = (vector: Float64Array, by = target) => {
     const stats = finalizeWuwaStats(prepared, toRecord(vector))
-    return { stats, score: scoreStats(stats, target) }
+    return { stats, score: scoreStats(stats, by) }
   }
   const meetsMins = (stats: WuwaStats) => minEntries.every(([stat, min]) => stats[stat] >= min)
   const maxEntries = (Object.entries(request.maxStats ?? {}) as [ShownStat, number][]).filter(([, v]) => Number.isFinite(v))
@@ -283,15 +314,48 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
   const baseline = evaluate(base)
   const relevant: number[] = []
   const direction = new Int8Array(STAT_COUNT)
+  // Again with every set's bonus: Energy Regen may only count with one that grows with it (Vow for Tomorrow)
+  const withSets = new Float64Array(base)
+  for (const id of new Set(pool.map((echo) => echo.setId))) {
+    for (const [i, value] of toVector(setBonusAt(id, fullPieces(id), request.fullSetBonus)).entries()) withSets[i] += value
+  }
+  const setsBaseline = evaluate(withSets)
   for (let i = 0; i < STAT_COUNT; i++) {
     const bumped = new Float64Array(base)
     bumped[i] += 1000
     const after = evaluate(bumped)
-    const up = after.score !== baseline.score || minEntries.some(([stat]) => after.stats[stat] !== baseline.stats[stat])
+    const bumpedSets = new Float64Array(withSets)
+    bumpedSets[i] += 1000
+    const up = after.score !== baseline.score || evaluate(bumpedSets).score !== setsBaseline.score
+      || minEntries.some(([stat]) => after.stats[stat] !== baseline.stats[stat])
     const capped = maxEntries.some(([stat]) => after.stats[stat] !== baseline.stats[stat])
     if (up || capped) relevant.push(i)
     direction[i] = up && capped ? 0 : capped ? -1 : 1
   }
+
+  // The main echoes that differ in what counts, by what they give; 0 gives nothing
+  type Main = { vector: Float64Array, echoDmg: number, coordinatedDmg: number, target: EchoTarget }
+  const mains: Main[] = [{ vector: new Float64Array(STAT_COUNT), echoDmg: 0, coordinatedDmg: 0, target }]
+  const mainByDef = new Map<string, number>()
+  const counts = (dmg: Partial<MainEcho>) => evaluate(base, withMainDmg(target, { ...NO_MAIN, ...dmg })).score !== baseline.score
+  const [countsEcho, countsCoordinated] = request.mainEchoes ? [counts({ echoDmg: 1000 }), counts({ coordinatedDmg: 1000 })] : [false, false]
+  for (const [defId, main] of Object.entries(request.mainEchoes ?? {})) {
+    const all = toVector(main.stats)
+    const vector = all.map((value, i) => (relevant.includes(i) ? value : 0))
+    const echoDmg = countsEcho ? main.echoDmg : 0
+    const coordinatedDmg = countsCoordinated ? main.coordinatedDmg : 0
+    let index = mains.findIndex((m) => m.echoDmg === echoDmg && m.coordinatedDmg === coordinatedDmg && m.vector.every((value, i) => value === vector[i]))
+    if (index < 0) index = mains.push({ vector, echoDmg, coordinatedDmg, target: withMainDmg(target, { echoDmg, coordinatedDmg }) }) - 1
+    mainByDef.set(defId, index)
+  }
+  const mainOf = (echo: Echo) => mainByDef.get(echo.defId) ?? 0
+  // gives[a][b]: main echo a gives at least what b does. A maximum stat could make more the worse one
+  const gives = mains.map((a) =>
+    mains.map((b) =>
+      a === b
+      || (maxEntries.length === 0 && a.echoDmg >= b.echoDmg && a.coordinatedDmg >= b.coordinatedDmg && a.vector.every((value, i) => value >= b.vector[i]))
+    )
+  )
 
   // Sets that matter get an index, the rest share -1
   const setIds = [...new Set(pool.map((echo) => echo.setId))].filter((id) => {
@@ -320,21 +384,22 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
   const defKeys = [...new Set(pool.filter((echo) => setIndex.has(echo.setId)).map((echo) => `${echo.setId}|${echo.defId}`))]
   const defIndex = new Map(defKeys.map((key, i) => [key, i]))
 
-  type Candidate = { echo: Echo, vector: Float64Array, set: number, def: number }
+  type Candidate = { echo: Echo, vector: Float64Array, set: number, def: number, main: number }
   const candidates = new Map<Cost, Candidate[]>()
   let prunedSize = 0
   for (const cost of COSTS) {
     const echoes = byCost.get(cost)!
     const vectors = echoes.map((echo) => toVector(echoStats(echo)))
     const groups = echoes.map(groupKey)
+    const mainOfEcho = echoes.map(mainOf)
     const needed = limit + Math.max(0, maxTaken.get(cost)! - 1)
     const keep: Candidate[] = []
     for (let a = 0; a < echoes.length; a++) {
       let beatenBy = 0
       for (let b = 0; b < echoes.length && beatenBy < needed; b++) {
-        if (a === b || groups[a] !== groups[b]) continue
+        if (a === b || groups[a] !== groups[b] || !gives[mainOfEcho[b]][mainOfEcho[a]]) continue
         let atLeast = true
-        let better = false
+        let better = mainOfEcho[a] !== mainOfEcho[b]
         for (const i of relevant) {
           // How much better b is than a in this stat, in the direction that helps
           const diff = (vectors[b][i] - vectors[a][i]) * (direction[i] || 1)
@@ -348,14 +413,15 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
       }
       if (beatenBy < needed) {
         const echo = echoes[a]
-        keep.push({ echo, vector: vectors[a], set: setIndex.get(echo.setId) ?? -1, def: defIndex.get(groups[a]) ?? -1 })
+        keep.push({ echo, vector: vectors[a], set: setIndex.get(echo.setId) ?? -1, def: defIndex.get(groups[a]) ?? -1, main: mainOfEcho[a] })
       }
     }
     // Most promising first, so good loadouts are found early and bound the rest
     const promise = new Map(keep.map((c) => {
       const vector = new Float64Array(base)
-      for (let i = 0; i < STAT_COUNT; i++) vector[i] += c.vector[i]
-      return [c, evaluate(vector).score]
+      const main = mains[c.main]
+      for (let i = 0; i < STAT_COUNT; i++) vector[i] += c.vector[i] + main.vector[i]
+      return [c, evaluate(vector, main.target).score]
     }))
     keep.sort((x, y) => promise.get(y)! - promise.get(x)!)
     candidates.set(cost, keep)
@@ -376,6 +442,23 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
       }),
     )
   }
+
+  // The most any main echo could give, among these: each stat's best, whichever echo it is from
+  const maxTargets = new Map<string, EchoTarget>()
+  const bestMain = (indexes: number[]): Main => {
+    const list = indexes.map((i) => mains[i])
+    const echoDmg = Math.max(0, ...list.map((m) => m.echoDmg))
+    const coordinatedDmg = Math.max(0, ...list.map((m) => m.coordinatedDmg))
+    const key = `${echoDmg}|${coordinatedDmg}`
+    // One target object per amount: what it prepares is kept by object (damage.ts)
+    if (!maxTargets.has(key)) maxTargets.set(key, withMainDmg(target, { echoDmg, coordinatedDmg }))
+    const vector = new Float64Array(STAT_COUNT)
+    for (const m of list) for (let i = 0; i < STAT_COUNT; i++) vector[i] = Math.max(vector[i], m.vector[i])
+    return { vector, echoDmg, coordinatedDmg, target: maxTargets.get(key)! }
+  }
+  const mainsOfCost = COSTS.map((cost) => [...new Set(candidates.get(cost)!.map((c) => c.main))])
+  const bestMains = new Map<string, Main>()
+  const wornMainId = character.echoIds[0]
 
   const top: Ranked<Echo[]>[] = []
   let visited = 0
@@ -419,9 +502,24 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
           const bonus = bonusAt[s][Math.min(distinct[s], MAX_LOADOUT_ECHOES)]
           for (let i = 0; i < STAT_COUNT; i++) leaf[i] += bonus[i]
         }
-        const { stats, score } = evaluate(leaf)
-        if (!meetsMins(stats) || !meetsMaxes(stats) || !wouldRank(top, [score], limit)) return
-        insertRanked(top, { values: [score], item: chosen.map((c) => c.echo) }, limit)
+        // Each different main echo in turn; of equally good ones the worn one, then the first (the costliest)
+        let best = -Infinity
+        let first = 0
+        for (let c = 0; c < count; c++) {
+          const index = chosen[c].main
+          if (chosen.findIndex((other) => other.main === index) < c) continue
+          const main = mains[index]
+          if (index > 0) { for (let i = 0; i < STAT_COUNT; i++) bound[i] = leaf[i] + main.vector[i] }
+          const { stats, score } = evaluate(index > 0 ? bound : leaf, main.target)
+          if (score > best && meetsMins(stats) && meetsMaxes(stats)) [best, first] = [score, c]
+        }
+        if (best === -Infinity || !wouldRank(top, [best], limit)) return
+        const echoes = chosen.map((c) => c.echo)
+        if (request.mainEchoes) {
+          const worn = chosen.findIndex((c) => c.echo.id === wornMainId && c.main === chosen[first].main)
+          echoes.unshift(...echoes.splice(worn >= 0 ? worn : first, 1))
+        }
+        insertRanked(top, { values: [best], item: echoes }, limit)
         return
       }
 
@@ -451,7 +549,17 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
         }
         bound[i] = value + first + second
       }
-      const best = evaluate(bound)
+      // And the most a main echo can give, from those picked and the costs still to pick
+      let main = mains[0]
+      if (mains.length > 1) {
+        const possible = new Set(chosen.map((c) => c.main))
+        remainingOf[depth].forEach((left, c) => left > 0 && mainsOfCost[c].forEach((index) => possible.add(index)))
+        const key = [...possible].sort((a, b) => a - b).join()
+        main = bestMains.get(key) ?? bestMain([...possible])
+        bestMains.set(key, main)
+        for (let i = 0; i < STAT_COUNT; i++) bound[i] += main.vector[i]
+      }
+      const best = evaluate(bound, main.target)
       if (!meetsMins(best.stats)) return
       if (top.length === limit && best.score <= top[top.length - 1].values[0]) return
 
@@ -481,14 +589,9 @@ export function optimizeEchoes(request: EchoRequest): EchoOutcome {
     visit(0, 0)
   }
 
-  const builds = top.map((entry): EchoBuild => {
-    const { stats } = computeWuwaStats(character, entry.item, withFullSets(request.teamBonus, entry.item, request.fullSetBonus))
-    return { echoes: entry.item, stats, score: scoreStats(stats, target) }
-  })
-
   return {
     ok: true,
-    builds,
+    builds: top.map((entry) => buildOf(request, entry.item)),
     current: currentBuild(request),
     poolSize: pool.length,
     prunedSize,

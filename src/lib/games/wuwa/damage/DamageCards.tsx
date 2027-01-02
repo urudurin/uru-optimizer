@@ -277,7 +277,7 @@ function FixedLines({ charId, rotation, setCount, onChange }: {
   )
 }
 
-// The main echo's Echo Skill hits: assumes the picked echo is the one in the main slot of every loadout searched
+// The main echo's Echo Skill hits. An echo picked here is the main one of every loadout searched; without one the search picks
 function EchoSkillLines({ charId, rotation, mainEcho, onChange }: {
   charId: string,
   rotation: Rotation,
@@ -329,7 +329,11 @@ function EchoSkillLines({ charId, rotation, mainEcho, onChange }: {
           />
         </div>
       ))}
-      {echoId && <Text size='xs' c='dimmed' title={text}>Highest rank. Assumes this echo is in the main slot; hover a hit for the skill text.</Text>}
+      {echoId && (
+        <Text size='xs' c='dimmed' title={text}>
+          {`Highest rank. ${rotation.echo ? 'Assumes this echo is in the main slot; hover' : 'Hover'} a hit for the skill text.`}
+        </Text>
+      )}
       {mainSlot && <Text size='xs' c='dimmed'>{`Main slot: ${mainSlot}`}</Text>}
     </Stack>
   )

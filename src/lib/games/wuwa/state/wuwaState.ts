@@ -123,9 +123,11 @@ export function deserializeWuwaData(text: string | null): WuwaData {
 // Resonator wore are taken off them (WuWa has no fixed slots to swap). Changes the browser save only, never the game
 // swap (shared/gameSettings.ts): someone losing an echo gets one of this Resonator's dropped echoes of the same cost
 // instead, which keeps their cost the same; without one, or without swap, their slot empties
-export function equipWuwaEchoes(data: WuwaData, charId: string, echoes: Echo[], swap = false): WuwaData {
+// keepMain: the first echo stays the main one whatever its cost (the optimizer's results and saved builds)
+export function equipWuwaEchoes(data: WuwaData, charId: string, echoes: Echo[], swap = false, keepMain = false): WuwaData {
   const ids = new Set(echoes.map((e) => e.id))
-  const ordered = [...echoes].sort((a, b) => b.cost - a.cost).map((e) => e.id)
+  const byCost = (list: Echo[]) => [...list].sort((a, b) => b.cost - a.cost)
+  const ordered = (keepMain ? [...echoes.slice(0, 1), ...byCost(echoes.slice(1))] : byCost(echoes)).map((e) => e.id)
   const echoIds = Array.from({ length: MAX_LOADOUT_ECHOES }, (_, i) => ordered[i] ?? null)
   const byId = new Map(data.echoes.map((e) => [e.id, e]))
   const dropped = swap

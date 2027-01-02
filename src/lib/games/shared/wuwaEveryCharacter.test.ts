@@ -5,13 +5,18 @@ import {
 } from 'lib/games/shared/testing/searchCheck'
 import { rotationDamage } from 'lib/games/wuwa/damage/damage'
 import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
-import { CHARACTERS } from 'lib/games/wuwa/data/gameData'
+import {
+  CHARACTERS,
+  ECHO_DEFINITIONS,
+} from 'lib/games/wuwa/data/gameData'
 import skills from 'lib/games/wuwa/data/generated/skills.json'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import { SUBSTAT_TIERS } from 'lib/games/wuwa/echoStats'
 import {
   wuwaDamageSetup,
+  wuwaMainEchoes,
   wuwaScoringDefaults,
+  wuwaSetupWithMain,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import {
   optimizeEchoes,
@@ -38,6 +43,8 @@ const SUBS = ['critRate', 'critDmg', 'atkPct', 'energyRegen', 'atkFlat', 'skillD
 
 function madeUpEchoes(id: string, seed: number, sets: string[], perCost: Record<Echo['cost'], number>): Echo[] {
   const random = seeded(seed)
+  // Real ones, so some give something in the main slot
+  const ofCost = (cost: Echo['cost']) => Object.keys(ECHO_DEFINITIONS).filter((echoId) => ECHO_DEFINITIONS[echoId].cost === cost)
   const mains: Record<Echo['cost'], Echo['mainStat'][]> = {
     4: ['critRate', 'critDmg', 'atkPct', 'hpPct'],
     3: [CHARACTER_INFO[id].element, 'atkPct', 'energyRegen', 'hpPct'],
@@ -46,7 +53,7 @@ function madeUpEchoes(id: string, seed: number, sets: string[], perCost: Record<
   return ([4, 3, 1] as const).flatMap((cost) =>
     Array.from({ length: perCost[cost] }, (_, i): Echo => ({
       id: `${cost}-${i}`,
-      defId: `${cost}-${i}`,
+      defId: random.pick(ofCost(cost)),
       cost,
       setId: random.pick(sets),
       mainStat: random.pick(mains[cost]),
@@ -77,14 +84,18 @@ describe('every WuWa Resonator', () => {
 
   it('gets the same builds from the search as from trying every combination', () => {
     const problems: string[] = []
+    let withMains = 0
     for (const id of ids) {
       for (const sequence of [0, 6]) {
         const character = characterAt(id, sequence)
         const listed = (wuwaMetadata(id).simulation?.sets ?? []).flat()
         const sets = [...new Set([...listed.slice(0, 2), 'moonlit-clouds'])]
-        const { damageSetup, combatBonus, fullSetBonus } = setupOf(character, sets)
+        const setup = setupOf(character, sets)
+        const { fullSetBonus } = setup
         const echoes = madeUpEchoes(id, 7 + sequence, sets, { 4: 2, 3: 4, 1: 5 })
-        const target = { kind: 'damage' as const, setup: damageSetup! }
+        const wornMain = undefined
+        const search = wuwaMainEchoes(id, setup, echoes, wornMain)
+        withMains += Object.keys(search.mainEchoes).length
         // As it is sent to the worker
         const run = optimizeEchoes(structuredClone({
           character,
@@ -92,16 +103,20 @@ describe('every WuWa Resonator', () => {
           echoes,
           filters: { mainStats: {}, twoPieceSets: [], excludeEquippedByOthers: false },
           minStats: {},
-          target,
+          ...search,
           limit: 3,
-          teamBonus: combatBonus,
           fullSetBonus,
         }))
         const scores: number[] = []
         const walk = (start: number, chosen: Echo[], cost: number) => {
           const fits = (echo: Echo) => chosen.length < 5 && cost + echo.cost <= 12
           if (chosen.length > 0 && !echoes.some((echo) => !chosen.includes(echo) && fits(echo))) {
-            scores.push(scoreStats(computeWuwaStats(character, chosen, withFullSets(combatBonus, chosen, fullSetBonus)).stats, target))
+            // Each of its echoes as the main one
+            scores.push(Math.max(...chosen.map((main) => {
+              const own = wuwaSetupWithMain(setup, id, [main], wornMain)
+              const { stats } = computeWuwaStats(character, chosen, withFullSets(own.combatBonus, chosen, fullSetBonus))
+              return scoreStats(stats, { kind: 'damage', setup: own.damageSetup })
+            })))
           }
           for (let i = start; i < echoes.length; i++) if (fits(echoes[i])) walk(i + 1, [...chosen, echoes[i]], cost + echoes[i].cost)
         }
@@ -111,6 +126,7 @@ describe('every WuWa Resonator', () => {
       }
     }
     expect(problems).toEqual([])
+    expect(withMains).toBeGreaterThan(ids.length)
   }, 120_000)
 
   it('never loses damage from a Sequence', () => {

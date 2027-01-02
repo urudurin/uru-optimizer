@@ -29,7 +29,7 @@ import type {
 // The WuWa save in this browser (wuwa-state) on the shared gear store (shared/gearStore.ts): saveGear / deleteGear are
 // echoes, unequipOwner / switchGear / deleteOwner are Resonators (the Resonators page's Character menu)
 export const useWuwaStore = createGearStore<WuwaData, Echo, ParsedWuwaData, string, {
-  // Makes these the Resonator's echoes in this browser's save, see equipWuwaEchoes
+  // Makes these the Resonator's echoes in this browser's save, the first one the main echo, see equipWuwaEchoes
   // A Resonator not in the save yet (a default one, state/roster.ts) is added first
   equip: (character: CharacterState, echoes: Echo[]) => void,
   // Adds a Resonator by hand or changes their level, sequence and weapon, see saveWuwaCharacter
@@ -61,7 +61,7 @@ export const useWuwaStore = createGearStore<WuwaData, Echo, ParsedWuwaData, stri
     itemId: (echo) => echo.id,
   },
   (apply) => ({
-    equip: (character, echoes) => apply((data, swap) => equipWuwaEchoes(withWuwaCharacter(data, character), character.charId, echoes, swap)),
+    equip: (character, echoes) => apply((data, swap) => equipWuwaEchoes(withWuwaCharacter(data, character), character.charId, echoes, swap, true)),
     saveCharacter: (details) => apply((data) => saveWuwaCharacter(data, details)),
   }),
 )

@@ -26,6 +26,7 @@ import { ECHO_DEFINITIONS } from 'lib/games/wuwa/data/gameData'
 import { wuwaMetadata } from 'lib/games/wuwa/data/metadata'
 import {
   type EchoTarget,
+  type MainEcho,
   scoreStats,
   withFullSets,
 } from 'lib/games/wuwa/optimizer/echoOptimizer'
@@ -190,8 +191,8 @@ export function wuwaDamageSetup(
 
 export type WuwaSetup = ReturnType<typeof wuwaDamageSetup>
 
-// The same setup (by damage) with another echo in the main slot
-function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<WuwaSetup, 'combatBonus' | 'damageSetup'> {
+// The same setup (by damage) with another echo in the main slot, or none
+function withMainEcho(setup: WuwaSetup, charId: string, echoId: string | undefined): WuwaSetup {
   const next = ownMainEcho(echoId, charId, setup.teamResult, setup.setStarts)
   const combatBonus = { ...setup.combatBonus }
   const swap = (stats: Partial<Record<string, number>>, sign: number) => {
@@ -200,6 +201,8 @@ function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<Wu
   swap(setup.mainEcho.stats, -1)
   swap(next.stats, 1)
   return {
+    ...setup,
+    mainEcho: next,
     combatBonus,
     damageSetup: {
       ...setup.damageSetup,
@@ -209,8 +212,27 @@ function withMainEcho(setup: WuwaSetup, charId: string, echoId: string): Pick<Wu
   }
 }
 
-// Its DMG ends once the wearer is hit 3 times, so the benchmark doesn't expect it of anyone
+// Its DMG ends once the wearer is hit 3 times, so neither the benchmark nor the search picks it for anyone
 const ONLY_WHEN_WORN = /bell-borne-geochelone$/
+
+// The setup for a loadout the search found or one being simulated: its first echo in the main slot
+export function wuwaSetupWithMain(setup: WuwaSetup, charId: string, echoes: Echo[], wornMain: string | undefined): WuwaSetup {
+  const main = echoes[0]?.defId
+  return withMainEcho(setup, charId, main && ONLY_WHEN_WORN.test(main) && main !== wornMain ? undefined : main)
+}
+
+// For the search to choose the main echo itself (echoOptimizer.ts mainEchoes): the setup without one, and what each of these
+// echoes gives in the main slot
+export function wuwaMainEchoes(charId: string, setup: WuwaSetup, echoes: Echo[], wornMain: string | undefined) {
+  const mainEchoes: Record<string, MainEcho> = {}
+  for (const id of new Set(echoes.map((echo) => echo.defId))) {
+    if (ONLY_WHEN_WORN.test(id) && id !== wornMain) continue
+    const { stats, echoDmg, coordinatedDmg } = ownMainEcho(id, charId, setup.teamResult, setup.setStarts)
+    if (Object.keys(stats).length > 0 || echoDmg > 0 || coordinatedDmg > 0) mainEchoes[id] = { stats, echoDmg, coordinatedDmg }
+  }
+  const { combatBonus, damageSetup } = withMainEcho(setup, charId, undefined)
+  return { mainEchoes, teamBonus: combatBonus, target: { kind: 'damage' as const, setup: damageSetup } }
+}
 
 // What the benchmark's builds are scored with (analysis.ts WuwaBenchmarkFor): the worn setup, with whichever 4-cost echo of
 // the build's own sets does the most in the main slot, or the worn one when that is better. A weak main echo on the wearer

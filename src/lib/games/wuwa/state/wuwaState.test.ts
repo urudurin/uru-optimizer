@@ -80,6 +80,15 @@ describe('saveWuwaCharacter', () => {
 })
 
 describe('equipWuwaEchoes', () => {
+  it('keeps the first echo as the main one when asked, whatever its cost', () => {
+    const data = { ...EMPTY_WUWA_DATA, characters: [character('x')] }
+    const three = { ...echo('three'), cost: 3 as const }
+    const four = { ...echo('four'), cost: 4 as const }
+    const ids = (keepMain: boolean) => equipWuwaEchoes(data, 'x', [three, echo('one'), four], false, keepMain).characters[0].echoIds.slice(0, 3)
+    expect(ids(true)).toEqual(['three', 'four', 'one'])
+    expect(ids(false)).toEqual(['four', 'three', 'one'])
+  })
+
   it('puts the 4-cost echo first and takes echoes off whoever wore them', () => {
     const four: Echo = { ...echo('c'), cost: 4 }
     const worn: WuwaData = {

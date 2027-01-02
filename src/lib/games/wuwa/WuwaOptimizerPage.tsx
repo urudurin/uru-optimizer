@@ -97,6 +97,7 @@ import { CHARACTER_INFO } from 'lib/games/wuwa/data/characters'
 import {
   characterName,
   CHARACTERS,
+  ECHO_DEFINITIONS,
   setOptionFilters,
   setOptionPieces,
   SONATA_SETS,
@@ -126,6 +127,8 @@ import {
   wuwaDamageDefaults,
   type WuwaDamageSettings,
   wuwaDamageSetup,
+  wuwaMainEchoes,
+  wuwaSetupWithMain,
 } from 'lib/games/wuwa/optimizer/damageSetup'
 import { scoreStats } from 'lib/games/wuwa/optimizer/echoOptimizer'
 import {
@@ -447,6 +450,11 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const { teamResult, kit, weapon: weaponEffects, combatBonus, teamBonus, setEffects, fullSetBonus, damageSetup } = setup
   const benchmarkFor = (worn: Echo[]) => (byDamage ? wuwaBenchmarkFor(character, setup, rotation.echo?.id, worn[0]?.defId) : undefined)
   const target: EchoTarget = byDamage ? { kind: 'damage', setup: damageSetup } : wuwaTarget(targetValue)
+  // Ranking by damage, the search picks the main echo and puts it first, unless the rotation names one
+  const picksMain = byDamage && !rotation.echo
+  const wornMain = wornEchoes[0]?.defId
+  const setupOf = (list: Echo[]) => (picksMain ? wuwaSetupWithMain(setup, character.charId, list, wornMain) : setup)
+  const targetOf = (list: Echo[]): EchoTarget => (picksMain ? { kind: 'damage', setup: setupOf(list).damageSetup } : target)
   // The current loadout's rotation damage, for the Rotation card
   const currentDamage = hasSkillData(character.charId) && wornEchoes.length > 0
     ? rotationDamage(computeWuwaStats(character, wornEchoes, withFullSets(combatBonus, wornEchoes, fullSetBonus)).stats, damageSetup)
@@ -554,6 +562,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
       teamBonus: combatBonus,
       fullSetBonus,
       target,
+      ...(picksMain ? wuwaMainEchoes(character.charId, setup, searchEchoes, wornMain) : {}),
       limit: resultLimitOf(resultLimit),
     }, (response) => ({ ...response, target }))
   }
@@ -562,19 +571,22 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const build = outcome?.ok ? outcome.builds[selected] : undefined
   const current = outcome?.ok ? outcome.current : undefined
   // The Resonator's substat weights, so an echo has the grade it has on the other pages (stats/echoScore.ts)
+  const pickedSetup = setupOf(build?.echoes ?? [])
+  const pickedTarget = build && result ? targetOf(build.echoes) : undefined
+  const pickedBonusFor = (list: Echo[]) => withFullSets(pickedSetup.combatBonus, list, fullSetBonus)
   const pickedWeights = build ? wuwaEchoWeights(character) : {}
   // Supports are rated by their gear
   const pickedScore = later(`picked ${character.charId}`, () => ({
     support: build && result ? wuwaSupportScore(character, build.echoes) : undefined,
-    dps: build && result && !isSupport(character.charId)
+    dps: build && pickedTarget && !isSupport(character.charId)
       ? wuwaDamageScore(
         character,
         build.echoes,
-        result.target,
-        withFullSets(combatBonus, build.echoes, fullSetBonus),
+        pickedTarget,
+        pickedBonusFor(build.echoes),
         wuwaBenchmarkVariants(build.echoes, metadata),
-        bonusFor,
-        benchmarkFor(wornEchoes),
+        pickedBonusFor,
+        picksMain ? wuwaBenchmarkFor(character, pickedSetup, undefined, build.echoes[0].defId) : benchmarkFor(wornEchoes),
       )
       : undefined,
   }))
@@ -588,6 +600,7 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   ].join(' · ')
   const wornIds = new Set(character.echoIds.filter((id) => id !== null))
   const isWorn = !!build && build.echoes.length === wornIds.size && build.echoes.every((e) => wornIds.has(e.id))
+    && (!picksMain || build.echoes[0].id === wornEchoes[0]?.id)
 
   async function equipBuild() {
     if (!build || !result) return
@@ -601,8 +614,8 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
   const simulated = simulations.flatMap((simulation) => {
     const pieces = simulation.pieceIds.flatMap((id) => echoes.find((e) => e.id === id) ?? [])
     if (pieces.length === 0 || pieces.length !== simulation.pieceIds.length) return []
-    const stats = wuwaSimulatedStats(character, pieces, simulation.rolls, withFullSets(combatBonus, pieces, fullSetBonus))
-    const score = scoreStats(stats, target)
+    const stats = wuwaSimulatedStats(character, pieces, simulation.rolls, withFullSets(setupOf(pieces).combatBonus, pieces, fullSetBonus))
+    const score = scoreStats(stats, targetOf(pieces))
     const mains = pieces.map((e) => statLabel(e.mainStat)).join(' / ')
     return [{
       simulation,
@@ -1002,7 +1015,11 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               noWeapon={character.weaponId !== undefined
                 ? undefined
                 : { weapon: 'weapon', gear: wuwaBuildScore(character, build.echoes, pickedWeights), gearLabel: 'Echo score' }}
-              footer={<Text size='xs' c='dimmed'>Pick the main echo (its skill) yourself: echo skills don't change the overview screen.</Text>}
+              footer={
+                <Text size='xs' c='dimmed'>
+                  {picksMain ? `Main echo: ${ECHO_DEFINITIONS[build.echoes[0].defId]?.name ?? build.echoes[0].defId}` : 'Pick the main echo yourself.'}
+                </Text>
+              }
               gear={build.echoes.map((echo) => (
                 <EchoCard
                   key={echo.id}
@@ -1022,10 +1039,10 @@ function useWuwaOptimizerView({ character, data, settings, update: updateSetting
               upgrades={wuwaSubstatUpgrades(
                 character,
                 build.echoes,
-                result.target,
-                result.target.kind === 'damage' ? withFullSets(combatBonus, build.echoes, fullSetBonus) : teamBonus,
+                targetOf(build.echoes),
+                byDamage ? pickedBonusFor(build.echoes) : teamBonus,
               )}
-              breakdown={result.target.kind === 'damage' ? wuwaBreakdown(result.target.setup, build.stats) : undefined}
+              breakdown={byDamage ? wuwaBreakdown(pickedSetup.damageSetup, build.stats) : undefined}
               scoreLabel={targetLabel(result.target)}
               formatRoll={(upgrade) => upgrade.stat.endsWith('Flat') ? String(Math.round(upgrade.roll)) : `${upgrade.roll.toFixed(1)}%`}
               buffs={[
