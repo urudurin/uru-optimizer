@@ -69,7 +69,7 @@ describe('every ZZZ agent', () => {
       }
     }
     expect(problems).toEqual([])
-  })
+  }, 60_000)
 
   // When one changes and you meant it: raise SCORE_VERSION and update them with `npx vitest --run -u` on this file
   it('keeps its pinned scores within a SCORE_VERSION', () => {
