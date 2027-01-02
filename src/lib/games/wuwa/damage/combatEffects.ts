@@ -13,6 +13,7 @@ import type {
 import { SEQUENCE_EFFECTS } from 'lib/games/wuwa/damage/sequences'
 import {
   answersTuneRupture,
+  answersUnison,
   bloodthirstPerRotation,
   dealsEchoSkillDmg,
   differentEchoSkills,
@@ -26,6 +27,7 @@ import {
   isStrainTeam,
   NOT_TRIGGERED,
   offTuneRate,
+  ownUnisonBoonStacks,
   shiftsTuneRupture,
   shiftsTuneStrain,
   strainLimit,
@@ -1377,6 +1379,7 @@ export const hsinFlareSettings = (teammates: string[]): Record<string, boolean |
   'hsin-s3-2': false,
   'hsin-s3-3': 0,
   'hsin-s3-flare': true,
+  'hsin-unison-boon': 0,
 })
 
 // Aemeath's toggles in Resonance Mode - Fusion Burst
@@ -1396,6 +1399,8 @@ export const LUCILLA_ECHO_SETTINGS: Record<string, boolean | number> = {
   'lucilla-slow-motion-echo': true,
   'lucilla-zoom': 3,
   'lucilla-s2': true,
+  'lucilla-montage-chafe': false,
+  'lucilla-montage-chafe-s2': false,
 }
 
 // What a team changes about how a Resonator's effects start. Without teammates picked they start as in a full team.
@@ -1502,7 +1507,10 @@ export function resolveWuwaCombat(
     ],
     sequence,
     settings,
-    kitStarts(charId, sequence, teammates),
+    {
+      ...(answersUnison(charId) ? { [`${charId}-unison-boon`]: ownUnisonBoonStacks(charId, teammates, charId === 'hsin' ? sequence : 0) } : {}),
+      ...kitStarts(charId, sequence, teammates),
+    },
   )
 }
 

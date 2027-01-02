@@ -20,6 +20,7 @@ import {
   annaInConcord,
   bloodthirstPerRotation,
   offTuneRate,
+  ownUnisonBoonStacks,
   type ResonanceMode,
   strainLimit,
   unisonBoonStacks,
@@ -61,6 +62,8 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
           'lucilla-slow-motion-echo': false,
           'lucilla-zoom': 0,
           'lucilla-s2': false,
+          'lucilla-montage-chafe': true,
+          'lucilla-montage-chafe-s2': true,
           'set-law-of-harmony-echo': 1,
         },
       },
@@ -93,6 +96,8 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
           'phoebe-s2': true,
           'phoebe-s3': true,
           'phoebe-s3-2': false,
+          'phoebe-silent-prayer': false,
+          'phoebe-silent-prayer-s2': false,
         },
       },
       {
@@ -115,6 +120,8 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
           'phoebe-s2': false,
           'phoebe-s3': false,
           'phoebe-s3-2': true,
+          'phoebe-silent-prayer': true,
+          'phoebe-silent-prayer-s2': true,
         },
       },
     ]
@@ -134,6 +141,7 @@ const MODES: Record<string, (teammates: string[], sequence: number) => RotationM
         'hsin-s3-2': true,
         'hsin-s3-3': unisonBoonStacks(teammates.length > 0 ? ['hsin', ...teammates] : ['hsin', 'suoming'], sequence),
         'hsin-s3-flare': false,
+        'hsin-unison-boon': ownUnisonBoonStacks('hsin', teammates, sequence),
       },
     },
     {

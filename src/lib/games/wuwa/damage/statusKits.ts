@@ -23,6 +23,16 @@ const strain = (id: string, start: number, mode = ''): WuwaCombatEffect => ({
   confidence: 'sourced',
 })
 
+// Unison Boon goes to everyone who can answer Unison, its giver included. With Hsin and Suoming together each gets it from the other
+// (team/buffs.ts), so this counts only without the other (ownUnisonBoonStacks)
+const ownUnisonBoon = (id: string): WuwaCombatEffect => ({
+  id: `${id}-unison-boon`,
+  label: 'Unison Boon: total DMG +3% per stack (4.5% with Suoming\'s Sequence 6), from their own Unison Response; 0 when the other gives it',
+  toggle: { kind: 'stacks', label: 'Unison Boon stacks (0-4)', max: 4, start: 3 },
+  amplify: (context) => ({ all: 3 * (id === 'suoming' && context.sequence >= 6 ? 1.5 : 1) * stacksOf(context) }),
+  confidence: 'sourced',
+})
+
 const RUPTURE_CRIT = 0.8 * 175
 
 // How often Hiyuki applies Glacio Chafe in her default rotation (an attack that applies several stacks counts once)
@@ -59,7 +69,54 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
     },
   ],
   'qingxiao': [strain('qingxiao', 2)],
+  // Outros that amplify a status on targets near whoever is on the field, for 30s: their own status damage gets it too
+  'ciaccona': [{
+    id: 'ciaccona-windcalling-tune',
+    label: 'Windcalling Tune (Outro): Aero Erosion DMG Amplified 100% for 30s',
+    toggle: { kind: 'switch', label: 'After her Outro' },
+    amplify: () => ({ erosion: 100 }),
+    confidence: 'sourced',
+  }],
+  'lucilla': [{
+    id: 'lucilla-montage-chafe',
+    label: 'Montage (Outro): Glacio Chafe DMG Amplified 60% for 30s (Resonance Mode - Glacio Chafe)',
+    toggle: { kind: 'switch', label: 'Glacio Chafe Outro' },
+    amplify: () => ({ chafe: 60 }),
+    confidence: 'sourced',
+  }, {
+    id: 'lucilla-montage-chafe-s2',
+    label: 'S2: Glacio Chafe DMG Amplified 80% after her Liberation (Resonance Mode - Glacio Chafe)',
+    minSequence: 2,
+    toggle: { kind: 'switch', label: 'After her Liberation' },
+    amplify: () => ({ chafe: 80 }),
+    confidence: 'sourced',
+  }],
+  // Her Outro gives Silent Prayer to whoever is on the field, which is her again once she is back
+  'phoebe': [{
+    id: 'phoebe-silent-prayer',
+    label: 'Attentive Heart (Outro, Confession): Spectro Frazzle DMG Amplified 100% and the target\'s Spectro RES -10% for 30s',
+    offByDefault: true,
+    toggle: { kind: 'switch', label: 'In Confession, after her Outro' },
+    amplify: () => ({ frazzle: 100 }),
+    resShred: () => 10,
+    confidence: 'sourced',
+  }, {
+    id: 'phoebe-silent-prayer-s2',
+    label: 'S2: Attentive Heart (Confession): Spectro Frazzle DMG Amplified 120% more',
+    minSequence: 2,
+    offByDefault: true,
+    toggle: { kind: 'switch', label: 'In Confession, after her Outro' },
+    amplify: () => ({ frazzle: 120 }),
+    confidence: 'sourced',
+  }],
   'denia': [
+    {
+      id: 'denia-unfinished-lies',
+      label: 'Unfinished Lies (Outro): Fusion Burst DMG Amplified 60% for 30s (Resonance Mode - Fusion Burst)',
+      toggle: { kind: 'switch', label: 'Fusion Burst Outro' },
+      amplify: () => ({ burst: 60 }),
+      confidence: 'sourced',
+    },
     strain('denia', 0, ' (Resonance Mode - Tune Strain)'),
     {
       id: 'denia-tune-boost',
@@ -242,7 +299,8 @@ export const STATUS_KITS: Record<string, WuwaCombatEffect[]> = {
     lineBuffs: (context) => (context.sequence >= 6 && stacksOf(context) >= 3 ? [{ types: ['chafe'], taken: 25 }] : []),
     confidence: 'sourced',
   }],
-  'hsin': [{
+  'suoming': [ownUnisonBoon('suoming')],
+  'hsin': [ownUnisonBoon('hsin'), {
     id: 'hsin-heart-of-thunder',
     label:
       'Heartward by Moon: sets off Electro Flare at 35% of its damage per Heart of Thunder, once a rotation (Resonance Mode - Electro Flare; Sequence 1: 42%, at least 50 stacks)',

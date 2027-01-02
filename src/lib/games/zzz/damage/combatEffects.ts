@@ -1337,12 +1337,21 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   // Astra Yao: Idyllic Cadenza counts for her too (her squad gets it from team/buffs.ts)
   '1311': [{
     id: 'astra-idyllic-cadenza',
-    label: 'Idyllic Cadenza: DMG +20%, CRIT DMG +25% (skill level 12) and ATK +35% of her initial ATK (up to 1,200)',
+    label: 'Idyllic Cadenza: DMG +20%, CRIT DMG +25% (skill level 12) and ATK +35% of her initial ATK (up to 1,200; x1.19 and 1,600 at Mindscape 2)',
     toggle: { kind: 'switch', label: 'Idyllic Cadenza' },
-    stats: ({ core, levels }) => [
+    stats: ({ core, levels, mindscape }) => [
       { stat: ZzzStats.ELEMENT_DMG, value: 8 + levels.special },
       { stat: ZzzStats.CRIT_DMG, value: 7 + 1.5 * levels.special },
-      { stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: [0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.35][core], max: 1200 } },
+      {
+        stat: ZzzStats.ATK,
+        value: 0,
+        fromStat: {
+          stat: 'atk',
+          above: 0,
+          per: [0.22, 0.24, 0.26, 0.28, 0.3, 0.32, 0.35][core] * (mindscape >= 2 ? 1.19 : 1),
+          max: mindscape >= 2 ? 1600 : 1200,
+        },
+      },
     ],
     confidence: 'sourced',
   }, {
@@ -1988,6 +1997,14 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   // Lucia (her squad buffs count for her too)
   '1451': [
+    {
+      id: 'lucia-wellspring',
+      label: 'Ether Veil: Wellspring, Max HP +5% (not when a teammate gives it)',
+      toggle: { kind: 'switch', label: 'Ether Veil: Wellspring' },
+      startWith: (squadmates) => !squadmates.some((mate) => ['1341', '1051'].includes(mate.id)),
+      stats: () => [{ stat: ZzzStats.HP_P, value: 5 }],
+      confidence: 'sourced',
+    },
     {
       id: 'lucia-harmony',
       label: 'EX Special: her Harmony hits add 70% of her HP as DMG (skill level 12)',
@@ -2757,6 +2774,26 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       fromStat: { stat: 'hp', above: 0, per: [0.0008, 0.0009, 0.001, 0.0011, 0.0012, 0.0013, 0.0014][core] * (mindscape >= 6 ? 1.25 : 1), max: 100 },
     }],
     confidence: 'sourced',
+  }, {
+    id: 'zhao-wellspring-atk',
+    label: 'Core Skill: ATK +1,000 after she opens Ether Veil: Wellspring',
+    toggle: { kind: 'switch', label: 'Ether Veil: Wellspring' },
+    stats: ({ core }) => [{ stat: ZzzStats.ATK, value: [100, 250, 400, 550, 700, 850, 1000][core] }],
+    confidence: 'sourced',
+  }, {
+    id: 'zhao-wellspring',
+    label: 'Ether Veil: Wellspring, Max HP +5% (not when a teammate gives it)',
+    toggle: { kind: 'switch', label: 'Ether Veil: Wellspring' },
+    startWith: (squadmates) => !squadmates.some((mate) => ['1451', '1051'].includes(mate.id)),
+    stats: () => [{ stat: ZzzStats.HP_P, value: 5 }],
+    confidence: 'sourced',
+  }, {
+    id: 'zhao-ability',
+    byAbility: true,
+    label: 'Additional Ability: DMG +10% in an Ether Veil, +1% per 400 of her HP above 15,000 (up to 40%), with another Attack, Anomaly or Support agent',
+    toggle: { kind: 'switch', label: 'In an Ether Veil, squad qualifies' },
+    stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 10, fromStat: { stat: 'hp', above: 15000, per: 1 / 400, max: 40 } }],
+    confidence: 'sourced',
   }],
   // Claret
   '1611': [
@@ -2788,8 +2825,100 @@ const CORE_KIT_EFFECTS: Record<string, ZzzCombatEffect[]> = {
       confidence: 'sourced',
     },
   ],
-  // Rina
+  // What these six give the squad reaches them too (team/buffs.ts): the text says "all units", "all squad members" or lowers the
+  // enemy's stats. Nicole
+  '1031': [
+    {
+      id: 'nicole-core',
+      label: 'Core Skill: the enemy\'s DEF -40% after her enhanced bullets or Energy Field hit',
+      toggle: { kind: 'switch', label: 'Enemy hit by her field' },
+      defIgnore: ({ core }) => [20, 25, 30, 34, 36, 38, 40][core],
+      confidence: 'sourced',
+    },
+    {
+      id: 'nicole-ability',
+      byAbility: true,
+      label: 'Additional Ability: Ether DMG +25% against that enemy, with another Ether agent or Cunning Hares member',
+      toggle: { kind: 'switch', label: 'Hit by her field, squad qualifies' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 25 }],
+      confidence: 'sourced',
+    },
+  ],
+  // Soukaku
+  '1131': [
+    {
+      id: 'soukaku-fly-the-flag',
+      label: 'Core Skill: Fly the Flag, ATK +20% of her initial ATK (up to 500), doubled after consuming Vortex',
+      toggle: { kind: 'stacks', label: 'Vortex consumed (0 or 1)', max: 1 },
+      stats: ({ core, setting }) => {
+        const times = Number(setting) >= 1 ? 2 : 1
+        const per = [0.1, 0.125, 0.15, 0.17, 0.18, 0.19, 0.2][core] * times
+        return [{ stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per, max: 500 * times } }]
+      },
+      confidence: 'sourced',
+    },
+    {
+      id: 'soukaku-ability',
+      byAbility: true,
+      label: 'Additional Ability: Ice DMG +20% after consuming Vortex, with another Ice agent or Section 6 member',
+      toggle: { kind: 'switch', label: 'Vortex consumed, squad qualifies' },
+      stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 20 }],
+      confidence: 'sourced',
+    },
+  ],
+  // Yuzuha
+  '1411': [
+    {
+      id: 'yuzuha-tanuki-wish',
+      label: 'Core Skill: Tanuki Wish, ATK +40% of her initial ATK (up to 1,200) and DMG +15% (+30% at Mindscape 2)',
+      toggle: { kind: 'switch', label: 'Tanuki Wish' },
+      stats: ({ core, mindscape }) => [
+        { stat: ZzzStats.ATK, value: 0, fromStat: { stat: 'atk', above: 0, per: 0.4, max: [600, 700, 800, 900, 1000, 1100, 1200][core] } },
+        { stat: ZzzStats.ELEMENT_DMG, value: mindscape >= 2 ? 30 : 15 },
+      ],
+      confidence: 'sourced',
+    },
+    {
+      id: 'yuzuha-ability',
+      byAbility: true,
+      label:
+        'Additional Ability: anomalies and Disorder +0.2% per point of her Anomaly Mastery above 100 (up to 20%, x1.3 at Mindscape 1), with another Anomaly agent or Spook Shack member',
+      toggle: { kind: 'switch', label: 'Tanuki Wish, squad qualifies' },
+      anomalies: ({ mindscape }) => {
+        const more = mindscape >= 1 ? 1.3 : 1
+        const buff = { buffPerAm: 0.2 * more, buffAmAbove: 100, buffAmMax: 20 * more }
+        return { anomaly: buff, disorder: buff }
+      },
+      confidence: 'sourced',
+    },
+  ],
+  // Pan Yinhu. His Meridian Flow is for the next agent only
+  '1421': [
+    {
+      id: 'panyinhu-ability',
+      byAbility: true,
+      label: 'Additional Ability: the enemy takes 20% more DMG with Depleted Qi (+10% at Mindscape 1), with another Rupture or Yunkui Summit agent',
+      toggle: { kind: 'switch', label: 'Depleted Qi, squad qualifies' },
+      dmgTaken: ({ mindscape }) => (mindscape >= 1 ? 30 : 20),
+      confidence: 'sourced',
+    },
+  ],
+  // Rina. Her PEN Ratio buff is for the others
   '1211': [{
+    id: 'rina-ability',
+    byAbility: true,
+    label: 'Additional Ability: Shock lasts 3s longer (3 more ticks of 125%, also in Disorder), with another Electric or Victoria Housekeeping agent',
+    toggle: { kind: 'switch', label: 'Squad qualifies' },
+    anomalies: () => ({ shock: { add: RINA_SHOCK_TICKS }, disorder: { add: RINA_SHOCK_TICKS } }),
+    confidence: 'sourced',
+  }, {
+    id: 'rina-ability-electric',
+    byAbility: true,
+    label: 'Additional Ability: Electric DMG +10% while an enemy is Shocked',
+    toggle: { kind: 'switch', label: 'Shocked enemy, squad qualifies' },
+    stats: () => [{ stat: ZzzStats.ELEMENT_DMG, value: 10 }],
+    confidence: 'sourced',
+  }, {
     id: 'rina-m2',
     label: 'Mindscape 2: DMG +15% for 12s after Rina takes the field',
     minMindscape: 2,

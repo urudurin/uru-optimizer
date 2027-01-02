@@ -138,7 +138,8 @@ describe('kits', () => {
 
 describe('whole-team buffs reach whoever gives them', () => {
   it('counts the Outros for everyone, and not those for the others only', () => {
-    const own = (charId: string) => resolveWuwaCombat(charId, 0, {}).amplify.all ?? 0
+    // Hsin's Unison Boon isn't her Outro
+    const own = (charId: string) => resolveWuwaCombat(charId, 0, { 'hsin-unison-boon': 0 }).amplify.all ?? 0
     for (const charId of ['verina', 'the-shorekeeper', 'buling']) expect(own(charId), charId).toBe(15)
     for (const charId of ['lily', 'suisui', 'mornye', 'lucielle']) expect(own(charId), charId).toBe(25)
     for (const charId of ['baizhi', 'aemeath', 'hiyuki', 'zani', 'hsin']) expect(own(charId), charId).toBe(0)

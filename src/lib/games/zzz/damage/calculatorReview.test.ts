@@ -77,7 +77,8 @@ describe('kits', () => {
     })
     expect(twice).toEqual([])
     expect(kit('1071', 1).resIgnore).toBe(15)
-    expect(kit('1211', 2).statEffects.filter(({ stat }) => stat === ZzzStats.ELEMENT_DMG).map(({ value }) => value)).toEqual([15])
+    // The 10 is her Additional Ability's
+    expect(kit('1211', 2).statEffects.filter(({ stat }) => stat === ZzzStats.ELEMENT_DMG).map(({ value }) => value)).toEqual([10, 15])
   })
 
   it('Jane: ATK from Anomaly Proficiency, and Salchow Jump by Awakened Potential', () => {

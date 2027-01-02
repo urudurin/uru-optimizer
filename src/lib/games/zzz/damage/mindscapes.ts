@@ -251,6 +251,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     }),
   ],
   '1341': [
+    at('zhao', 1, 'ignores 15% RES for 50s after she switches out', { toggle: sw('After switching out'), resIgnore: () => 15 }),
     at('zhao', 2, 'ATK +20% after she recovers HP', { toggle: sw('After recovering HP'), stats: () => [{ stat: ZzzStats.ATK_P, value: 20 }] }),
     at('zhao', 4, 'Ultimate, Chain Attack and Final Verdict CRIT DMG +40%', { kindCritDmg: () => ({ ult: 40, chain: 40, BasicAttackFinalVerdict: 40 }) }),
   ],
@@ -354,6 +355,10 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
   ],
   '1031': [
     at('nicole', 1, 'EX Special DMG +16%', { kinds: () => ({ exSpecial: 16 }) }),
+    at('nicole', 6, 'CRIT Rate +1.5% per field hit (up to 10)', {
+      toggle: stacks('Field hits', 10),
+      stats: ({ setting }) => [{ stat: ZzzStats.CRIT_RATE, value: 1.5 * Number(setting) }],
+    }),
   ],
   '1101': [
     at('koleda', 6, 'EX Special, Chain Attack and Ultimate explosions deal 360% of ATK more', {
@@ -396,6 +401,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     }),
   ],
   '1311': [
+    at('astra', 1, 'the enemy\'s RES -6% per hit (up to 3)', { toggle: stacks('Hits', 3), resIgnore: ({ setting }) => 6 * Number(setting) }),
     at('astra', 2, 'a squadmate switching in sets off 1 Tremolo and 3 Tone Clusters more', {
       toggle: stacks('Squadmates switching in', 8, 3),
       extraHits: ({ setting }) => [
@@ -405,6 +411,7 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
     }),
   ],
   '1411': [
+    at('yuzuha', 1, 'the enemy\'s RES -10% in Sweet Scare', { toggle: sw('Sweet Scare'), resIgnore: () => 10 }),
     at('yuzuha', 4, 'Assist Follow-Up DMG +30%', { kinds: () => ({ assistFollowUp: 30 }) }),
     at('yuzuha', 6, 'Stuffed Hard Candy Shot fires powerful shells of 300% of ATK, and sets off Sugarburst Sparkles - Max', {
       toggle: stacks('Shells for each shot', 2),
@@ -413,6 +420,10 @@ export const MINDSCAPE_EFFECTS: Record<string, ZzzCombatEffect[]> = {
         { key: 'BasicAttackSugarburstSparklesMax:0', count: setting ? 1 : 0, needs: ['AssistFollowUpStuffedHardCandyShot:0'], each: true },
       ],
     }),
+    at('yuzuha', 6, 'Disorder multiplier +105% per shell that hit (up to 3)', {
+      toggle: stacks('Shells that hit', 3, 2),
+      anomalies: ({ setting }) => ({ disorder: { add: 105 * Number(setting) } }),
+    }, 'disorder'),
   ],
   '1161': [
     // The stat calculator doesn't count his Morale's Impact (it only matters for Daze, dazeEffects.ts), so the 170 is that much lower: up

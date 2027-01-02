@@ -192,6 +192,15 @@ export const unisonBoonStacks = (team: string[], hsinSequence = 0) => {
   return (team.includes('suoming') ? 1 : 0) + (team.includes('hsin') ? 2 + (hsinSequence >= 6 ? 1 : 0) : 0)
 }
 
+// The Boon Hsin or Suoming gets from their own Unison Response: none next to the other, who gives it, or without anyone who gains
+// Unison. Without teammates picked, as if the other were there
+export function ownUnisonBoonStacks(id: string, teammates: string[], hsinSequence = 0): number {
+  const other = id === 'hsin' ? 'suoming' : 'hsin'
+  if (teammates.length === 0) return unisonBoonStacks([id, other], hsinSequence)
+  if (teammates.includes(other) || !teammates.some(gainsUnison)) return 0
+  return unisonBoonStacks([id, ...teammates], hsinSequence)
+}
+
 // Who gains Shields again and again on the field (Iuno's Blessing of the Wan Light)
 export const gainsShields = (id: string) => SHIELDED.has(id)
 

@@ -198,7 +198,7 @@ export type DamageSetup = {
   // damage (Yanagi's Polarity Disorder); the Bonus parts are their anomaly-only DMG Bonus like anomalyBonusMultiplier
   anomalyPerAp?: { atk: number, atkBonus: number, flat: number, flatBonus: number },
   // Anomaly damage that grows with Anomaly Mastery instead (Aria's Abloom), in percent of ATK per point of it
-  anomalyPerAm?: { atk: number, atkBonus: number, above?: number },
+  anomalyPerAm?: { atk: number, atkBonus: number, above?: number, upTo?: number },
   // The same anomalies with the bonus a build gets from this much Anomaly Proficiency (Timeweaver), counted instead of the fields above
   anomalyAtAp?: { from: number, part: AnomalyPart },
   // Anomalies with DEF ignore, RES ignore or a stun multiplier of their own (Kafka's Disorder, Promeia's Abloom), in percent, one group
@@ -388,7 +388,7 @@ function anomalyDamage(stats: FinalStats, setup: DamageSetup, f: Factors, given:
   const perAp = part.anomalyPerAp
   if (perAp) hits += (perAp.atk * f.dmgBonus + perAp.atkBonus) * ap
   const perAm = part.anomalyPerAm
-  if (perAm) hits += (perAm.atk * f.dmgBonus + perAm.atkBonus) * Math.max(0, stats.anomalyMastery - (perAm.above ?? 0))
+  if (perAm) hits += (perAm.atk * f.dmgBonus + perAm.atkBonus) * Math.min(perAm.upTo ?? Infinity, Math.max(0, stats.anomalyMastery - (perAm.above ?? 0)))
   const flat = perAp ? (perAp.flat * f.dmgBonus + perAp.flatBonus) * ap : 0
   if (hits === 0 && flat === 0) return 0
   return (stats.atk * hits / 100 + flat) * def * (ap / 100) * anomalyLevelMultiplier(setup.agentLevel)
@@ -763,6 +763,8 @@ export type AnomalyBonus = {
   buffApFrom?: number,
   buffPerAm?: number,
   buffAmAbove?: number,
+  // The most buffPerAm gives (Yuzuha)
+  buffAmMax?: number,
   defIgnore?: number,
   resIgnore?: number,
   stun?: number,
@@ -861,7 +863,7 @@ function anomalySums(agentId: string, element: string, rotation: Rotation, hits:
   let bonusMultiplier = 0
   const crits: AnomalyCrit[] = []
   const perAp = { atk: 0, atkBonus: 0, flat: 0, flatBonus: 0 }
-  const perAm: { atk: number, atkBonus: number, above?: number } = { atk: 0, atkBonus: 0 }
+  const perAm: { atk: number, atkBonus: number, above?: number, upTo?: number } = { atk: 0, atkBonus: 0 }
   for (const { hit, bonus } of hits) {
     const count = rotation.counts[hit.key] ?? 0
     const buff = 1 + (bonus.buff ?? 0) / 100
@@ -896,6 +898,7 @@ function anomalySums(agentId: string, element: string, rotation: Rotation, hits:
       perAm.atk += unbuffed * bonus.buffPerAm / 100
       perAm.atkBonus += unbuffed * bonus.buffPerAm / 100 * (bonus.dmg ?? 0) / 100
       perAm.above = bonus.buffAmAbove ?? 0
+      if (bonus.buffAmMax) perAm.upTo = bonus.buffAmMax / bonus.buffPerAm
     }
     multiplier += total
     bonusMultiplier += total * (bonus.dmg ?? 0) / 100
